@@ -206,7 +206,7 @@ Object.assign(TAB_INFO, {
       '정렬은 만기 가까운 순 하나입니다. 다가오는 만기가 가까운 순으로 먼저, 이미 지난 만기는 지난 지 얼마 안 된 순으로 그다음, 만기가 없는 철회와 뉴스는 맨 뒤에 최근 날짜순으로 옵니다. Pre-IPO 후보(비상장, 최근 매출 100억 이상, 영업흑자, 매출 20% 이상 성장 또는 흑자 전환)는 회사 이름 옆에 표시하고 필터로도 고릅니다.',
       '행마다 감사보고서 기준 최근 매출, 영업이익, 매출 성장률이 보이고, 흑자 전환과 상장 목표(상장 준비 목록에 있는 회사)도 표시합니다. 매출 3,000억 이상은 대형으로 표시만 하고 거르지 않습니다.',
       '필터는 최근 매출, 영업이익(금액 또는 이익률), 매출 성장 슬라이더와 흑자 전환, Pre-IPO 후보, 상장 목표, 근거(감사보고서 근거만 고르면 기사로 이은 행과 조합 추정 행은 빠짐)입니다. 슬라이더 조건을 걸면 실적이 없는 회사는 빠지고, 값 없음의 \'확인 불가 회사도 보기\'를 켜면 남습니다.',
-      '새로 걸림은 이번 주에 처음 Pre-IPO 후보에 들어온 회사이고, 대시보드 홈 카드와 아침 딜 뉴스 메일 맨 위에도 나옵니다.',
+      '신규는 이번 주에 처음 Pre-IPO 후보에 들어온 회사이고, 대시보드 홈 카드와 아침 딜 뉴스 메일 맨 위에도 나옵니다.',
       '펼치면 근거 한 줄, 매도 후보, 조합, 주요 손익, 상장 준비 진행, 원문 링크가 나옵니다.',
     ]],
     ['PE 앵글', [
@@ -954,7 +954,7 @@ function rdMnRow(x) {
   return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div>${rdMd(x.selected) || RD_NA}${x.last && x.last !== x.selected ? `<div class="ipo-sub" title="마지막 기사일">기사 ${esc(rdMd(x.last))}</div>` : ''}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${x.isNewC ? '<span class="rd-fs-tag">새로 걸림</span>' : ''}${x.fs ? '<span class="rd-fs-tag">팩트시트</span>' : ''}${rdSpB('yesim', x)}<div class="ipo-sub">${esc(x.sector)}</div>${rdYsPair(x, x.lead[0], x.sector)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${x.isNewC ? '<span class="rd-fs-tag">신규</span>' : ''}${x.fs ? '<span class="rd-fs-tag">팩트시트</span>' : ''}${rdSpB('yesim', x)}<div class="ipo-sub">${esc(x.sector)}</div>${rdYsPair(x, x.lead[0], x.sector)}</div>
       <div class="rd-mh">${rdProgCell(x, p)}</div>
       <div class="rd-mh">${x.lead.length ? rdClamp(x.lead.join(', '), rdNm) : RD_NA}</div>
       <div class="rd-mh rd-c2">${x.rev != null ? rdEok(x.rev) : '<span class="muted">확인 불가</span>'}</div>
@@ -1072,7 +1072,7 @@ function rdSellRow(x) {
   const when = [kind && `<span class="rd-lb">${kind}</span>`, dd || esc(rdMd(x.date))].filter(Boolean).join(' ');
   const perf = [p.rev != null ? `<span class="rd-lb">매출</span> ${rdEok(p.rev)}` : '', p.op != null ? `<span class="rd-lb">영업이익</span> ${rdOp(p.op)}` : ''].filter(Boolean).join(' ');
   const ipoT = x.ipo ? x.ipo.target || (x.ipo.broker ? `주관사 ${x.ipo.broker}` : x.ipo.stage) : '';
-  const tags = `${x.pre ? '<span class="rd-fs-tag">Pre-IPO 후보</span>' : ''}${x.isNew ? '<span class="rd-fs-tag">새로 걸림</span>' : ''}${p.rev != null && p.rev >= RD_BIG ? '<span class="rd-fs-tag rd-big">대형</span>' : ''}${rdArtTags(x)}${rdSpB('sell', x)}${coBadge(coOfSell(x.id))}`;
+  const tags = `${x.pre ? '<span class="rd-fs-tag">Pre-IPO 후보</span>' : ''}${x.isNew ? '<span class="rd-fs-tag">신규</span>' : ''}${p.rev != null && p.rev >= RD_BIG ? '<span class="rd-fs-tag rd-big">대형</span>' : ''}${rdArtTags(x)}${rdSpB('sell', x)}${coBadge(coOfSell(x.id))}`;
   return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div>${rdMd(x.date) || RD_NA}<div class="ipo-sub">${kind ? `${kind} ` : ''}${dd}</div></div>

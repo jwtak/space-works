@@ -166,7 +166,7 @@ const RN_HEAD = '<div class="ipo-head ipo-cols"><div>날짜</div><div>회사</di
 
 function rnRow(e) {
   const open = rnS.open.has(e.id), p = e.p;
-  const tags = `${e.isNew ? '<span class="rd-fs-tag">새로 걸림</span>' : ''}${e.pe ? '<span class="rd-fs-tag">PE 참여</span>' : ''}${e.val != null && e.val >= RN_BIG ? '<span class="rd-fs-tag rd-big">대형</span>' : ''}${typeof spBadge === 'function' ? spBadge(rnSp(e)) : ''}${typeof coBadge === 'function' ? coBadge(rnCoOf(e)) : ''}`;
+  const tags = `${e.isNew ? '<span class="rd-fs-tag">신규</span>' : ''}${e.pe ? '<span class="rd-fs-tag">PE 참여</span>' : ''}${e.val != null && e.val >= RN_BIG ? '<span class="rd-fs-tag rd-big">대형</span>' : ''}${typeof spBadge === 'function' ? spBadge(rnSp(e)) : ''}${typeof coBadge === 'function' ? coBadge(rnCoOf(e)) : ''}`;
   const sub = [e.sector, e.line || e.brand].filter(Boolean).join(', ');
   const p1 = [rnYmd(e.dt), e.round, rnAmt(e)].filter(Boolean).join(' ');
   return `<div class="ipo-row${open ? ' open' : ''}${typeof tgDoneCls === 'function' ? tgDoneCls(rnSt(e)) : ''}" data-id="${esc(e.id)}">
@@ -278,7 +278,7 @@ function rnSummary(all) {
   const fails = d ? Object.entries(d.sources).filter(([, v]) => /^실패/.test(rnStr(v))).map(([k]) => `<span class="ipo-stale">${esc(k)} 실패</span>`) : [];
   return [gl ? `<span class="${ok && Date.now() - g > 36 * 3600000 ? 'ipo-stale' : ''}">${gl}</span>` : '',
     `<span><b>${all.length}</b>곳</span>`,
-    d ? `<span>새로 걸림 <b>${all.filter((e) => e.isNew).length}</b></span>` : '',
+    d ? `<span>신규 <b>${all.filter((e) => e.isNew).length}</b></span>` : '',
     d ? `<span>PE 참여 <b>${all.filter((e) => e.pe).length}</b></span>` : '',
     `<span>컨택 <b>${all.filter((e) => rnSt(e) !== '미접촉').length}</b></span>`, ...fails].join('');
 }
@@ -503,7 +503,7 @@ function rnInfo() {
         '맨 위 버튼으로 전체, PE 참여, 주요 투자사 2곳 이상, 딥테크, 소비재, 흑자 회사를 바로 고릅니다.',
         '\'주요 투자사 n\'은 이름 있는 VC·PE 가운데 n곳이 이 회사에 들어가 있다는 표시입니다. 기준과 목록은 펀드 만기 › 공동 투자와 같습니다.',
         '상태, 업종, 라운드 단계, 금액, 영업이익(흑자, 흑자 전환), 상장 목표로 좁히고 최근 라운드, 금액, 기업가치, 매출, 영업이익, 성장률 순으로 정렬합니다.',
-        '기업가치 3,000억 이상은 대형으로 표시만 하고 거르지 않습니다. 새로 걸림은 이번 주에 처음 들어온 회사입니다.',
+        '기업가치 3,000억 이상은 대형으로 표시만 하고 거르지 않습니다. 신규는 이번 주에 처음 들어온 회사입니다.',
         '행을 펼치면 라운드 이력, 투자, 주요 손익, 회사 정보, 기사가 나오고 컨택 상태와 메모를 바로 남깁니다.',
       ]],
       ['그래서 할 일', ['볼 곳은 팩트시트를 요청하고, PE 참여 라운드는 주관 PE에 공동투자 여지를 문의한 뒤 파이프라인에 올립니다.']],
