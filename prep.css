@@ -28,7 +28,7 @@
 .pr-tbl td.me { background: #F7FAFF; }
 .pr-tbl td.pr-doc { text-align: left; padding-left: 24px; }
 .pr-t { font-weight: 500; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.pr-det { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); margin-top: 2px; }
+.pr-det { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); margin-top: 2px; white-space: pre-line; }
 .pr-due { font-size: var(--fs-sm); font-weight: 500; color: var(--text3); padding: 0; border: 0; background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
 .pr-due:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .pr-due.amber { color: var(--t-amber-c); }
