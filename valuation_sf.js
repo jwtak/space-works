@@ -215,7 +215,7 @@ function sfBind(host) {
     const cb = e.target.closest('[data-sf-cg]');
     if (cb) { // 차트 막대: 그 업종 회사 분포. 좁은 화면은 위에 있는 점 분포로 올려 줌
       const id = cb.dataset.sfCg; s.cg = id; vaDraw(); sfQ(host, 'data-sf-cg', id)?.focus({ preventScroll: true });
-      const ch = host.querySelector('.sf-ch'); if (ch && !ch.classList.contains('two')) host.querySelector('.sf-scbox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const ch = host.querySelector('.sf-ch'); if (ch && !ch.classList.contains('two')) host.querySelector('.sf-scbox')?.scrollIntoView({ block: 'nearest', behavior: SMOOTH() });
       return;
     }
     if (e.target.closest('[data-sf-gmore]')) { s.gmore = 1; if (s.view === 'chart') vaDraw(); else sfRedraw(host); return; }

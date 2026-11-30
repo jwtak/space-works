@@ -441,15 +441,15 @@ function mailMenu(anchor, items) {
     document.querySelectorAll('.mail-menu').forEach((x) => x.dispatchEvent(new Event('mail-close')));
     const menu = document.createElement('div');
     menu.className = 'mail-menu';
-    menu.setAttribute('role', 'menu');
+    menu.setAttribute('role', 'menu'); menu.id = `mail-menu-${uid()}`;
     menu.innerHTML = items.map((it) => (it.sep ? '<hr>' : `<button type="button" role="menuitem" data-k="${esc(it.k)}">${it.icon ? mi(it.icon) : ''}<span>${esc(it.label)}</span></button>`)).join('');
     const r = anchor.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 248))}px`;
     menu.style.top = `${r.bottom + 6}px`;
-    anchor.setAttribute('aria-expanded', 'true');
+    anchor.setAttribute('aria-expanded', 'true'); anchor.setAttribute('aria-controls', menu.id);
     const done = (v, viaBack) => {
       if (!menu.isConnected) return;
-      menu.remove(); anchor.setAttribute('aria-expanded', 'false'); anchor.mailClosedAt = Date.now();
+      menu.remove(); anchor.setAttribute('aria-expanded', 'false'); anchor.removeAttribute('aria-controls'); anchor.mailClosedAt = Date.now();
       document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey);
       if (viaBack !== true) off();
       resolve(v);
@@ -914,7 +914,7 @@ function mailDrawList() {
     const unread = !x.isRead && !toSide, flagged = x.flag?.flagStatus === 'flagged';
     const iso = toSide ? x.sentDateTime || x.lastModifiedDateTime || x.receivedDateTime : x.receivedDateTime;
     return `<li class="mail-item ${unread ? 'unread' : ''} ${m.sel === x.id ? 'on' : ''} ${m.checked.has(x.id) ? 'ck' : ''}" data-id="${esc(x.id)}" tabindex="0">
-      <input type="checkbox" class="check mail-ck" data-ck="${esc(x.id)}" ${m.checked.has(x.id) ? 'checked' : ''} aria-label="선택">
+      <input type="checkbox" class="check mail-ck" data-ck="${esc(x.id)}" ${m.checked.has(x.id) ? 'checked' : ''} aria-label="${esc(x.subject || '(제목 없음)')} 선택">
       <button type="button" class="mail-lstar ${flagged ? 'on' : ''}" data-star="${esc(x.id)}" aria-pressed="${flagged}" aria-label="중요 표시">${mi('star')}</button>
       <span class="mail-st ${unread ? 'unread' : ''}" title="${unread ? '안 읽음' : '읽음'}">${mi(unread ? 'env' : 'envo')}</span>
       <div class="mail-r1"><span class="mail-who">${x.isDraft && wk === 'drafts' ?'<span class="mail-draft">임시</span>' : ''}${esc(who)}</span><span class="mail-tm"><span class="m">${mailTime(iso)}</span><span class="d">${mailTimeD(iso)}</span></span></div>
@@ -1207,9 +1207,9 @@ function mailDrawPane() {
       <div class="mail-mfrom">
         <span class="mail-mlbl">보낸 사람</span>
         <span class="mail-chip">${esc(fromName)}</span>
-        <button class="iconbtn mail-more-tg" type="button" id="mail-more-tg" aria-expanded="false" aria-label="주소 자세히">${mi('down')}</button>
+        <button class="iconbtn mail-more-tg" type="button" id="mail-more-tg" aria-expanded="false" aria-controls="mail-meta" aria-label="주소 자세히">${mi('down')}</button>
       </div>
-      <dl class="mail-meta">
+      <dl class="mail-meta" id="mail-meta">
         <dt>보낸 사람</dt><dd>${esc(mailAddr(x.from))}</dd>
         <dt>받는 사람</dt><dd>${esc(mailAddrList(x.toRecipients))}</dd>
         ${x.ccRecipients?.length ? `<dt>참조</dt><dd>${esc(mailAddrList(x.ccRecipients))}</dd>` : ''}
@@ -1217,8 +1217,8 @@ function mailDrawPane() {
         <dt class="mail-meta-d">${sched ? '예약' : '날짜'}</dt><dd class="mail-meta-d">${mailFullTime(sched ? schedIso : x.receivedDateTime || x.sentDateTime)}</dd>
       </dl>
       ${attN ? `<div class="mail-abox ${m.attFold ? '' : 'open'}" id="mail-abox">
-        <div class="mail-abox-h"><button type="button" class="mail-abox-tg" id="mail-abox-tg" aria-expanded="${!m.attFold}">${mi('caret', 'caret')}<b>첨부 ${attN}개</b><span class="muted">(${mailSize(attTotal)})</span></button><button type="button" class="mail-tbtn" data-saveall>모두 저장</button></div>
-        <ul class="mail-abox-l">${m.atts.map((a) => `<li>${mailFic(a.name)}<button type="button" class="mail-abox-n" data-att="${esc(a.id)}" title="${esc(a.name)} 저장">${esc(a.name)}</button><span class="muted">${mailSize(a.size)}</span><span class="mail-abox-a">${mailPvKind(a.name) ? `<button type="button" class="mail-linkbtn" data-pv="${esc(a.id)}">미리보기</button>` : ''}<button type="button" class="mail-linkbtn" data-att="${esc(a.id)}">저장</button></span></li>`).join('')}${big.map((b, i) => `<li>${mailFic(b.name)}${b.expired ? `<span class="mail-abox-n">${esc(b.name)}</span>` : `<button type="button" class="mail-abox-n" data-big="${i}" title="${esc(b.name)} 저장">${esc(b.name)}</button>`}<span class="muted">${mailSize(b.size)}</span>${bigTag(b)}<span class="mail-abox-a">${b.expired ? '' : `<button type="button" class="mail-linkbtn" data-big="${i}">저장</button>`}</span></li>`).join('')}</ul>
+        <div class="mail-abox-h"><button type="button" class="mail-abox-tg" id="mail-abox-tg" aria-expanded="${!m.attFold}" aria-controls="mail-abox-l">${mi('caret', 'caret')}<b>첨부 ${attN}개</b><span class="muted">(${mailSize(attTotal)})</span></button><button type="button" class="mail-tbtn" data-saveall>모두 저장</button></div>
+        <ul class="mail-abox-l" id="mail-abox-l">${m.atts.map((a) => `<li>${mailFic(a.name)}<button type="button" class="mail-abox-n" data-att="${esc(a.id)}" title="${esc(a.name)} 저장">${esc(a.name)}</button><span class="muted">${mailSize(a.size)}</span><span class="mail-abox-a">${mailPvKind(a.name) ? `<button type="button" class="mail-linkbtn" data-pv="${esc(a.id)}">미리보기</button>` : ''}<button type="button" class="mail-linkbtn" data-att="${esc(a.id)}">저장</button></span></li>`).join('')}${big.map((b, i) => `<li>${mailFic(b.name)}${b.expired ? `<span class="mail-abox-n">${esc(b.name)}</span>` : `<button type="button" class="mail-abox-n" data-big="${i}" title="${esc(b.name)} 저장">${esc(b.name)}</button>`}<span class="muted">${mailSize(b.size)}</span>${bigTag(b)}<span class="mail-abox-a">${b.expired ? '' : `<button type="button" class="mail-linkbtn" data-big="${i}">저장</button>`}</span></li>`).join('')}</ul>
       </div>
       <div class="mail-matts">
         <div class="mail-matts-h"><span>첨부 ${attN}개 <span class="muted">(${mailSize(attTotal)})</span></span><button type="button" class="mail-linkbtn" data-saveall>모두 저장</button></div>
@@ -1635,7 +1635,7 @@ function mailDrawCompose() {
   const c = ui.mail.compose, pane = $('#mail-pane'); if (!pane || !c) return;
   const title = { new: '메일 쓰기', reply: '답장', replyAll: '전체 답장', forward: '전달', draft: '임시 저장한 메일' }[c.mode];
   const book = (key) => `<button type="button" class="mail-book" data-book="${key}" aria-label="주소록">${mi('plusc', 'bk-m')}${ico('plus', 'bk-d')}</button>`;
-  const tokField = (key, label, pre = '', cls = '') => `<div class="mail-field mail-addrf ${cls}"><span class="mail-flbl">${label}${pre}</span>
+  const tokField = (key, label, pre = '', cls = '') => `<div class="mail-field mail-addrf ${cls}" id="mail-f-${key}"><span class="mail-flbl">${label}${pre}</span>
     <div class="mail-ac mail-tok"><input type="hidden" name="${key}" value="${esc(c[key])}"><span class="mail-chips"></span><input class="mail-tok-in" type="text" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${label}" enterkeyhint="next"><ul class="mail-sug" hidden></ul></div>${book(key)}</div>`;
   const files = [...c.existing.map((a) => ({ att: a, name: a.name, size: a.size })), ...c.files.map((f) => ({ file: f, name: f.name, size: f.size }))];
   const ccOpen = c.ccOpen || !!(c.cc.trim() || c.bcc.trim());
@@ -1665,8 +1665,8 @@ function mailDrawCompose() {
       ${from ? `<div class="mail-field mail-fromf${fromOpts.length > 1 || c.box === 'contact' ? ' show' : ''}"><span class="mail-flbl">보낸 사람</span>${fromPick
         ? `<button type="button" class="mail-chip mail-chip-ro mail-from-pick" id="mail-from" aria-haspopup="menu" aria-expanded="false"><span class="mail-from-t">${esc(from.label)}</span>${mi('caret', 'caret')}</button>`
         : `<span class="mail-chip mail-chip-ro"><span class="mail-from-t">${esc(from.label)}</span></span>`}</div>` : ''}
-      ${tokField('to', '받는 사람', `<button type="button" class="iconbtn mail-cc-tg" id="mail-cc-tg" aria-expanded="${ccOpen}" aria-label="참조·숨은참조">${mi('down')}</button>`)}
-      ${tokField('cc', '참조', `<button type="button" class="mail-bcc-tg" id="mail-bcc-tg" aria-expanded="${bccOpen}" aria-label="숨은참조">${mi('caret')}</button>`, 'mail-ccf')}
+      ${tokField('to', '받는 사람', `<button type="button" class="iconbtn mail-cc-tg" id="mail-cc-tg" aria-expanded="${ccOpen}" aria-controls="mail-f-cc mail-f-bcc" aria-label="참조·숨은참조">${mi('down')}</button>`)}
+      ${tokField('cc', '참조', `<button type="button" class="mail-bcc-tg" id="mail-bcc-tg" aria-expanded="${bccOpen}" aria-controls="mail-f-bcc" aria-label="숨은참조">${mi('caret')}</button>`, 'mail-ccf')}
       ${tokField('bcc', '숨은참조', '', 'mail-ccf mail-bccf')}
       <label class="mail-field mail-subjf"><span class="mail-flbl">제목</span><input class="input" name="subject" value="${esc(c.subject)}" placeholder="제목을 입력해주세요."></label>
       <div class="mail-field mail-files ${files.length ? 'has-files' : ''}"><span class="mail-flbl">파일 첨부</span><div class="mail-drop" id="mail-drop">
@@ -1905,33 +1905,47 @@ function mailRteInit(rte, c) {
     const t = [...rte.querySelectorAll('table[data-tbl]')].pop(); placeIn(t?.rows[0]?.cells[0]); onSel();
   };
   // 표 크기 고르기: 행×열 격자
-  const tablePicker = (btn) => {
+  const tablePicker = (btn, kb) => { // kb: 키보드로 열면 격자에 포커스, 화살표로 크기, Enter로 넣기
     const wrap = btn.parentElement, old = wrap.querySelector('.mail-tgrid');
     if (old) { old.close(); return; }
     const R = 8, C = 10, box = document.createElement('div');
-    box.className = 'mail-tgrid';
-    box.innerHTML = `<div class="mail-tgrid-c">${Array.from({ length: R * C }, (_, k) => `<span data-r="${Math.floor(k / C) + 1}" data-c="${(k % C) + 1}"></span>`).join('')}</div><div class="mail-tgrid-n">표 넣기</div>`;
+    box.className = 'mail-tgrid'; box.tabIndex = -1; box.id = 'mail-tgrid';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '표 크기');
+    box.innerHTML = `<div class="mail-tgrid-c" aria-hidden="true">${Array.from({ length: R * C }, (_, k) => `<span data-r="${Math.floor(k / C) + 1}" data-c="${(k % C) + 1}"></span>`).join('')}</div><div class="mail-tgrid-n" aria-live="polite">표 넣기</div>`;
     const lbl = box.querySelector('.mail-tgrid-n');
+    let cr = 1, ccol = 1;
+    const mark = (r, cc) => {
+      cr = r; ccol = cc;
+      box.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', +x.dataset.r <= r && +x.dataset.c <= cc));
+      lbl.textContent = `${r} × ${cc}`;
+    };
     const onDown = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) box.close(); };
-    const onKey = (e) => { if (e.key === 'Escape') box.close(); };
-    box.close = () => { box.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { const back = box.contains(document.activeElement); box.close(); if (back) btn.focus(); return; }
+      if (document.activeElement !== box) return;
+      const mv = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+      if (mv) { e.preventDefault(); mark(Math.min(R, Math.max(1, cr + mv[0])), Math.min(C, Math.max(1, ccol + mv[1]))); return; }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); box.close(); insertTable(cr, ccol); return; }
+      if (e.key === 'Tab') { e.preventDefault(); box.close(); btn.focus(); }
+    };
+    box.close = () => { box.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey); };
     box.addEventListener('mousedown', (e) => e.preventDefault());
     box.addEventListener('mouseover', (e) => {
       const t = e.target.closest('[data-r]'); if (!t) return;
-      const r = +t.dataset.r, cc = +t.dataset.c;
-      box.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', +x.dataset.r <= r && +x.dataset.c <= cc));
-      lbl.textContent = `${r} × ${cc}`;
+      mark(+t.dataset.r, +t.dataset.c);
     });
     box.addEventListener('click', (e) => { const t = e.target.closest('[data-r]'); if (!t) return; box.close(); insertTable(+t.dataset.r, +t.dataset.c); });
     wrap.appendChild(box);
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', box.id);
+    if (kb) { mark(1, 1); box.focus({ preventScroll: true }); }
     document.addEventListener('mousedown', onDown, true);
     document.addEventListener('keydown', onKey);
   };
 
   tools.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-  tools.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => {
+  tools.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', (e) => {
     const cmd = b.dataset.ex;
-    if (cmd === 'table') return tablePicker(b);
+    if (cmd === 'table') return tablePicker(b, e.detail === 0);
     if (cmd === 'image') return tools.querySelector('#mail-eimg').click();
     if (['rowAbove', 'rowBelow', 'colLeft', 'colRight', 'rowDel', 'colDel', 'tblFit', 'tblFull', 'tableDel'].includes(cmd)) return tableOp(cmd);
     if (cmd !== 'createLink') return exec(cmd);
@@ -2122,10 +2136,10 @@ function mailOptions(btn) {
   const s = c.sched || { date: ymd(n), h: pad(n.getHours()), m: '00' };
   const box = document.createElement('div');
   box.className = 'mail-opt';
-  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '옵션');
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '옵션'); box.id = 'mail-optbox';
   box.innerHTML = `
     <div class="mail-opt-g"><div class="mail-opt-t">발송 예약</div>
-      <div class="mail-opt-row"><input type="checkbox" class="check" id="op-sched" ${c.sched ? 'checked' : ''} aria-label="발송 예약">
+      <div class="mail-opt-row"><label class="mail-opt-hit"><input type="checkbox" class="check" id="op-sched" ${c.sched ? 'checked' : ''} aria-label="발송 예약"></label>
         <input type="date" class="input" id="op-date" value="${s.date}" min="${ymd(today)}" aria-label="날짜">
         <select class="select" id="op-h" aria-label="시">${Array.from({ length: 24 }, (_, i) => pad(i)).map((v) => `<option value="${v}" ${v === s.h ? 'selected' : ''}>${v}시</option>`).join('')}</select>
         <select class="select" id="op-m" aria-label="분">${Array.from({ length: 12 }, (_, i) => pad(i * 5)).map((v) => `<option value="${v}" ${v === s.m ? 'selected' : ''}>${v}분</option>`).join('')}</select></div>
@@ -2139,7 +2153,7 @@ function mailOptions(btn) {
   const lock = () => { const on = q('#op-sched').checked; ['#op-date', '#op-h', '#op-m'].forEach((k) => { q(k).disabled = !on; }); };
   const onDown = (e) => { if (!box.contains(e.target) && !btn.contains(e.target)) box.close(); };
   const onKey = (e) => { if (e.key === 'Escape') box.close(); };
-  box.close = () => { box.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey); };
+  box.close = () => { box.remove(); btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-controls'); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey); };
   q('#op-sched').addEventListener('change', lock);
   q('#op-ok').addEventListener('click', () => {
     let sched = null;
@@ -2152,7 +2166,7 @@ function mailOptions(btn) {
   });
   lock();
   wrap.appendChild(box);
-  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', box.id);
   document.addEventListener('mousedown', onDown, true);
   document.addEventListener('keydown', onKey);
 }
@@ -2531,7 +2545,11 @@ async function mailSend(c) {
   if (c.busy) return toast('저장 중입니다. 잠시 후 다시 눌러 주세요');
   let to, cc, bcc, at = 'to';
   // 주소가 틀리면 알림과 함께 그 칸으로
-  const fix = (msg) => { toast(msg, { error: true }); const inp = document.querySelector(`#mail-cf input[type=hidden][name="${at}"]`)?.closest('.mail-tok')?.querySelector('.mail-tok-in'); inp?.focus(); };
+  const fix = (msg) => {
+    toast(msg, { error: true });
+    const inp = document.querySelector(`#mail-cf input[type=hidden][name="${at}"]`)?.closest('.mail-tok')?.querySelector('.mail-tok-in'); if (!inp) return;
+    inp.setAttribute('aria-invalid', 'true'); inp.addEventListener('input', () => inp.removeAttribute('aria-invalid'), { once: true }); inp.focus();
+  };
   try { to = mailParseAddrs(c.to, '받는 사람'); at = 'cc'; cc = c.each ? [] : mailParseAddrs(c.cc, '참조'); at = 'bcc'; bcc = c.each ? [] : mailParseAddrs(c.bcc, '숨은참조'); }
   catch (e) { return fix(e.message); }
   at = 'to';
@@ -2550,7 +2568,7 @@ async function mailSend(c) {
   if (!ok || c.sending || ui.mail.compose !== c) return;
   c.sending = true; mailLockFiles(c); // 보내는 동안(첨부 올리기 포함) 닫기·첨부 빼기·저장을 막는다
   const btns = document.querySelectorAll('#mail-cf [type=submit]'); btns.forEach((b) => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
-  const label = (on) => document.querySelectorAll('#mail-cf .mail-send').forEach((b) => { b.textContent = on ? '보내는 중…' : '보내기'; });
+  const label = (on) => { document.querySelectorAll('#mail-cf .mail-send').forEach((b) => { b.textContent = on ? '보내는 중…' : '보내기'; }); document.querySelectorAll('#mail-cf .mail-send-m').forEach((b) => b.setAttribute('aria-label', on ? '보내는 중' : '보내기')); };
   const unlock = () => { btns.forEach((b) => { if (b.isConnected) { b.disabled = false; b.removeAttribute('aria-busy'); } }); label(false); };
   label(true);
   const mp = (x) => mailMsgP(x, c.box), sent = [];

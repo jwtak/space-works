@@ -691,7 +691,7 @@ document.addEventListener('click', (e) => {
   if (t.closest('[data-imps]')) { csImpsList(); return; }
   if (t.closest('[data-more]')) { CS.lim += 300; csDraw(); return; }
   const sm = t.closest('[data-sum]'); if (sm) { CS.sum = sm.dataset.sum; viewSet('cash.sum', CS.sum); csDraw(); return; }
-  const cg = t.closest('[data-catgo]'); if (cg) { CS.cat = cg.dataset.catgo; viewSet('cash.cat', CS.cat); CS.lim = 300; csDraw(); $('#cs-drop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  const cg = t.closest('[data-catgo]'); if (cg) { CS.cat = cg.dataset.catgo; viewSet('cash.cat', CS.cat); CS.lim = 300; csDraw(); $('#cs-drop')?.scrollIntoView({ block: 'start', behavior: SMOOTH() }); return; }
   if (t.closest('[data-sug-ok]')) {
     const sl = csTxView().list.filter((x) => x.sug), ids = new Set(sl.map((x) => x.id)), np = sl.filter((x) => csIsPay(x.cat)).length;
     if (np && !confirm(`급여 제안 ${np}건은 받는 분, 건별 금액 없이 달별 합계에 합쳐집니다. 되돌릴 수 없습니다. 확정할까요?`)) return;

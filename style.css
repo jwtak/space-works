@@ -336,6 +336,18 @@ textarea.area { min-height: 120px; padding: 10px 12px; border: 1px solid var(--l
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r); }
 .input:focus-visible, .select:focus-visible, textarea:focus-visible { outline: none; }
 .scroll, .notes-list ul, .side { scrollbar-width: thin; scrollbar-color: #CBD2DC transparent; }
+#page:focus { outline: none; }
+button, a, label, summary, select, [role=button] { touch-action: manipulation; } /* 두 번 눌러 확대 대기 없이 바로 */
+/* 본문 바로가기(app.js): 평소엔 화면 밖, Tab으로 오면 왼쪽 위 */
+.skip { position: fixed; left: 16px; top: -64px; z-index: 130; padding: 8px 16px; border-radius: var(--r); background: var(--ink); color: var(--card); font-size: var(--fs-base); font-weight: 600; text-decoration: none; }
+.skip:focus { top: 12px; }
+/* 키보드 포커스·손가락 탭 툴팁(app.js tipShow) */
+.kb-tip { position: fixed; z-index: 140; max-width: min(360px, calc(100vw - 16px)); padding: 8px 12px; border-radius: var(--r); background: var(--ink); color: var(--card); font-size: var(--fs-sm); line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 8px 24px rgba(15, 23, 42, .2); }
+.kb-tip[hidden] { display: none; }
+/* 움직임 줄이기(기기 설정): 애니메이션과 전환은 바로 끝 상태로 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}
 
 /* ---------- 좁은 화면 (배율 125~150%) ---------- */
 @media (max-width: 1360px) {

@@ -246,7 +246,8 @@ const myRole = () => [S?.me?.department || (TITLES[(G.account?.username || '').t
 function meChrome() {
   const b = $('#me'); if (!b) return;
   const n = myName();
-  b.innerHTML = `<span class="avatar">${esc(n.slice(0, 1))}</span>${esc(n)}${myTitle() ? ' ' + esc(myTitle()) : ''}`;
+  b.innerHTML = `<span class="avatar" aria-hidden="true">${esc(n.slice(0, 1))}</span>${esc(n)}${myTitle() ? ' ' + esc(myTitle()) : ''}`;
+  if (n) { b.removeAttribute('aria-label'); b.setAttribute('aria-haspopup', 'dialog'); } // 이름은 보이는 글자 그대로(전엔 '메뉴'가 덮음)
   if (!G.isOwner) CALS[0].sub = '팀 공유';
   document.querySelectorAll('.nav [data-r="cash"]').forEach((a) => { a.hidden = !(typeof csAllowed === 'function' && csAllowed()); }); // 자금 메뉴는 허락한 계정만
 }
@@ -552,6 +553,7 @@ function render() {
   document.body.dataset.route = r;
   if (r !== 'notes') { document.body.classList.remove('note-open'); if (cur?.dirty) flushNote(); } // 업무일지를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[r];
+  document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
   ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
@@ -871,6 +873,7 @@ function mfApply() {
     const html = `필터${n ? `<b class="mf-n">${n}</b>` : ''}`;
     if (t.innerHTML !== html) t.innerHTML = html;
     t.setAttribute('aria-expanded', open); t.classList.toggle('on', open);
+    const ctl = [...hide, ...secs].map((x) => (x.id ||= `mf-${uid()}`)).join(' '); if (t.getAttribute('aria-controls') !== ctl) t.setAttribute('aria-controls', ctl);
     pri.classList.toggle('mf-closed', !open); secs.forEach((x) => x.classList.toggle('mf-closed', !open));
   });
 }
@@ -894,6 +897,58 @@ function kbFix(root) {
   root.querySelectorAll(KB_TABS).forEach(kbTabs);
   root.querySelectorAll(KB_TGL).forEach(kbPress);
   root.querySelectorAll(KB_IN).forEach(kbName);
+  root.querySelectorAll('[aria-expanded]:not([aria-haspopup]):not([role=combobox])').forEach(kbCtl);
+  const seen = new Map(); // 같은 title 이 여러 줄에 되풀이되면(열 설명 같은 것) 처음 하나만 들르게
+  root.querySelectorAll('[data-kb-tip]').forEach((el) => seen.set(el.title, (seen.get(el.title) || 0) + 1));
+  root.querySelectorAll('[title]:not([data-kb-tip])').forEach((el) => kbTitle(el, seen));
+  root.querySelectorAll('label:not([data-kb-file]) > input[type=file]').forEach((i) => { // 첨부 단추(label 안 숨긴 파일 칸)는 Tab으로 못 들어가던 것
+    const l = i.parentElement; if (l.closest('a, button') || !(i.hidden || getComputedStyle(i).display === 'none')) return;
+    l.tabIndex = 0; l.dataset.kbFile = ''; if (!l.hasAttribute('role')) l.setAttribute('role', 'button');
+  });
+}
+/* 펼치기 단추 → 펼친 칸(aria-controls, 2026-11-30). 열려 있을 때 그 칸을 찾아 잇고, 칸이 사라지면 뗀다(직접 단 aria-controls 는 그대로).
+   ① 'open' 붙은 조상(4단계 안)의 마지막 자식 중 단추를 안 품은 것(카드 펼침, 묶음 머리) ② 단추 바로 다음 형제와 같은 모양으로 이어지는 형제들(머리 단추 뒤에 붙는 줄)
+   ③ 표 줄이면 같은 종류 줄이 나올 때까지 아래 줄들 */
+function kbCtl(b) {
+  const mine = b.hasAttribute('data-kb-ctl');
+  if (b.hasAttribute('aria-controls') && !mine) return;
+  let ids = [];
+  if (b.getAttribute('aria-expanded') === 'true') {
+    let reg = [];
+    const tr = b.closest('tr');
+    if (tr && (b === tr || b.closest('td, th')?.parentElement === tr)) {
+      const k = tr.classList[0];
+      for (let s = tr.nextElementSibling; s && reg.length < 100; s = s.nextElementSibling) { if (k && s.classList.contains(k)) break; reg.push(s); }
+    } else {
+      for (let n = b.parentElement, d = 0; n && d < 4 && !reg.length; n = n.parentElement, d++) {
+        if (n.matches('#page, .sheet, body')) break;
+        if (n.classList.contains('open')) { const l = [...n.children].reverse().find((c) => !c.contains(b)); if (l && l.previousElementSibling) reg = [l]; }
+      }
+      const f = b.nextElementSibling;
+      if (!reg.length && f && !f.matches('button, [aria-expanded]')) for (let s = f; s && s.className === f.className && reg.length < 50; s = s.nextElementSibling) reg.push(s); // 같은 모양 줄이 이어지면 다 같이
+    }
+    ids = reg.map((r) => (r.id ||= `kbc-${uid()}`));
+  }
+  const v = ids.join(' ');
+  if (v) { if (b.getAttribute('aria-controls') !== v) { b.setAttribute('aria-controls', v); b.setAttribute('data-kb-ctl', ''); } }
+  else if (mine) { b.removeAttribute('aria-controls'); b.removeAttribute('data-kb-ctl'); }
+}
+/* 탭 → 탭 내용 칸(aria-controls, role=tabpanel). 고른 탭만 잇는다(안 고른 탭의 칸은 그리지 않음). 칸은 탭 줄 뒤로 처음 나오는 내용 묶음 */
+const KB_PANEL_SKIP = 'span, button, a, label, input, select, b, i, small, .tools, .ipo-search, .ipo-top, [class*=filter], .mf-tgl, [role=tablist], .tabs, .seg, .mk-seg, .rq-seg, .mail-seg';
+function kbPanel(g) {
+  for (let n = g, d = 0; n && d < 3; n = n.parentElement, d++) {
+    for (let s = n.nextElementSibling; s; s = s.nextElementSibling) if (!s.matches(KB_PANEL_SKIP) && !s.hidden && !s.querySelector(':scope > [role=tab]')) return s;
+    if (n.parentElement?.matches('#page, .sheet, body, .card')) break;
+  }
+  return null;
+}
+/* title 에만 있는 글(2026-11-30): 단추·링크가 아닌 곳의 title 은 키보드로 들를 수 있게(tabindex 0) 하고, 키보드 포커스와 손가락 탭에 툴팁(tip*)으로 띄운다.
+   보이는 글에 이미 있는 title(말줄임 보충)과 차트(role=img, svg)는 빼고, 같은 title 이 되풀이되면 처음 하나만 */
+function kbTitle(el, seen) {
+  if (el.closest('a, button, label, summary, input, select, textarea, iframe, svg, [tabindex], [role=button], [role=img], [role=tab], [role=option], [role=menuitem]')) return;
+  const t = el.getAttribute('title').trim(); if (!t || el.textContent.replace(/\s+/g, ' ').includes(t.replace(/\s+/g, ' '))) return; // 보이는 글에 이미 있는 title(말줄임 보충, 이름 되풀이)은 빼고
+  const n = seen.get(el.title) || 0; seen.set(el.title, n + 1); if (n) return;
+  el.tabIndex = 0; el.dataset.kbTip = '';
 }
 function kbName(el) {
   if (el.labels?.length || el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
@@ -921,6 +976,13 @@ function kbTabs(g) { // 탭은 role=tab·aria-selected, .seg 는 aria-pressed �
     }
     const ti = b === cur ? 0 : -1; if (b.tabIndex !== ti) b.tabIndex = ti;
   });
+  if (!tab) return;
+  const p = kbOn(cur) ? kbPanel(g) : null;
+  bs.forEach((b) => { if (b !== cur || !p) { if (b.hasAttribute('data-kb-ctl')) { b.removeAttribute('aria-controls'); b.removeAttribute('data-kb-ctl'); } } });
+  if (!p || (cur.hasAttribute('aria-controls') && !cur.hasAttribute('data-kb-ctl'))) return;
+  cur.id ||= `kbt-${uid()}`; p.id ||= `kbp-${uid()}`;
+  if (cur.getAttribute('aria-controls') !== p.id) { cur.setAttribute('aria-controls', p.id); cur.setAttribute('data-kb-ctl', ''); }
+  if (/^(DIV|SECTION)$/.test(p.tagName) && (!p.hasAttribute('role') || p.hasAttribute('data-kb-panel'))) { p.setAttribute('role', 'tabpanel'); p.dataset.kbPanel = ''; if (p.getAttribute('aria-labelledby') !== cur.id) p.setAttribute('aria-labelledby', cur.id); }
 }
 // 탭을 고르면 화면을 통째로 다시 그리는 곳이 많아 포커스가 body 로 빠짐 → 다시 그린 뒤 같은 단추를 찾아 포커스(3초 안)
 function kbWant(b) {
@@ -958,21 +1020,78 @@ function kbPress(b) { // 묶음 안에 고른 단추(.on)가 있을 때만 고�
 }
 document.addEventListener('keydown', (e) => {
   if ((e.key !== 'Enter' && e.key !== ' ') || e.isComposing || e.repeat) return;
-  const el = e.target; if (!el?.matches?.('[data-kb]')) return;
+  const el = e.target;
+  if (el?.matches?.('label[data-kb-file]')) { e.preventDefault(); el.querySelector('input[type=file]')?.click(); return; }
+  if (!el?.matches?.('[data-kb]')) return;
   e.preventDefault(); el.click();
 });
 new MutationObserver((recs) => { // 고르는 단추의 .on 이 다시 그리지 않고 바뀌어도 aria-pressed·aria-selected·tabindex 를 따라 바꿈
   const gs = new Set();
   for (const r of recs) {
-    const t = r.target; if (t.tagName !== 'BUTTON') continue;
+    const t = r.target;
+    if (r.attributeName === 'aria-expanded') { if (!t.hasAttribute('aria-haspopup') && t.getAttribute('role') !== 'combobox') kbCtl(t); continue; }
+    if (t.tagName !== 'BUTTON') continue;
     if (t.matches(KB_TGL)) kbPress(t);
     if (t.parentElement?.matches(KB_TABS)) gs.add(t.parentElement);
   }
   gs.forEach(kbTabs);
-}).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+}).observe(document.body, { attributes: true, attributeFilter: ['class', 'aria-expanded'], subtree: true });
 let mfQ = 0;
 new MutationObserver(() => { if (!mfQ) mfQ = requestAnimationFrame(() => { mfQ = 0; mfApply(); kbFix(PAGE); }); }).observe(PAGE, { childList: true, subtree: true });
 PAGE.addEventListener('change', () => requestAnimationFrame(mfApply));
+
+/* 툴팁(2026-11-30 규격 점검 4절): 마우스는 브라우저 기본 title 그대로. 키보드로 포커스하거나 손가락으로 누른 곳의 title, 말줄임으로 잘린 글을 아래에 띄운다.
+   마우스를 올린 말줄임 글자에 title 이 없으면 전체 글로 채운다. 화면을 움직이거나 Esc, 포커스가 떠나면 닫음 */
+const tipCut = (x) => { if (!(x instanceof HTMLElement) || !x.clientWidth) return false; const cs = getComputedStyle(x); return (cs.textOverflow === 'ellipsis' && x.scrollWidth > x.clientWidth + 1) || (cs.webkitLineClamp !== 'none' && x.scrollHeight > x.clientHeight + 1); };
+function tipText(el) {
+  const t = el.getAttribute('title')?.trim(); if (t) return t;
+  if (el === PAGE || el.tabIndex < 0) return '';
+  const c = [el, ...el.querySelectorAll(':scope > *, :scope > * > *')].slice(0, 12).find(tipCut);
+  return c ? c.textContent.replace(/\s+/g, ' ').trim() : '';
+}
+const TIP = { el: null, on: null, timer: 0 };
+function tipShow(on, text) {
+  if (!text || !on.isConnected) return;
+  let b = TIP.el;
+  if (!b) { b = TIP.el = document.createElement('div'); b.className = 'kb-tip'; b.id = 'kb-tip'; b.setAttribute('role', 'tooltip'); document.body.appendChild(b); }
+  tipHide(); clearTimeout(TIP.timer);
+  b.textContent = text; b.hidden = false; TIP.on = on;
+  if (on.hasAttribute('data-kb-tip') && !on.hasAttribute('aria-describedby')) { on.setAttribute('aria-describedby', 'kb-tip'); on.dataset.kbTipD = ''; }
+  const r = on.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  b.style.top = `${Math.round(r.bottom + 8 + h > innerHeight - 8 ? Math.max(8, r.top - h - 8) : r.bottom + 8)}px`;
+}
+function tipHide() {
+  const on = TIP.on; TIP.on = null;
+  if (on?.hasAttribute('data-kb-tip-d')) { on.removeAttribute('aria-describedby'); delete on.dataset.kbTipD; }
+  if (TIP.el) TIP.el.hidden = true;
+}
+document.addEventListener('focusin', (e) => { const el = e.target; if (el instanceof HTMLElement && el.matches(':focus-visible') && !el.matches('input, select, textarea, [contenteditable="true"]')) tipShow(el, tipText(el)); else tipHide(); });
+document.addEventListener('focusout', () => { if (TIP.on && !TIP.timer) tipHide(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && TIP.on) tipHide(); }, true);
+addEventListener('scroll', () => { if (TIP.on) { clearTimeout(TIP.timer); TIP.timer = 0; tipHide(); } }, { capture: true, passive: true });
+addEventListener('resize', () => { if (TIP.on) tipHide(); });
+document.addEventListener('pointerup', (e) => { // 손가락: 단추·링크·입력이 아닌 곳의 title 만(누르면 할 일이 있는 곳은 그 일만)
+  if (e.pointerType === 'mouse') return;
+  const el = e.target.closest?.('[title]');
+  if (!el || el.closest('a, button, input, select, textarea, label, iframe, [role=button], [data-kb]:not([data-kb-tip])')) { if (TIP.on) tipHide(); return; }
+  tipShow(el, el.title.trim()); clearTimeout(TIP.timer); TIP.timer = setTimeout(() => { TIP.timer = 0; tipHide(); }, 4000);
+});
+document.addEventListener('mouseover', (e) => { // 잘린 글자: title 이 없으면 전체 글로
+  for (let x = e.target, d = 0; x instanceof HTMLElement && d < 3; x = x.parentElement, d++) {
+    if (x.hasAttribute('title') || x.closest('svg')) return;
+    if (tipCut(x)) { x.title = x.textContent.replace(/\s+/g, ' ').trim(); return; }
+  }
+}, { passive: true });
+
+/* 본문 바로가기(2026-11-30): Tab 첫 칸. 주소(#)는 그대로 두고 본문(#page)으로 포커스 */
+(() => {
+  const app = $('.app'); if (!app) return;
+  const a = document.createElement('a'); a.className = 'skip'; a.href = '#page'; a.textContent = '본문 바로가기';
+  a.addEventListener('click', (e) => { e.preventDefault(); PAGE.tabIndex = -1; PAGE.focus(); });
+  app.prepend(a);
+})();
+const SMOOTH = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'); // 움직임 줄이기를 켠 기기는 부드러운 스크롤 없이
 
 /* 긴 목록은 100건씩(2026-11-26 사용자 「한 번에 많이 띄우려니까 처음에 렉 걸리는 듯」). 모양 기준은 딜소싱 › 상장 준비.
    moreList(key, items, row, { sig, focus, isRow, tr, n }) → 처음 n건(기본 100) HTML + 더 보기 줄.
@@ -1854,7 +1973,7 @@ function renderNotes() {
     <div class="card notes">
       <div class="notes-list">
         <div class="top">
-          <div class="row"><button class="btn" data-new="daily">${ico('plus', 'sm')}업무일지</button><button class="btn" data-new="meeting">${ico('plus', 'sm')}회의록</button><button class="btn" data-new="memo">${ico('plus', 'sm')}메모</button><button class="btn${ui.dealPick ? ' on' : ''}" data-new="deal" aria-expanded="${!!ui.dealPick}">${ico('plus', 'sm')}딜 노트</button></div>
+          <div class="row"><button class="btn" data-new="daily">${ico('plus', 'sm')}업무일지</button><button class="btn" data-new="meeting">${ico('plus', 'sm')}회의록</button><button class="btn" data-new="memo">${ico('plus', 'sm')}메모</button><button class="btn${ui.dealPick ? ' on' : ''}" data-new="deal" aria-expanded="${!!ui.dealPick}"${ui.dealPick ? ' aria-controls="ndeal"' : ''}>${ico('plus', 'sm')}딜 노트</button></div>
           ${ui.dealPick ? `<select class="select" id="ndeal" aria-label="딜 선택"><option value="">딜 선택</option>${deals.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>` : ''}
           <input class="input" id="nq" placeholder="제목·내용 검색" value="${esc(ui.noteQ)}" aria-label="기록 검색" autocomplete="off">
         </div>
