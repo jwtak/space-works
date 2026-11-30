@@ -45,7 +45,7 @@ function dlNorm(raw) {
     const code = dlStr(x.code), name = dlStr(x.name);
     if (!code || !name || seen.has(code)) return null;
     seen.add(code);
-    const fin = dlArr(x.fin).filter((f) => dlNum(f.y) != null).map((f) => ({ y: f.y, rev: dlNum(f.rev), op: dlNum(f.op), ni: dlNum(f.ni), assets: dlNum(f.assets), liab: dlNum(f.liab), equity: dlNum(f.equity), fs: dlStr(f.fs) }))
+    const fin = dlArr(x.fin).filter((f) => dlNum(f.y) != null).map((f) => ({ y: f.y, rev: dlNum(f.rev), op: dlNum(f.op), ni: dlNum(f.ni), pretax: dlNum(f.pretax), assets: dlNum(f.assets), liab: dlNum(f.liab), equity: dlNum(f.equity), fs: dlStr(f.fs) }))
       .sort((a, b) => a.y - b.y).slice(-3);
     const h = x.holder && typeof x.holder === 'object' ? x.holder : {};
     const fg = x.flags && typeof x.flags === 'object' ? x.flags : {};
@@ -58,6 +58,8 @@ function dlNorm(raw) {
       code, name, idx: i, market: dlStr(x.market), sector: dlStr(x.sector), biz: dlStr(x.biz), close: dlNum(x.close), mcap: dlNum(x.mcap),
       stage: [1, 2, 3].includes(x.stage) ? x.stage : null, rule: dlNum(x.rule), gap: dlNum(x.gap), gapPct: dlNum(x.gap_pct),
       gapNext: dlNum(x.gap_next) ?? dlNum(x.gap), gapNextPct: dlNum(x.gap_next_pct) ?? dlNum(x.gap_pct), below: dlNum(x.below_days), turnover: dlNum(x.turnover),
+      // 이익요건 예외(2026-11-30 거래소 개정안 예고): true면 시총 미달이어도 관리종목 지정 제외, null은 확인 불가
+      exempt: x.exempt === true ? true : x.exempt === false ? false : null, pretax: dlNum(x.pretax), pretaxY: dlNum(x.pretax_y),
       fin, last: fin.length ? fin[fin.length - 1] : null, profitYears: dlNum(x.profit_years), pbr: dlNum(x.pbr), netCash: dlNum(x.net_cash), ppe: dlNum(x.ppe),
       ev: dlNum(x.ev), evOp: dlNum(x.ev_op), opm: dlNum(x.opm), revCagr: dlNum(x.rev_cagr), angles: ag ? { cb: ang(ag.cb), buyout: ang(ag.buyout) } : null,
       holder: { name: dlStr(h.name), pct: dlNum(h.pct), fund: h.fund === true },
@@ -76,7 +78,7 @@ function dlNorm(raw) {
   const run = raw.run && typeof raw.run === 'object' ? raw.run : {};
   return {
     generated: dlStr(raw.generated), asof: dlDay(raw.asof),
-    rules: { now: rule(r.now), next: rule(r.next), near: dlNum(r.near_pct), note: dlStr(r.note) },
+    rules: { now: rule(r.now), next: rule(r.next), near: dlNum(r.near_pct), note: dlStr(r.note), profit: r.profit && typeof r.profit === 'object' ? { 코스피: dlNum(r.profit['코스피']), 코스닥: dlNum(r.profit['코스닥']) } : null },
     filters: { raw: fl }, items, byCode: new Map(items.map((x) => [x.code, x])),
     picks: { at: dlStr(p.at), stale: p.stale === true, summary: dlStr(p.summary), items: dlArr(p.items).map(dlPickN).filter((k) => k.code || k.name) },
     hist: hist.filter((hh) => hh.at !== dlStr(p.at)), // 지금 추천과 같은 회차는 이력에서 뺀다
@@ -114,11 +116,13 @@ const dlI = (v, d = 0) => (dlNum(v) == null ? DL_NA : v < 0 ? `<span class="dl-n
 const dlNeg = (v) => (dlNum(v) != null && v < 0 ? 'dl-neg' : '');
 const dlNm = (s) => esc(s).replace(/·(?=[가-힣])/g, '$&<wbr>');
 const dlFrom = (s) => (/^\d{4}-\d{2}$/.test(s) ? s : '');
-const dlNextY = () => dlFrom(dlS.data?.rules.next.from).slice(0, 4) || '2027';
+const dlNextY = () => dlFrom(dlS.data?.rules.next.from).slice(0, 4) || '2028';
+const dlNowY = () => dlFrom(dlS.data?.rules.now.from).slice(0, 4) || '2027';
+const dlExBadge = (x) => (x.exempt === true ? dlBadge('이익요건 제외', 'b-ok') : '');
 const dlAngOk = (x, k) => x.angles?.[k]?.ok === true;
 function dlStageName(n) {
   const r = dlS.data?.rules;
-  if (n === 1) return '현행 미달';
+  if (n === 1) return `${dlFrom(r?.now.from) || '현행 기준'} 미달`;
   if (n === 2) return `${dlFrom(r?.next.from) || '상향 기준'} 미달`;
   if (n === 3) return `여유 ${r?.near != null ? dlFmt(r.near) : 20}%`;
   return '';
@@ -131,7 +135,7 @@ function dlTime(s, withTime = true) {
 const dlBox = (t, body, sub = '') => `<section class="ipo-box"><div class="ipo-box-h">${t}${sub ? `<span class="muted">${sub}</span>` : ''}</div><div class="ipo-box-b">${body}</div></section>`;
 const dlKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
 // 수치 여러 개는 '·'·'/'로 잇지 않고 이름표 위·값 아래 작은 칸으로(자리 고정)
-// 이름표가 길면(EV/영업이익, '2027년 7월 기준까지 부족') 두 칸·한 줄 전체를 쓴다 — 칸이 좁아 글자가 꺾이지 않게
+// 이름표가 길면(EV/영업이익, '2028년 1월 기준까지 부족') 두 칸·한 줄 전체를 쓴다 — 칸이 좁아 글자가 꺾이지 않게
 const dlKgW = (k) => { const n = String(k).replace(/<[^>]+>/g, '').length; return n > 10 ? ' class="w2"' : n > 5 ? ' class="w1"' : ''; };
 const dlKg = (cells) => `<dl class="dl-kg">${cells.map(([k, v]) => `<div${dlKgW(k)}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 // 배지: 앵글(CB 파랑·바이아웃 보라), 상태(관리·정지·잠식 빨강, 투자조합·탈락 사유 주황, 양호 초록)
@@ -214,7 +218,7 @@ function dlRowM(x, i, off = false) {
   const showSb = !(dlS.good && x.pass && sb1.includes('b-ok')); // '좋은 기업만'이 켜져 있으면 '양호'는 되풀이라 뺀다
   return `<tr class="dl-tr dl-mr${open ? ' open' : ''}${off ? ' dl-fvoff' : ''}" data-id="${esc(x.code)}" data-n="${i}" tabindex="0" aria-expanded="${open}"><td class="dl-mc" colspan="${DL_COLS}">
     <div class="dl-m1"><span class="dl-ttl">${dlNm(x.name)}</span><span class="dl-cd">${esc(x.code)}</span></div>
-    ${x.stage ? `<div class="dl-m2"><span class="dl-s${x.stage}">${x.stage}단계</span><span>${esc(dlStageName(x.stage))}</span></div>` : ''}
+    ${x.stage ? `<div class="dl-m2"><span class="dl-s${x.stage}">${x.stage}단계</span><span>${esc(dlStageName(x.stage))}</span>${dlExBadge(x)}</div>` : ''}
     <dl class="dl-mg">${kv('시총', dlME(x.mcap, 1))}${kv(`${dlNextY()} 부족분`, x.gapNext != null && x.gapNext > 0 ? dlME(x.gapNext, 1) : DL_NA)}${kv('PBR', x.pbr != null ? dlPbr(x.pbr) : DL_NA)}</dl>
     <div class="dl-mb">${ang}${showSb && sb !== DL_NA ? sb1 : ''}</div>
   </td></tr>${open ? `<tr class="dl-xrow" data-x="${esc(x.code)}"><td colspan="${DL_COLS}"><div class="dl-xin">${dlDetail(x)}</div></td></tr>` : ''}`;
@@ -233,7 +237,7 @@ function dlRow(x, i, off = false) {
     <td class="num dl-no">${i + 1}</td>
     <td class="dl-nm stick"><span class="dl-ttl">${dlNm(x.name)}</span><span class="dl-cd">${esc(x.code)}</span>${x.biz ? `<div class="biz" title="${esc(x.biz)}">${esc(x.biz)}</div>` : ''}</td>
     <td class="sector" title="${esc(x.sector)}">${esc(x.sector) || DL_NA}</td>
-    <td class="dl-stg">${x.stage ? `<span class="dl-s${x.stage}">${x.stage}단계</span><span class="yr">${esc(dlStageName(x.stage))}</span>` : DL_NA}</td>
+    <td class="dl-stg">${x.stage ? `<span class="dl-s${x.stage}">${x.stage}단계</span><span class="yr">${esc(dlStageName(x.stage))}</span>${x.exempt ? `<div>${dlExBadge(x)}</div>` : ''}` : DL_NA}</td>
     <td class="num"><b>${dlI(x.mcap, 1)}</b></td><td class="num">${gap}</td>
     <td class="num grp">${dlI(l?.assets)}${mark}</td><td class="num">${dlI(l?.liab)}</td><td class="num">${dlI(l?.equity)}</td>
     ${ys.map((yy, k) => `<td class="num${k ? '' : ' grp'}">${dlI(dlFinOf(x, yy)?.rev)}</td>`).join('')}
@@ -253,7 +257,7 @@ function dlDetail(x) {
   const cap = `${dlKv('최대주주', holder)}${dlKv('시총', sub(dlEok(x.mcap), x.close != null ? `종가 ${dlWon(x.close)}` : ''))}
     ${dlKv('적용 기준', x.rule != null ? sub(dlEok(x.rule), ruleFrom ? `${ruleFrom}~` : '') : '')}
     ${dlKv(`${dlNextY()} 부족분`, x.gapNext != null ? (x.gapNext > 0 ? sub(dlEok(x.gapNext), `시총의 ${dlPct(x.gapNextPct)}`) : '없음') : '')}
-    ${dlKv('현행 부족분', x.stage === 1 && x.gap != null ? sub(dlEok(x.gap), `시총의 ${dlPct(x.gapPct)}`) : '')}
+    ${dlKv(`${dlNowY()} 부족분`, x.stage === 1 && x.gap != null ? sub(dlEok(x.gap), `시총의 ${dlPct(x.gapPct)}`) : '')}
     ${dlKv('연속 미달', x.below ? `${dlFmt(x.below, 0)}거래일` : '')}${dlKv('거래대금', x.turnover != null ? sub(dlEok(x.turnover), '20일 평균') : '')}`;
   const val = `${dlKv('순현금', x.netCash != null ? `<span class="${dlNeg(x.netCash)}">${dlEok(x.netCash)}</span>` : DL_NA)}${dlKv('유형자산', x.ppe != null ? dlEok(x.ppe) : DL_NA)}
     ${dlKv('EV', x.ev != null ? dlEok(x.ev) : DL_NA)}${dlKv('EV/영업이익', x.evOp != null ? dlX(x.evOp) : DL_NA)}${dlKv('영업이익률', pc(x.opm))}
@@ -261,7 +265,9 @@ function dlDetail(x) {
     ${dlKv('영업흑자', x.profitYears != null ? `${x.fin.length || 3}년 중 ${dlFmt(x.profitYears, 0)}년` : '')}`;
   const lines = (a) => a.map((t) => `<div>${esc(t)}</div>`).join('');
   const one = (k) => { const a = x.angles?.[k]; return !a ? DL_NA : a.ok ? '<span class="dl-ok">가능</span>' : a.why.length ? lines(a.why) : '불가'; };
-  const verdict = `${dlKv('좋은 기업', x.pass ? '<span class="dl-ok">해당</span>' : x.reasons.length ? lines(x.reasons) : '미해당')}
+  const pmin = r.profit?.[x.market], ptx = x.pretax != null ? `${x.pretaxY ? `${x.pretaxY} ` : ''}법인세차감전이익 ${dlEok(x.pretax)}${pmin != null ? `, 기준 ${dlFmt(pmin)}억 이상` : ''}` : '';
+  const exv = x.exempt === true ? sub('<span class="dl-ok">이익요건 제외</span>', esc(ptx)) : x.exempt === false ? sub('미충족', esc(ptx)) : '확인 불가';
+  const verdict = `${dlKv('이익요건', exv)}${dlKv('좋은 기업', x.pass ? '<span class="dl-ok">해당</span>' : x.reasons.length ? lines(x.reasons) : '미해당')}
     ${x.angles ? `${dlKv('CB', one('cb'))}${dlKv('바이아웃', one('buyout'))}` : ''}`;
   // 폰 전용(넓은 표의 업종·재무 칸이 폰 카드에는 없다): 업종·상태 배지 전부, 매출·영업이익 세 해와 최근 재무상태
   const ys = dlYears(), l = x.last, ly = l?.y ? `${l.y} 결산` : '';
@@ -334,7 +340,7 @@ function dlSummary() {
   const g = dlTime(d.generated), gd = d.generated ? new Date(d.generated) : null;
   const it = dlFv(d.items)[0], n = (f) => it.filter(f).length; // 관심 없음은 빼고 센다
   return `${g ? `<span class="${gd && Date.now() - gd > 36 * 3600000 ? 'ipo-stale' : ''}">${g} 수집</span>` : ''}${d.asof ? `<span>기준일 ${yymd(d.asof)}</span>` : ''}`
-    + [1, 2, 3].map((s) => `<span>${s}단계 <b>${n((x) => x.stage === s)}</b></span>`).join('') + `<span>좋은 기업 <b>${n((x) => x.pass)}</b></span>`
+    + [1, 2, 3].map((s) => `<span>${s}단계 <b>${n((x) => x.stage === s)}</b></span>`).join('') + `<span>이익요건 제외 <b>${n((x) => x.exempt === true)}</b></span><span>좋은 기업 <b>${n((x) => x.pass)}</b></span>`
     + (d.items.some((x) => x.angles) ? Object.entries(DL_ANG_L).map(([k, l]) => `<span>${l} <b>${n((x) => dlAngOk(x, k))}</b></span>`).join('') : '')
     + (d.errors.length ? `<span class="ipo-stale" title="${esc(d.errors.join('\n'))}">수집 오류 ${d.errors.length}</span>` : '');
 }
@@ -354,10 +360,10 @@ function dlControls() {
 function dlCsv() {
   const d = dlS.data; if (!d) return;
   const ys = dlYears(), cell = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const head = ['번호', '기업명', '종목코드', '시장', '업종', '단계', '시총(억)', `${dlNextY()} 부족분(억)`, `${dlNextY()} 부족분(%)`, '자산(억)', '부채(억)', '자본(억)',
+  const head = ['번호', '기업명', '종목코드', '시장', '업종', '단계', '이익요건', '법인세차감전이익(억)', '시총(억)', `${dlNextY()} 부족분(억)`, `${dlNextY()} 부족분(%)`, '자산(억)', '부채(억)', '자본(억)',
     ...ys.map((y) => `매출 ${y}(억)`), ...ys.map((y) => `영업이익 ${y}(억)`), 'PBR', 'EV(억)', 'EV/영업이익', '메자닌(%)', '순현금(억)', '유형자산(억)', '최대주주', '최대주주 지분(%)',
     '좋은 기업', 'CB', '바이아웃', '상태·탈락 사유', '사업'];
-  const rows = dlList().map((x, i) => [i + 1, x.name, `'${x.code}`, x.market, x.sector, x.stage ? `${x.stage}단계 ${dlStageName(x.stage)}` : '', x.mcap, x.gapNext, x.gapNextPct,
+  const rows = dlList().map((x, i) => [i + 1, x.name, `'${x.code}`, x.market, x.sector, x.stage ? `${x.stage}단계 ${dlStageName(x.stage)}` : '', x.exempt === true ? '이익요건 제외' : x.exempt === false ? '미충족' : '확인 불가', x.pretax, x.mcap, x.gapNext, x.gapNextPct,
     x.last?.assets, x.last?.liab, x.last?.equity, ...ys.map((y) => dlFinOf(x, y)?.rev), ...ys.map((y) => dlFinOf(x, y)?.op), x.pbr, x.ev, x.evOp, x.mezz.ratio, x.netCash, x.ppe,
     x.holder.name, x.holder.pct, x.pass ? 'O' : '', dlAngOk(x, 'cb') ? 'O' : '', dlAngOk(x, 'buyout') ? 'O' : '',
     [...new Set([x.flags.mgmt && '관리종목', x.flags.halted && '거래정지', x.flags.impaired && '자본잠식', x.holder.fund && '투자조합', ...x.reasons].filter(Boolean))].join(', '), x.biz]);
@@ -577,7 +583,7 @@ function dlRuleRows(o) {
   ['last_profit', 'recent_profit', 'last_op_positive', 'profit_last'].forEach((k) => { if (has(k)) { use(k); rows.push(['최근 연도', '영업흑자']); } });
   ['rev_min', 'revenue_min', 'min_rev'].forEach((k) => { if (has(k)) rows.push(['최근 매출', `${n(use(k))}억 이상`]); });
   ['mezz_ratio_max', 'mezz_max'].forEach((k) => { if (has(k)) rows.push(['미전환 메자닌', `최근 3년 CB·BW·EB·제3자배정 유증 발행액이 시총의 ${n(use(k))}% 이하`]); });
-  ['gap_next_ratio_max', 'gap_ratio_max', 'gap_max'].forEach((k) => { if (has(k)) rows.push(['2027 부족분', `2027-07 기준까지 모자란 시총이 지금 시총의 ${n(use(k))}% 이하`]); });
+  ['gap_next_ratio_max', 'gap_ratio_max', 'gap_max'].forEach((k) => { if (has(k)) rows.push([`${dlNextY()} 부족분`, `${dlFrom(dlS.data?.rules.next.from) || '2028-01'} 기준까지 모자란 시총이 지금 시총의 ${n(use(k))}% 이하`]); });
   const evLo = ['ev_min'].find(has), evHi = ['ev_max'].find(has);
   if (evLo || evHi) rows.push(['EV', evLo && evHi ? `${n(use(evLo))}~${n(use(evHi))}억` : evLo ? `${n(use(evLo))}억 이상` : `${n(use(evHi))}억 이하`]);
   ['ev_op_max', 'evop_max'].forEach((k) => { if (has(k)) rows.push(['EV/영업이익', `${n(use(k))}배 이하`]); });
@@ -590,27 +596,31 @@ function dlRuleRows(o) {
 
 function dlInfo(d) {
   const r = d?.rules, fr = d?.filters.raw || {};
-  const amt = (o) => (o && o['코스피'] != null && o['코스닥'] != null ? `코스피 ${dlFmt(o['코스피'])}억·코스닥 ${dlFmt(o['코스닥'])}억` : '');
-  const now = amt(r?.now), next = amt(r?.next), nf = dlFrom(r?.now.from) || '2026-07', xf = dlFrom(r?.next.from) || '2027-07', near = r?.near != null ? dlFmt(r.near) : '20';
+  const amt = (o) => (o && o['코스피'] != null && o['코스닥'] != null ? `코스피 ${dlFmt(o['코스피'])}억과 코스닥 ${dlFmt(o['코스닥'])}억` : '');
+  const now = amt(r?.now), next = amt(r?.next), nf = dlFrom(r?.now.from) || '2027-01', xf = dlFrom(r?.next.from) || '2028-01', near = r?.near != null ? dlFmt(r.near) : '20';
+  const pf = r?.profit || { 코스피: 30, 코스닥: 10 };
   const src = d?.sources.length ? ` · 출처 ${d.sources.map((s) => s.name).join(', ')}` : '';
   // 예전 형식(filters 한 묶음)이면 그것을 좋은 기업 기준으로 보여 준다
   const good = dlRuleRows(fr.good || (fr.cb || fr.buyout ? null : fr)), cb = dlRuleRows(fr.cb), bo = dlRuleRows(fr.buyout);
   const tbl = (rows) => (rows.length ? [{ table: [['기준', '값'], ...rows] }] : ['기준 값은 자료를 읽은 뒤 표시됩니다.']);
   return {
     title: '상폐 위험·CB',
-    asof: `${d?.asof ? `기준일 ${d.asof}` : '기준일 –'}${src} · 근거: 딜레이더 판단·데이터 노트 6절, 전략_261104.md 138·148~150·499행`,
+    asof: `${d?.asof ? `기준일 ${d.asof}` : '기준일 –'}${src} · 근거: 거래소 보도자료 2026-11-30, 딜레이더 판단·데이터 노트 6절, 전략_261104.md 138·148~150·499행`,
     rows: [
       ['무엇인가', [
         '상장폐지 시가총액 요건에 걸렸거나 곧 걸릴 수 있는 코스피·코스닥 회사 목록에서 실적이 받쳐 주는 좋은 기업을 골라내는 화면입니다. 1차 목표는 이 골라내기이고, 골라낸 회사는 CB와 바이아웃 두 앵글로 봅니다.',
-        `시총 기준은 ${nf}부터 ${now || '코스피 300억·코스닥 200억'}, ${xf}부터 ${next || '코스피 500억·코스닥 300억'}입니다.`,
+        `시총 기준은 ${nf}부터 ${now || '코스피 300억과 코스닥 200억'}, ${xf}부터 ${next || '코스피 500억과 코스닥 300억'}입니다.`,
+        '이 기준은 한국거래소가 2026년 11월 30일 예고한 상장폐지 관련 규정 개정안입니다. 11.30～12.7 예고 뒤 12월 금융위원회 승인을 거쳐 2027년 1월 1일 시행 예정이라, 승인 과정에서 바뀔 수 있습니다.',
         { table: [
           ['단계', '뜻'],
-          ['1단계 현행 미달', `지금 기준(${now || '–'})보다 시총이 작음`],
-          [`2단계 ${xf} 미달`, `지금 기준은 넘지만 ${xf} 기준(${next || '–'})보다 작음`],
+          [`1단계 ${nf} 미달`, `${nf} 기준(${now || '–'})보다 시총이 작음`],
+          [`2단계 ${xf} 미달`, `${nf} 기준은 넘지만 ${xf} 기준(${next || '–'})보다 작음`],
           [`3단계 여유 ${near}%`, `${xf} 기준은 넘지만 그 ${100 + Number(near)}% 안`],
         ] },
-        '기준 미달이 30거래일 이어지면 관리종목, 지정 뒤 90거래일 안에 기준 이상이 45거래일 연속 이어지지 않으면 상장폐지입니다(코스닥 상장규정 제53조①5호·제54조①12호). 펼친 행의 연속 미달이 지정까지 남은 날을 가늠하는 값입니다.',
-        `보통주만 봅니다. 스팩·리츠·우선주·ETF·ETN은 뺍니다. 일정은 확정이 아닙니다${r?.note ? `(${r.note})` : ''}.`,
+        `관리종목 지정은 시총만 보던 단일요건에서 시총과 이익을 함께 보는 복합요건으로 바뀝니다. 시총이 기준에 못 미쳐도 최근 사업연도 법인세비용차감전계속사업이익이 코스피 ${dlFmt(pf['코스피'] ?? 30)}억, 코스닥 ${dlFmt(pf['코스닥'] ?? 10)}억 이상이면 관리종목으로 지정하지 않습니다. 이런 회사는 목록에 남기고 단계 칸에 이익요건 제외 배지를 붙입니다. 펼친 행 판정 상자에 그 해 금액이 나오고, 값이 없으면 확인 불가로 둡니다. 금액은 DART 주요계정의 법인세차감전 순이익입니다.`,
+        '관리종목이 되면 회복기간은 180영업일 수준이고, 시총이 기준을 10거래일 연속 및 30거래일 누적으로 넘으면 회복합니다. 상장폐지 결정에 이의신청하면 자격 제한 없이 개선기간 180영업일을 받고, 개선기간에 이익요건을 채워도 관리종목에서 풀립니다. 기존 관리종목과 상폐 유예 종목은 2027년 1월 1일을 관리종목 1일차로 다시 셉니다. 동전주(1,000원 미만) 기준의 회복기간, 개선기간, 기존 관리종목 처리도 같은 방식으로 바뀝니다.',
+        '2026년 말까지는 현행 규정이 적용됩니다. 현행은 기준 미달이 30거래일 이어지면 관리종목, 지정 뒤 90거래일 안에 기준 이상이 45거래일 연속 이어지지 않으면 상장폐지입니다(현행 코스닥 상장규정 제53조①5호, 제54조①12호). 펼친 행의 연속 미달은 1단계 기준 아래로 이어진 거래일입니다.',
+        '보통주만 봅니다. 스팩, 리츠, 우선주, ETF, ETN은 뺍니다.',
       ]],
       ['왜 보나', [
         '시총 요건을 못 맞추면 상장폐지 사유가 됩니다. 실적은 좋은데 시총만 모자란 회사는 시총을 올릴 자금이 필요하거나, 최대주주가 회사를 넘길 이유가 생깁니다. 들어가는 길은 두 가지입니다.',
@@ -631,7 +641,7 @@ function dlInfo(d) {
         ...tbl(cb),
         '바이아웃 앵글 기준',
         ...tbl(bo),
-        `부족분은 ${xf} 기준 − 현재 시총입니다. 지금 기준을 맞춰도 ${xf}에 다시 걸리므로 모든 단계를 ${xf} 기준으로 잽니다. 1단계는 펼친 행에 현행 기준 부족분도 함께 나옵니다.`,
+        `부족분은 ${xf} 기준 − 현재 시총입니다. 지금 기준을 맞춰도 ${xf}에 다시 걸리므로 모든 단계를 ${xf} 기준으로 잽니다. 1단계는 펼친 행에 ${nf} 기준 부족분도 함께 나옵니다.`,
         'AI 추천은 좋은 기업 중 점수 상위 10곳을 Claude가 다시 읽고 5~6곳을 고른 것입니다. 카드에 앵글 배지, 투자 포인트, 핵심 지표(📊), 제안 구조, 가장 큰 위험(⚠)이 붙습니다. 선정이 실패한 날은 직전 결과를 두고 날짜를 빨간색으로 표시합니다. 카드를 누르면 표에서 그 회사가 펼쳐지고, 지난 회차는 지난 추천 이력을 펼치면 날짜별로 나옵니다.',
         `조건 줄: 기업명 검색, 좋은 기업만·CB 가능·바이아웃 가능 체크(여러 개면 모두 만족하는 곳), 단계, 시장. 머리글을 누르면 그 칸으로 정렬되고 다시 누르면 방향이 바뀝니다. 기본은 점수순입니다. 금액은 억 원, 손실은 빨간 괄호로 표시합니다. 부족분은 ${xf} 기준입니다.`,
         '행을 펼치면 최대주주 지분, 시총·적용 기준·부족분, 순현금·유형자산·EV·EV/영업이익·영업이익률·매출 성장, 좋은 기업·앵글별 판정, 메자닌·유증 이력(전환가·리픽싱 하한·투자자), DART·네이버 금융 링크, 파이프라인 올리기가 나옵니다. 엑셀 다운로드는 지금 보이는 목록을 정렬 그대로 CSV로 받습니다.',
