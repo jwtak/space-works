@@ -899,8 +899,13 @@ function kbFix(root) {
   root.querySelectorAll(KB_IN).forEach(kbName);
   root.querySelectorAll('[aria-expanded]:not([aria-haspopup]):not([role=combobox])').forEach(kbCtl);
   const seen = new Map(); // 같은 title 이 여러 줄에 되풀이되면(열 설명 같은 것) 처음 하나만 들르게
-  root.querySelectorAll('[data-kb-tip]').forEach((el) => seen.set(el.title, (seen.get(el.title) || 0) + 1));
-  root.querySelectorAll('[title]:not([data-kb-tip])').forEach((el) => kbTitle(el, seen));
+  const cell = new Map(); // 같은 모양 칸에 줄마다 다른 title(표 칸 값)이 4가지 넘게 있으면 목록 칸으로 보고 Tab에서 뺌(2026-11-30 사용자 「표 칸은 빼줘」)
+  root.querySelectorAll('[title]').forEach((el) => { const k = `${el.tagName}.${el.className}`; (cell.get(k) || cell.set(k, new Set()).get(k)).add(el.title); });
+  root.querySelectorAll('[data-kb-tip]').forEach((el) => {
+    if (kbCell(el, cell)) { el.removeAttribute('tabindex'); delete el.dataset.kbTip; return; }
+    seen.set(el.title, (seen.get(el.title) || 0) + 1);
+  });
+  root.querySelectorAll('[title]:not([data-kb-tip])').forEach((el) => kbTitle(el, seen, cell));
   root.querySelectorAll('label:not([data-kb-file]) > input[type=file]').forEach((i) => { // 첨부 단추(label 안 숨긴 파일 칸)는 Tab으로 못 들어가던 것
     const l = i.parentElement; if (l.closest('a, button') || !(i.hidden || getComputedStyle(i).display === 'none')) return;
     l.tabIndex = 0; l.dataset.kbFile = ''; if (!l.hasAttribute('role')) l.setAttribute('role', 'button');
@@ -943,8 +948,10 @@ function kbPanel(g) {
   return null;
 }
 /* title 에만 있는 글(2026-11-30): 단추·링크가 아닌 곳의 title 은 키보드로 들를 수 있게(tabindex 0) 하고, 키보드 포커스와 손가락 탭에 툴팁(tip*)으로 띄운다.
-   보이는 글에 이미 있는 title(말줄임 보충)과 차트(role=img, svg)는 빼고, 같은 title 이 되풀이되면 처음 하나만 */
-function kbTitle(el, seen) {
+   보이는 글에 이미 있는 title(말줄임 보충)과 차트(role=img, svg), 표 칸과 줄마다 값이 다른 목록 칸(kbCell)은 빼고, 같은 title 이 되풀이되면 처음 하나만 */
+const kbCell = (el, cell) => !!el.closest('table') || (cell.get(`${el.tagName}.${el.className}`)?.size || 0) > 3; // 표 칸, 줄마다 값이 다른 목록 칸. 툴팁은 마우스·손가락으로 그대로
+function kbTitle(el, seen, cell) {
+  if (kbCell(el, cell)) return;
   if (el.closest('a, button, label, summary, input, select, textarea, iframe, svg, [tabindex], [role=button], [role=img], [role=tab], [role=option], [role=menuitem]')) return;
   const t = el.getAttribute('title').trim(); if (!t || el.textContent.replace(/\s+/g, ' ').includes(t.replace(/\s+/g, ' '))) return; // 보이는 글에 이미 있는 title(말줄임 보충, 이름 되풀이)은 빼고
   const n = seen.get(el.title) || 0; seen.set(el.title, n + 1); if (n) return;
