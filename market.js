@@ -349,7 +349,7 @@ function mkIpoHTML() {
     ${tiles ? `<div class="mk-tiles mk-tiles4">${tiles}</div>` : ''}
     ${mkSec('연도별 공모가 대비 수익률', '', table)}
     ${mkBucket('의무보유확약 비율별', d.summary?.by_lockup)}${mkBucket('수요예측 경쟁률별', d.summary?.by_comp)}
-    ${mkLockupHTML()}${mkBandHTML()}${mkValHTML()}
+    ${mkLockupHTML()}${mkFiLockHTML()}${mkBandHTML()}${mkValHTML()}
     ${mkSec('종목별', `<div class="nw-search mk-q"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="mk-q" type="search" placeholder="회사 검색" value="${esc(mkS.ipoQ)}"></div>`, `<div id="mk-ipo-list">${mkIpoList()}</div>`)}
     ${typeof MK_REF !== 'undefined' && MK_REF.length ? mkSec('참고 통계', '', mkRefTbl(MK_REF)) : ''}`;
 }
@@ -400,6 +400,37 @@ function mkLockupHTML() {
     <div class="mk-sub">확약 비율별 초과수익률</div>${cross('확약 비율', (M.by_lockup || []).filter((r) => r.n), (r) => r.bucket)}
     ${mkS.ipoMk === 'ALL' && L.by_market?.length ? `<div class="mk-sub">시장별 초과수익률</div>${cross('시장', L.by_market, (r) => mk[r.market] || r.market)}` : ''}`;
   return mkSec('보호예수 해제 전후 주가', '', body);
+}
+
+// ---------- FI 락업 기간(투자 시점별) ----------
+/* 데이터: mkS.ipoVal.fi_lock(ipo_val.json에 같이 실림, 원본 00. 대시보드\market\ipo_fi_lock.py). 시장 필터는 mkS.ipoMk.
+   기간은 나눠 풀리면 전부 풀리는 가장 긴 기간(full). 주식 수 가중 평균(w_mean)은 평균 칸 툴팁. */
+const fiMo = (v) => (v == null ? '-' : `${mkNum(v, 1)}개월`);
+function fiRow(label, s, order, tip = '') {
+  if (!s?.n) return '';
+  return `<tr><td class="st"${tip ? ` title="${esc(tip)}"` : ''}><b>${esc(label)}</b></td><td>${s.n}</td><td title="주식 수 가중 평균 ${fiMo(s.w_mean)}">${fiMo(s.mean)}</td><td>${fiMo(s.median)}</td>${order.map(([k]) => `<td>${lkShare(s.dist?.[k])}</td>`).join('')}<td>${lkShare(s.ext)}</td></tr>`;
+}
+function mkFiLockHTML() {
+  const F = mkS.ipoVal?.fi_lock, M = F?.markets?.[mkS.ipoMk];
+  if (!M?.all?.n) return '';
+  const order = F.dist_order || [];
+  const head = (first) => [first, '건수', '평균', '중앙값', ...order.map(([, l]) => l), '연장'];
+  const tbl = (first, rows) => lkTbl(head(first), rows.filter(Boolean));
+  const G = M.groups || [];
+  const gTip = { y1: '상장예비심사 청구 전 1년 안에 제3자배정 신주나 최대주주 지분을 취득. 코스닥 규정 6개월, 기술특례 1년', lt2: '청구일 기준 투자기간 2년 미만 벤처금융, 전문투자자. 코스닥 규정 1개월', none: '규정상 의무보유 대상이 아닌 FI. 투자기간 2년 이상, 유가증권시장 FI, 자발적 확약만 건 경우' };
+  const tiles = [mkTile('FI 락업 중앙값', mkNum(M.all.median, 1), '개월', mkKv([['평균', fiMo(M.all.mean)], ['건수', `${M.all.n}`]])),
+    ...G.map((g) => (g.n ? mkTile(g.label, mkNum(g.median, 1), '개월', mkKv([['평균', fiMo(g.mean)], ['건수', `${g.n}`]])) : ''))].join('');
+  const o = M.other || {};
+  const byG = tbl('투자 시점', [fiRow('전체', M.all, order), ...G.map((g) => fiRow(g.label, g, order, gTip[g.g]))]);
+  const hold = (M.hold || []).filter((r) => r.n);
+  const byHold = hold.length ? tbl('상장까지 보유', hold.map((r) => fiRow(r.label, r, order))) : '';
+  const byYear = tbl('상장 연도', (M.by_year || []).map((r) => fiRow(String(r.year), r, order)));
+  const dated = (M.hold || []).reduce((a, r) => a + (r.n || 0), 0);
+  return mkSec('FI 락업 기간', '', `<div class="mk-tiles mk-tiles4">${tiles}</div>
+    <div class="mk-sub">투자 시점별</div>${byG}
+    <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외</p>
+    ${byHold ? `<div class="mk-sub">상장까지 보유기간별</div>${byHold}<p class="mk-dim mk-foot">취득일 확인 ${dated}건(${mkNum(M.dated_share, 0)}%)</p>` : ''}
+    <div class="mk-sub">상장 연도별</div>${byYear}`);
 }
 
 function mkBandHTML() {
@@ -691,6 +722,7 @@ TAB_INFO['market/ipo'] = { title: '공모주 통계', rows: [
   ['대상', '스팩, 리츠, 이전상장은 뺍니다. 종목별 표의 회사 이름에 마우스를 올리면 시장이 나옵니다.'],
   ['수익률', ['공모가 대비 수익률입니다. 시초가는 상장일 시가, 1개월·3개월·6개월·1년은 상장 후 약 20·60·120·250거래일 종가 기준입니다.', '점선 밑줄이 있는 숫자는 기간이 다 차지 않아 일부 종목(90% 미만)으로만 계산한 값입니다. 숫자에 마우스를 올리면 몇 건 기준인지 나옵니다.']],
   ['보호예수 해제', '해제일 D−5 종가에서 D+5 종가까지의 수익률이고, 초과수익률은 같은 기간 지수 대비입니다.'],
+  ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
   ['참고 통계', '기관마다 집계 기준이 달라 직접 비교는 피합니다. 출처에 마우스를 올리면 집계 기준 메모가 나옵니다.'],
 ] };
 function mkPeInfo() {
