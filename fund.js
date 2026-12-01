@@ -132,7 +132,7 @@ function fcRow(x) {
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div class="rd-mh">${fcCell(x.org)}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name)}</button>${x.hn ? `<button type="button" class="fc-hl" data-fc-hist="${esc(x.id)}">선정 이력 ${x.hn}</button>` : ''}<div class="ipo-sub fc-org">${esc(x.org)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name)}</button>${x.hn ? `<button type="button" class="fc-hl" data-fc-hist="${esc(x.id)}">선정 이력 ${x.hn}</button>` : ''}${x.st === '완료' && x.gp ? `<div class="ipo-sub fc-gp" title="${esc(x.gp)}">선정 ${esc(x.gp)}</div>` : ''}<div class="ipo-sub fc-org">${esc(x.org)}</div>
         <div class="rd-pair"><span class="fc-w1">${w ? esc(w) : FC_NA}</span><span>PEF ${fcYn(x.pef)}</span><span>${fcStChip(x)}</span></div></div>
       <div class="rd-mh">${fcCell(x.field)}</div>
       <div class="rd-mh">${fcCell(x.amt)}</div>

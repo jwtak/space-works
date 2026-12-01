@@ -6,6 +6,7 @@
 .fc-page .ipo-cols.fc-plan { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .fc-page .ipo-cols.fc-scan { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .fc-page .fc-org, .fc-page .rd-pair { display: none; }
+.fc-page .fc-gp { color: var(--text2); } /* 완료된 공고는 선정 GP를 사업명 아래 한 줄로(12/1 사용자 "어디가 선정됐는지 보고 싶은데") */
 .fc-yn.on { color: var(--t-green-c); font-weight: 500; }
 .fc-yn.off { color: var(--text3); }
 .fc-hit { color: var(--primary); }
