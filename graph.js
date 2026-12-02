@@ -120,6 +120,8 @@ const G = {
     b.innerHTML = '<span>로그인이 만료되었습니다</span><button type="button" class="btn sm primary">다시 로그인</button>';
     b.querySelector('button').onclick = async () => {
       try { if (typeof flushNote === 'function') await flushNote(); } catch { /* 저장 못 해도 로그인은 진행 */ }
+      // 로그인하고 오면 주소의 #가 비니, 보던 화면(받은 폴더 링크 등)을 기억해 두고 app.js start()가 되돌린다(2026-12-02)
+      if (location.hash.length > 1) try { sessionStorage.setItem('worksNext', location.hash); } catch { /* 못 기억하면 대시보드로 */ }
       // 사명 변경 전에 로그인한 계정은 저장된 주소가 @spaceinve.com이고, 그 주소로는 이제 로그인이 안 된다(11/13 확인). 새 주소를 채워 연다
       const u = G.account?.username || '';
       if (/@spaceinve\.com$/i.test(u)) MS.acquireTokenRedirect({ scopes: CFG.scopes, loginHint: u.replace(/@spaceinve\.com$/i, '@universeinvest.co.kr') });
