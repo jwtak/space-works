@@ -28,7 +28,9 @@ const flHidden = (it) => !flM.base && flS.path === '' && FL_HIDE.includes(it.nam
 const flInHidden = (p) => !flM.base && FL_HIDE.some((n) => p === n || p.startsWith(`${n}/`)); // 공용 폴더에서 숨긴 폴더 안(주소로 들어온 경우)
 const flLocked = (it) => !flS.results && ((flS.path === '' && FL_LOCK.includes(it.name)) || flInHidden(flS.path));
 const flItems = () => flS.results || flS.items;
-const flGo = (p) => { const r = flRel(p); location.hash = r ? `#${flRoute}/${encodeURIComponent(r)}` : `#${flRoute}`; };
+// 카톡·메일이 주소 맨 끝의 ')'를 링크에서 빼서 한 단계 위 폴더가 열리므로 괄호도 %28 %29로 바꾼다
+const flHash = (r) => encodeURIComponent(r).replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
+const flGo = (p) => { const r = flRel(p); location.hash = r ? `#${flRoute}/${flHash(r)}` : `#${flRoute}`; };
 const flPathOf = (it) => { // 검색 결과의 폴더 경로: parentReference.path = /drives/{id}/root:/a/b
   if (typeof it._where === 'string') return it._where; // 검색에서 직접 채운 경로(이미 풀린 글자라 다시 풀지 않는다)
   const m = /root:(.*)$/.exec(it.parentReference?.path || ''); if (!m) return '';
@@ -313,7 +315,7 @@ async function flPreview(it) {
 
 // 웍스 안에서 그 폴더를 바로 여는 주소(대표님께 보내면 로그인 뒤 그 폴더가 열린다). 파일은 SharePoint 주소(웹 오피스로 열림)
 const WORKS_URL = 'https://jwtak.github.io/space-works/';
-const flWorksLink = (p) => { const r = flRel(p); return `${WORKS_URL}#${flRoute}${r ? `/${encodeURIComponent(r)}` : ''}`; };
+const flWorksLink = (p) => { const r = flRel(p); return `${WORKS_URL}#${flRoute}${r ? `/${flHash(r)}` : ''}`; };
 async function flCopyText(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch { toast('링크를 복사하지 못했습니다'); } }
 function flCopyLink(it) {
   if (it.folder) return flCopyText(flWorksLink([flS.results ? flPathOf(it) : flS.path, it.name].filter(Boolean).join('/')), '폴더 링크를 복사했습니다. 카톡·메일에 붙여 넣어 보내세요');
