@@ -92,6 +92,11 @@
 .mk-more.in { display: block; margin: 12px auto 0; }
 .mk-foot { margin: 0; font-size: var(--fs-sm); color: var(--text3); }
 .mk-scroll + .mk-foot { margin-top: 8px; } /* 표 바로 아래 건수 메모(FI 락업 기간) */
+/* Pre-IPO 회수 시간표: 표 + 오른쪽 실측 칸, 폰은 표 전체가 한 화면에 들어오게 좁게 */
+.mk-ex2 { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+.mk-ex2.one { grid-template-columns: minmax(0, 1fr); }
+.mk-ex2 .mk-tiles { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .mk-ex2 { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 /* 상장까지 걸리는 기간: 구간 이름이 길어(주관사 선정 → 예심 청구) 첫 칸은 두 줄까지, 아래 주의·출처 한 줄씩 */
 .mk-tl td.st { white-space: normal; line-height: 18px; }
 .mk-tl-note { margin: 8px 0 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
@@ -151,7 +156,7 @@ a.mk-hd:hover { color: var(--primary); }
   .mk-q { flex: 1 1 100%; }
 }
 
-/* 공모주 통계 — 보호예수 해제 곡선·공모가 확정 위치 막대 (blk_lockup.js) */
+/* Pre-IPO — 보호예수 해제 곡선·공모가 확정 위치 막대 (blk_lockup.js) */
 .lk-chart .plot { position: relative; margin-right: 44px; touch-action: pan-y; }
 .lk-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .lk-chart svg line { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -172,7 +177,7 @@ a.mk-hd:hover { color: var(--primary); }
 .lk-stack .bar i { display: block; height: 100%; }
 .lk-stack .bar i + i { box-shadow: inset 1px 0 0 var(--card); }
 
-/* 공모주 통계 › 공모가 산정 멀티플 (blk_val.js) — 표는 market.css .mk-tbl 그대로(균등 폭·왼쪽 정렬·머리글 띠 없음) */
+/* Pre-IPO › 공모가 산정 멀티플 (blk_val.js) — 표는 market.css .mk-tbl 그대로(균등 폭·왼쪽 정렬·머리글 띠 없음) */
 .vl-dist .mk-bars { grid-template-columns: repeat(7, minmax(0, 1fr)); height: 120px; }
 .vl-dist .mk-bars .b:last-child i { background: var(--t-blue-i); }
 .vl-tbl a.vl-co { color: inherit; text-decoration: none; }
@@ -214,6 +219,8 @@ a.mk-hd:hover { color: var(--primary); }
   .mk-tbl td.st { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 20px; text-overflow: clip; }
   .mk-tbl td small, .mk-tbl td.st small { font-size: var(--fs-sm); line-height: 18px; }
   .mk-tl-g td { padding-left: 0; }
+  .mk-tbl.mk-ex th, .mk-tbl.mk-ex td { padding-left: 4px; padding-right: 4px; }
+  .mk-tbl.mk-ex .st { width: 84px; padding-left: 0; }
 
   /* 참고 통계(항목·기간·수치·출처): 표 대신 한 건씩 — 항목 / 수치 / 기간 · 출처 */
   .mk-scroll:has(> .mk-ref) { overflow: visible; background: none; }
@@ -235,6 +242,7 @@ a.mk-hd:hover { color: var(--primary); }
 
   .mk-sub { margin-top: 24px; font-size: var(--fs-base); line-height: 22px; color: var(--ink); }
   .mk-foot { padding: 0 16px; line-height: 20px; }
+  .mk-body .mk-foot { padding: 0; }
   .mk > .mk-ipo-bar, .mk > .mk-tiles { margin: 0 16px; }
   .mk-seg button { height: 36px; padding: 0 10px; }
   .mz-subrow .mk-seg button { height: 32px; padding: 0 10px; font-size: var(--fs-md); }

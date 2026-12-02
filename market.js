@@ -1,10 +1,10 @@
 /* 투자업무 › 시장동향 — 손PB 시장 동향 화면(MarketTrendScreen.jsx)을 웍스용으로 옮긴 것 + 공모주 통계.
    데이터: OneDrive data/market.json(00. 대시보드\market\collect_market.py, 평일 09:03), data/ipo_stats.json(같은 폴더 ipo_stats.py).
-   탭: #market = 시장 지표, #market/ipo = 공모주 통계, #market/pe = PE 동향(딜레이더 yesim·bids.json 집계 + 공표 통계), #market/ma = M&A 거래(ma.js), #market/vc = 벤처투자(vc.js), #market/policy = 정책자금(policy.js). 차트는 인라인 SVG(라이브러리 없음).
+   탭: #market = 시장 지표, #market/preipo = Pre-IPO(회수 시간 /time, 심사 현황 /review, 공모가 /price, 상장 후 주가 /after. 옛 주소 #market/ipo는 여기로 넘김), #market/pe = PE 동향(딜레이더 bids.json 집계 + 공표 통계), #market/ma = M&A 거래(ma.js), #market/vc = 벤처투자(vc.js), #market/policy = 정책자금(policy.js). 차트는 인라인 SVG(라이브러리 없음).
    국내 관행대로 상승은 빨강, 하락은 파랑. */
 const MK_TTL = 600000;
-const mkS = { market: null, ipo: null, yesim: null, bids: null, at: 0, loading: null, tab: 'market', dd: 10, rate: 3, stock: 'KOSPI', sector: 'us', more: false, ipoMk: 'ALL', ipoQ: '', ipoAll: false, ipoVal: null, valQ: '', valAll: false, mezz: null };
-const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'mzBar', 'mzType', 'mzAll', 'mzInv']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
+const mkS = { market: null, ipo: null, yesim: null, bids: null, at: 0, loading: null, tab: 'market', dd: 10, rate: 3, stock: 'KOSPI', sector: 'us', more: false, ipoMk: 'ALL', ipoQ: '', ipoAll: false, ipoVal: null, valQ: '', valAll: false, preSub: 'time', mezz: null };
+const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'mzBar', 'mzType', 'mzAll', 'mzInv']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
 Object.assign(mkS, viewGet('mk', {}));
 
 function mkLoad(force) {
@@ -298,7 +298,7 @@ const MK_IPO_COLS = [['n', '건수', (v) => (v ?? '-')], ['open_mean', '시초�
   ['m6_below', '6개월 하회', (v) => (v == null ? '-' : `${mkNum(v, 0)}%`)], ['y1_mean', '1년', (v) => mkPct(v)], ['y1_below', '1년 하회', (v) => (v == null ? '-' : `${mkNum(v, 0)}%`)]];
 function mkBucket(title, rows) {
   if (!rows?.length) return '';
-  return mkSec(title, '', `<div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">구간</th><th>건수</th><th>시초가 평균</th><th>6개월 평균</th><th>6개월 하회</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="st"><b>${esc(r.bucket || r.label || '')}</b></td><td>${r.n ?? '-'}</td><td>${mkPct(r.open_mean)}</td><td>${mkPct(r.m6_mean)}</td><td>${r.m6_below == null ? '-' : `${mkNum(r.m6_below, 0)}%`}</td></tr>`).join('')}</tbody></table></div>`);
+  return mkSec(title, MK_ALLMK, `<div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">구간</th><th>건수</th><th>시초가 평균</th><th>6개월 평균</th><th>6개월 하회</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="st"><b>${esc(r.bucket || r.label || '')}</b></td><td>${r.n ?? '-'}</td><td>${mkPct(r.open_mean)}</td><td>${mkPct(r.m6_mean)}</td><td>${r.m6_below == null ? '-' : `${mkNum(r.m6_below, 0)}%`}</td></tr>`).join('')}</tbody></table></div>`);
 }
 // 참고 통계 표: 기간·수치가 '·'나 '/'로 같은 개수씩 이어진 값(2023 · 2024 / 26.4% · 18.1%)은 '연도 값' 칸으로 나누고(→ 추세는 그대로), 출처의 ', 뒤 설명'은 마우스를 올리면
 function mkRefVal(per, val) {
@@ -306,9 +306,9 @@ function mkRefVal(per, val) {
     const p = String(per).split(sep), v = String(val).split(sep);
     if (p.length < 2 || p.length !== v.length) continue;
     const yr = p.every((x) => /^\d{4}/.test(x)) && !p.some((x) => x.includes('~'));
-    return { split: true, per: esc(yr ? `${p[0]}~${p[p.length - 1]}` : p.join(', ')), val: `<span class="mk-kvs">${mkKv(p.map((x, i) => [x, esc(v[i])]))}</span>` };
+    return { split: true, per: esc(yr ? `${p[0]}～${p[p.length - 1]}` : p.join(', ')), val: `<span class="mk-kvs">${mkKv(p.map((x, i) => [x, esc(v[i])]))}</span>` };
   }
-  return { per: esc(per), val: esc(val) };
+  return { per: esc(per).replace(/~/g, '～'), val: esc(val).replace(/~/g, '～') };
 }
 function mkRefTbl(rows) {
   return `<div class="mk-scroll"><table class="mk-tbl mk-ref"><thead><tr><th class="st">항목</th><th>기간</th><th>수치</th><th>출처</th></tr></thead><tbody>${rows.map((r) => {
@@ -329,9 +329,17 @@ function mkIpoList() {
     <td class="mk-dim">${x.demand?.lockup == null ? '-' : `${mkNum(x.demand.lockup, 1)}%`}</td><td class="mk-dim">${x.demand?.comp == null ? '-' : `${mkNum(x.demand.comp, 0)}:1`}</td></tr>`).join('')}</tbody></table></div>
     ${!q && items.length > 20 ? `<button type="button" class="btn mk-more in" data-mk-ipoall>${mkS.ipoAll ? '최근 20건만' : `전체 ${items.length}건 보기`}</button>` : ''}`;
 }
-function mkIpoHTML() {
+// Pre-IPO 네 칸의 시장 필터: 공모가·상장 후 주가는 맨 위 줄(mkIpoBar), 회수 시간은 필터가 먹는 'FI 락업 기간' 카드 머리에만. 필터가 안 먹는 카드는 머리에 '전체 시장'
+const MK_NONE = '<div class="card"><div class="empty">아직 집계 전입니다.</div></div>';
+const MK_ALLMK = '<span class="mk-dim mk-hd">전체 시장</span>';
+const mkMarketSeg = () => mkSeg('ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk);
+function mkIpoBar() {
+  const gen = new Date(mkS.ipo?.generated);
+  return `<div class="mk-ipo-bar">${mkMarketSeg()}${isNaN(gen) ? '' : `<span class="mk-dim">${gen.getMonth() + 1}/${gen.getDate()} 집계</span>`}</div>`;
+}
+function mkAfterHTML() { // 상장 후 주가
   const d = mkS.ipo;
-  if (!d) return '<div class="card"><div class="empty">아직 집계 전입니다.</div></div>';
+  if (!d) return MK_NONE;
   const rows = (d.summary?.by_year || []).filter((r) => r.market === mkS.ipoMk).sort((a, b) => b.year - a.year);
   // 요약 칸: 기간이 다 찬 가장 최근 연도로(올해는 6개월·1년이 거의 비어 있다)
   const cur = rows[0], full = (nk) => rows.find((r) => r[nk] && r[nk] === r.n);
@@ -344,18 +352,21 @@ function mkIpoHTML() {
     y1 ? mkTile(`${y1.year}년 상장 1년 보유`, mkSigned(y1.y1_mean, 1).replace('%', ''), '%', mkKv([['중앙값', mkSigned(y1.y1_median, 1)], below(y1.y1_below)])) : '',
   ].join('') : '';
   const table = rows.length ? `<div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">연도</th>${MK_IPO_COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td class="st"><b>${r.year}</b></td>${MK_IPO_COLS.map(([k, , f]) => { const nk = { m1_mean: 'n_m1', m3_mean: 'n_m3', m6_mean: 'n_m6', m6_below: 'n_m6', y1_mean: 'n_y1', y1_below: 'n_y1' }[k], nn = nk ? r[nk] : null; return `<td>${nn != null && nn < r.n && r[k] != null ? mkPart(f(r[k]), nn, r.n) : f(r[k])}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">데이터가 없습니다.</div>';
-  const gen = new Date(d.generated);
-  return `<div class="mk-ipo-bar">${mkSeg('ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}${isNaN(gen) ? '' : `<span class="mk-dim">${gen.getMonth() + 1}/${gen.getDate()} 집계</span>`}</div>
+  return `${mkIpoBar()}
     ${tiles ? `<div class="mk-tiles mk-tiles4">${tiles}</div>` : ''}
     ${mkSec('연도별 공모가 대비 수익률', '', table)}
     ${mkBucket('의무보유확약 비율별', d.summary?.by_lockup)}${mkBucket('수요예측 경쟁률별', d.summary?.by_comp)}
-    ${mkLockupHTML()}${mkFiLockHTML()}${mkBandHTML()}${mkValHTML()}
+    ${mkLockupHTML()}${mkReleaseHTML()}
     ${mkSec('종목별', `<div class="nw-search mk-q"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="mk-q" type="search" placeholder="회사 검색" value="${esc(mkS.ipoQ)}"></div>`, `<div id="mk-ipo-list">${mkIpoList()}</div>`)}
-    ${typeof MK_REF !== 'undefined' && MK_REF.length ? mkSec('참고 통계', '', mkRefTbl(MK_REF)) : ''}`;
+    ${typeof MK_REF !== 'undefined' && MK_REF.length ? mkSec('참고 통계', MK_ALLMK, mkRefTbl(MK_REF)) : ''}`;
 }
+const mkPriceHTML = () => `${mkBandHTML()}${mkValHTML()}` ? `${mkIpoBar()}${mkBandHTML()}${mkValHTML()}` : MK_NONE; // 공모가
+const mkTimeHTML = () => `${mkExitHTML()}${mkTimelineHTML()}${mkFiLockHTML()}` || MK_NONE; // 회수 시간
+const MK_PRE = [['time', '회수 시간', mkTimeHTML], ['review', '심사 현황', () => mkYesimHTML() || MK_NONE], ['price', '공모가', mkPriceHTML], ['after', '상장 후 주가', mkAfterHTML]];
+const mkPre = () => MK_PRE.find(([k]) => k === mkS.preSub) || MK_PRE[0];
 
 // ---------- 보호예수 해제·공모가 확정 위치 ----------
-/* 공모주 통계 탭 추가 섹션 — 보호예수 해제일 전후 주가(mkLockupHTML), 공모가 확정 위치(mkBandHTML).
+/* Pre-IPO 탭 섹션 — 보호예수 해제일 전후 주가(mkLockupHTML, 상장 후 주가 칸), 공모가 확정 위치(mkBandHTML, 공모가 칸).
    데이터: mkS.ipo(data/ipo_stats.json)의 lockup_fx·band. market.js 도우미(mkSec·mkTile·mkPct·mkSigned·mkNum·mkNice·mkLegend·mkSeg·esc) 사용.
    시장 필터는 상단 mkS.ipoMk, 위치별 수익률 기간은 mkS.bandEra(mkSeg 'bandEra' → market.js 공통 클릭 처리). */
 const LK_COLORS = { '1m': '#D97706', '3m': '#7C3AED', '6m': '#0D9488', '1y': '#64748B' };
@@ -412,7 +423,8 @@ function fiRow(label, s, order, tip = '') {
 }
 function mkFiLockHTML() {
   const F = mkS.ipoVal?.fi_lock, M = F?.markets?.[mkS.ipoMk];
-  if (!M?.all?.n) return '';
+  if (!F) return '';
+  if (!M?.all?.n) return mkSec('FI 락업 기간', mkMarketSeg(), '<div class="empty">데이터가 없습니다.</div>');
   const order = F.dist_order || [];
   const head = (first) => [first, '건수', '평균', '중앙값', ...order.map(([, l]) => l), '연장'];
   const tbl = (first, rows) => lkTbl(head(first), rows.filter(Boolean));
@@ -426,11 +438,25 @@ function mkFiLockHTML() {
   const byHold = hold.length ? tbl('상장까지 보유', hold.map((r) => fiRow(r.label, r, order))) : '';
   const byYear = tbl('상장 연도', (M.by_year || []).map((r) => fiRow(String(r.year), r, order)));
   const dated = (M.hold || []).reduce((a, r) => a + (r.n || 0), 0);
-  return mkSec('FI 락업 기간', '', `<div class="mk-tiles mk-tiles4">${tiles}</div>
+  return mkSec('FI 락업 기간', mkMarketSeg(), `<div class="mk-tiles mk-tiles4">${tiles}</div>
     <div class="mk-sub">투자 시점별</div>${byG}
     <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외</p>
     ${byHold ? `<div class="mk-sub">상장까지 보유기간별</div>${byHold}<p class="mk-dim mk-foot">취득일 확인 ${dated}건(${mkNum(M.dated_share, 0)}%)</p>` : ''}
     <div class="mk-sub">상장 연도별</div>${byYear}`);
+}
+
+// ---------- 락업 풀릴 때 공모가 대비 주가 ----------
+/* 데이터: mkS.ipoVal.fi_release(ipo_val.json, 원본 ipo_fi_lock.py release_stats). 회사당 한 건, 상장일 + 회사 FI 락업 날 종가 ÷ 공모가. 시장 필터는 mkS.ipoMk. */
+function mkReleaseHTML() {
+  const R = mkS.ipoVal?.fi_release, M = R?.markets?.[mkS.ipoMk];
+  if (!M?.total?.n) return '';
+  const row = (label, s) => (s?.n ? `<tr><td class="st"><b>${esc(String(label))}</b></td><td>${s.n}곳</td><td>${mkFew(mkPct(s.median), s.n)}</td><td>${mkFew(mkPct(s.mean), s.n)}</td><td>${mkFew(lkShare(s.below), s.n)}</td></tr>` : '');
+  const tbl = (first, rows) => lkTbl([first, '회사 수', '공모가 대비 중앙값', '공모가 대비 평균', '공모가 하회'], rows);
+  const o = M.out || {}, out = [['no_fi', 'FI 자료 없음'], ['no_basis', '근거 미기재'], ['future', '해제일 전'], ['delisted', '해제 전 상장폐지'], ['no_price', '시세 없음']].filter(([k]) => o[k]).map(([k, l]) => `${l} ${o[k]}곳`).join(', ');
+  return mkSec('락업 풀릴 때 공모가 대비 주가', `<span class="mk-dim mk-hd">${esc(R.asof || '')} 종가까지</span>`, `<div class="mk-sub">상장 연도별</div>${tbl('상장 연도', [row('전체', M.total), ...(M.by_year || []).map((r) => row(r.year, r))])}
+    ${out ? `<p class="mk-dim mk-foot">${out} 제외</p>` : ''}
+    <div class="mk-sub">락업 기간별</div>${tbl('락업 기간', (M.by_lock || []).map((r) => row(r.label, r)))}
+    ${mkS.ipoMk === 'ALL' && R.by_market?.length ? `<div class="mk-sub">시장별</div>${tbl('시장', R.by_market.map((r) => row(r.market === 'KOSPI' ? '코스피' : '코스닥', r)))}` : ''}`);
 }
 
 function mkBandHTML() {
@@ -450,7 +476,7 @@ function mkBandHTML() {
 }
 
 // ---------- 공모가 산정 멀티플 ----------
-/* 공모주 통계 탭 › 공모가 산정 멀티플 — 증권신고서 '인수인의 의견'의 비교기업·멀티플·할인율·밴드.
+/* Pre-IPO 탭 › 공모가 › 공모가 산정 멀티플 — 증권신고서 '인수인의 의견'의 비교기업·멀티플·할인율·밴드.
    데이터: mkS.ipoVal = OneDrive data/ipo_val.json (00. 대시보드\market\ipo_val.py, 평일 19:10).
    market.js 도우미 사용: mkSec·mkTile·mkNum·mkPct·mkBars·esc. 시장 필터는 상단 mkS.ipoMk를 따른다.
    상태: mkS.valQ(종목 검색), mkS.valAll(전체 보기). */
@@ -483,7 +509,7 @@ const vlRow = (label, s, cols) => `<tr><td class="st"><b>${esc(String(label))}</
 
 function vlMetric(m) {
   if (!m) return '-';
-  const ys = (m.years || []).map((v) => `'${String(v).slice(2)}`), y = ys.length > 1 ? `${ys[0]}~${ys[ys.length - 1]}` : ys[0] || '';
+  const ys = (m.years || []).map((v) => `'${String(v).slice(2)}`), y = ys.length > 1 ? `${ys[0]}～${ys[ys.length - 1]}` : ys[0] || '';
   const k = m.est == null ? '' : m.est ? '추정' : (m.kind || '실적');
   return `${esc([y, k].filter(Boolean).join(' ') || '-')}${m.pv_rate != null ? `<small>현가 ${mkNum(m.pv_rate, 0)}%</small>` : ''}`;
 }
@@ -498,14 +524,14 @@ function mkValList() {
   return !shown.length ? '<div class="empty">검색 결과가 없습니다.</div>' : vlTbl(['회사', '방법', '비교기업', '멀티플', '적용 이익', '할인율', '밴드', '공모가', '시초가'], shown.map((x) => {
     const peers = (x.peers || []).join(', ');
     const sub = String(x.listed || '').slice(2).replace(/-/g, '.'), tip = [x.market === 'KOSPI' ? '코스피' : '코스닥', x.track === '기술특례' ? '기술특례' : ''].filter(Boolean).join(', ');
-    const band = x.band_lo ? `${mkNum(x.band_lo, 0)}~${mkNum(x.band_hi, 0)}` : '-';
+    const band = x.band_lo ? `${mkNum(x.band_lo, 0)}～${mkNum(x.band_hi, 0)}` : '-';
     return `<tr>
       <td class="st" title="${esc(tip)}"><a class="vl-co" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.name)}</b></a><small>${esc(sub)}</small></td>
       <td>${esc(x.method || '-')}</td>
       <td class="vl-peers" title="${esc(peers)}">${esc(peers || '-')}</td>
       <td class="${vlOk(x) ? '' : 'vl-flag'}"${x.flag ? ` title="${esc(x.flag)}"` : ''}>${vlX(x.peer_mult, 2)}</td>
       <td>${vlMetric(x.applied_metric)}</td>
-      <td>${x.disc_lo == null ? '-' : `${mkNum(x.disc_lo, 1)}~${mkNum(x.disc_hi, 1)}%`}</td>
+      <td>${x.disc_lo == null ? '-' : `${mkNum(x.disc_lo, 1)}～${mkNum(x.disc_hi, 1)}%`}</td>
       <td>${band}</td>
       <td>${mkNum(x.offer, 0)}${x.offer_pos ? `<small>${esc(x.offer_pos)}</small>` : ''}</td>
       <td>${mkPct(x.r_open)}</td></tr>`;
@@ -521,13 +547,13 @@ function mkValHTML() {
   const T = vlStat(base);
   const tiles = [
     mkTile('PER 중앙값', mkNum(T.per, 1), '배', `${T.perN}건`),
-    mkTile('할인율 중앙값', `${mkNum(T.dlo, 1)}~${mkNum(T.dhi, 1)}`, '%', `공모가 ${vlP(T.odisc)}`),
+    mkTile('할인율 중앙값', `${mkNum(T.dlo, 1)}～${mkNum(T.dhi, 1)}`, '%', `공모가 ${vlP(T.odisc)}`),
     mkTile('확정가 PER 중앙값', mkNum(T.omult, 1), '배', ''),
     mkTile('기술특례 비중', T.special ?? '-', '%', `추정이익 ${vlP(T.est, 0)}`),
   ].join('');
 
   // PER 분포
-  const B = [['~15', 0, 15], ['15', 15, 20], ['20', 20, 25], ['25', 25, 30], ['30', 30, 35], ['35', 35, 40], ['40~', 40, 1e9]];
+  const B = [['～15', 0, 15], ['15', 15, 20], ['20', 20, 25], ['25', 25, 30], ['30', 30, 35], ['35', 35, 40], ['40～', 40, 1e9]];
   const pers = base.filter((x) => x.method === 'PER').map((x) => x.peer_mult);
   const dist = pers.length ? `<div class="mk-sub">PER 분포</div><div class="vl-dist">${mkBars(B.map(([l, a, b]) => [l, pers.filter((v) => v >= a && v < b).length]))}</div>` : '';
 
@@ -576,7 +602,6 @@ const MK_PE_REF = [
 // 금감원 기관전용 사모펀드 현황(2025년 말, 2026-06-17 발표)
 const MK_PEF = [['신규 출자약정', '27.8', '조', '역대 최대, +44.8%'], ['미집행 약정', '43.2', '조', '2024년 말 36.1조'], ['신설 펀드', '211', '개', '2024년 173개'],
   ['투자 집행', '28.1', '조', '경영참여형 23.7조'], ['회수', '20.6', '조', '최종 회수 13.9조'], ['GP', '455', '곳', [['대형', '45'], ['중형', '163'], ['소형', '247']]]];
-const mkMed = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
 const mkBars = (rows) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="mk-bars">${rows.map(([l, v]) => `<div class="b"><span class="v">${v}</span><i style="height:${Math.round((v / mx) * 100)}%"></i><span class="l">${esc(l)}</span></div>`).join('')}</div>`; };
 const mkMd = (s) => esc(String(s || '').slice(5).replace('-', '/'));
 function mkYesimHTML() {
@@ -585,16 +610,32 @@ function mkYesimHTML() {
   const months = []; for (let i = 11; i >= 0; i--) { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - i); months.push(`${t.getFullYear()}-${pad(t.getMonth() + 1)}`); }
   const bars = months.map((m) => [`${+m.slice(5)}월`, it.filter((x) => String(x.filed).startsWith(m)).length]);
   const q3 = ymd(addDays(new Date(), -91)), y1 = ymd(addDays(new Date(), -365));
-  const dur = it.filter((x) => x.decided && x.filed && ['승인', '미승인', '상장'].includes(x.status)).map((x) => diffDays(x.decided, x.filed));
   const cnt = (s) => it.filter((x) => x.status === s).length;
+  const wd = cnt('철회'), den = cnt('승인') + cnt('상장') + wd; // 철회율 = 철회 ÷ (승인 + 상장 + 철회)
   const brk = {}; it.filter((x) => x.filed >= y1).forEach((x) => String(x.broker || '').split(/,\s*/).filter(Boolean).forEach((b) => { brk[b] = (brk[b] || 0) + 1; }));
   const top = Object.entries(brk).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const sig = (d.signals || []).slice().sort((a, b) => String(b.dt).localeCompare(String(a.dt))).slice(0, 6);
-  return mkSec('예비심사 파이프라인', '', `
-    <div class="mk-tiles mk-tiles4">${mkTile('심사 중', cnt('심사중'), '곳', '')}${mkTile('최근 3개월 청구', it.filter((x) => x.filed >= q3).length, '곳', '')}${mkTile('청구→결과 중앙값', mkMed(dur) ?? '-', '일', mkKv([['표본', `${dur.length}곳`]]))}${mkTile('철회', cnt('철회'), '곳', mkKv([['승인', cnt('승인')], ['상장', cnt('상장')]]))}</div>
+  return mkSec('예비심사 파이프라인', `<a class="ipo-a" href="#deals/yesim">딜소싱 상장 준비${ico('right', 'sm')}</a>`, `
+    <div class="mk-tiles mk-tiles4">${mkTile('심사 중', cnt('심사중'), '곳', '')}${mkTile('최근 3개월 청구', it.filter((x) => x.filed >= q3).length, '곳', '')}${mkTile('철회', wd, '곳', mkKv([['승인', cnt('승인')], ['상장', cnt('상장')]]))}${mkTile('철회율', den ? mkNum((100 * wd) / den, 0) : '-', '%', mkKv([['분모', `${den}곳`]]))}</div>
     <div class="mk-sub">월별 청구 건수</div>${mkBars(bars)}
-    <div class="mk-two">${top.length ? `<div><div class="mk-sub">최근 1년 상장주선인</div><ul class="mk-rank">${top.map(([n, v]) => `<li><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ul></div>` : ''}
-    ${sig.length ? `<div><div class="mk-sub">청구 전 신호</div><ul class="mk-rank">${sig.map((s) => `<li><a href="${esc(s.url || '#')}" target="_blank" rel="noopener noreferrer"><b class="nm">${esc(s.name)}</b> ${esc(s.kind)}</a><span class="mk-dim">${mkMd(s.dt)}</span></li>`).join('')}</ul></div>` : ''}</div>`);
+    ${top.length ? `<div class="mk-sub">최근 1년 상장주선인</div><ul class="mk-rank mk-inline">${top.map(([n, v]) => `<li><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ul>` : ''}`);
+}
+/* 회수 시간표 — 진입 시점별 '상장까지 + 락업'. 값은 yesim.json timeline 중앙값을 더한 것(매일 바뀜), 옆 칸은 회사별 실측 timeline.fi_exit(상장일 - 청구일 + 그 회사 FI 락업 중앙값).
+   표본이 MK_FEW곳보다 적은 값은 점선 밑줄(mk-part) */
+const MK_FEW = 20;
+const mkFew = (html, n, tip) => (n < MK_FEW ? `<span class="mk-part" title="${esc(tip || `${n}곳 기준`)}">${html}</span>` : html);
+function mkExitHTML() {
+  const t = mkS.yesim?.timeline; if (!Array.isArray(t?.stages)) return '';
+  const st = (k) => t.stages.find((s) => s.key === k), M = st('mandate_filed'), F = st('filed_listed'), A = st('approved_listed');
+  const rows = [['주관사 선정 직후', '', [['주관사 선정 → 청구', M], ['청구 → 상장', F]]], ['예심 청구 직전', '', [['청구 → 상장', F]]], ['승인 직후', '구주', [['승인 → 상장', A]]]]
+    .filter(([, , p]) => p.every(([, s]) => s?.median != null));
+  if (!rows.length) return '';
+  const body = rows.map(([l, sub, p]) => {
+    const sum = p.reduce((a, [, s]) => a + s.median, 0), n = Math.min(...p.map(([, s]) => s.n ?? 0)), tip = p.map(([k, s]) => `${k} ${mkNum(s.median, 1)}개월, ${s.n ?? 0}곳`).join('\n');
+    return `<tr><td class="st" title="${esc(tip)}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</td>${[0, 1, 3, 6].map((m) => `<td class="strong">${mkFew(mkNum(sum + m, 1), n, tip)}</td>`).join('')}<td title="${esc(tip)}">${n}곳</td></tr>`;
+  });
+  const x = t.fi_exit, md = (s) => { const d = String(s || '').split('-'); return d.length === 3 ? `${+d[1]}/${+d[2]}` : ''; };
+  const real = x?.median != null ? `<div class="mk-tiles">${mkTile('청구 → FI 락업 해제 실측 중앙값', mkNum(x.median, 1), '개월', mkKv([x.p25 != null && ['보통', `${mkNum(x.p25, 1)}～${mkNum(x.p75, 1)}개월`], ['표본', `${x.n}곳`], ['락업 중앙값', x.lock_median == null ? '' : `${mkNum(x.lock_median, 1)}개월`], ['락업 기준일', md(x.lock_asof)]]))}</div>` : '';
+  return mkSec('회수 시간표', `<span class="mk-dim mk-hd">단위 개월, ${esc(t.asof || '')} 기준</span>`, `<div class="mk-ex2${real ? '' : ' one'}">${lkTbl(['들어가는 시점', '상장<wbr>까지', '락업 1개월', '락업 3개월', '락업 6개월', '표본'], body).replace('mk-tbl"', 'mk-tbl mk-ex"')}${real}</div>`);
 }
 /* 상장까지 걸리는 기간 — data/yesim.json timeline(딜레이더가 매일 09:10 계산, 형식은 딜레이더\CONTRACT.md).
    stages: [{key,label,n,median,p25,p75,mean}], pending: {n,over4m,median}, mandateCases: [{name,selected,filed,months}]. 표본 4곳 미만이면 범위는 '표본 부족' */
@@ -606,12 +647,12 @@ function mkTimelineHTML() {
   const p = t.pending || {};
   const tiles = [tile('filed_listed', '청구 → 상장'), tile('filed_approved', '청구 → 승인'), tile('approved_listed', '승인 → 상장'),
     p.n != null ? mkTile('지금 심사 중', p.n, '곳', mkKv([['4개월 넘음', `${p.over4m ?? 0}곳`], ['중앙', p.median != null ? `${mo(p.median)}${esc(u)}째` : '']])) : ''].join('');
-  const range = (s) => ((s.n ?? 0) < 4 || s.p25 == null || s.p75 == null ? '<span class="mk-dim">표본 부족</span>' : `${mo(s.p25)} ~ ${mo(s.p75)}${esc(u)}`);
+  const range = (s) => ((s.n ?? 0) < 4 || s.p25 == null || s.p75 == null ? '<span class="mk-dim">표본 부족</span>' : `${mo(s.p25)}～${mo(s.p75)}${esc(u)}`);
   // 묶음(group: 단계별 → 상장 방식별 → 철회, stages 순서대로). sub = 이름 아래 회색 설명, total = 합계 줄(위 선 + 굵게). 사용자 11/9 '아래 줄이 무엇인지 모르겠다'
   const groups = [];
   t.stages.forEach((s) => { const g = s.group || ''; let x = groups.find((y) => y.g === g); if (!x) groups.push(x = { g, rows: [] }); x.rows.push(s); });
   const med = (s) => (s.median == null ? '-' : `${mo(s.median)}${esc(u)}`);
-  const table = `<div class="mk-scroll mk-tl-t"><table class="mk-tbl mk-tl"><thead><tr><th class="st">구간</th><th>중앙값</th><th>보통 범위(25~75%)</th><th>평균</th><th>표본</th></tr></thead><tbody>${groups.map(({ g, rows }) => `${g ? `<tr class="mk-tl-g"><td colspan="5">${esc(g)}</td></tr>` : ''}${rows.map((s) => `<tr${s.total ? ' class="mk-tl-tot"' : ''}>
+  const table = `<div class="mk-scroll mk-tl-t"><table class="mk-tbl mk-tl"><thead><tr><th class="st">구간</th><th>중앙값</th><th>보통 범위(25～75%)</th><th>평균</th><th>표본</th></tr></thead><tbody>${groups.map(({ g, rows }) => `${g ? `<tr class="mk-tl-g"><td colspan="5">${esc(g)}</td></tr>` : ''}${rows.map((s) => `<tr${s.total ? ' class="mk-tl-tot"' : ''}>
     <td class="st" title="${esc(s.label)}"><b>${esc(s.label)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</td><td class="strong">${med(s)}</td><td>${range(s)}</td>
     <td>${s.mean == null ? '-' : `${mo(s.mean)}${esc(u)}`}</td><td>${s.n ?? 0}곳</td></tr>`).join('')}`).join('')}</tbody></table></div>
     <div class="mk-tl-m">${groups.map(({ g, rows }) => `${g ? `<div class="mk-tl-mg">${esc(g)}</div>` : ''}${rows.map((s) => `<div class="mk-tl-mr${s.total ? ' tot' : ''}">
@@ -708,7 +749,7 @@ function mkMezzHTML() {
 function mkPeHTML() {
   const pef = `<div class="mk-tiles mk-tiles3">${MK_PEF.map(([l, v, u, s]) => mkTile(l, v, u, Array.isArray(s) ? mkKv(s.map(([a, b]) => [a, esc(b)])) : esc(s))).join('')}</div>`;
   const ref = mkRefTbl(MK_PE_REF);
-  return `${mkYesimHTML()}${mkTimelineHTML()}${mkBidsHTML()}${mkMezzHTML()}
+  return `${mkBidsHTML()}${mkMezzHTML()}
     ${mkSec('PEF 시장', '<a class="mk-dim mk-hd" href="https://core.asiae.co.kr/article/2026061710083948025" target="_blank" rel="noopener noreferrer" title="금감원 기관전용 사모펀드 현황">2025년 말 기준</a>', pef)}
     ${mkSec('M&A·벤처·출자 동향', '', ref)}`;
 }
@@ -718,29 +759,53 @@ TAB_INFO.market = { title: '시장 지표', rows: [
   ['기준', ['지수와 낙폭은 배당 미반영 종가 기준, 종목과 ETF 수익률은 배당 재투자 기준입니다.', '2년 이상 기간의 수익률 아래 작은 글씨는 연환산 수익률입니다.', '낙폭 카드의 고점일에 마우스를 올리면 고점 뒤 지난 기간이 나옵니다.']],
   ['갱신', '평일 아침 7시 20분에 모읍니다.'],
 ] };
-TAB_INFO['market/ipo'] = { title: '공모주 통계', rows: [
-  ['대상', '스팩, 리츠, 이전상장은 뺍니다. 종목별 표의 회사 이름에 마우스를 올리면 시장이 나옵니다.'],
-  ['수익률', ['공모가 대비 수익률입니다. 시초가는 상장일 시가, 1개월·3개월·6개월·1년은 상장 후 약 20·60·120·250거래일 종가 기준입니다.', '점선 밑줄이 있는 숫자는 기간이 다 차지 않아 일부 종목(90% 미만)으로만 계산한 값입니다. 숫자에 마우스를 올리면 몇 건 기준인지 나옵니다.']],
-  ['보호예수 해제', '해제일 D−5 종가에서 D+5 종가까지의 수익률이고, 초과수익률은 같은 기간 지수 대비입니다.'],
-  ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
-  ['참고 통계', '기관마다 집계 기준이 달라 직접 비교는 피합니다. 출처에 마우스를 올리면 집계 기준 메모가 나옵니다.'],
-] };
-function mkPeInfo() {
+// Pre-IPO는 칸마다 설명이 달라 고른 칸(mkS.preSub)의 것만 보여 준다
+function mkPreInfo() {
   const t = mkS.yesim?.timeline, wd = t?.stages?.find?.((s) => s.key === 'filed_withdrawn');
+  const part = '점선 밑줄이 있는 숫자는 기간이 다 차지 않아 일부 종목(90% 미만)으로만 계산한 값입니다. 숫자에 마우스를 올리면 몇 건 기준인지 나옵니다.';
+  const few = `점선 밑줄이 있는 숫자는 표본이 ${MK_FEW}곳보다 적은 값입니다.`;
+  const rows = {
+    time: [
+      ['회수 시간표', ['구간별 중앙값을 더하고 락업 개월 수를 얹은 값입니다. 한 회사가 실제로 걸린 시간의 중앙값은 아닙니다.', '주관사 선정 직후는 주관사 선정 → 청구와 청구 → 상장, 예심 청구 직전은 청구 → 상장, 승인 직후는 승인 → 상장 중앙값으로 계산합니다. 승인 직후는 구주를 사는 경우입니다.', `표본은 더한 구간 가운데 적은 쪽이고, 마우스를 올리면 구간마다 나옵니다. ${few}`]],
+      ['청구 → FI 락업 해제', ['상장한 회사마다 청구일부터 상장일까지 걸린 기간에 그 회사 FI 락업을 더한 실측값의 중앙값입니다. 보통은 25～75% 범위입니다.', '회사의 FI 락업은 FI마다 전부 풀리는 기간을 구한 뒤 그 가운데 중앙값을 씁니다. 근거 미기재와 상장주선인 투자분은 뺍니다. 더 길게 묶인 FI도 있어 모든 FI가 풀리는 때는 이보다 늦습니다.']],
+      ['상장까지 걸리는 기간', [wd?.median != null ? `예심 청구 뒤 ${mkNum(wd.median, 1)}${t.unit || '개월'} 안팎에 철회가 많습니다. 청구하고 4개월이 넘도록 결과가 없으면 철회 위험 신호로 봅니다.` : '', t?.note || '', t?.basis || ''].filter(Boolean)],
+      ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
+      ['시장 선택', '코스피, 코스닥 선택은 FI 락업 기간에만 적용됩니다.'],
+    ],
+    review: [
+      ['대상', ['KIND 예비심사 목록에서 스팩과 재상장을 뺀 것입니다. 최근 18개월 안에 청구한 회사 가운데 심사 중과 승인은 모두, 철회와 상장은 결과가 나온 지 180일 안인 회사만 셉니다.', '청구에서 승인까지 걸리는 기간은 회수 시간 칸에 있습니다.']],
+      ['철회율', '철회 ÷ (승인 + 상장 + 철회)입니다. 심사 중과 미승인은 분모에서 뺍니다.'],
+    ],
+    price: [
+      ['대상', '스팩, 리츠, 이전상장은 뺍니다.'],
+      ['확정 위치', '38커뮤니케이션 공모희망가 밴드와 확정 공모가를 비교한 것입니다. 수익률은 공모가 대비이고, 점선 밑줄이 있는 숫자는 기간이 찬 종목으로만 계산한 값입니다.'],
+      ['공모가 산정 멀티플', '2024년 이후 상장사 증권신고서의 비교기업, 멀티플, 할인율입니다. 멀티플에 점선 밑줄이 있으면 마우스를 올려 확인할 점을 볼 수 있습니다.'],
+    ],
+    after: [
+      ['대상', ['스팩, 리츠, 이전상장은 뺍니다. 종목별 표의 회사 이름에 마우스를 올리면 시장이 나옵니다.', '머리에 전체 시장이라고 적힌 표에는 코스피, 코스닥 선택이 적용되지 않습니다.']],
+      ['수익률', ['공모가 대비 수익률입니다. 시초가는 상장일 시가, 1개월·3개월·6개월·1년은 상장 후 약 20·60·120·250거래일 종가 기준입니다.', part]],
+      ['보호예수 해제', '해제일 D−5 종가에서 D+5 종가까지의 수익률이고, 초과수익률은 같은 기간 지수 대비입니다.'],
+      ['락업 풀릴 때 공모가 대비 주가', ['회사마다 한 건으로 셉니다. 상장일에 그 회사 FI 락업을 더한 날의 종가를 공모가와 비교한 값이고, 투자 단가 대비 수익률이 아닙니다. 휴장이면 다음 거래일, 락업이 없으면 상장일 종가입니다.', '회사의 FI 락업은 FI마다 전부 풀리는 기간의 중앙값입니다. 근거 미기재와 상장주선인 투자분은 빼고 구합니다. 무상증자와 액면분할은 보정합니다.', `아직 해제일이 안 온 회사는 빠져 최근 연도는 락업이 짧은 회사 위주입니다. ${few}`]],
+      ['참고 통계', '기관마다 집계 기준이 달라 직접 비교는 피합니다. 출처에 마우스를 올리면 집계 기준 메모가 나옵니다.'],
+    ],
+  };
+  return { title: `Pre-IPO ${mkPre()[1]}`, rows: rows[mkPre()[0]] };
+}
+function mkPeInfo() {
   return { title: 'PE 동향', rows: [
-    ['출처', ['예비심사 파이프라인은 KIND 예비심사 목록에서 스팩을 뺀 것입니다.', '상장까지 걸리는 기간은 KIND 예심 결과로 계산합니다.', '바이아웃·입찰 딜은 뉴스, DART, 법원 공고에서 모읍니다.', '예비심사·입찰 딜은 딜레이더 목록, 메자닌·유상증자는 DART 주요사항보고서를 집계한 것이고, 나머지는 발표 수치입니다.', 'PEF 시장은 금감원 기관전용 사모펀드 현황(2025년 말, 2026-06-17 발표)입니다.']],
-    ['상장까지 걸리는 기간', [wd?.median != null ? `예심 청구 뒤 ${mkNum(wd.median, 1)}${t.unit || '개월'} 안팎에 철회가 많습니다. 청구하고 4개월이 넘도록 결과가 없으면 철회 위험 신호로 봅니다.` : '', t?.note || '', t?.basis || ''].filter(Boolean)],
+    ['출처', ['바이아웃·입찰 딜은 뉴스, DART, 법원 공고에서 모은 딜레이더 목록입니다.', '메자닌·유상증자는 DART 주요사항보고서를 집계한 것이고, 나머지는 발표 수치입니다.', 'PEF 시장은 금감원 기관전용 사모펀드 현황(2025년 말, 2026-06-17 발표)입니다.']],
     ['메자닌', '조건 칸은 채권이면 만기이자율과 표면이자율, 유상증자면 발행가입니다. 마우스를 올리면 리픽싱 하한, 전환가, 만기일, 납입일이 나옵니다.'],
-  ].filter(([, v]) => v.length) };
+  ] };
 }
 TAB_INFO['market/pe'] = mkPeInfo();
+TAB_INFO['market/preipo'] = mkPreInfo();
 
 // ---------- 화면 ----------
 function mkDraw() {
   const host = $('#mk-host'); if (!host || ['ma', 'vc', 'policy'].includes(mkS.tab)) return; // M&A 거래·벤처투자 탭으로 옮긴 뒤 늦게 끝난 mkLoad가 덮어쓰지 않게
   viewSet('mk', Object.fromEntries(MK_VIEW.map((k) => [k, mkS[k]])));
-  TAB_INFO['market/pe'] = mkPeInfo();
-  host.innerHTML = mkS.tab === 'ipo' ? mkIpoHTML() : mkS.tab === 'pe' ? mkPeHTML() : mkMarketHTML();
+  TAB_INFO['market/preipo'] = mkPreInfo();
+  host.innerHTML = mkS.tab === 'preipo' ? mkPre()[2]() : mkS.tab === 'pe' ? mkPeHTML() : mkMarketHTML();
   mkTblW(host);
   mkChartHover(host);
   [['#mk-q', 'ipoQ', '#mk-ipo-list', mkIpoList], ['#mk-valq', 'valQ', '#mk-val-list', mkValList]].forEach(([sel, k, box, fn]) => {
@@ -754,15 +819,25 @@ function mkDraw() {
 // 표 최소 폭: 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
 function mkTblW(root) {
   const mob = isMobile(); // 폰: 첫 열 104 + 나머지 92(market.css 폰 블록과 짝), 참고 통계 표는 세로로 쌓으니 폭 지정 없음
-  root.querySelectorAll('.mk-tbl').forEach((t) => { const n = t.tHead.rows[0].cells.length - 1; t.style.minWidth = t.classList.contains('mz-mkt') ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`; }); // 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
+  root.querySelectorAll('.mk-tbl').forEach((t) => { const n = t.tHead.rows[0].cells.length - 1; t.style.minWidth = t.classList.contains('mz-mkt') || t.classList.contains('mk-ex') ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`; }); // 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
 }
 async function renderMarket() {
-  const r = route(); mkS.tab = r === 'market/ipo' ? 'ipo' : r === 'market/pe' ? 'pe' : r === 'market/ma' && typeof renderMa === 'function' ? 'ma' : r === 'market/vc' && typeof renderVc === 'function' ? 'vc' : r === 'market/policy' && typeof renderPolicy === 'function' ? 'policy' : 'market';
-  const tabs = [['market', '시장 지표', 'chart'], ['ipo', '공모주 통계', 'spark'], ['pe', 'PE 동향', 'flag'], ...(typeof renderMa === 'function' ? [['ma', 'M&A 거래', 'link']] : []), ...(typeof renderVc === 'function' ? [['vc', '벤처투자', 'box']] : []), ...(typeof renderPolicy === 'function' ? [['policy', '정책자금', 'wallet']] : [])];
+  let r = route();
+  if (/^market\/(ipo|preipo)(\/|$)/.test(r)) { // 옛 주소 #market/ipo와 칸이 안 적힌 주소는 보던 칸(처음이면 회수 시간) 주소로 바꿔 둔다. 칸을 주소에 남겨 뒤로 가기로 전환
+    const sub = r.split('/')[2];
+    if (MK_PRE.some(([k]) => k === sub)) mkS.preSub = sub;
+    mkS.preSub = mkPre()[0];
+    if (r !== `market/preipo/${mkS.preSub}`) history.replaceState(history.state, '', `#market/preipo/${mkS.preSub}`);
+    r = 'market/preipo'; TAB_INFO[r] = mkPreInfo();
+  }
+  mkS.tab = r === 'market/preipo' ? 'preipo' : r === 'market/pe' ? 'pe' : r === 'market/ma' && typeof renderMa === 'function' ? 'ma' : r === 'market/vc' && typeof renderVc === 'function' ? 'vc' : r === 'market/policy' && typeof renderPolicy === 'function' ? 'policy' : 'market';
+  const tabs = [['market', '시장 지표', 'chart'], ['preipo', 'Pre-IPO', 'spark'], ['pe', 'PE 동향', 'flag'], ...(typeof renderMa === 'function' ? [['ma', 'M&A 거래', 'link']] : []), ...(typeof renderVc === 'function' ? [['vc', '벤처투자', 'box']] : []), ...(typeof renderPolicy === 'function' ? [['policy', '정책자금', 'wallet']] : [])];
   PAGE.innerHTML = `<div class="page-head"><h1>시장동향</h1><span class="mk-hr"><span class="mk-upd" id="mk-upd"></span>${['ma', 'vc', 'policy'].includes(mkS.tab) ? '' : infoBtn(mkS.tab === 'market' ? 'market' : `market/${mkS.tab}`)}</span></div>
     <div class="deal-seg mk-tabs" role="tablist">${tabs.map(([k, t, i]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${mkS.tab === k}" class="${mkS.tab === k ? 'on' : ''}">${ico(i)}${t}</button>`).join('')}</div>
+    ${mkS.tab === 'preipo' ? `<div class="deal-sub" role="tablist">${MK_PRE.map(([k, t]) => `<button type="button" role="tab" data-mp="${k}" aria-selected="${mkS.preSub === k}" class="${mkS.preSub === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
     <div id="mk-host" class="mk"><div class="card"><div class="empty">불러오는 중…</div></div></div>`;
-  PAGE.querySelectorAll('[data-mt]').forEach((b) => b.addEventListener('click', () => { if (mkS.tab !== b.dataset.mt) location.hash = b.dataset.mt === 'market' ? '#market' : `#market/${b.dataset.mt}`; }));
+  PAGE.querySelectorAll('[data-mt]').forEach((b) => b.addEventListener('click', () => { if (mkS.tab !== b.dataset.mt) location.hash = b.dataset.mt === 'market' ? '#market' : b.dataset.mt === 'preipo' ? `#market/preipo/${mkPre()[0]}` : `#market/${b.dataset.mt}`; }));
+  PAGE.querySelectorAll('[data-mp]').forEach((b) => b.addEventListener('click', () => { if (mkS.preSub !== b.dataset.mp) location.hash = `#market/preipo/${b.dataset.mp}`; }));
   $('#mk-host').addEventListener('click', (e) => {
     const s = e.target.closest('[data-mk-seg]');
     if (s) { const k = s.dataset.mkSeg, v = s.dataset.v; mkS[k] = v === 'null' ? null : ['dd', 'rate'].includes(k) ? +v : v; mkDraw(); return; }
