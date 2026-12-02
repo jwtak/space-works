@@ -611,17 +611,19 @@ function mkYesimHTML() {
   const bars = months.map((m) => [`${+m.slice(5)}월`, it.filter((x) => String(x.filed).startsWith(m)).length]);
   const q3 = ymd(addDays(new Date(), -91)), y1 = ymd(addDays(new Date(), -365));
   const cnt = (s) => it.filter((x) => x.status === s).length;
-  const wd = cnt('철회'), den = cnt('승인') + cnt('상장') + wd; // 철회율 = 철회 ÷ (승인 + 상장 + 철회)
+  const W = d.timeline?.withdraw || {}; // 철회 칸도 철회율과 같은 18개월 청구 기준(목록 items는 철회·상장이 180일 안만 있음)
   const brk = {}; it.filter((x) => x.filed >= y1).forEach((x) => String(x.broker || '').split(/,\s*/).filter(Boolean).forEach((b) => { brk[b] = (brk[b] || 0) + 1; }));
   const top = Object.entries(brk).sort((a, b) => b[1] - a[1]).slice(0, 6);
   return mkSec('예비심사 파이프라인', `<a class="ipo-a" href="#deals/yesim">딜소싱 상장 준비${ico('right', 'sm')}</a>`, `
-    <div class="mk-tiles mk-tiles4">${mkTile('심사 중', cnt('심사중'), '곳', '')}${mkTile('최근 3개월 청구', it.filter((x) => x.filed >= q3).length, '곳', '')}${mkTile('철회', wd, '곳', mkKv([['승인', cnt('승인')], ['상장', cnt('상장')]]))}${mkTile('철회율', den ? mkNum((100 * wd) / den, 0) : '-', '%', mkKv([['분모', `${den}곳`]]))}</div>
+    <div class="mk-tiles mk-tiles4">${mkTile('심사 중', cnt('심사중'), '곳', '')}${mkTile('최근 3개월 청구', it.filter((x) => x.filed >= q3).length, '곳', '')}${mkTile('철회', W.withdrawn ?? '-', '건', mkKv([['승인', W.approved], ['상장', W.listed], ['기간', W.months ? `최근 ${W.months}개월 청구` : '']]))}${mkWdTile(W)}</div>
     <div class="mk-sub">월별 청구 건수</div>${mkBars(bars)}
     ${top.length ? `<div class="mk-sub">최근 1년 상장주선인</div><ul class="mk-rank mk-inline">${top.map(([n, v]) => `<li><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ul>` : ''}`);
 }
 /* 회수 시간표 — 진입 시점별 '상장까지 + 락업'. 값은 yesim.json timeline 중앙값을 더한 것(매일 바뀜), 옆 칸은 회사별 실측 timeline.fi_exit(상장일 - 청구일 + 그 회사 FI 락업 중앙값).
    표본이 MK_FEW곳보다 적은 값은 점선 밑줄(mk-part) */
 const MK_FEW = 20;
+// 철회율 = 철회 ÷ (승인 + 상장 + 철회). yesim.json timeline.withdraw(딜레이더 mandate.py)만 씀: 회수 시간과 심사 현황이 같은 값
+const mkWdTile = (w) => mkTile('철회율', w?.rate == null ? '-' : mkNum(w.rate, 0), '%', w?.rate == null ? '' : mkKv([['분모', `${w.n}건`], ['기간', `최근 ${w.months}개월 청구`]]));
 const mkFew = (html, n, tip) => (n < MK_FEW ? `<span class="mk-part" title="${esc(tip || `${n}곳 기준`)}">${html}</span>` : html);
 function mkExitHTML() {
   const t = mkS.yesim?.timeline; if (!Array.isArray(t?.stages)) return '';
@@ -634,7 +636,8 @@ function mkExitHTML() {
     return `<tr><td class="st" title="${esc(tip)}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</td>${[0, 1, 3, 6].map((m) => `<td class="strong">${mkFew(mkNum(sum + m, 1), n, tip)}</td>`).join('')}<td title="${esc(tip)}">${n}곳</td></tr>`;
   });
   const x = t.fi_exit, md = (s) => { const d = String(s || '').split('-'); return d.length === 3 ? `${+d[1]}/${+d[2]}` : ''; };
-  const real = x?.median != null ? `<div class="mk-tiles">${mkTile('청구 → FI 락업 해제 실측 중앙값', mkNum(x.median, 1), '개월', mkKv([x.p25 != null && ['보통', `${mkNum(x.p25, 1)}～${mkNum(x.p75, 1)}개월`], ['표본', `${x.n}곳`], ['락업 중앙값', x.lock_median == null ? '' : `${mkNum(x.lock_median, 1)}개월`], ['락업 기준일', md(x.lock_asof)]]))}</div>` : '';
+  const side = `${x?.median != null ? mkTile('청구 → FI 락업 해제 실측 중앙값', mkNum(x.median, 1), '개월', mkKv([x.p25 != null && ['보통', `${mkNum(x.p25, 1)}～${mkNum(x.p75, 1)}개월`], ['표본', `${x.n}곳`], ['락업 중앙값', x.lock_median == null ? '' : `${mkNum(x.lock_median, 1)}개월`], ['락업 기준일', md(x.lock_asof)]])) : ''}${t.withdraw?.rate != null ? mkWdTile(t.withdraw) : ''}`;
+  const real = side ? `<div class="mk-tiles">${side}</div>` : '';
   return mkSec('회수 시간표', `<span class="mk-dim mk-hd">단위 개월, ${esc(t.asof || '')} 기준</span>`, `<div class="mk-ex2${real ? '' : ' one'}">${lkTbl(['들어가는 시점', '상장<wbr>까지', '락업 1개월', '락업 3개월', '락업 6개월', '표본'], body).replace('mk-tbl"', 'mk-tbl mk-ex"')}${real}</div>`);
 }
 /* 상장까지 걸리는 기간 — data/yesim.json timeline(딜레이더가 매일 09:10 계산, 형식은 딜레이더\CONTRACT.md).
@@ -764,17 +767,20 @@ function mkPreInfo() {
   const t = mkS.yesim?.timeline, wd = t?.stages?.find?.((s) => s.key === 'filed_withdrawn');
   const part = '점선 밑줄이 있는 숫자는 기간이 다 차지 않아 일부 종목(90% 미만)으로만 계산한 값입니다. 숫자에 마우스를 올리면 몇 건 기준인지 나옵니다.';
   const few = `점선 밑줄이 있는 숫자는 표본이 ${MK_FEW}곳보다 적은 값입니다.`;
+  const w = t?.withdraw;
+  const wdRow = ['철회율', [`철회 ÷ (승인 + 상장 + 철회)입니다. KIND에서 최근 18개월${w?.from ? `(${w.from}～${w.to})` : ''} 안에 청구한 신규상장 가운데 결과가 난 건만 셉니다. 스팩, 재상장, 이전상장은 뺍니다.`, `철회는 심사 철회와 승인 뒤 공모 철회를 합친 것입니다. 심사 중과 미승인${w?.rejected != null ? `(${w.rejected}건)` : ''}은 분자와 분모 모두에서 뺍니다. 같은 회사가 다시 청구하면 따로 셉니다.`]];
   const rows = {
     time: [
       ['회수 시간표', ['구간별 중앙값을 더하고 락업 개월 수를 얹은 값입니다. 한 회사가 실제로 걸린 시간의 중앙값은 아닙니다.', '주관사 선정 직후는 주관사 선정 → 청구와 청구 → 상장, 예심 청구 직전은 청구 → 상장, 승인 직후는 승인 → 상장 중앙값으로 계산합니다. 승인 직후는 구주를 사는 경우입니다.', `표본은 더한 구간 가운데 적은 쪽이고, 마우스를 올리면 구간마다 나옵니다. ${few}`]],
       ['청구 → FI 락업 해제', ['상장한 회사마다 청구일부터 상장일까지 걸린 기간에 그 회사 FI 락업을 더한 실측값의 중앙값입니다. 보통은 25～75% 범위입니다.', '회사의 FI 락업은 FI마다 전부 풀리는 기간을 구한 뒤 그 가운데 중앙값을 씁니다. 근거 미기재와 상장주선인 투자분은 뺍니다. 더 길게 묶인 FI도 있어 모든 FI가 풀리는 때는 이보다 늦습니다.']],
+      wdRow,
       ['상장까지 걸리는 기간', [wd?.median != null ? `예심 청구 뒤 ${mkNum(wd.median, 1)}${t.unit || '개월'} 안팎에 철회가 많습니다. 청구하고 4개월이 넘도록 결과가 없으면 철회 위험 신호로 봅니다.` : '', t?.note || '', t?.basis || ''].filter(Boolean)],
       ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
       ['시장 선택', '코스피, 코스닥 선택은 FI 락업 기간에만 적용됩니다.'],
     ],
     review: [
-      ['대상', ['KIND 예비심사 목록에서 스팩과 재상장을 뺀 것입니다. 최근 18개월 안에 청구한 회사 가운데 심사 중과 승인은 모두, 철회와 상장은 결과가 나온 지 180일 안인 회사만 셉니다.', '청구에서 승인까지 걸리는 기간은 회수 시간 칸에 있습니다.']],
-      ['철회율', '철회 ÷ (승인 + 상장 + 철회)입니다. 심사 중과 미승인은 분모에서 뺍니다.'],
+      ['대상', ['KIND 예비심사 목록에서 스팩과 재상장을 뺀 것입니다.', '월별 청구 건수와 상장주선인은 철회, 상장, 미승인의 경우 결과가 나온 지 180일 안인 회사만 들어 있어 앞쪽 달은 실제보다 적습니다.', '청구에서 승인까지 걸리는 기간은 회수 시간 칸에 있습니다.']],
+      wdRow,
     ],
     price: [
       ['대상', '스팩, 리츠, 이전상장은 뺍니다.'],
