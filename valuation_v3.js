@@ -324,7 +324,7 @@ function v3Head(c, x) {
   const kpi = `<div class="v3-kpi" data-o="kpi"><div class="tp"><span>${esc(tg.lab)}</span><b>${v3Won(tg.ps)}</b><em>${v3UpL(x, tup)}${errs ? '<i class="v3-bad">점검 오류</i>' : ''}</em></div>
       <div><span>${esc(v3DcfName(x))}</span><b>${v3Won(dv)}</b><em>${v3UpL(x, typ ? (v3Ok(dv) && x.px ? dv / x.px - 1 : null) : wv.up)}</em></div>
       ${v3Unl(t) ? (tg.blend ? `<div><span>상대가치 PER</span><b>${v3Won(tg.blend.rel?.wavg)}</b><em>${v3UpL(x, v3Ok(tg.blend.rel?.wavg) && x.px ? tg.blend.rel.wavg / x.px - 1 : null)}</em></div>` : '') : `<div><span>상대가치</span><b>${v3Won(bl.rel)}</b><em>${bl.rel_blocked ? '유형에 맞지 않아 뺌' : v3Up(v3Ok(bl.rel) && x.px ? bl.rel / x.px - 1 : null)}</em></div>`}
-      ${v3Unl(t) && !v3Ok(x.px) ? '' : `<div><span>${esc(x.pxL)}</span><b>${v3Won(x.px)}</b><em>${esc((v3Unl(t) ? t.ref?.date : t.val_date) || '')}</em></div>`}</div>`;
+      ${v3Unl(t) && !v3Ok(x.px) ? '' : `<div><span>${esc(x.pxL)}</span><b>${v3Won(x.px)}</b><em>${esc(v3Unl(t) ? t.ref?.date || '' : t.close_date ? `${t.close_date} 종가` : t.val_date || '')}</em></div>`}</div>`;
   return `<section class="card va-head v3-head"><div class="va-ttl"><div>${c.mock ? '<h2><span class="chip v3-mock" title="화면 확인용으로 만든 합성 입력입니다. 숫자를 평가로 읽지 않습니다.">시험용 합성 값</span></h2>' : ''}
       <p>기준일 ${esc(t.val_date || '')}${t.bs_date ? `, 재무상태표 ${esc(t.bs_date)}` : ''}${t.wics ? `, ${esc(t.wics)}` : ''}</p>${v3Binfo(t)}</div>
       <div class="va-tools">${pick}${infoBtn('valuation_v3')}<button class="btn ghost" type="button" id="v3-json">입력 내려받기</button><button class="btn ghost" type="button" id="v3-xlsx">엑셀 받기</button></div></div>
@@ -2113,7 +2113,7 @@ function v3wCapSec(x) {
   const V = (id) => v3V(x, id), sw = x.sw, t = x.t, we = V('WACC.we'), wd = V('WACC.wd'), det = V('WACC.de_target'), np = !v3wPeers(x).length;
   const mb = sw.mcap_basis || 'spot', mv = { spot: t.mcap, avg1y: t.mcap_avg1y, avg2y: t.mcap_avg2y }, mper = t.mcap_avg_src?.period?.[mb];
   const mbUsed = mb !== 'spot' && !v3Ok(mv[mb]) ? 'spot' : mb; // 값이 없는 기준은 엔진이 기준일 값으로 계산
-  const mwhy = mbUsed === 'spot' ? (t.val_date ? `${t.val_date} 종가` : '') : `${V3W_MCAP[mbUsed]} 일평균${mper ? `, ${mper}` : ''}`;
+  const mwhy = mbUsed === 'spot' ? (t.val_date ? `${t.close_date || t.val_date} 종가` : '') : `${V3W_MCAP[mbUsed]} 일평균${mper ? `, ${mper}` : ''}`;
   const kd = V('WACC.kd'), ke = V('WACC.ke'), ovr = x.ov['o.wacc'] != null || sw.wacc_override != null;
   const deTip = !ovr && v3Ok(kd) && v3Ok(ke) && kd < ke ? V3W_TIP.de(v3wP2(kd), v3wP2(ke)) : '';
   const donut = v3Ok(we) && v3Ok(wd) ? v3cDonut({ w: 168, title: '자본구조', items: [{ label: '자기자본', value: we, cls: 's1' }, { label: '부채', value: wd, cls: 's3' }], center: [v3wP1(we), '자기자본'], fmt: v3wP1 })
