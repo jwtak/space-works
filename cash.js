@@ -603,7 +603,7 @@ function csForecast(n = 12) { // rows[].by: 항목별 금액('p:'+계획 id, 'w:
   return { rows, aOut, aIn, burn, runway: burn > 0 ? csTotal() / burn : null, short: rows.find((r) => r.bal < 0)?.ym || '' };
 }
 /* 자금계획 맨 위 표(2026-12-03 사용자 "엑셀처럼 월별 혹은 분기"): 줄 = 항목, 열 = 12개월 또는 이번 분기부터 8개 분기.
-   값은 csForecast 하나에서 나와 아래 월말 잔고와 같다. 이번 달(이번 분기)은 남은 계획만 */
+   값은 csForecast 하나에서 나온다(아래 있던 12개월 월말 잔고 표는 겹쳐서 뺌). 이번 달(이번 분기)은 남은 계획만 */
 function csSheetHTML() {
   const P = CS.f.plan.d, ym0 = csThisYm(), qtr = CS.pg === 'qtr';
   const qOf = (ym) => `${ym.slice(2, 4)}.${Math.ceil(Number(ym.slice(5, 7)) / 3)}Q`;
@@ -639,10 +639,7 @@ function csPlanHTML() {
     <div class="cs-wc">${[['현금성 자산', tot], ['받을 돈', recv], ['줄 돈', pay], ['순운전자본', tot + recv - pay]].map(([k, v]) => `<div><span>${k}</span><b class="cs-n ${v < 0 ? 'cs-neg' : ''}">${csWon(v)}</b></div>`).join('')}</div>
     ${P.wc.length ? `<table class="tbl cs-tbl"><thead><tr><th>항목</th><th>구분</th><th>금액</th><th>예정일</th><th>메모</th></tr></thead><tbody>
       ${P.wc.map((w) => `<tr class="row" data-wid="${esc(w.id)}">${csTd('항목', `<span class="name">${esc(w.name)}</span>`)}${csTd('구분', esc(w.type))}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}${csTd('메모', esc(w.memo || ''))}</tr>`).join('')}</tbody></table>` : ''}</section>`;
-  const fc = `<section class="card"><div class="card-head"><h2>12개월 월말 잔고</h2></div>
-    <table class="tbl cs-tbl cs-fc"><thead><tr><th>월</th><th>들어올 돈</th><th>나갈 돈</th><th>순</th><th>월말 잔고</th></tr></thead><tbody>
-    ${f.rows.map((r, i) => `<tr>${csTd('월', `<span class="cs-n">${csYmTxt(r.ym)}</span>${i === 0 ? ' <span class="cs-sub" title="이번 달 이미 오간 금액을 뺀 남은 계획">남은 금액</span>' : ''}`)}${csTd('들어올 돈', `<span class="cs-n cs-in">${csAmt(r.inn)}</span>`)}${csTd('나갈 돈', `<span class="cs-n">${csAmt(r.out)}</span>`)}${csTd('순', `<span class="cs-n ${r.inn - r.out < 0 ? 'cs-neg' : ''}">${csWon(r.inn - r.out)}</span>`)}${csTd('월말 잔고', `<b class="cs-n ${r.bal < 0 ? 'cs-neg' : ''}">${csWon(r.bal)}</b>`)}</tr>`).join('')}</tbody></table></section>`;
-  return csSheetHTML() + tiles + plan + fc + csPvaHTML() + wc;
+  return csSheetHTML() + tiles + plan + csPvaHTML() + wc;
 }
 function csPvaHTML() {
   const P = CS.f.plan.d, mons = [...new Set(CS.f.tx.d.items.map((x) => csYm(x.date)))].filter((m) => m <= csThisYm()).sort().reverse();
@@ -792,7 +789,7 @@ document.addEventListener('drop', (e) => {
 TAB_INFO.cash = {
   title: '자금',
   rows: [
-    ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '매달 나가는 고정비와 들어올 돈을 주기별로 넣으면 앞으로 12개월 월말 잔고를 계산', '이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '버티는 개월 수 = 계좌 잔고 / (월 고정 지출 - 월 예정 수입), 12개월 평균', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '운전자본 = 계좌 잔고 + 받을 돈 - 줄 돈. 받을 돈, 줄 돈은 예정일 달의 잔고 계산에도 들어감']],
+    ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '매달 나가는 고정비와 들어올 돈을 주기별로 넣으면 맨 위 표의 월말 잔고를 계산', '이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '버티는 개월 수 = 계좌 잔고 / (월 고정 지출 - 월 예정 수입), 12개월 평균', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '운전자본 = 계좌 잔고 + 받을 돈 - 줄 돈. 받을 돈, 줄 돈은 예정일 달의 잔고 계산에도 들어감']],
     ['계좌', ['예치 통장, CMA, 정기예금을 직접 등록. 계좌번호는 끝 4자리만', '잔고는 직접 고치거나, 은행 거래내역을 올리면 그 계좌의 마지막 잔액으로 바뀜', '만기 30일 안은 주황색']],
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],
     ['저장 위치', '내 OneDrive SPACE WORKS/data/cash. 지금은 탁지원 계정에서만 보임'],
