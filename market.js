@@ -64,38 +64,41 @@ const mkDate = (t, day = true) => { const d = new Date(t); return `${d.getUTCFul
 
 /* series: [{name, color, freq, data:[{t,v}]}], mode 'line' | 'area'(낙폭: 0이 수면). 그린 뒤 마우스를 올리면 그 시점 값이 뜬다 */
 const MK_CHARTS = [];
-function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), marker, zero = false, title = '' } = {}) { // zero: 값이 모두 0 이상이면 아래 축을 0에서 자른다(벤처투자 누적 추이)
+/* 더 쓰는 것(상대가치평가 주가 추이): 선마다 dash(점선), w(굵기). ticks [{t, l}] 가로 눈금을 직접, xfmt(t) 시점 글자(날짜가 아닌 축), near 마우스에서 이보다 먼 점은 안 보임, ref 가로 기준선 값 */
+function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), marker, zero = false, title = '', ticks, xfmt, near, ref } = {}) { // zero: 값이 모두 0 이상이면 아래 축을 0에서 자른다(벤처투자 누적 추이)
   const all = series.flatMap((s) => s.data); if (!all.length) return '';
   const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t));
   let lo, hi, step;
   if (mode === 'area') { const r = Math.abs(Math.min(...all.map((p) => p.v), -5)); step = r <= 25 ? 5 : r <= 50 ? 10 : 20; lo = -Math.ceil(r / step) * step; hi = 0; }
-  else { const a = Math.min(...all.map((p) => p.v)), b = Math.max(...all.map((p) => p.v)), padv = (b - a || Math.abs(b) || 1) * 0.08; step = mkNice((b - a + 2 * padv) / 4); lo = Math.floor((a - padv) / step) * step; hi = Math.ceil((b + padv) / step) * step; if (zero && a >= 0) lo = Math.max(lo, 0); }
+  else { const rv = ref != null ? [ref] : [], a = Math.min(...all.map((p) => p.v), ...rv), b = Math.max(...all.map((p) => p.v), ...rv), padv = (b - a || Math.abs(b) || 1) * 0.08; step = mkNice((b - a + 2 * padv) / 4); lo = Math.floor((a - padv) / step) * step; hi = Math.ceil((b + padv) / step) * step; if (zero && a >= 0) lo = Math.max(lo, 0); }
   const W = 1000, H = 100, x = (t) => ((t - t0) / (t1 - t0 || 1)) * W, y = (v) => ((hi - v) / (hi - lo || 1)) * H;
   const grid = []; for (let g = hi; g >= lo - 1e-9; g -= step) grid.push(+g.toFixed(6));
-  const id = MK_CHARTS.push({ series, t0, t1, fmt }) - 1;
+  const id = MK_CHARTS.push({ series, t0, t1, fmt, xfmt, near }) - 1;
   const pts = (d) => d.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`);
   const lines = series.map((s) => (mode === 'area'
     ? `<path d="M${x(s.data[0].t).toFixed(1)},${y(0)} L${pts(s.data).join(' L')} L${x(s.data[s.data.length - 1].t).toFixed(1)},${y(0)} Z" class="mk-area"/>`
-    : `<polyline points="${pts(s.data).join(' ')}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`)).join('');
+    : `<polyline points="${pts(s.data).join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.w || 1.6}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`)).join('');
   const gl = grid.map((g) => `<line x1="0" x2="${W}" y1="${y(g)}" y2="${y(g)}" class="${g === 0 && mode === 'area' ? 'z' : ''}" vector-effect="non-scaling-stroke"/>`).join('');
+  const rf = ref != null ? `<line x1="0" x2="${W}" y1="${y(ref)}" y2="${y(ref)}" class="rf" vector-effect="non-scaling-stroke"/>` : '';
   const ylab = grid.map((g) => `<span class="yl" style="top:${(y(g) / H) * 100}%">${esc(fmt(g))}</span>`).join('');
   const dots = series.map((s) => { const l = s.data[s.data.length - 1]; return `<i class="dot" style="left:${(x(l.t) / W) * 100}%;top:${(y(l.v) / H) * 100}%;background:${s.color}"></i>`; }).join('');
   const mk = marker && marker.t >= t0 && marker.t <= t1 ? `<div class="mk-mark" style="left:${(x(marker.t) / W) * 100}%"><span class="${x(marker.t) / W > 0.65 ? 'r' : ''}">${esc(marker.label)}</span></div>` : '';
-  const xt = mkTicks(t0, t1).map((k) => `<span style="left:${(x(k.t) / W) * 100}%">${k.l}</span>`).join('');
+  const xt = (ticks || mkTicks(t0, t1)).map((k) => `<span style="left:${(x(k.t) / W) * 100}%">${k.l}</span>`).join('');
   // 화면낭독기용 차트 이름(화면 글자는 그대로): 무엇의 추이인지, 기간, 마지막 값
-  const day = !series.every((s) => s.freq === 'M'), last = series.map((s) => `${s.name} ${fmt(s.data[s.data.length - 1].v)}`).join(', ');
-  const aria = `${title || series.map((s) => s.name).join(', ')} ${mode === 'area' ? '고점 대비 낙폭' : '추이'}, ${mkDate(t0, day)}부터 ${mkDate(t1, day)}까지. 마지막 ${last}${marker ? `. 최저 ${marker.label}` : ''}`;
-  return `<div class="mk-chart" data-chart="${id}" role="img" aria-label="${esc(aria)}"><div class="plot" style="height:${h}px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gl}${lines}</svg>${ylab}${mk}${dots}<div class="hv" hidden></div><div class="tip" hidden></div></div><div class="xt">${xt}</div></div>`;
+  const day = !series.every((s) => s.freq === 'M'), when = xfmt || ((t) => mkDate(t, day)), last = series.map((s) => `${s.name} ${fmt(s.data[s.data.length - 1].v)}`).join(', ');
+  const aria = `${title || series.map((s) => s.name).join(', ')} ${mode === 'area' ? '고점 대비 낙폭' : '추이'}, ${when(t0)}부터 ${when(t1)}까지. 마지막 ${last}${marker ? `. 최저 ${marker.label}` : ''}`;
+  return `<div class="mk-chart" data-chart="${id}" role="img" aria-label="${esc(aria)}"><div class="plot" style="height:${h}px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gl}${rf}${lines}</svg>${ylab}${mk}${dots}<div class="hv" hidden></div><div class="tip" hidden></div></div><div class="xt">${xt}</div></div>`;
 }
 function mkChartHover(root) {
   root.querySelectorAll('.mk-chart').forEach((el) => {
     const c = MK_CHARTS[+el.dataset.chart], plot = el.querySelector('.plot'), hv = el.querySelector('.hv'), tip = el.querySelector('.tip');
     plot.addEventListener('pointermove', (e) => {
       const b = plot.getBoundingClientRect(), r = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), t = c.t0 + r * (c.t1 - c.t0);
-      const picks = c.series.map((s) => { let best = s.data[0]; for (const p of s.data) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; return { s, p: best }; });
+      const picks = c.series.map((s) => { let best = s.data[0]; for (const p of s.data) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; return { s, p: best }; }).filter((k) => !c.near || Math.abs(k.p.t - t) <= c.near);
+      if (!picks.length) { hv.hidden = tip.hidden = true; return; }
       hv.hidden = tip.hidden = false; hv.style.left = `${r * 100}%`;
       tip.style.left = r > 0.6 ? 'auto' : `calc(${r * 100}% + 8px)`; tip.style.right = r > 0.6 ? `calc(${(1 - r) * 100}% + 8px)` : 'auto';
-      tip.innerHTML = `<div class="d">${mkDate(picks[0].p.t, c.series[0].freq !== 'M')}</div>${picks.map(({ s, p }) => `<div><i style="background:${s.color}"></i>${esc(s.name)}<b>${esc(c.fmt(p.v))}</b></div>`).join('')}`;
+      tip.innerHTML = `<div class="d">${c.xfmt ? c.xfmt(picks[0].p.t) : mkDate(picks[0].p.t, c.series[0].freq !== 'M')}</div>${picks.map(({ s, p }) => `<div><i style="background:${s.color}"></i>${esc(s.name)}<b>${esc(c.fmt(p.v))}</b></div>`).join('')}`;
     });
     plot.addEventListener('pointerleave', () => { hv.hidden = tip.hidden = true; });
   });

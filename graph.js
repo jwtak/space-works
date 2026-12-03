@@ -44,6 +44,7 @@ const CFG = {
       'data/valuation_per_hist.json': '012DPUXZX74MCL552JGJH2TFDBTY25OOAZ', 'data/valuation_dcf.json': '012DPUXZTPVPA2IAKCA5FLG7EAHMSZUXBD',
       'data/valuation_v3.json': '012DPUXZRW4QPHTTTK4JFYSMZPAVU5SQRC', 'data/valuation_fin.json': '012DPUXZTLSKH76PO5MNDLLJBNZ5P6OKBK', 'data/valuation_ind_hist.json': '012DPUXZTSD3M67ZOBWBE3VQEVUEEE6WCG',
       'data/valuation_sector_fin.json': '012DPUXZTOO5MQ7XRKHVBLEFVFRH2X752I', // 가치평가 › 업종 실적(2026-11-26)
+      'data/peer_sets.json': '012DPUXZQZ5V5XX2S7QBAJDS5F6BKTL3CF', 'data/peer_ipo.json': '012DPUXZWFAVWJLRQVE5GJDEIG7CCJQYVF', // 상대가치평가 › 주가 추이: 타깃별 Peer 목록(세 분 편집 공유), 상장 후 90일 종가(2026-12-03)
       'data/consumer.json': '012DPUXZTOA7RBJFZL35FII6EUQITISIKX', // 딜소싱 › 타깃 › 소비재(2026-11-16)
       'data/deeptech.json': '012DPUXZWNZKHMU42RDNC2CULHR547V3PI', // 딜소싱 › 타깃 › 딥테크(2026-11-16)
       'data/vc_trend.json': '012DPUXZVERNQZAJLLA5G3RWOAT7QVAI3O', // 시장동향 › 벤처투자(DIVA, 2026-11-17)
@@ -55,8 +56,8 @@ const CFG = {
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 매물 › 펀드 만기 › PE 앵글(2026-11-25)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
     },
-    folders: { 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA' }, // 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
-    writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다
+    folders: { 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */ }, // 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
+    writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json', 'data/peer_sets.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다
   },
   teamDrive: 'b!j-FPAIUPjU6AnBcIJNprMgAfPOR1jCVOvR6mVssjMWkyr34wYSj7Rp-_wJU9Subr', // 팀 '스페이스인베스트먼트' 파일함(공용 폴더) — 팀원이면 누구나 읽고 쓴다
   teamCalendarId: 'AAMkAGY5ZWRkMzlmLTNmYjUtNDE3NC04YTUxLTliZjgyYjU0Yjc1NQBGAAAAAAB2D1ON4THdQYUFMZAr45FEBwA217gkwboaRqzQAV2p_lEqAAAAAAEGAAA217gkwboaRqzQAV2p_lEqAAAAE7aBAAA=',

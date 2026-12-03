@@ -8,6 +8,7 @@
    사례마다 회사별 배수와 대상 회사 지표가 들어 있고, 비교기업 켜고 끄기, 국내만·해외만·합친 범위, 기준 기간, 할증·할인은 이 화면이 다시 계산한다.
    계산식은 relval.py 와 같다(사례의 py 값과 맞춰 봄). 원본 로직은 06. 투자 심사·실행\가치평가 로직 노트.md 18장.
    엑셀: data/valuation/<사례 id>.xlsx. 손PB 상대가치 화면(PERValuationScreen.jsx)의 범위 막대(IQR)를 결론 막대그림에 가져왔다.
+   상대가치평가 안쪽 탭 「주가 추이」(#valuation/rel/px)는 valuation_px.js: 타깃마다 저장한 Peer 목록과 상장 후 90일, 최근 주가(2026-12-03).
    app.js 전역($, esc, pad, ico, toast, viewGet, viewSet, TAB_INFO, infoBtn, PAGE, route), graph.js STORE·G, market.css 표·탭 클래스를 쓴다. */
 const VA_FILE = 'data/valuation.json';
 const VA_TTL = 600000;
@@ -19,7 +20,7 @@ const VA_MET = { ni: '순이익', equity: '자본', revenue: '매출', ebitda: '
 const vaS = { data: null, at: 0, loading: null, err: '', vt: 'mkt', code: null, cid: null, sel: {}, tblPer: null, showEx: false, open: {}, qp: {}, fold: {}, gsel: null };
 Object.assign(vaS, viewGet('va', {}));
 vaS.code = null; vaS.gsel = null;
-const vaSave = () => viewSet('va', { cid: vaS.cid, sel: vaS.sel, tblPer: vaS.tblPer, qp: vaS.qp, tab: vaS.tab, trd: vaS.trd, lv: vaS.lv, thm: vaS.thm, mkMarket: vaS.mkMarket, mkKind: vaS.mkKind, fold: vaS.fold, gord: vaS.gord, vsub: vaS.vsub, sf: vaS.sf });
+const vaSave = () => viewSet('va', { cid: vaS.cid, sel: vaS.sel, tblPer: vaS.tblPer, qp: vaS.qp, tab: vaS.tab, trd: vaS.trd, lv: vaS.lv, thm: vaS.thm, mkMarket: vaS.mkMarket, mkKind: vaS.mkKind, fold: vaS.fold, gord: vaS.gord, vsub: vaS.vsub, sf: vaS.sf, px: vaS.px });
 const vaTabs = (key, opts, cur) => `<div class="va-tabs">${vaSeg(key, opts, cur)}</div>`;
 
 function vaLoad(force) {
@@ -450,6 +451,7 @@ function vaRow(code) { // 시장 데이터의 그 회사 줄. 시장 데이터�
 }
 function vaGo(code) {
   vaS.code = code; vaS.q = ''; vaS.pq = ''; vaS.gsel = null;
+  if (typeof pxS === 'object') Object.assign(pxS, { q: '', form: null, hl: null });
   const u = vaUnl(code), th = u && vaUnlTh(u); if (th) { vaS.lv = 'theme'; vaS.thm = th; } // 비상장은 업종을 고를 수 없어 세부 업종 기본
   vaShow();
 }
@@ -494,10 +496,11 @@ function vaCoBar() {
 }
 function vaSug(qs, attr = 'data-va-pick') {
   const t = qs.trim().toLowerCase(); if (!t) return '';
-  const unl = vaDone().filter((o) => vaUnl(o.code)).map((o) => ({ code: o.code, name: o.name, market: '', unl: true })); // 비상장 평가 회사도 찾기
-  const list = [...(vaS.mk?.list || (vaS.data?.cases || []).map((c) => ({ code: c.target.code, name: c.target.name, market: '' }))), ...unl];
+  const pick = attr === 'data-va-pick', unl = pick ? vaDone().filter((o) => vaUnl(o.code)).map((o) => ({ code: o.code, name: o.name, market: '', unl: true })) : []; // 비상장 평가 회사도 찾기(Peer 넣기에서는 상장사만)
+  const tg = pick && typeof pxS === 'object' ? pxS.sets.filter((s) => !s.code && s.name.toLowerCase().includes(t)).slice(0, 4).map((s) => `<button type="button" data-va-px="${esc(s.id)}"><b>${esc(s.name)}</b><small>주가 추이 타깃</small></button>`).join('') : ''; // 주가 추이에 저장한 타깃
+  const list = [...(vaS.mk?.list || (vaS.data?.cases || []).map((c) => ({ code: c.target.code, name: c.target.name, market: '' }))), ...(attr === 'data-px-add' && vaS.mk ? (pxS.ipo?.items || []).filter((x) => !vaS.mk.by[x.code]).map((x) => ({ code: x.code, name: x.name, market: x.mk })) : []), ...unl];
   const hits = list.filter((x) => x.code.startsWith(t) || x.name.toLowerCase().includes(t)).sort((a, b) => (b.mcap || 0) - (a.mcap || 0)).slice(0, 8);
-  return hits.length ? hits.map((x) => `<button type="button" ${attr}="${esc(x.code)}"><b>${esc(x.name)}</b><small>${x.unl ? '비상장' : `${esc(x.code)} ${esc(x.market || '')}`}${x.per ? `, PER ${vaNum(x.per, 1)}배` : ''}${attr === 'data-va-pick' && vaCaseOf(x.code) ? ', 리서치한 평가 있음' : ''}</small></button>`).join('') : '<div class="empty">맞는 회사가 없습니다.</div>';
+  return hits.length || tg ? tg + hits.map((x) => `<button type="button" ${attr}="${esc(x.code)}"><b>${esc(x.name)}</b><small>${x.unl ? '비상장' : `${esc(x.code)} ${esc(x.market || '')}`}${x.per ? `, PER ${vaNum(x.per, 1)}배` : ''}${attr === 'data-va-pick' && vaCaseOf(x.code) ? ', 리서치한 평가 있음' : ''}</small></button>`).join('') : '<div class="empty">맞는 회사가 없습니다.</div>';
 }
 
 // Peer 비교(리서치한 평가가 없는 회사의 상대가치평가 탭): Peer를 검색해 넣고 중앙값 PER과 비교
@@ -934,7 +937,7 @@ function vaUnlRel({ vc, o }) { // 상대가치평가 탭(비상장): 결과, 가
 }
 
 // ---------- 그리기 ----------
-function vaDraw() { const h = $('#va-host'), f = vaFocKey(h); vaDraw0(); vaFocBack($('#va-host'), f); } // 다시 그린 뒤 누른 단추에 포커스
+function vaDraw() { const h = $('#va-host'), f = vaFocKey(h); vaDraw0(); vaUpd(); vaFocBack($('#va-host'), f); } // 다시 그린 뒤 누른 단추에 포커스
 function vaDraw0() { // 시장동향, 요약, 상대가치평가 탭 본문
   const host = $('#va-host'); if (!host || !['mkt', 'sf', 'sum', 'rel'].includes(vaS.vt)) return;
   vaS.cw = host.clientWidth;
@@ -942,17 +945,19 @@ function vaDraw0() { // 시장동향, 요약, 상대가치평가 탭 본문
   if (vaS.vt === 'sf') { host.innerHTML = typeof sfTab === 'function' ? sfTab() : ''; vaSave(); return; } // 업종 실적(valuation_sf.js)
   if (vaS.vt === 'sum') { host.innerHTML = vaBrief(); vaSave(); return; }
   if (vaS.err) { host.innerHTML = `<div class="card"><div class="empty">${esc(vaS.err)}</div></div>`; return; }
-  const c = vaCase(), code = vaCode(), ru = !c && vaUnlRelOf(code);
-  if (ru) { host.innerHTML = vaUnlRel(ru); vaSave(); return; }
+  const c = vaCase(), code = vaCode(), ru = !c && vaUnlRelOf(code), px = vaS.tab === 'px' && typeof pxTab === 'function'; // 주가 추이(valuation_px.js)
+  if (px && !c) { host.innerHTML = pxTabs(ru ? '상대가치' : code ? 'Peer 비교' : '평가한 회사') + pxTab(); pxAfter(host); vaSave(); return; }
+  if (ru) { host.innerHTML = pxTabs('상대가치') + vaUnlRel(ru); vaSave(); return; }
   if (!c) { // 회사를 고르지 않았으면 평가한 회사 목록, 리서치한 평가가 없는 회사는 Peer 비교
     const x = code && vaS.mk?.by[code];
-    host.innerHTML = !code ? vaPickList() : `${vaNone(code, '상대가치평가가 없는 회사입니다.')}${x ? vaPeerQ(vaFocusQuick(code), x) : ''}`;
+    host.innerHTML = !code ? pxTabs('평가한 회사') + vaPickList() : `${pxTabs('Peer 비교')}${vaNone(code, '상대가치평가가 없는 회사입니다.')}${x ? vaPeerQ(vaFocusQuick(code), x) : ''}`;
     vaSave(); return;
   }
   vaS.cid = c.id;
-  const r = vaCalc(c), tab = ['sum', 'mult', 'chk', 'pick'].includes(vaS.tab) ? vaS.tab : 'sum';
-  const body = { sum: () => vaSummary(c, r), mult: () => vaRange(c, r) + vaMultTable(c, r) + vaApply(c, r), chk: () => vaLoo(c, r) + vaScen(c, r), pick: () => vaPick(c) }[tab];
-  host.innerHTML = vaHead(c, r) + vaTabs('tab', [['sum', '결과'], ['mult', '배수 상세'], ['chk', '검증'], ['pick', '선정 근거']], tab) + body();
+  const r = vaCalc(c), tab = ['sum', 'mult', 'chk', 'pick', 'px'].includes(vaS.tab) ? vaS.tab : 'sum';
+  const body = { sum: () => vaSummary(c, r), mult: () => vaRange(c, r) + vaMultTable(c, r) + vaApply(c, r), chk: () => vaLoo(c, r) + vaScen(c, r), pick: () => vaPick(c), px: () => pxTab() }[tab];
+  host.innerHTML = vaHead(c, r) + vaTabs('tab', [['sum', '결과'], ['mult', '배수 상세'], ['chk', '검증'], ['pick', '선정 근거'], ['px', '주가 추이']], tab) + body();
+  if (px) pxAfter(host);
   vaSave();
 }
 const vaCase = () => { const code = vaCode(), cs = (vaS.data?.cases || []).filter((x) => x.target.code === code); return cs.find((x) => x.id === vaS.cid) || cs[0] || null; }; // 지금 보는 회사의 평가 사례
@@ -960,6 +965,7 @@ const vaCase = () => { const code = vaCode(), cs = (vaS.data?.cases || []).filte
 function vaShow() { // 회사 줄을 다시 그리고 지금 탭 본문을 그 회사로 바꿈
   const co = $('#va-co'); if (co) co.innerHTML = vaCoBar();
   if (vaS.vt === 'fin') vaFin(); else if (vaS.vt === 'dcf') vaDcf(); else vaDraw();
+  vaUpd();
   vaSave();
 }
 function vaFresh() { // 회사를 바꿀 때마다 새 칸을 넘겨 이벤트가 겹치지 않게 함(재무분석, 절대가치평가)
@@ -1002,6 +1008,7 @@ function vaBindCo(co) { // 회사 줄: 검색해서 고르기, 평가한 회사 
     if (e.target.matches('[data-va-q]')) { vaS.q = e.target.value; const box = $('#va-sug'); if (box) box.innerHTML = vaSug(vaS.q); }
   });
   co.addEventListener('click', (e) => {
+    const tg = e.target.closest('[data-va-px]'); if (tg) { pxGo(tg.dataset.vaPx); return; }
     const pk = e.target.closest('[data-va-pick]');
     if (pk) { vaGo(pk.dataset.vaPick); return; }
     if (e.target.closest('[data-va-clear]')) { vaGo(null); return; }
@@ -1023,13 +1030,13 @@ function vaBind(host) {
     if (e.target.closest('[data-va-gall]')) { vaS.gAll = !vaS.gAll; vaDraw(); return; }
     const qc = vaCase() ? null : vaCode(); // 리서치한 평가가 없는 회사면 그 종목코드(Peer를 직접 고르는 회사)
     const pa = e.target.closest('[data-va-padd]');
-    if (pa && qc) { const l = (vaS.qp[qc] ||= []); if (pa.dataset.vaPadd !== qc && !l.includes(pa.dataset.vaPadd)) l.push(pa.dataset.vaPadd); vaS.pq = ''; vaDraw(); return; }
+    if (pa && qc) { const l = (vaS.qp[qc] ||= []); if (pa.dataset.vaPadd !== qc && !l.includes(pa.dataset.vaPadd)) l.push(pa.dataset.vaPadd); vaS.pq = ''; pxFromQp(qc); vaDraw(); return; }
     const pr = e.target.closest('[data-va-prm]');
-    if (pr && qc) { vaS.qp[qc] = (vaS.qp[qc] || []).filter((k) => k !== pr.dataset.vaPrm); vaDraw(); return; }
+    if (pr && qc) { vaS.qp[qc] = (vaS.qp[qc] || []).filter((k) => k !== pr.dataset.vaPrm); pxFromQp(qc); vaDraw(); return; }
     if (e.target.closest('[data-va-pind]') && qc) {
       const x = vaS.mk.by[qc], l = (vaS.qp[qc] ||= []);
       vaS.mk.list.filter((y) => y.industry === x.industry && y.code !== x.code && !l.includes(y.code)).sort((a, b) => (b.mcap || 0) - (a.mcap || 0)).slice(0, 5).forEach((y) => l.push(y.code));
-      vaDraw(); return;
+      pxFromQp(qc); vaDraw(); return;
     }
     const sg = e.target.closest('[data-va-seg]'), SK = { mkm: 'mkMarket', mkk: 'mkKind', qpr: 'qpr', tab: 'tab', trd: 'trd', lv: 'lv', gord: 'gord' };
     if (sg && SK[sg.dataset.vaSeg]) { vaS[SK[sg.dataset.vaSeg]] = sg.dataset.v; vaDraw(); return; }
@@ -1041,6 +1048,7 @@ function vaBind(host) {
     if (e.target.closest('[data-va-warn]')) { vaS.warnOpen = !e.target.closest('details').open; return; }
     const c = vaCase(); if (!c || vaS.vt !== 'rel') return;
     const s = vaSel(c);
+    if (sg?.dataset.vaSeg.startsWith('px')) return; // 주가 추이 단추는 valuation_px.js
     if (sg) { const k = sg.dataset.vaSeg, v = sg.dataset.v; if (k === 'tper') vaS.tblPer = v; else s[k] = v; vaDraw(); return; }
     if (e.target.closest('[data-va-reset]')) { if (vaSelDirty(c) && !confirm('비교기업 구성과 조정을 처음 구성으로 되돌릴까요?')) return; delete vaS.sel[c.id]; vaS.tblPer = null; vaDraw(); return; }
     if (e.target.closest('[data-va-ex]')) { vaS.showEx = !vaS.showEx; vaDraw(); return; }
@@ -1083,10 +1091,15 @@ async function vaDownload(btn, c) {
 
 const VA_VT = [['mkt', 'PER 시장', 'globe'], ['sf', '업종 실적', 'chart'], ['fin', '재무분석', 'file'], ['val', '평가 결과', 'calc']]; // 11/18 이름 통일: 시장동향 → PER 시장, 가치평가 → 평가 결과. 11/26 업종 실적(valuation_sf.js)
 const VA_SUB = [['sum', '요약'], ['rel', '상대가치평가'], ['dcf', '절대가치평가']]; // 가치평가 아래 하위 탭(2026-11-17 사용자 「시장동향, 재무분석, 가치평가로 하고 가치평가에서 하위 3개로」)
+function vaUpd() { // 제목 옆 업데이트 시각
+  const vt = vaS.vt, el = $('#va-upd'), u = new Date((vt === 'rel' && vaS.tab === 'px' && typeof pxS === 'object' ? pxS.ipo?.generated : vt === 'mkt' ? vaS.mk?.generated_at : vt === 'sf' ? vaS.sfd?.generated_at : vt === 'rel' ? (vaUnlRelOf(vaCode()) ? v3S?.data?.updated_at : vaS.data?.updated_at) : vt === 'sum' ? v3S?.data?.updated_at || vaS.data?.updated_at : null) || NaN);
+  if (el) el.textContent = isNaN(u) ? '' : `${u.getMonth() + 1}/${u.getDate()} ${pad(u.getHours())}:${pad(u.getMinutes())} 업데이트`;
+}
 let vaRO = null; // 시장동향, 요약 탭 폭이 바뀌면(창 크기, 요청사항 칸) 차트를 그 폭으로 다시 그림
 async function renderValuation() {
   const vt = (location.hash.match(/^#valuation\/(sf|fin|sum|rel|dcf)\b/) || [])[1] || 'mkt';
   vaS.vt = vt;
+  if (/^#valuation\/rel\/px\b/.test(location.hash)) { vaS.tab = 'px'; history.replaceState(history.state, '', '#valuation/rel'); } // 주가 추이 바로 가기 주소
   const top = ['sum', 'rel', 'dcf'].includes(vt) ? 'val' : vt;
   if (top === 'val') vaS.vsub = vt;
   PAGE.innerHTML = `<div class="page-head"><h1>가치평가</h1><span class="mk-upd" id="va-upd"></span>${['mkt', 'sf', 'sum', 'rel'].includes(vt) ? `<div class="tools va-pc">${infoBtn('valuation')}</div>` : ''}</div>
@@ -1100,22 +1113,21 @@ async function renderValuation() {
   vaRO?.disconnect();
   if (['mkt', 'sf', 'sum', 'rel'].includes(vt)) vaBind(host);
   if (vt === 'sf' && typeof sfBind === 'function') sfBind(host);
+  if (vt === 'rel' && typeof pxBind === 'function') pxBind(host);
   if ((vt === 'mkt' || vt === 'sum') && typeof ResizeObserver === 'function') {
     let t = 0;
     vaRO = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (host.isConnected && vaS.vt === vt && vaS.cw && Math.abs(host.clientWidth - vaS.cw) > 4) vaDraw(); }, 150); });
     vaRO.observe(host);
   }
-  await Promise.all([vaLoad(), vaLoadMkt(), typeof v3Load === 'function' ? v3Load().catch(() => {}) : null, vt === 'sf' && typeof sfLoad === 'function' ? sfLoad() : null]);
+  await Promise.all([vaLoad(), vaLoadMkt(), typeof v3Load === 'function' ? v3Load().catch(() => {}) : null, vt === 'sf' && typeof sfLoad === 'function' ? sfLoad() : null, typeof pxLoadSets === 'function' ? pxLoadSets() : null, vt === 'rel' && vaS.tab === 'px' && typeof pxLoadIpo === 'function' ? pxLoadIpo() : null]);
   if (!$('#va-co')?.isConnected) return; // 불러오는 사이 다른 화면으로 감
-  const u = new Date((vt === 'mkt' ? vaS.mk?.generated_at : vt === 'sf' ? vaS.sfd?.generated_at : vt === 'rel' ? (vaUnlRelOf(vaCode()) ? v3S?.data?.updated_at : vaS.data?.updated_at) : vt === 'sum' ? v3S?.data?.updated_at || vaS.data?.updated_at : null) || NaN);
-  if (!isNaN(u)) $('#va-upd').textContent = `${u.getMonth() + 1}/${u.getDate()} ${pad(u.getHours())}:${pad(u.getMinutes())} 업데이트`;
   vaShow();
 }
 
 TAB_INFO.valuation = { title: '가치평가', rows: [
   ['이 화면', 'PER 시장, 업종 실적, 재무분석, 평가 결과 네 탭이고, 평가 결과 안에 요약, 상대가치평가, 절대가치평가가 있습니다. 회사는 탭 위 줄에서 한 번 고르면 모든 탭이 그 회사를 봅니다. 처음에는 고른 회사가 없고, 이름 옆 ×로 선택을 풉니다.'],
   ['평가 요청', '아직 평가하지 않은 회사를 고르면 PER 시장과 재무분석에서는 회사 이름 옆에, 평가 결과 탭에서는 본문에 「평가 요청」 단추가 나옵니다. 누르면 오른쪽 요청사항에 「[평가 요청] 회사 이름(종목코드)」 글이 남고, 반영 완료 전까지 「평가 요청함」으로 보입니다.'],
-  ['탭', ['PER 시장: 회사를 고르지 않으면 시장과 업종끼리 PER 비교(전 상장사 분포, 코스피와 코스닥 중앙값 추이, 업종별 비교, 업종 안 분포). 고르면 그 회사가 어디쯤인지와 접힌 구역 둘(비교기업 위치 표, PER 회귀)', '업종 실적: 업종마다 매출, 영업이익, EBITDA, 순이익과 이익률. 고른 회사의 업종은 이름이 파랑', '재무분석: 고른 회사의 재무제표 분석', '평가 결과 › 요약: 결합 목표주가, 풋볼필드, 상대가치평가와 절대가치평가 핵심 값. 「자세히」로 각 탭에 감', '평가 결과 › 상대가치평가: 리서치한 평가가 있으면 결과, 배수 상세, 검증, 선정 근거. 없으면 Peer 비교', '평가 결과 › 절대가치평가: 고른 회사의 DCF 모델', '회사를 고르지 않은 재무분석과 평가 결과는 평가한 회사 목록. 줄을 누르면 그 회사로 감']],
+  ['탭', ['PER 시장: 회사를 고르지 않으면 시장과 업종끼리 PER 비교(전 상장사 분포, 코스피와 코스닥 중앙값 추이, 업종별 비교, 업종 안 분포). 고르면 그 회사가 어디쯤인지와 접힌 구역 둘(비교기업 위치 표, PER 회귀)', '업종 실적: 업종마다 매출, 영업이익, EBITDA, 순이익과 이익률. 고른 회사의 업종은 이름이 파랑', '재무분석: 고른 회사의 재무제표 분석', '평가 결과 › 요약: 결합 목표주가, 풋볼필드, 상대가치평가와 절대가치평가 핵심 값. 「자세히」로 각 탭에 감', '평가 결과 › 상대가치평가: 리서치한 평가가 있으면 결과, 배수 상세, 검증, 선정 근거, 주가 추이. 없으면 Peer 비교와 주가 추이', '평가 결과 › 절대가치평가: 고른 회사의 DCF 모델', '회사를 고르지 않은 재무분석과 평가 결과는 평가한 회사 목록. 줄을 누르면 그 회사로 감']],
   ['PER 시장 읽는 법', ['비상장 회사(이름 옆 「비상장」): 시장 데이터에 없어 회사 위치 없이 시장과 업종만 봄. 업종 안 분포는 그 회사 세부 업종. 요약과 절대가치평가의 현재가 자리는 최근 투자 라운드 주당 가격(예: 시리즈 C), 상승여력은 그 가격 대비. 재무분석 없음', '업종별 PER 비교의 줄을 누르면 업종 안 PER 분포가 그 업종으로 바뀜. 고른 줄은 파란 바탕, 고른 회사의 업종은 이름 옆 파란 점', '회사를 고르지 않았을 때 위 숫자: 시장 중앙값, 평균, 25～75%, 코스피와 코스닥 중앙값, PER 있는 종목 수', '고른 회사가 있을 때 위 숫자: 최근 4분기 PER, 추정 PER, 시장 안에서 PER이 낮은 쪽부터 몇 %에 있는지, 시장 중앙값, 업종별 비교에서 고른 분류의 중앙값, 시가총액. 추정 이익이 적자면 「적자」', '전체, 코스피, 코스닥과 최근 4분기 PER, 추정 PER 선택은 분포 두 칸, 업종별 비교, 위 숫자에 같이 적용. PER 추이는 늘 최근 4분기 PER', 'PER 분포: 코스피, 코스닥 전 종목(우선주, 스팩 제외) 가운데 PER 0～200배 종목을 구간별로 센 막대. 구간은 0, 3, 5, 8, 10, 13, 15, 20, 25, 30, 40, 50, 75, 200배에서 끊음. 실선은 중앙값, 점선은 평균, 파란 점선은 고른 회사이고 선마다 위에 이름표. PER이 없거나 200배 이상이면 선 없이 그림 아래에 적음', '업종별 PER 비교: 분류 단계(세부 업종과 FnGuide 소분류, 중분류, 대분류. 처음엔 세부 업종)와 순서를 고름. 한 줄에 업종, PER 25～75% 구간 막대(세로선은 중앙값), 1개월 상승률, PER 중앙값, 종목 수.', '순서: 기본 순서는 늘 같은 자리(세부 업종은 IT, 2차전지와 자동차, 콘텐츠, 산업재, 에너지와 소재, 헬스케어, 소비재, 금융 머리 아래, FnGuide는 대분류 순서 안에서 종목 수 순)이고 전부 보임. 1개월 상승률은 묶음 안 종목의 21거래일 상승률 중앙값이 높은 순, 거래대금은 최근 20거래일 거래대금 합이 큰 순(셋째 칸은 전체 거래대금 가운데 비중)이고 위 10개, 나머지는 펼쳐 봄. 보고 있는 업종이 10위 밖이면 맨 아래에 붙음', '파란 바탕 줄은 업종 안 분포로 보는 업종, 파란 점은 고른 회사 PER, 고른 회사의 업종은 이름 옆 파란 점', 'FnGuide 분류는 PER 있는 종목이 5곳 이상인 업종만(고른 회사와 누른 업종은 1곳이어도)', '세부 업종: 2차전지, 반도체, 화장품처럼 FnGuide 소분류와 다르게 나눈 50여 개 묶음. 네이버 테마를 묶어 만듦(2차전지는 소재, 장비, 전고체 등을 합침). 행사, 정책, 계절, 특정 회사, 지수 테마는 뺌. 한 종목이 여러 묶음에 듦. 회사를 고르지 않으면 전체, 고르면 그 회사가 든 묶음만', '업종 안 PER 분포: 업종별 비교에서 누른 업종의 종목만 모은 분포. 누르지 않았으면 고른 회사의 업종, 회사도 없으면 종목이 가장 많은 업종. 10곳 미만이면 회사별 PER 막대, 세로선은 중앙값', '업종 PER 추이: 업종 안 분포와 같은 업종의 최근 4분기 PER 중앙값(PER 0～200배, 그날 5곳 이상)과 코스피, 코스닥 중앙값(위 PER 추이와 같은 값, PER 2～500배, 금융 제외). 업종 구성은 지금 기준을 과거에도 그대로 씀(그 사이 상장, 업종 변경은 반영 안 됨). 과거는 손PB가 2016-05부터 모은 같은 네이버 PER(2025년까지 주 1회), 이동평균은 PER 추이와 같음', 'PER 추이: 고른 회사의 최근 4분기 PER과 그 회사 시장(코스피, 코스닥) 중앙값. 회사를 고르지 않으면 코스피와 코스닥 중앙값. 선 끝에 이름과 이동평균 마지막 값(좁은 화면은 값만 적고 위에 범례). 손PB와 같이 점이 200개 넘으면 10개, 아니면 4개씩 이동평균. 시장 중앙값은 PER 2～500배, 금융 업종 제외. 평일 16:30에 쌓고, 그 전 기록은 손PB가 2016-05부터 모은 같은 네이버 PER(시장 중앙값과 리서치 사례 회사만, 2025년까지는 주 1회)', '추이 위 숫자: 고른 회사가 있으면 지금, 기간 중 PER 중앙값(이동평균 전 값), 시장 중앙값. 없으면 코스피와 코스닥 지금 중앙값', '위치 표: 리서치한 평가가 있으면 대상과 국내 비교기업, 없으면 고른 회사와 상대가치평가 탭에서 넣은 Peer. 이익 성장률은 최근 4분기 PER ÷ 추정 PER − 1, 괴리는 회귀 적정 PER ÷ 지금 PER − 1', 'PER 회귀: 이익 성장률이 같을 때 시장이 주는 PER을 보는 보조 지표. 손PB 상대가치 화면과 같은 식. log(PER) = 상수 + 성장률 계수 × 이익 성장률 + 베타 계수 × 베타 + 업종 더미. 표본은 최근 4분기 PER 2～500배, 추정 PER 0～200배, 성장률 0～500%, 베타 −1～4인 회사, 업종 5곳 미만은 기준 업종. 가로축은 200%에서 자름. 성장률이 0 이하인 회사는 직접 넣으면 단순 회귀 곡선으로 계산']],
   ['업종 실적 읽는 법', ['분류 단계: FnGuide 대분류, 중분류, 소분류(PER 시장 업종별 비교와 같은 분류)와 테마. 중분류와 소분류는 이름 아래 작은 글씨가 상위 업종', '테마: 네이버 증권 테마 가운데 상장사 5곳 이상인 것. 한 회사가 여러 테마에 들어감. 처음엔 테마, 회사 수 많은 순 30개만 보이고 「나머지 n개 보기」로 전부', '적자 제외: 최근 4분기 영업이익이 0 이상인 회사만으로 다시 낸 값. 켜면 회사 수 아래 적자 수가 빠지고 펼친 회사 줄에서도 영업적자 회사를 숨김', '차트: 고른 마진 지표와 기준(중앙값, 평균, 합계 기준)으로 업종별 가로 막대, 큰 순. 회사 5곳 미만 업종은 흐리게. 막대를 누르면 그 업종 회사들이 점으로(가로 매출, 로그 눈금. 세로 이익률, 점선은 그 업종 값). 점에 마우스를 올리면 회사 이름과 값, 고른 회사는 파란 점과 이름', '맨 위 전체 상장사 줄은 정렬과 상관없이 늘 맨 위', '회사 수 아래 작은 글씨는 영업이익이 0보다 작은 회사 수', '금액: 업종 안 회사 값의 중앙값, 평균, 합계 중 고른 값, 처음엔 중앙값, 단위 억원. 기간은 제목 옆 기준(예: TTM 2026-3Q는 2026년 3분기까지 최근 4분기 합)', 'EBITDA: 영업이익 + 감가상각비(유형, 사용권) + 무형자산상각비. 감가상각비를 찾은 회사만이라 업종 회사 수보다 적을 수 있고, 칸에 마우스를 올리면 몇 곳 기준인지 보임', '마진: 합계 기준은 업종 전체 이익 합 ÷ 매출 합, 평균과 중앙값은 회사별 이익률의 평균과 중앙값. 평균에서는 매출 10억 미만이거나 이익률 절댓값 100% 초과인 회사를 뺌. 처음엔 중앙값. 합계 기준은 큰 회사 몇 곳에 끌려감(반도체는 삼성전자, SK하이닉스가 매출의 95%). 마진 칸에 마우스를 올리면 세 값이 같이 보임', '업종 미지정: FnGuide 업종이 아직 없는 신규상장 회사. 정렬과 상관없이 늘 맨 아래, 차트에서는 뺌', '금융(은행, 증권, 보험, 기타금융)은 매출과 영업이익 구조가 달라 EBITDA와 이익률을 「해당 없음」으로 둠', '금액과 기간: 연결 우선, 없으면 별도. 최근 4분기는 직전 연간 + 올해 누적 − 전년 같은 기간 누적. 최근 분기 보고서가 없는 회사는 직전 연간(회사 줄에 FY2025처럼 적음)', '회사 수는 실적을 구한 회사만. 마우스를 올리면 업종 전체 회사 수', '머리글을 누르면 내림차순, 한 번 더 누르면 오름차순, 세 번째는 기본 순서(PER 시장과 같은 대분류 순서 안에서 회사 수 순). 값이 없는 줄은 맨 아래', '업종 줄을 누르면 그 업종 회사가 매출 큰 순(정렬을 골랐으면 그 열 순)으로 20곳 펼쳐지고, 「200곳 더」로 200곳씩, 남은 회사가 200곳 이하면 「나머지 n곳」으로 더 봄. 회사 줄의 회사 수 칸은 시장과 연결, 별도 구분이고 기준 기간이 다르면 그 기간도 적음. 회사 이름을 누르면 그 회사를 고름', '자료: OpenDART 주요계정과 정기보고서 원문(감가상각비), FnGuide 업종. 가치평가 폴더 sector_fin.py']],
   ['상대가치평가', '비슷한 상장사들의 배수(PER, EV/EBITDA 등) 중앙값을 대상 회사 이익에 곱해 적정 주가를 봅니다. 비교기업 선정과 해외 배수, 시나리오 근거는 리서치로 채우고, 계산은 이 화면과 엑셀이 같은 식으로 합니다.'],
@@ -1124,6 +1136,7 @@ TAB_INFO.valuation = { title: '가치평가', rows: [
   ['금액 정의', ['시가총액: 자사주를 뺀 보통주 수 × 종가 + 우선주(상장이면 우선주 종가, 비상장이면 보통주 종가로 1:1 가정)', 'EV: 시가총액 + 순부채 + 비지배지분', '순부채: 이자발생부채(전환사채, 리스 포함) − 현금, 단기금융상품, 단기 당기손익공정가치 금융자산', '배수와 이익은 같은 기간끼리 곱함. 대표값은 중앙값, 범위는 25%～75%', 'EV 배수로 구한 주주가치 = 배수 × 지표 − 순부채 − 비지배지분 + 비영업자산']],
   ['비상장 회사 상대가치', ['시세가 없어 대상 회사 배수를 구할 수 없으므로 상장 직전 해(실적 연도) 이익에 배수를 곱해 상장 때 가치를 구하고, 연 22.5%로 지금까지 할인한 뒤 최근 투자 라운드 금액을 빼고 지금 주식수로 나눔', '할인율 22.5%: 기술특례 IPO 증권신고서가 미래 추정 이익 × PER을 현재가치로 바꿀 때 쓴 할인율(2026 상반기 6곳 평균). 범위는 20～25%', '상장 비교기업: 같은 업종 상장사의 최근 4분기 PER, EV/EBITDA 중앙값. PER 10～50배 밖은 줄을 긋고 중앙값에서 뺌', '유사거래: 시장동향 M&A 거래 가운데 같은 업종 묶음의 경영권 거래. 기본은 최근 3년(2차전지 업황 정점이던 2021～2023년 상반기 거래를 빼려고), 5년은 참고 줄. 회생 M&A, 같은 거래 중복, 업종이 다른 회사는 뺌', '유사거래 값은 경영권 값이라 경영권 프리미엄 30%만큼 나눠 소수지분 값으로 바꿈(범위 20～46%)', '가중평균 칸에 마우스를 올리면 배수 25～75%, 할인율, 경영권 프리미엄 범위로 계산한 값의 범위가 보임. 유사거래 배수 칸에 올리면 거래금액을 지분으로 나눈 값인지, 기사 숫자인지 보임']],
   ['상대가치평가 읽는 법', ['안쪽 탭: 결과(풋볼필드와 목표주가, 배수별 평가표, 비교기업 선정), 배수 상세(국내와 해외 따로, 배수별 범위, 회사별 배수, 적용 결과), 검증(한 회사씩 빼기, 시나리오), 선정 근거(단계별 기준과 회사별 이유)', '풋볼필드: 52주 고저, 증권사 목표가 최저～최고, 배수별 Bear～Bull(시나리오가 없으면 25～75%). 회색 점선은 현재가, 빨간 점선은 목표주가이고 이름표는 그림 맨 위 줄', '목표주가: 평가 배수 하나로 계산(100원 단위 반올림). 기본은 PER, 금융업은 PBR, 순이익 적자면 EV/EBITDA, EBITDA도 적자면 EV/Sales(국내 IPO 증권신고서와 셀사이드 관행). 리서치에서 바꿀 수 있고, 다른 배수는 풋볼필드 「참고」 줄과 교차 확인 표로만 봄', '배수별 평가표: 막대 세로선이 Target 배수(비교기업 중앙값), 표는 지표 × Target 배수 = 주당 가치', '범위 막대(배수 상세): 비교기업 배수 25～75% 구간을 대상 회사에 적용한 주당 가치, 가운데 선은 중앙값', '배수 표 체크: 풀면 그 회사가 통계에서 빠지고 결론이 바로 다시 계산됨. 취소선 PER은 10～50배 밖이라 통계에서 뺀 값', '조정(%): 성장률이나 이익률 차이처럼 근거가 있을 때만 넣고 판단 메모에 이유를 남김', '비교기업이 3곳 미만이면 배수 평가 칸 아래에 다른 범위(국내, 해외, 국내와 해외)와 대상 회사 업종(FnGuide 소분류, 같은 PER 범위 조건) 중앙값을 참고로 보여 줌. 「국내와 해외 따로」 표에서는 주황', '한 회사씩 빼기: 한 곳만 빼도 주당 가치가 15% 넘게 움직이면 주황 표시', '시나리오: 배수는 그대로 두고 대상 회사 이익만 바꿔 적용. 근거는 시나리오 이름에 마우스를 올리면 보임', 'NM: 분모가 0 이하(적자 등)라 계산하지 않음', '주황 칸: 중앙값의 2배를 넘거나 절반에 못 미치는 배수', '확인할 것: 지금 구성에서 비교기업 수 부족, 평균과 중앙값 차이, 한 회사에 기대는 결과, 데이터 지연 등']],
+  ['주가 추이', ['타깃: 평가한 회사, 탭 위 줄에서 고른 회사, 「타깃 추가」로 이름만 넣은 비상장 회사. Peer 목록과 유사성은 타깃마다 하나이고 세 분이 같은 목록을 봄. 고치면 바로 저장', '평가 사례가 있는 회사는 그 사례의 국내 상장 비교기업이 처음 Peer. 상장사는 「Peer 비교」와 같은 목록이라 한쪽에서 넣으면 다른 쪽에도 들어감', '처음 보기: Peer 절반 넘게 최근 2년 안에 상장했으면 상장 후 90일, 아니면 최근 주가', '상장 후 90일: 2021년 이후 공모를 거쳐 상장한 회사만 계산하고 나머지는 「대상 아님」. 상장일부터 달력일 90일(약 60거래일)', '수익률은 모두 확정공모가 대비. 시초가는 상장일 시가, 첫날은 상장일 종가. D+30, 60, 90은 상장일부터 그 일수 이내 마지막 거래일 종가이고, 아직 안 지났으면 「미도래」로 두고 평균과 중앙값에서 뺌', '90일 최고와 최저는 종가 기준. 최근은 90일 안 마지막 관측일 종가라 90일이 지난 회사는 D+90과 같음', '코스닥 동기간: 상장 전일 종가부터 최근 관측일까지 코스닥 지수 변화율. 유가증권 상장사는 코스피로 계산(동기간 칸에 마우스를 올리면 어느 지수인지 보임). 초과는 공모가 대비 수익률에서 지수 변화율을 뺀 값(%p)', '공모가 상회 비율: 값이 0보다 큰 회사 비중. 동기간과 초과 칸도 0보다 큰 회사 비중', '2026 전체: 그해 유가증권, 코스닥 신규상장 가운데 스팩, 재상장, 리츠, 코스닥에서 유가증권으로 옮긴 회사를 뺀 곳. 공모를 거친 코넥스 이전상장은 넣음', '최근 주가: 기간은 그 날짜(없으면 그 전 마지막 거래일) 종가에서 최근 종가까지. 그때 상장 전이면 「상장 전」. 52주 최고와 최저는 장중 가격, 위치는 최저 0%, 최고 100%', '그래프 아래 회사 이름을 누르면 그 선만 진하게 보임', '종가는 KRX 정규장 종가, 전 거래일까지. 매일 아침 08:20 갱신. 무상증자, 액면분할, 권리락은 KRX 기준가로 보정하고 현금배당은 보정하지 않음', '공모 지표: 공모가와 공모금액은 KIND, 밴드, 기관 경쟁률, 의무확약, 일반청약 경쟁률은 38커뮤니케이션']],
   ['Peer 비교', ['리서치한 평가가 없는 회사를 상대가치평가 탭에서 열면 나옴. Peer는 검색해 넣거나 같은 업종(소분류) 시가총액 상위 5곳을 한 번에 넣음', '세로선은 Peer 최근 4분기 PER 중앙값, 흐린 막대는 10～50배 밖이라 중앙값에서 뺀 회사', '넣은 Peer는 PER 시장 탭의 위치 표와 PER 회귀 그림에도 같이 나옴']],
   ['출처', ['시장 데이터: 네이버 금융 PER(최근 4분기, 추정), FnGuide 업종 분류, 네이버 테마. 평일 장 마감 뒤 갱신', '국내 비교기업: 네이버 기업정보(와이즈리포트) 실적과 컨센서스, KIND 상장법인 목록. 실적 발표 직후 며칠은 반영이 늦어 대상 회사는 분기보고서와 증권사 리포트로 고쳐 넣음', '해외 비교기업: 리서치로 모은 배수(회사별 출처와 기준일은 비교기업 선정 칸)', '계산 원본과 사례 폴더: 05. 딜소싱 > _자동화 > 가치평가']],
 ] };

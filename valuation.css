@@ -506,3 +506,57 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-fold summary:hover { color: var(--ink); }
 .va .mk-tbl.va-ut { min-width: 720px; }
 .va .mk-tbl.va-ut .st { width: 140px; }
+
+/* 상대가치평가 › 주가 추이(valuation_px.js, 2026-12-03) */
+.px-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.px-sel { min-width: 180px; max-width: 240px; }
+.px-kv { display: grid; gap: 8px; margin: 0 0 16px; }
+.px-kv div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+.px-kv dt { font-size: var(--fs-md); line-height: 22px; color: var(--text3); }
+.px-kv dd { margin: 0; font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
+.px-form { display: grid; gap: 12px; margin: 0 0 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.px-form label { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: center; font-size: var(--fs-md); color: var(--text2); }
+.px-form input { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r); font: inherit; font-size: var(--fs-md); }
+.px-form > div { display: flex; gap: 8px; padding-left: 116px; }
+.px-form .px-del { margin-left: auto; color: var(--danger); }
+.va .mk-tbl.px-peers { min-width: 720px; }
+.va .mk-tbl.px-peers .px-xc { width: 52px; }
+.va .mk-tbl.px-peers td { vertical-align: top; }
+.px-xc .va-x { margin: -4px 0; }
+.px-memo textarea { display: block; width: calc(100% + 16px); min-height: 28px; margin: -4px -8px; padding: 3px 7px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--fs-md); line-height: 20px; color: var(--text2); resize: none; field-sizing: content; }
+.px-memo textarea:hover { border-color: var(--line2); }
+.px-memo textarea:focus { outline: none; border-color: var(--primary); background: var(--card); box-shadow: var(--focus-ring); }
+.va .mk-tbl.px-a { min-width: 800px; }
+.va .mk-tbl.px-b { min-width: 1040px; }
+.va .mk-tbl.px-n { min-width: 860px; }
+.px-b th, .px-b td { padding-left: 8px; padding-right: 8px; }
+.va .mk-tbl.px-a .st, .va .mk-tbl.px-b .st, .va .mk-tbl.px-n .st, .va .mk-tbl.px-peers .st { width: 160px; }
+.px-n td small { display: block; }
+.px-pos { display: inline-block; position: relative; width: 100%; max-width: 96px; height: 4px; margin: 8px 0 4px; border-radius: var(--r-full); background: var(--fill2); vertical-align: top; }
+.px-pos i { position: absolute; top: -4px; width: 12px; height: 12px; margin-left: -6px; border: 2px solid var(--card); border-radius: 50%; background: var(--ink); }
+.px-ch polyline { stroke-width: 2; transition: opacity .12s; }
+.px-ch polyline.dim, .px-ch .dot.dim { opacity: .14; }
+.px-leg { gap: 4px; margin: 12px -8px 0; }
+.px-leg button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--fs-md); color: var(--text2); cursor: pointer; font-variant-numeric: tabular-nums; }
+.px-leg button:hover { background: var(--hover); }
+.px-leg button.on { background: var(--primary-soft); color: var(--ink); font-weight: 600; }
+.px-leg svg { flex: none; }
+.px-g3 { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.px-of::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--text3); vertical-align: 4px; }
+.px-c3v { text-align: right; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.px-c3v b { display: block; font-size: var(--fs-base); color: var(--ink); }
+.px-c3v span { font-size: var(--fs-sm); line-height: 20px; }
+@media (max-width: 760px) {
+  .px-tg .card-head, .px-ch .card-head { flex-wrap: wrap; padding-top: 12px; padding-bottom: 8px; }
+  #va-host > .va-tabs { margin: 12px 16px; }
+  .px-right { justify-content: flex-start; margin-left: 0; width: 100%; }
+  .px-sel { flex: 1 1 140px; min-width: 0; }
+  .px-kv div, .px-form label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .px-form > div { padding-left: 0; }
+  .px-form input { height: 44px; font-size: var(--fs-lg); }
+  .va .mk-tbl.px-a .st, .va .mk-tbl.px-b .st, .va .mk-tbl.px-n .st, .va .mk-tbl.px-peers .st { width: 112px; }
+  .px-leg button { min-height: 44px; }
+  .px-memo textarea { font-size: var(--fs-lg); line-height: 22px; }
+  .px-xc .va-x { width: 44px; height: 44px; margin: -12px 0 -12px -12px; }
+  .px-g3 { grid-template-columns: minmax(0, 1fr); }
+}
