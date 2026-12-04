@@ -2411,6 +2411,8 @@ function mailAutocomplete(box) {
   const close = () => { sug.hidden = true; items = []; idx = -1; aria(); };
   const pick = (i) => {
     const p = items[i]; if (!p) return;
+    // 넣은 뒤 늦게 오는 회사 사람 검색 결과와, 한글 조합 Enter 뒤 한 번 더 오는 Enter가 같은 이름의 다른 주소를 또 넣지 않게
+    clearTimeout(timer); seq++; loading = false; pending = false;
     const label = mailLabel(p.name, p.address);
     close();
     if (box.mailAdd) { box.mailAdd(label); input.focus(); return; }
