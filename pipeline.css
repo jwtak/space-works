@@ -181,7 +181,9 @@
 .pp-cp-unlog { margin-left: auto; color: var(--text3); }
 .pp-cp-memo + .pp-cp-unlog { margin-left: 0; }
 .pp-cp-unlog:hover { color: var(--danger); }
-.pp-cp-more { align-self: flex-start; }
+/* 컨택 플랜 '자세히': 알약 모양 테두리 버튼(12/04, 팩트시트 칩과 같은 모양) */
+.pp-cp .btn.sm.pp-cp-more { align-self: flex-start; height: 44px; padding: 0 16px 0 20px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--text2); font-size: var(--fs-md); font-weight: 500; }
+.pp-cp .btn.sm.pp-cp-more:hover { border-color: var(--primary); color: var(--primary); }
 .pp-cp-more svg.i { transform: rotate(90deg); }
 .pp-cp-more[aria-expanded="true"] svg.i { transform: rotate(-90deg); }
 .pp-cp-routes th:nth-child(1) { width: 56px; }

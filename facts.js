@@ -233,7 +233,7 @@ function fsPipe(x) {
 // attr = 탭 버튼 속성(팩트시트 목록은 data-fs-tab, 요청한 회사·다른 화면 칸은 data-fq-tab). 탭 기억은 같이 쓴다
 function fsTabsPane(x, attr = 'data-fs-tab') {
   const tabs = FS_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${fsS.tab === k}" class="${fsS.tab === k ? 'on' : ''}" ${attr}="${k}">${k === 'biz' && !fsHas(x.brand) ? '사업' : l}</button>`).join('');
-  return `<div class="ipo-tabs" role="tablist">${tabs}</div>
+  return `<div class="ipo-tabs fs-pills" role="tablist">${tabs}</div>
     <div class="ipo-pane">${fsPane(x)}</div>`;
 }
 const fsHas = (o) => !!o && typeof o === 'object' && Object.values(o).some((v) => v != null && String(v).trim() && v !== '-');
