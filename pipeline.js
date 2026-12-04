@@ -378,9 +378,11 @@ const PP_FS_REFS = ['yesim:', 'ipo:', 'sell:', 'bids:', 'pe:heir:', 'pe:dup:', '
 const ppFsKey = (x) => (PP_FS_REFS.some((p) => String(x.ref || '').startsWith(p)) ? x.ref : `pp:${x.id}`);
 const ppFsLabel = (x) => (ppFsKey(x) === x.ref ? ppTabOf(x.ref)?.[1] || '파이프라인' : '파이프라인');
 const ppFsHint = (x) => { try { return JSON.stringify({ 회사: x.name, 유형: x.type, 출처: x.src, 소개자: x.introducer, 다음할일: x.action, 메모: x.note }).slice(0, 3000); } catch { return ''; } };
+// 딜 화면에 보일 팩트시트 키: 딜 키에 아직 없고 올린 탭(ref, 예 우주·방산)에 이미 있으면 그것
+const ppSoloFsKey = (x) => { const k = ppFsKey(x); return typeof fqState === 'function' && fqS.at && !fqState(k).fs && x.ref && fqState(x.ref).fs ? x.ref : k; };
 function ppFsInner(x) {
   if (typeof fqBox !== 'function') return '<div class="empty">팩트시트를 불러오지 못했습니다.</div>';
-  const k = ppFsKey(x), html = fqBox(k, { name: x.name }, ppFsLabel(x));
+  const k = ppSoloFsKey(x), html = fqBox(k, { name: x.name }, k === x.ref ? ppTabOf(x.ref)?.[1] || ppFsLabel(x) : ppFsLabel(x));
   const c = fqS.ctx.get(k); if (c) c.hint = () => ppFsHint(x);
   return `<div class="pp-fs">${html}</div>`;
 }
@@ -1341,12 +1343,12 @@ document.addEventListener('click', (ev) => {
    예전 펼친 행의 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료 탭을 묶음으로. 고치는 칸과 저장은 목록과 같은 함수(ppBind, ppCommit, ppSet)를 쓰려고
    전체를 .pp-row[data-id] 하나로 감싸고, 머리 줄은 .pp-line(ppPaint가 ppSoloLine으로 바꿔 그림), 컨택 칩은 그 바로 아래 .pp-c-cl(ppCpPaint) */
 const PP_SECS = [['run', '진행'], ['cp', '컨택 플랜'], ['fs', '팩트시트'], ['note', '검토 노트'], ['dn', '딜 노트'], ['files', '자료']];
-const ppSoloFs = (x) => { const k = ppFsKey(x); return typeof fqState === 'function' && typeof fqS === 'object' && fqS.at && fqState(k).fs ? `#facts/${encodeURIComponent(k)}` : ''; };
+const ppSoloFs = (x) => { const k = ppSoloFsKey(x); return typeof fqState === 'function' && typeof fqS === 'object' && fqS.at && fqState(k).fs ? `#facts/${encodeURIComponent(k)}` : ''; };
 function ppSoloLine(x) {
   const tab = ppTabOf(x.ref), fs = ppSoloFs(x), nx = ppNext(x);
   let next = ppDash, cls = ' none';
   if (nx) { const [rel, c] = ppRel(nx); cls = c ? ` ${c}` : ''; next = `<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`; }
-  const sub = [x.type, x.kind, x.src, x.introducer ? `소개 ${x.introducer}` : ''].filter(Boolean);
+  const sub = [x.type, x.kind, [x.src, x.introducer].filter(Boolean).join(' ')].filter(Boolean);
   return `<div class="pp-line pp-sline">
     <div class="pp-s-t"><h1>${esc(x.name)}</h1>${sub.length ? `<p class="fs-sh-sub">${esc(sub.join(', '))}</p>` : ''}<p class="fs-sh-meta"><span class="pp-by">${ppBy(x)}</span></p></div>
     <div class="pp-s-acts"><a class="ipo-a" href="${PP_HASH}">파이프라인 목록</a>${tab ? `<a class="ipo-a" href="${tab[0]}" data-pp-tab="${esc(x.ref)}">${tab[1]}에서 보기${ico('right', 'sm')}</a>` : ''}${fs ? `<a class="btn" href="${fs}" target="_blank" rel="noopener">팩트시트 보기</a>` : ''}</div>
@@ -1399,7 +1401,7 @@ async function renderPipelineSolo(host, key) {
   const sc = document.querySelector('.scroll'), onScroll = () => { if (!root.isConnected) { sc?.removeEventListener('scroll', onScroll); return; } if (typeof fsSoloToc === 'function') fsSoloToc(root); };
   sc?.addEventListener('scroll', onScroll, { passive: true });
   ppCpLoad();
-  if (typeof fqLoad === 'function') fqLoad().then(() => { if (root.isConnected && ppFind(id)) ppPaint(id); }).catch(() => {}); // '팩트시트 보기' 링크
+  if (typeof fqLoad === 'function') fqLoad().then(() => { if (root.isConnected && ppS.solo === id && ppS.at) ppDraw(); }).catch(() => {}); // 팩트시트 묶음 키와 '팩트시트 보기' 링크
   try { await pipeLoad(); } catch (e) { if (root.isConnected) root.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
   if (ppS.host === host && host.isConnected) ppDraw();
 }

@@ -344,6 +344,15 @@
 .pp-solo .pp-cp { margin-top: 0; padding-top: 0; border-top: 0; }
 .pp-solo .pp-fs { padding-top: 0; }
 .pp-solo .pp-dfoot { margin-top: 32px; }
+.pp-solo .pp-sbox > .pp-dempty, .pp-solo .pp-sbox > .pp-nhead:first-child { margin-top: 0; padding-top: 0; }
+.pp-solo .pp-sbox > .pp-dempty { padding-bottom: 0; }
+.pp-solo .pp-sbox > .pp-dempty p:last-child, .pp-solo .pp-sbox > .pp-dempty .pp-dact:last-child { margin-bottom: 0; }
+.pp-solo .pp-sbox .fq-bar > .fq-t { display: none; } /* 묶음 제목과 같은 말 */
+.pp-sline .pp-by { margin-left: 0; }
+/* 검토 노트 표: 열 너비 같게, 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음) */
+.pp-solo .pp-md th, .pp-solo .pp-md td { padding: 8px 16px 8px 0; border: 0; border-bottom: 1px solid var(--row); }
+.pp-solo .pp-md th { background: none; border-bottom-color: var(--line); white-space: normal; }
+@media (min-width: 761px) { .pp-solo .pp-md table { width: 100%; table-layout: fixed; } }
 @media (max-width: 760px) {
   .pp-solo .pp-srow > .pp-sline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 16px 24px; }
   .pp-sline > :is(.pp-s-t, .pp-s-acts, .pp-c-memo) { grid-column: 1 / -1; }
