@@ -352,7 +352,10 @@
 /* 검토 노트 표: 열 너비 같게, 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음) */
 .pp-solo .pp-md th, .pp-solo .pp-md td { padding: 8px 16px 8px 0; border: 0; border-bottom: 1px solid var(--row); }
 .pp-solo .pp-md th { background: none; border-bottom-color: var(--line); white-space: normal; }
-@media (min-width: 761px) { .pp-solo .pp-md table { width: 100%; table-layout: fixed; } }
+@media (min-width: 761px) {
+  .pp-solo .pp-md table { width: 100%; table-layout: fixed; }
+  .pp-solo .ipo-tbl th, .pp-solo .ipo-tbl th:nth-child(n) { width: auto; } /* 컨택 루트, 팩트시트 라운드 표도 열 너비 같게 */
+}
 @media (max-width: 760px) {
   .pp-solo .pp-srow > .pp-sline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 16px 24px; }
   .pp-sline > :is(.pp-s-t, .pp-s-acts, .pp-c-memo) { grid-column: 1 / -1; }
