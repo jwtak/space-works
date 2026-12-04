@@ -155,7 +155,7 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 .fs-sh-go .btn.rd-pipe { background: var(--primary); border-color: var(--primary); color: #fff; } /* 주 버튼은 이것 하나 */
 .fs-sh-go .btn.rd-pipe:hover { background: var(--primary-hover); }
 /* 핵심 숫자 */
-.fs-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.fs-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .fs-kpi { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
 .fs-kpi .k { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
 .fs-kpi .v { margin-top: 4px; font-size: var(--fs-2xl); line-height: 28px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

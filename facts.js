@@ -551,7 +551,7 @@ function fsSoloKpis(x) {
   const emp = all.match(/(?:임직원|직원 ?수|종업원)[^0-9]{0,12}([\d,]+)\s*명/), est = String(ov['설립'] || '').match(/(19|20)\d{2}/);
   const top = x.top && x.top.name && !fsIsNA(x.top.name) ? x.top : null;
   const c = [
-    x.r25 != null && [`${x.fy && x.fy !== '2025' ? `${x.fy}년 ` : ''}매출`, fsEok(x.r25)],
+    x.r25 != null && [`${x.fy ? `${x.fy}년 ` : ''}매출`, fsEok(x.r25)],
     x.o25 != null && ['영업이익', fsEok(x.o25), x.opm != null ? `영업이익률 ${fsPct(x.opm)}` : '', x.o25 < 0 ? 'neg' : ''],
     x.cagr != null && ['매출 성장', fsPct(x.cagr, true), '연평균', x.cagr < 0 ? 'neg' : ''],
     x.stage && !fsIsNA(x.stage) && ['투자 단계', fsNoSrc(x.stage), '', 'txt'],
