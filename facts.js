@@ -558,9 +558,10 @@ function fsSoloKpis(x) {
     x.total != null && ['누적 투자', fsTotal(x.total)],
     top && ['최대주주', fsNoSrc(top.name), fsIsNA(top.pct) ? '' : fsNoSrc(top.pct), 'txt'],
     emp && ['임직원', `${emp[1]}명`],
-    est && ['설립', `${est[0]}년`],
+    est && ['설립', `${est[0]}년`, '', 'est'],
   ].filter(Boolean);
-  return c.length ? `<div class="fs-kpis">${c.map(([k, v, s, cls]) => `<div class="fs-kpi${cls ? ` ${cls}` : ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`).join('')}</div>` : '';
+  const odd = est && c.length % 2 ? ' odd' : ''; // 폰 2열: 설립 카드를 빼면 짝수가 될 때만 뺌(12/04 사용자)
+  return c.length ? `<div class="fs-kpis${odd}">${c.map(([k, v, s, cls]) => `<div class="fs-kpi${cls ? ` ${cls}` : ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`).join('')}</div>` : '';
 }
 // 개요 묶음(손익은 재무·주주 묶음에만)
 function fsSoloOv(x) {

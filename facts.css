@@ -220,6 +220,7 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
   .fs-sh h1 { font-size: var(--fs-3xl); line-height: 30px; }
   .fs-sh-acts { width: 100%; }
   .fs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fs-kpis.odd .fs-kpi.est { display: none; }
   .fs-kpi { padding: 12px 16px; }
   .fs-kpi .v { font-size: var(--fs-xl); line-height: 24px; }
   .fs-sum { margin-bottom: 24px; font-size: var(--fs-base); line-height: 24px; }
