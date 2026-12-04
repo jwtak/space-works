@@ -513,7 +513,7 @@ function fsSoloDraw() {
   if (!x) { root.innerHTML = '<div class="card"><div class="empty">이 회사 팩트시트를 찾지 못했습니다.</div></div>'; document.title = '팩트시트 - UNIVERSE WORKS'; return; }
   const fk = fsFKey(root), sec = x.overview?.['산업군 / 섹터'] || x.biz || x.src || '';
   root.dataset.fs = x.key;
-  root.innerHTML = `<div class="page-head"><h1>${esc(x.name)}</h1>${sec ? `<span class="sub">${esc(sec)}</span>` : ''}</div>
+  root.innerHTML = `<div class="fs-solo-head"><h1>${esc(x.name)}</h1>${sec ? `<span class="sub">${esc(sec)}</span>` : ''}</div>
     <section class="card fs-solo-card">${x.kind === 'req' ? fsReqDetail(x) : fsDetail(x)}</section>`;
   document.title = `${x.name} 팩트시트 - UNIVERSE WORKS`;
   fsPaintImgs(root);

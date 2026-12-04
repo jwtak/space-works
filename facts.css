@@ -132,7 +132,9 @@ body.fs-solo-on .side, body.fs-solo-on .topbar, body.fs-solo-on .tabbar, body.fs
 body.fs-solo-on .app { grid-template-columns: minmax(0, 1fr); }
 body.fs-solo-on .scroll { padding-bottom: 0; }
 body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; }
-.fs-solo .page-head { flex-wrap: wrap; row-gap: 4px; }
+.fs-solo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 20px; }
+.fs-solo-head h1 { margin: 0; font-size: var(--fs-3xl); line-height: 30px; font-weight: 700; letter-spacing: -0.03em; }
+.fs-solo-head .sub { color: var(--text3); }
 .fs-solo-card { padding: 0; }
 .fs-solo .ipo-detail { padding: 24px; border-top: 0; border-radius: inherit; }
 /* 목록: 줄 전체가 회사 이름 링크(가운데·Ctrl 클릭도 새 탭). 별·관심 없음은 링크 위에 */
@@ -143,5 +145,8 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; }
 .fs-page a.fs-go:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r); }
 .fs-c-chev .fv-star { position: relative; z-index: 1; }
 @media (max-width: 760px) {
+  body.fs-solo-on .page { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .fs-solo-head { margin: 0 16px 12px; }
+  .fs-solo-head h1 { font-size: var(--fs-2xl); line-height: 28px; }
   .fs-solo .ipo-detail { padding: 16px; }
 }
