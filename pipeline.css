@@ -287,6 +287,20 @@
 .pp-md table { border-collapse: collapse; font-size: var(--fs-md); line-height: 1.55; }
 .pp-md th, .pp-md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
 .pp-md th { background: var(--row); font-weight: 600; white-space: nowrap; }
+/* 자료 묶음 위: 자동 첫 검토 상태(pp_review.py)와 팩트시트 출처 링크(12/04) */
+.ipo-st.pp-fail { background: var(--t-red); color: var(--t-red-c); }
+.pp-rv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; font-size: var(--fs-sm); }
+.pp-rv-l { color: var(--text3); }
+.pp-rv-t { color: var(--text2); font-variant-numeric: tabular-nums; }
+.pp-rv-why { flex-basis: 100%; color: var(--t-red-c); }
+.pp-src { margin: 0 0 16px; }
+.pp-src h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.pp-src h3 .n { font-size: var(--fs-sm); font-weight: 500; color: var(--text3); }
+.pp-src ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 24px; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pp-src li { display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 40px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.pp-src a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
+.pp-src a:hover { color: var(--primary); text-decoration-color: currentColor; }
+.pp-src .dm { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text3); }
 .pp-files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .pp-file { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
 .pp-file:hover { background: var(--hover); }

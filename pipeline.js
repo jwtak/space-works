@@ -30,6 +30,8 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '딜 폴더 이름은 \'번호. 회사명(구분)\'이고 번호는 주간회의 진행중인 딜 순서입니다. 주간회의에 아직 없는 딜은 발굴 단계 폴더에 번호 없이 있습니다.',
     '딜 노트는 그 폴더의 02. 작성자료에 저장되고 업무일지·회의록 목록에도 \'딜\' 표시로 함께 보입니다.',
     '파이프라인에 올린 딜은 팩트시트를 자동으로 요청합니다. 오전 11시와 오후 4시에 만들어집니다.',
+    '새로 올린 딜은 PC가 첫 검토를 자동으로 합니다. 공개정보 조사, 검토 노트와 미팅 질문지, 1차 RFI, 기업분석보고서가 공용 폴더 05. 딜소싱의 07. 파이프라인 검토에 쌓이고, 딜 화면 자료 묶음에 진행 상태와 함께 보입니다. 딜 폴더를 만들면 그 폴더로 옮겨집니다.',
+    '자료 묶음 맨 위에는 팩트시트에 쓰인 기사와 자료 링크가 모여 있습니다.',
   ]],
   ['그래서 할 일', [
     '소개받은 딜은 \'새 딜\'로 바로 넣습니다.',
@@ -433,22 +435,22 @@ function ppDtPaint(id) {
   ppSoloCounts(x);
 }
 function ppDtEnsure(id) {
-  const x = ppFind(id); if (!x?.folder) return;
+  const x = ppFind(id); if (!x || !ppDir(x)) return;
   const f = ppT.files.get(id);
   if (!f) { ppFilesLoad(id); return; }
   if (f.items && !ppT.note.has(id)) ppNoteLoad(id);
 }
 async function ppFilesLoad(id, force) {
-  const x = ppFind(id); if (!x?.folder) return;
+  const x = ppFind(id), dir = x && ppDir(x); if (!dir) return;
   const cur = ppT.files.get(id);
-  if (cur?.loading || (cur && !force && Date.now() - cur.at < 60000)) return;
+  if (cur?.loading || (cur && !force && cur.dir === dir && Date.now() - cur.at < 60000)) return;
   ppT.files.set(id, { ...(cur || {}), loading: true, at: Date.now() });
   let next;
   try {
-    const items = []; let url = `${ppFolderUrl(x.folder)}/children?$select=${FL_SEL}&$top=200`;
+    const items = []; let url = `${ppFolderUrl(dir)}/children?$select=${FL_SEL}&$top=200`;
     while (url) { const j = await G.get(url); items.push(...j.value); url = j['@odata.nextLink'] || null; }
-    next = { items: items.sort((a, b) => (!!b.folder - !!a.folder) || a.name.localeCompare(b.name, 'ko')), at: Date.now() };
-  } catch (e) { next = { err: e.status === 404 ? '폴더를 찾을 수 없습니다. 공용 폴더에서 옮기거나 이름을 바꿨는지 확인해 주세요.' : e.message, at: Date.now() }; }
+    next = { dir, items: items.sort((a, b) => (!!b.folder - !!a.folder) || a.name.localeCompare(b.name, 'ko')), at: Date.now() };
+  } catch (e) { next = { dir, err: e.status === 404 ? '폴더를 찾을 수 없습니다. 공용 폴더에서 옮기거나 이름을 바꿨는지 확인해 주세요.' : e.message, at: Date.now() }; }
   ppT.files.set(id, next);
   const nf = next.items?.find((i) => !i.folder && PP_NOTE_RE.test(i.name)), old = ppT.note.get(id);
   if (old && ppT.edit?.id !== id && (old.none ? !!nf : old.itemId && (!nf || nf.eTag !== old.ver))) ppT.note.delete(id); // 다른 곳에서 고쳤으면 다시 읽는다
@@ -470,7 +472,7 @@ function ppNoFolder(x) {
 }
 const ppWhen = (s) => { if (!s) return ''; const d = new Date(s); return `${md(ymd(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 function ppNoteInner(x) {
-  if (!x.folder) return ppNoFolder(x);
+  if (!ppDir(x)) return ppNoFolder(x);
   const n = ppT.note.get(x.id), f = ppT.files.get(x.id);
   if (f?.err) return `<div class="pp-dempty"><p>${esc(f.err)}</p></div>`;
   if (!n || n.loading) return '<div class="empty">불러오는 중…</div>';
@@ -482,10 +484,63 @@ function ppNoteInner(x) {
       : '<button type="button" class="btn sm" data-pp-nedit>고치기</button>'}</div>`;
   return head + (e ? `<textarea class="area pp-nedit" data-pp-note spellcheck="false" aria-label="검토 노트">${esc(e.text)}</textarea>` : `<div class="pp-md">${ppMdHtml(n.text)}</div>`);
 }
+/* 자동 첫 검토(12/04 사용자 "파이프라인에 올리면 그냥 바로 그렇게 되는 걸로"): PC 예약 작업 pp_review.py(05. 딜소싱 _자동화 파이프라인 검토, 30분마다)가
+   새로 올린 딜마다 deal-review 첫 검토(공개정보 조사, 검토 노트와 미팅 질문지, 1차 RFI, 기업분석보고서)를 돌린다. 딜 폴더가 없으면 팀 파일함
+   PP_RV_DIR/<회사명(구분)>(딜 폴더와 같은 안쪽 구조)에 쓴다. 상태 = 같은 폴더 '_검토 상태.json' {since, items{딜 id: {status 대기|검토 중|완료|실패, dir, reason, started, ended}}}.
+   딜 폴더가 없는 동안 자료와 검토 노트 묶음은 그 검토 폴더를 보여 주고, '폴더 만들기'는 검토 폴더를 딜 폴더 자리로 통째로 옮긴다(Graph 이동) */
+const PP_RV_DIR = '05. 딜소싱/07. 파이프라인 검토';
+const PP_RV_TTL = 60000;
+const ppRvS = { at: 0, data: null, loading: null };
+function ppRvLoad(force) {
+  if (!force && ppRvS.at && Date.now() - ppRvS.at < PP_RV_TTL) return Promise.resolve();
+  if (!ppRvS.loading) {
+    ppRvS.loading = G.get(`${ppFolderUrl(`${PP_RV_DIR}/_검토 상태.json`)}/content`, { type: 'text' })
+      .then((t) => { let d = null; try { d = JSON.parse(t); } catch { d = null; } ppRvS.data = d && d.items && typeof d.items === 'object' ? d : null; })
+      .catch(() => { ppRvS.data = null; })
+      .finally(() => {
+        ppRvS.at = Date.now(); ppRvS.loading = null;
+        const x = ppS.solo && ppFind(ppS.solo); if (!x) return;
+        const f = ppT.files.get(x.id), dir = ppDir(x);
+        if (dir && (!f || (f.dir && f.dir !== dir))) ppFilesLoad(x.id, true); else ppDtPaint(x.id);
+      });
+  }
+  return ppRvS.loading;
+}
+// 그 딜의 검토 상태. 기록이 없어도 자동 실행을 켠 뒤(since) 올린 진행 중 딜이면 '대기'
+function ppRv(x) {
+  const d = ppRvS.data; if (!d) return null;
+  const e = d.items[x.id]; if (e && typeof e === 'object') return e;
+  return d.since && String(x.created || '') >= d.since && !['드롭', '완료'].includes(ppStage(x)) ? { status: '대기' } : null;
+}
+// 자료와 검토 노트를 읽을 폴더: 딜 폴더, 없으면 검토 폴더
+const ppDir = (x) => { if (x.folder) return x.folder; const r = ppRv(x); return r?.dir && r.status !== '대기' ? r.dir : ''; };
+const PP_RV_CLS = { 대기: '', '검토 중': ' s-1', 완료: ' pp-done', 실패: ' pp-fail' };
+function ppRvLine(x) {
+  const r = ppRv(x); if (!r) return '';
+  const when = r.status === '검토 중' ? `${ppWhen(r.started)} 시작` : ['완료', '실패'].includes(r.status) ? ppWhen(r.ended) : '';
+  return `<div class="pp-rv"><span class="pp-rv-l">자동 검토</span><span class="ipo-st${PP_RV_CLS[r.status] ?? ''}">${esc(r.status || '대기')}</span>${when ? `<span class="pp-rv-t">${esc(when)}</span>` : ''}${r.status === '실패' && r.reason ? `<span class="pp-rv-why">${esc(r.reason)}</span>` : ''}</div>`;
+}
+// 기사·자료 링크: 이 딜 팩트시트의 출처 주소(fs.json sources, fs_req.py)
+const ppHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+function ppSrcList(x) {
+  const fs = typeof fqS === 'object' ? fqS.out?.items?.[ppFsKey(x)] : null, seen = new Set();
+  const list = (Array.isArray(fs?.sources) ? fs.sources : []).filter((o) => o && o.label && /^https?:\/\//i.test(String(o.url || '')) && !seen.has(o.url) && seen.add(o.url));
+  if (!list.length) return '';
+  return `<div class="pp-src"><h3>기사·자료 링크<span class="n">${list.length}</span></h3><ul>${list.map((o) => `<li><a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.label)}</a><span class="dm">${esc(ppHost(o.url))}</span></li>`).join('')}</ul></div>`;
+}
+// '폴더 만들기' 때 검토 폴더를 딜 폴더 자리로 옮긴다. 옮겼으면 true, 검토 폴더가 없거나 같은 이름 폴더가 이미 있으면 false
+async function ppRvMove(from, to) {
+  try {
+    const it = await G.get(`${ppFolderUrl(from)}?$select=id`), i = to.lastIndexOf('/');
+    await G.patch(`/drives/${flDrive()}/items/${it.id}`, { parentReference: { path: `/drives/${flDrive()}/root:/${to.slice(0, i)}` }, name: to.slice(i + 1) });
+    return true;
+  } catch (e) { if (e.status === 404 || e.status === 409) return false; throw e; }
+}
 function ppFilesInner(x) {
-  if (!x.folder) return '<div class="pp-dempty"><p>아직 딜 폴더가 없습니다.</p></div>';
+  const top = ppRvLine(x) + ppSrcList(x), dir = ppDir(x);
+  if (!dir) return `${top}<div class="pp-dempty"><p>아직 딜 폴더가 없습니다.</p></div>`;
   const f = ppT.files.get(x.id);
-  const head = `<div class="pp-nhead"><span class="muted">${esc(x.folder)}</span><a class="ipo-a" href="#files/${encodeURIComponent(x.folder)}">공용 폴더에서 열기${ico('right', 'sm')}</a></div>`;
+  const head = `${top}<div class="pp-nhead"><span class="muted">${esc(dir)}</span>${x.folder ? '' : '<button type="button" class="btn sm" data-pp-mkdir>폴더 만들기</button>'}<a class="ipo-a" href="#files/${encodeURIComponent(dir)}">공용 폴더에서 열기${ico('right', 'sm')}</a></div>`;
   if (!f || (f.loading && !f.items && !f.err)) return `${head}<div class="empty">불러오는 중…</div>`;
   if (f.err) return `${head}<div class="pp-dempty"><p>${esc(f.err)}</p></div>`;
   if (!f.items.length) return `${head}<div class="pp-dempty"><p>아직 올린 자료가 없습니다.</p></div>`;
@@ -494,7 +549,7 @@ function ppFilesInner(x) {
 }
 function ppFileOpen(id, i) {
   const x = ppFind(id), it = ppT.files.get(id)?.items?.[i]; if (!x || !it) return;
-  if (it.folder) { location.hash = `#files/${encodeURIComponent(`${x.folder}/${it.name}`)}`; return; }
+  if (it.folder) { location.hash = `#files/${encodeURIComponent(`${ppDir(x)}/${it.name}`)}`; return; }
   if (PP_NOTE_RE.test(it.name)) { ppSoloGo('note'); return; }
   flOpen(it);
 }
@@ -503,10 +558,19 @@ async function ppMkdir(id) {
   const dir = x.folder || ppDealDir(x), co = ppDealCo(dir, x.kind), name = `${co} 검토 노트.md`;
   // 틀: 대표님 주간회의 틀(11/18 사용자)
   const text = `# ${co} 검토 노트\n\n- 시작 ${today()}\n\n## 1. 사업\n\n## 2. 실적\n\n## 3. 구조\n\n## 4. 상황\n\n## 5. 다음 할 일\n`;
+  const rv = x.folder ? null : ppRv(x), rvDir = String(rv?.dir || '');
   try {
+    // 자동 검토 폴더가 있으면 통째로 딜 폴더 자리로(검토 노트와 산출물이 같이 감). 검토 중이면 새로 만들고, 끝난 뒤 pp_review.py가 옮겨 합친다
+    let moved = false;
+    if (rvDir.startsWith(`${PP_RV_DIR}/`)) {
+      if (rv.status === '검토 중') toast('자동 검토가 끝나면 그 결과가 이 폴더로 옮겨집니다');
+      else moved = await ppRvMove(rvDir, dir);
+    }
     // 경로로 올리면 없는 폴더(딜·회사명)까지 같이 만든다. 같은 이름 노트가 이미 있으면 409
-    await G.put(`${ppFolderUrl(`${dir}/${name}`)}/content?@microsoft.graph.conflictBehavior=fail`, text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } })
-      .catch((e) => { if (e.status !== 409) throw e; });
+    if (!moved) {
+      await G.put(`${ppFolderUrl(`${dir}/${name}`)}/content?@microsoft.graph.conflictBehavior=fail`, text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } })
+        .catch((e) => { if (e.status !== 409) throw e; });
+    }
     if (!x.folder) ppSet(id, { folder: dir });
     ppT.files.delete(id); ppT.note.delete(id);
     const bd = ppS.host?.querySelector(`[data-pp-dbody="${CSS.escape(id)}"]`); if (bd) bd.innerHTML = '';
@@ -1392,7 +1456,8 @@ function ppSoloDraw() {
   ppKeep(root, () => { root.innerHTML = ppSoloHtml(x); });
   document.title = `${x.name} - UNIVERSE WORKS`;
   ppFsAuto();
-  if (x.folder) { if (!ppT.files.has(x.id)) ppFilesLoad(x.id); else ppDtEnsure(x.id); }
+  ppRvLoad();
+  if (ppDir(x)) { if (!ppT.files.has(x.id)) ppFilesLoad(x.id); else ppDtEnsure(x.id); }
   if (typeof fsSoloToc === 'function') fsSoloToc(root);
   if (ppT.sec) { const k = ppT.sec; ppT.sec = ''; setTimeout(() => ppSoloGo(k), 0); }
 }
