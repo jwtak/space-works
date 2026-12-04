@@ -126,3 +126,22 @@
   .fs-page .fs-rounds td:nth-child(2) { display: block; flex: 1 1 0; min-width: 0; padding: 0 0 4px; font-size: var(--fs-base); line-height: 22px; font-weight: 600; color: var(--ink); }
   .fs-page .fs-rounds td:nth-child(2)::before { content: none; }
 }
+
+/* 한 회사 단독 화면 #facts/<키>(목록 줄을 누르면 새 탭, 12/04): 사이드바·위 띠·아래 탭 없이 내용만 */
+body.fs-solo-on .side, body.fs-solo-on .topbar, body.fs-solo-on .tabbar, body.fs-solo-on .req { display: none !important; }
+body.fs-solo-on .app { grid-template-columns: minmax(0, 1fr); }
+body.fs-solo-on .scroll { padding-bottom: 0; }
+body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; }
+.fs-solo .page-head { flex-wrap: wrap; row-gap: 4px; }
+.fs-solo-card { padding: 0; }
+.fs-solo .ipo-detail { padding: 24px; border-top: 0; border-radius: inherit; }
+/* 목록: 줄 전체가 회사 이름 링크(가운데·Ctrl 클릭도 새 탭). 별·관심 없음은 링크 위에 */
+.fs-page .ipo-row[data-fs] { position: relative; }
+.fs-page a.fs-go { text-decoration: none; }
+.fs-page a.fs-go::after { content: ''; position: absolute; inset: 0; }
+.fs-page a.fs-go:focus-visible { outline: none; }
+.fs-page a.fs-go:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r); }
+.fs-c-chev .fv-star { position: relative; z-index: 1; }
+@media (max-width: 760px) {
+  .fs-solo .ipo-detail { padding: 16px; }
+}

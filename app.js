@@ -541,6 +541,9 @@ const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   let r = route();
+  const solo = r.startsWith('facts/') && typeof renderFactsSolo === 'function'; // 팩트시트 한 회사 단독 화면(팩트시트 탭 줄을 누르면 새 탭, 12/04). 사이드바·위 띠 없이
+  document.body.classList.toggle('fs-solo-on', solo);
+  if (solo) { document.body.dataset.route = 'facts'; renderFactsSolo(PAGE, r.slice(6)); return; }
   if (r === 'news' || r === 'pipeline') { r = `deals/${r}`; history.replaceState(null, '', `#${r}`); } // 주소에 #pipeline, #news만 쳐도 그 화면으로(전엔 고른 탭이 없어 멈춤)
   if (r === 'deals' || r.startsWith('deals/')) { ui.dealTab = dealSub(r.slice(6)); r = DEAL_PAGE[ui.dealTab] || 'deals'; } // #deals/ipo → 딜소싱 > 상장 > 신규상장, #deals/news → 뉴스
   if (r.startsWith('valuation/')) r = 'valuation'; // 가치평가 > 상대가치평가(뒤에 DCF)
