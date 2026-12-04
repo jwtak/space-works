@@ -187,6 +187,14 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 .fs-srcs { display: inline-flex; flex-wrap: wrap; gap: 0 8px; margin-left: 8px; vertical-align: baseline; }
 .fs-src { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); white-space: nowrap; }
 .fs-na { color: var(--text3); }
+/* 출처 링크(12/04): 글자색은 그대로, 옅은 밑줄, 올리면 진하게 */
+a.fs-srca { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
+a.fs-srca:hover { color: var(--primary); text-decoration-color: currentColor; }
+/* 매출 구성 표(12/04): 열 너비 같게, 전부 왼쪽 */
+.ipo-tbl.fs-mix { max-width: 640px; }
+.ipo-tbl.fs-mix th:nth-child(n) { width: auto; }
+.fs-mix-src { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 8px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-mix-note { max-width: 720px; margin: 4px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
 .fs-miss { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--row); }
 .fs-miss summary { width: max-content; font-size: var(--fs-md); line-height: 20px; color: var(--text3); cursor: pointer; }
 .fs-miss summary:hover { color: var(--ink); }

@@ -25,7 +25,7 @@ function fsFlInit() {
   ['rev', 'gr'].forEach((k) => { if (v[k] && !Number.isFinite(+v[k])) v[k] = ''; });
   return v;
 }
-const fsS = { data: null, at: 0, loading: null, q: viewGet('fs.q', ''), fl: fsFlInit(), sort: viewGet('fs.sort2', 'req'), tab: viewGet('fs.tab', 'inv'), solo: false, miss: [], memo: [], focus: null, host: null, imgs: new Map() };
+const fsS = { data: null, at: 0, loading: null, q: viewGet('fs.q', ''), fl: fsFlInit(), sort: viewGet('fs.sort2', 'req'), tab: viewGet('fs.tab', 'inv'), solo: false, miss: [], memo: [], src: null, focus: null, host: null, imgs: new Map() };
 
 TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면에서 요청한 회사와 K-Beauty Expo 2026 참가기업 목록(2026-11-06, 대표님이 고른 40곳)', rows: [
   ['무엇인가', '팩트시트를 요청한 회사와 엑스포 목록 회사를 공통 양식(PE 딜소싱 Fact Sheet)으로 한 장씩 조사한 자료입니다.'],
@@ -40,6 +40,7 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
     '요청한 회사는 매일 11:00·16:00에 처리되고, 처리 전에는 투자 단계 칸에 처리 시각이 나옵니다. 팩트시트를 열면 원래 화면으로 가는 링크와 다시 요청 단추가 있습니다.',
     '회사 이름 옆 \'PDF n\'은 회사 홈페이지에서 받은 회사소개서·브로슈어·카탈로그가 있다는 표시이고, 팩트시트의 \'투자유치·컨택\' 칸에서 엽니다. 엑스포 목록 40곳의 회사별 엑셀은 팀 파일함 05. 딜소싱/02. 행사·IR/01. K-Beauty Expo 2026에 있습니다.',
     '재무는 DART 감사보고서, 사람인(NICE), IR 값이고 단위는 억원입니다. \'확인 필요\'는 공개 자료로 확인하지 못한 칸입니다.',
+    '글 끝의 출처를 누르면 그 기사나 자료가 새 탭으로 열립니다. 사업 칸의 매출 구성은 사업영역별 매출과 비중입니다.',
     '엑셀 다운로드는 지금 거른 목록을 보이는 순서대로 받습니다.',
   ]],
   ['그래서 할 일', [
@@ -81,7 +82,23 @@ function fsNorm(x) {
 const fsEok = (v) => (v == null ? '–' : `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
 const fsPct = (r, sign) => (r == null ? '–' : `${sign && r > 0 ? '+' : ''}${(r * 100).toFixed(1)}%`);
 const fsTotal = (v) => (v == null ? '–' : v === 0 ? '없음' : fsEok(v)); // 누적 투자: 0 = 외부 투자 없음
-const fsT = (s) => (fsS.solo ? fsTSolo(s) : esc(s == null || s === '' ? '–' : s).replace(/확인 필요/g, '<span class="fs-chk">확인 필요</span>'));
+const fsT = (s) => (fsS.solo ? fsTSolo(s) : fsTLine(s));
+/* 출처 링크(2026-12-04 사용자 "기사 있는 거 클릭하면 그 기사로"): 팩트시트 sources [{label, url}](fs_req.py). 한 회사를 그리는 동안 fsS.src에 담고
+   글 속 '[라벨]'이 있으면 새 탭 링크로. 한 괄호에 여럿('[THE VC, 한국경제 2026.01]')이면 통째로 없을 때 쉼표·가운뎃점으로 나눠 각각 */
+const fsSrcKey = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+function fsSrcSet(x) {
+  const m = new Map();
+  (Array.isArray(x?.sources) ? x.sources : []).forEach((o) => { if (o && o.label && /^https?:\/\//i.test(String(o.url || ''))) m.set(fsSrcKey(o.label), String(o.url)); });
+  fsS.src = m;
+}
+const fsSrcA = (lab) => { const u = fsS.src?.get(fsSrcKey(lab)); return u ? `<a class="fs-srca" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(lab)}</a>` : esc(lab); };
+const fsSrcHtml = (g) => (!fsS.src?.size || fsS.src.has(fsSrcKey(g)) ? fsSrcA(g) : g.split(/(\s*[,·;/]\s*)/).map((p, i) => (i % 2 ? esc(p) : fsSrcA(p))).join(''));
+function fsTLine(s) {
+  const na = (h) => h.replace(/확인 필요/g, '<span class="fs-chk">확인 필요</span>');
+  if (s == null || s === '') return '–';
+  if (!fsS.src?.size) return na(esc(s));
+  return String(s).split(/(\[[^[\]]{1,80}\])/).map((p, i) => (i % 2 ? `[${fsSrcHtml(p.slice(1, -1))}]` : na(esc(p)))).join('');
+}
 /* 단독 화면(fsS.solo, 2026-12-04 사용자 "글이 많아 가독성이 떨어져"): 대괄호 출처는 줄 끝 작은 회색 글씨로 떼고, '확인 필요' 같은 빈 값은 흐린 회색.
    값이 통째로 빈 칸(fsIsNA)은 fsKv가 fsS.miss에, 작업 메모 칸(FS_MEMO_K)은 fsS.memo에 모아 fsBox가 상자 맨 아래에 붙인다 */
 const FS_NA_RE = /확인 필요|확인 못 함|확인하지 못함|미확인|미공개|비공개/g;
@@ -92,7 +109,7 @@ function fsTSolo(s) {
   const src = [];
   const t = String(s).replace(/\s*\[([^[\]]{1,80})\]/g, (m, g) => { src.push(g.trim()); return ''; }).trim();
   const h = esc(t).replace(FS_NA_RE, (m) => `<span class="fs-na">${m}</span>`);
-  return h + (src.length ? `<span class="fs-srcs">${[...new Set(src)].map((x) => `<span class="fs-src">${esc(x)}</span>`).join('')}</span>` : '');
+  return h + (src.length ? `<span class="fs-srcs">${[...new Set(src)].map((x) => `<span class="fs-src">${fsSrcHtml(x)}</span>`).join('')}</span>` : '');
 }
 // 단독 화면: 빈 값·작업 메모 칸이면 모아 두고 true(그 자리에는 그리지 않음)
 const fsSoloSkip = (k, v) => {
@@ -233,8 +250,11 @@ function fsPipe(x) {
 // attr = 탭 버튼 속성(팩트시트 목록은 data-fs-tab, 요청한 회사·다른 화면 칸은 data-fq-tab). 탭 기억은 같이 쓴다
 function fsTabsPane(x, attr = 'data-fs-tab') {
   const tabs = FS_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${fsS.tab === k}" class="${fsS.tab === k ? 'on' : ''}" ${attr}="${k}">${k === 'biz' && !fsHas(x.brand) ? '사업' : l}</button>`).join('');
-  return `<div class="ipo-tabs fs-pills" role="tablist">${tabs}</div>
+  fsSrcSet(x);
+  try {
+    return `<div class="ipo-tabs fs-pills" role="tablist">${tabs}</div>
     <div class="ipo-pane">${fsPane(x)}</div>`;
+  } finally { fsS.src = null; }
 }
 const fsHas = (o) => !!o && typeof o === 'object' && Object.values(o).some((v) => v != null && String(v).trim() && v !== '-');
 
@@ -305,12 +325,26 @@ function fsDefBox(x) {
 
 function fsPaneBiz(x) {
   const b = x.business || {}, br = x.brand || {};
-  const biz = fsBox('사업 개요 · 경쟁력', `${fsKv('주요 제품', b['주요 제품'])}${b['핵심 경쟁력 / 차별점'] ? `<div class="ipo-kv"><div class="k">핵심 경쟁력</div><div class="v">${fsNums(b['핵심 경쟁력 / 차별점'])}</div></div>` : ''}${fsKv('시장 전망', b['시장 전망'])}`);
-  if (!fsHas(x.brand)) return biz;
-  return `<div class="ipo-two-col">
+  const m = x.mix && typeof x.mix === 'object' ? x.mix : null, mixRows = fsMixRows(m);
+  const biz = fsBox('사업 개요 · 경쟁력', `${fsKv('주요 제품', b['주요 제품'])}${m && !mixRows.length ? fsKv('매출 구성', m.note || '확인 필요') : ''}${b['핵심 경쟁력 / 차별점'] ? `<div class="ipo-kv"><div class="k">핵심 경쟁력</div><div class="v">${fsNums(b['핵심 경쟁력 / 차별점'])}</div></div>` : ''}${fsKv('시장 전망', b['시장 전망'])}`);
+  const mix = mixRows.length ? fsMixBox(m, mixRows) : '';
+  if (!fsHas(x.brand)) return mix ? `<div class="ipo-stack">${biz}${mix}</div>` : biz;
+  return `<div class="ipo-stack"><div class="ipo-two-col">
     ${biz}
     ${fsBox('브랜드 스토리', fsKvs(br, ['브랜드 철학', '창업 배경 · 창업자', '네이밍', '공간 · 경험', '글로벌 확장']))}
-  </div>`;
+  </div>${mix}</div>`;
+}
+/* 매출 구성(fs_req.py mix, 2026-12-04 사용자 "사업에는 레비뉴 믹스도. 사업영역별로나"): 사업영역 | 매출 | 비중 | 연도, 값이 다 빈 열은 뺌, 출처는 표 아래 */
+const fsMixRows = (m) => (m && Array.isArray(m.rows) ? m.rows.filter((r) => r && typeof r === 'object' && r.seg) : []);
+function fsMixBox(m, rows) {
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const cols = [['사업영역', (r) => fsT(r.seg), 1], ['매출', (r) => (num(r.rev) ? fsEok(r.rev) : '–'), rows.some((r) => num(r.rev))],
+    ['비중', (r) => (num(r.pct) ? `${r.pct.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}%` : '–'), rows.some((r) => num(r.pct))],
+    ['연도', (r) => esc(r.year || '–'), 1]].filter((c) => c[2]);
+  const tbl = `<table class="ipo-tbl fs-mix"><thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map(([, g]) => `<td>${g(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const srcs = [...new Set(rows.map((r) => String(r.src || '').trim()).filter(Boolean))];
+  const foot = srcs.length ? `<p class="fs-mix-src"><span>출처</span>${srcs.map((s) => `<span class="fs-src">${fsSrcHtml(s)}</span>`).join('')}</p>` : '';
+  return fsBox('매출 구성', `${tbl}${foot}${m.note ? `<p class="fs-mix-note">${fsT(m.note)}</p>` : ''}`);
 }
 
 function fsPaneProd(x) {
@@ -604,11 +638,11 @@ function fsSoloDraw() {
   if (!x) { root.innerHTML = '<div class="card"><div class="empty">이 회사 팩트시트를 찾지 못했습니다.</div></div>'; document.title = '팩트시트 - UNIVERSE WORKS'; return; }
   const fk = fsFKey(root), has = x.kind !== 'req' || !!x.st?.fs;
   root.dataset.fs = x.key;
-  fsS.solo = true; fsS.miss = []; fsS.memo = [];
+  fsS.solo = true; fsS.miss = []; fsS.memo = []; fsSrcSet(x);
   try {
     const sum = x.business?.['사업 정의'];
     root.innerHTML = `${fsSoloHead(x)}${has ? `${fsSoloKpis(x)}${sum ? `<p class="fs-sum">${fsT(sum)}</p>` : ''}${fsSoloBody(x)}` : '<div class="card"><div class="empty">아직 만든 팩트시트가 없습니다.</div></div>'}`;
-  } finally { fsS.solo = false; fsS.miss = []; fsS.memo = []; }
+  } finally { fsS.solo = false; fsS.miss = []; fsS.memo = []; fsS.src = null; }
   document.title = `${x.name} 팩트시트 - UNIVERSE WORKS`;
   fsPaintImgs(root);
   fsSoloToc(root);
