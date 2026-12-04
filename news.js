@@ -1,6 +1,7 @@
 /* 딜 뉴스: 매일 아침 수집기(00. 대시보드\news)가 OneDrive data/news.json에 올린다.
    cat 'deal' = 사모펀드·M&A·Pre-IPO·출자 등, 'space' = 우주·항공·방산(모회사 분야, 따로 모아 본다).
    화면은 딜소싱 > 뉴스 탭(renderNews: 맨 위 시사점 + 주요 기사 1~5위, 아래 날짜별 점수순), 대시보드 요약 카드(newsHomeBlock).
+   시사점 줄에 나온 기사는 그 줄에 점수·매체·시각·☆를 달고 아래 줄과 날짜별 목록에서는 뺀다(2026-12-04 중복 정리). 검색·중요 탭에서는 시사점을 숨기고 전부 목록에 보인다.
    주요 기사·시사점은 수집기가 정한다(news.json picks·brief, 점수 자체는 화면에 안 보임).
    중요(☆) 체크는 data/news_marks.json — 세 분이 같이 쓰고(편집 공유), 기사 내용을 함께 저장해 2주 보관이 지나도 '중요'에 남는다. */
 const NW_TTL = 300000;
@@ -105,12 +106,16 @@ function nwBriefOf(cat) {
   const by = new Map((nwS.data.items || []).map((x) => [x.id, x])); // 예전 형식(전체 한 묶음)
   return (Array.isArray(b.lines) ? b.lines : []).filter((l) => l && l.text && (l.ids || []).some((i) => by.get(i)?.cat === cat));
 }
-function nwBriefLine(l) { // "주체: 상황 — 액션"을 주체 칸, 상황, 액션 줄로 나눠 그림. 누르면 근거 기사
-  const t = l.text, x = (l.ids || []).map((i) => nwS.data.items.find((y) => y.id === i)).find(Boolean);
+const nwBriefItem = (l) => (l.ids || []).map((i) => nwS.data.items.find((y) => y.id === i)).find(Boolean); // 시사점 줄의 근거 기사(아래 목록에서는 뺀다)
+function nwBriefLine(l, star) { // "주체: 상황 — 액션"을 주체 칸, 상황, 액션 줄로 나눠 그림. 누르면 근거 기사, 맨 아래 점수·매체·시각
+  const t = l.text, x = nwBriefItem(l);
   const m = /^([^:]{1,30}):\s*(.*)$/.exec(t), subj = m ? m[1] : '', rest = m ? m[2] : t;
   const k = rest.lastIndexOf(' — '), body = k > 0 ? rest.slice(0, k) : rest, act = k > 0 ? rest.slice(k + 3) : '';
-  const inner = `<span class="nb"><b class="nb-s">${esc(subj)}</b><span class="nb-b">${esc(body)}</span>${act ? `<span class="nb-a">${esc(act)}</span>` : ''}</span>`; // 회사 | 상황, 그 아래 할 일
-  return `<li>${x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${inner}</a>` : inner}</li>`;
+  const meta = x ? `<span class="nw-meta nb-m">${x.score != null ? `<span class="nw-sc">${x.score}점</span>` : ''}${nwMeta(x, true)}</span>` : '';
+  const inner = `<span class="nb"><b class="nb-s">${esc(subj)}</b><span class="nb-b">${esc(body)}</span>${act ? `<span class="nb-a">${esc(act)}</span>` : ''}${meta}</span>`; // 회사 | 상황, 그 아래 할 일, 출처
+  const on = star && x && nwMarked(x.id), mk = on ? nwM.items.find((y) => y.id === x.id) : null;
+  const btn = star && x ? `<button type="button" class="nw-star${on ? ' on' : ''}" data-nw-star="${esc(x.id)}" aria-pressed="${!!on}" aria-label="중요" title="${on && mk?.by ? esc(`${mk.by} 체크`) : '중요'}">${NW_STAR}</button>` : '';
+  return `<li${btn ? ' class="nb-li"' : ''}>${x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${inner}</a>` : inner}${btn}</li>`;
 }
 
 // 출처 칸('매체 유료 외 n곳') + 시간 칸, 우주·항공·방산 기사는 전체·중요 탭에서만 칩 하나
@@ -144,10 +149,11 @@ function nwDraw() {
   });
   if (!list.length) { body.innerHTML = `<div class="empty">${q ? '검색 결과가 없습니다.' : star ? '중요 체크한 기사가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`; return; }
   const picks = star || q ? [] : nwPicksOf(nwS.cat), brief = star || q ? [] : nwBriefOf(nwS.cat);
-  const picked = new Set(picks.map((x) => x.id)), rest = list.filter((x) => !picked.has(x.id));
+  const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).map((x) => x.id)); // 시사점 줄에 나온 기사는 아래 줄로 다시 쓰지 않는다
+  const pickRows = picks.filter((x) => !inBrief.has(x.id)), picked = new Set([...inBrief, ...picks.map((x) => x.id)]), rest = list.filter((x) => !picked.has(x.id));
   const by = (a, b) => (b.score || 0) - (a.score || 0) || String(b.published).localeCompare(String(a.published)); // 날짜 안에서는 점수순
   const days = [...new Set(rest.map((x) => nwDay(x.published)))].sort().reverse();
-  body.innerHTML = (picks.length || brief.length ? `<section class="nw-pick"><div class="nw-pick-h"><b>주요 기사</b><span class="n">${picks.length}건</span></div>${brief.length ? `<ul class="nw-brief">${brief.map(nwBriefLine).join('')}</ul>` : ''}${picks.length ? `<ul class="nw-list">${picks.map((x) => nwRow(x, true)).join('')}</ul>` : ''}</section>` : '') + days.map((k) => {
+  body.innerHTML = (picks.length || brief.length ? `<section class="nw-pick"><div class="nw-pick-h"><b>주요 기사</b><span class="n">${picked.size}건</span></div>${brief.length ? `<ul class="nw-brief">${brief.map((l) => nwBriefLine(l, true)).join('')}</ul>` : ''}${pickRows.length ? `<ul class="nw-list">${pickRows.map((x) => nwRow(x, true)).join('')}</ul>` : ''}</section>` : '') + days.map((k) => {
     const its = rest.filter((x) => nwDay(x.published) === k).sort(by), dd = parse(k);
     const lbl = k === td ? '오늘' : k === ymd(addDays(new Date(), -1)) ? '어제' : '';
     return `<div class="nw-grp"><b>${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD[dd.getDay()]})</b>${lbl ? `<span>${lbl}</span>` : ''}<span class="n">${its.length}건</span></div><ul class="nw-list">${its.map((x) => nwRow(x)).join('')}</ul>`;
@@ -196,12 +202,13 @@ function ipoHomeBrief() {
 async function newsHomeBlock() {
   try { await nwLoad(); } catch { return ''; }
   const d = nwS.data; if (!d) return '';
-  const lines = nwBriefOf('all'), top = nwPicksOf('all'), shown = new Set(top.map((x) => x.id));
+  const lines = nwBriefOf('all'), inBrief = new Set(lines.map(nwBriefItem).filter(Boolean).map((x) => x.id));
+  const top = nwPicksOf('all').filter((x) => !inBrief.has(x.id)), shown = new Set([...inBrief, ...top.map((x) => x.id)]);
   const space = nwPicksOf('space').filter((x) => !shown.has(x.id)).slice(0, 3);
   if (!top.length && !space.length && !lines.length) return '';
   const li = (x) => `<li><a class="nw-hl" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><span class="ttl">${esc(x.title)}</span><span class="meta">${x.source ? `<span>${esc(x.source)}</span>` : ''}<span>${nwDay(x.published) === today() ? '' : '어제 '}${nwTime(x.published)}</span></span></a></li>`;
   return `<section class="card nw-home">
     <div class="card-head"><h2>딜 뉴스</h2><a class="btn sm act" href="#deals/news">전체 보기</a></div>
-    <div class="card-body">${homeBrief(lines.map(nwBriefLine))}${top.length ? `<ul class="list">${top.map(li).join('')}</ul>` : ''}
+    <div class="card-body">${homeBrief(lines.map((l) => nwBriefLine(l)))}${top.length ? `<ul class="list">${top.map(li).join('')}</ul>` : ''}
       ${space.length ? `<div class="sec-label">우주·항공·방산</div><ul class="list">${space.map(li).join('')}</ul>` : ''}</div></section>`;
 }
