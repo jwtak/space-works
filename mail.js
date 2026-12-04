@@ -31,6 +31,7 @@ function mailSchedAt(x) { // 예약 메일이면 예약 시각(ms), 아니면 0
   const at = Date.parse(v(0x3FEF) || '');
   return Number(v(0x0E14)) === 1 && Number.isFinite(at) && at > Date.parse(MAIL_SCHED_OFF) + 864e5 ? at : 0;
 }
+const MAIL_CID_MAX = 10 * 1024 * 1024; // 본문 cid: 그림으로 꺼내 보여 줄 첨부 크기 상한
 const MAIL_MAX_ATTACH = 3 * 1024 * 1024; // 이 크기까지는 한 번에 올리고, 넘으면 업로드 세션으로 조각내 올린다
 const MAIL_MAX_BIG = 150 * 1024 * 1024; // 업로드 세션 한도
 const MAIL_CHUNK = 10 * 320 * 1024; // 업로드 세션 조각은 320KiB 배수
@@ -1058,15 +1059,25 @@ async function mailOpen(id) {
     // 본문 속 cid: 이미지(서명 로고 등)는 첨부에서 꺼내 data: 주소로 바꾼다. 본문에 실제로 쓰인 것만 첨부 목록에서 숨긴다
     const used = new Set();
     if (msg.body?.contentType === 'html' && /cid:/i.test(msg.body.content)) {
-      for (const a of atts.filter((x) => x.isInline && x.size < MAIL_MAX_ATTACH)) {
+      // 인라인 첨부 먼저, 남은 cid:가 있으면 isInline이 false로 온 그림 첨부도 본다(폰에서 붙인 명함 사진 등, 12/04)
+      const cidsLeft = () => [...new Set(msg.body.content.match(/cid:[^"'\s)>]+/gi) || [])];
+      const put = (a, cid, f) => {
+        msg.body.content = msg.body.content.split(`cid:${cid}`).join(`data:${mailPvImgType(f) || f.contentType || 'image/png'};base64,${f.contentBytes}`);
+        used.add(a.id);
+      };
+      const loose = [];
+      for (const a of [...atts.filter((x) => x.isInline && x.size < MAIL_MAX_ATTACH), ...atts.filter((x) => !x.isInline && mailPvKind(x) === 'img' && x.size < MAIL_CID_MAX)]) {
+        if (!a.isInline && !cidsLeft().length) break;
         try {
           const full = await G.get(`${p}/attachments/${encodeURIComponent(a.id)}`);
-          if (full.contentId && full.contentBytes && msg.body.content.includes(`cid:${full.contentId}`)) {
-            msg.body.content = msg.body.content.split(`cid:${full.contentId}`).join(`data:${full.contentType || 'image/png'};base64,${full.contentBytes}`);
-            used.add(a.id);
-          }
+          const cid = String(full.contentId || '').replace(/^<|>$/g, '');
+          if (cid && full.contentBytes && msg.body.content.includes(`cid:${cid}`)) put(a, cid, full);
+          else if (!a.isInline && !cid && full.contentBytes) loose.push([a, full]);
         } catch { /* 이미지 하나 실패해도 본문은 보인다 */ }
       }
+      // contentId 없는 그림 첨부가 하나뿐이고 못 찾은 cid:도 하나면 그것으로 채운다
+      const left = cidsLeft();
+      if (left.length === 1 && loose.length === 1) put(loose[0][0], left[0].slice(4), loose[0][1]);
     }
     if (m.sel !== id) return;
     m.msg = msg; m.atts = atts.filter((a) => !used.has(a.id));
@@ -1218,11 +1229,11 @@ function mailDrawPane() {
       </dl>
       ${attN ? `<div class="mail-abox ${m.attFold ? '' : 'open'}" id="mail-abox">
         <div class="mail-abox-h"><button type="button" class="mail-abox-tg" id="mail-abox-tg" aria-expanded="${!m.attFold}" aria-controls="mail-abox-l">${mi('caret', 'caret')}<b>첨부 ${attN}개</b><span class="muted">(${mailSize(attTotal)})</span></button><button type="button" class="mail-tbtn" data-saveall>모두 저장</button></div>
-        <ul class="mail-abox-l" id="mail-abox-l">${m.atts.map((a) => `<li>${mailFic(a.name)}<button type="button" class="mail-abox-n" data-att="${esc(a.id)}" title="${esc(a.name)} 저장">${esc(a.name)}</button><span class="muted">${mailSize(a.size)}</span><span class="mail-abox-a">${mailPvKind(a.name) ? `<button type="button" class="mail-linkbtn" data-pv="${esc(a.id)}">미리보기</button>` : ''}<button type="button" class="mail-linkbtn" data-att="${esc(a.id)}">저장</button></span></li>`).join('')}${big.map((b, i) => `<li>${mailFic(b.name)}${b.expired ? `<span class="mail-abox-n">${esc(b.name)}</span>` : `<button type="button" class="mail-abox-n" data-big="${i}" title="${esc(b.name)} 저장">${esc(b.name)}</button>`}<span class="muted">${mailSize(b.size)}</span>${bigTag(b)}<span class="mail-abox-a">${b.expired ? '' : `<button type="button" class="mail-linkbtn" data-big="${i}">저장</button>`}</span></li>`).join('')}</ul>
+        <ul class="mail-abox-l" id="mail-abox-l">${m.atts.map((a) => `<li>${mailFic(a.name)}<button type="button" class="mail-abox-n" data-att="${esc(a.id)}" title="${esc(a.name)} 저장">${esc(a.name)}</button><span class="muted">${mailSize(a.size)}</span><span class="mail-abox-a">${mailPvKind(a) ? `<button type="button" class="mail-linkbtn" data-pv="${esc(a.id)}">미리보기</button>` : ''}<button type="button" class="mail-linkbtn" data-att="${esc(a.id)}">저장</button></span></li>`).join('')}${big.map((b, i) => `<li>${mailFic(b.name)}${b.expired ? `<span class="mail-abox-n">${esc(b.name)}</span>` : `<button type="button" class="mail-abox-n" data-big="${i}" title="${esc(b.name)} 저장">${esc(b.name)}</button>`}<span class="muted">${mailSize(b.size)}</span>${bigTag(b)}<span class="mail-abox-a">${b.expired ? '' : `<button type="button" class="mail-linkbtn" data-big="${i}">저장</button>`}</span></li>`).join('')}</ul>
       </div>
       <div class="mail-matts">
         <div class="mail-matts-h"><span>첨부 ${attN}개 <span class="muted">(${mailSize(attTotal)})</span></span><button type="button" class="mail-linkbtn" data-saveall>모두 저장</button></div>
-        ${m.atts.map((a) => `<button type="button" class="mail-matt" data-${mailPvKind(a.name) ? 'pv' : 'att'}="${esc(a.id)}">${mailFic(a.name)}<span class="mail-matt-n">${esc(a.name)}</span><span class="muted">(${mailSize(a.size)})</span><span class="mail-matt-dl">${mi(mailPvKind(a.name) ? 'eye' : 'dl')}</span></button>`).join('')}
+        ${m.atts.map((a) => `<button type="button" class="mail-matt" data-${mailPvKind(a) ? 'pv' : 'att'}="${esc(a.id)}">${mailFic(a.name)}<span class="mail-matt-n">${esc(a.name)}</span><span class="muted">(${mailSize(a.size)})</span><span class="mail-matt-dl">${mi(mailPvKind(a) ? 'eye' : 'dl')}</span></button>`).join('')}
         ${big.map((b, i) => `<button type="button" class="mail-matt" ${b.expired ? 'disabled' : `data-big="${i}"`}>${mailFic(b.name)}<span class="mail-matt-n">${esc(b.name)}</span><span class="muted">(${mailSize(b.size)})</span>${bigTag(b)}<span class="mail-matt-dl">${mi('dl')}</span></button>`).join('')}
       </div>` : ''}
       ${hasRemote && !m.remote ? '<div class="mail-remote">외부 이미지 차단됨 <button class="btn sm ghost" type="button" id="mail-remote">이미지 보기</button></div>' : ''}
@@ -1271,7 +1282,7 @@ function mailDrawPane() {
   });
   pane.querySelectorAll('[data-saveall]').forEach((b) => b.addEventListener('click', () => mailSaveAll(x, m.atts, b, big)));
   pane.querySelectorAll('[data-big]').forEach((b) => b.addEventListener('click', () => mailBigSave(big[Number(b.dataset.big)].url)));
-  const pvList = m.atts.filter((a) => mailPvKind(a.name));
+  const pvList = m.atts.filter((a) => mailPvKind(a));
   pane.querySelectorAll('[data-pv]').forEach((b) => b.addEventListener('click', () => mailPreviewAtt(x, pvList, Math.max(0, pvList.findIndex((a) => a.id === b.dataset.pv)))));
   const atg = $('#mail-abox-tg');
   if (atg) atg.addEventListener('click', () => { m.attFold = !m.attFold; $('#mail-abox').classList.toggle('open', !m.attFold); atg.setAttribute('aria-expanded', String(!m.attFold)); });
@@ -1283,7 +1294,15 @@ function mailDrawPane() {
 /* ---------- 첨부: 저장·모두 저장(3개 이상은 zip)·미리보기 ---------- */
 const mailExt = (name) => (String(name).split('.').pop() || '').toLowerCase();
 const MAIL_PV = { img: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'], pdf: ['pdf'], txt: ['txt', 'csv', 'log', 'md', 'json', 'tsv'] };
-const mailPvKind = (name) => Object.keys(MAIL_PV).find((k) => MAIL_PV[k].includes(mailExt(name))) || null;
+// 미리보기 종류: 확장자 먼저, 확장자가 없거나 모르는 것이면 contentType(그림·PDF만). 인자는 첨부 객체나 파일 이름
+const MAIL_PV_CT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/pjpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'application/pdf': 'pdf' };
+const mailPvExt = (a) => {
+  const name = typeof a === 'string' ? a : a?.name, e = mailExt(name || '');
+  if (Object.values(MAIL_PV).some((l) => l.includes(e))) return e;
+  return (typeof a === 'object' && MAIL_PV_CT[String(a?.contentType || '').toLowerCase().split(';')[0].trim()]) || '';
+};
+const mailPvKind = (a) => { const e = mailPvExt(a); return Object.keys(MAIL_PV).find((k) => MAIL_PV[k].includes(e)) || null; };
+const mailPvImgType = (a) => { const e = mailPvExt(a); return MAIL_PV.img.includes(e) ? `image/${e === 'jpg' ? 'jpeg' : e}` : ''; };
 
 /* 받은 첨부 바이트는 메일 열려 있는 동안 기억 (미리보기 후 저장할 때 다시 받지 않게) */
 async function mailAttBlob(x, att) {
@@ -1382,7 +1401,7 @@ function mailPreviewAtt(x, list, start) {
     ${list.length > 1 ? `<button class="mail-apv-nav prev" type="button" data-nav="-1" aria-label="이전 첨부">${ico('left')}</button><button class="mail-apv-nav next" type="button" data-nav="1" aria-label="다음 첨부">${ico('right')}</button>` : ''}`, 'mail-pvw mail-apv');
   const body = w.querySelector('.mail-apv-body'), title = w.querySelector('.mail-apv-n');
   const show = async () => {
-    const a = list[i], kind = mailPvKind(a.name), my = i;
+    const a = list[i], kind = mailPvKind(a), my = i;
     title.textContent = list.length > 1 ? `${a.name}  (${i + 1}/${list.length})` : a.name;
     body.innerHTML = '<div class="empty">불러오는 중…</div>';
     if (url) { URL.revokeObjectURL(url); url = null; }
@@ -1395,8 +1414,8 @@ function mailPreviewAtt(x, list, start) {
         body.firstChild.textContent = text.slice(0, 500000);
         return;
       }
-      // 첨부의 contentType을 믿지 않고 확장자로 정한 형식만 쓴다 (HTML 등이 앱 출처에서 열리지 않게)
-      url = URL.createObjectURL(new Blob([blob], { type: kind === 'pdf' ? 'application/pdf' : `image/${mailExt(a.name) === 'jpg' ? 'jpeg' : mailExt(a.name)}` }));
+      // 첨부의 contentType을 그대로 쓰지 않고 정해 둔 그림·PDF 형식으로만 연다 (HTML 등이 앱 출처에서 열리지 않게)
+      url = URL.createObjectURL(new Blob([blob], { type: kind === 'pdf' ? 'application/pdf' : mailPvImgType(a) }));
       body.innerHTML = kind === 'pdf' ? `<iframe class="mail-apv-pdf" src="${url}" title="${esc(a.name)}"></iframe>` : `<img class="mail-apv-img" src="${url}" alt="${esc(a.name)}">`;
     } catch (e) { if (my === i) body.innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; }
   };
