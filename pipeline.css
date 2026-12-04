@@ -30,7 +30,6 @@
 .pp-line { align-items: start; padding-top: 12px; padding-bottom: 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .pp-line:hover { background: var(--hover); }
 .pp-line:hover .ipo-ttl { color: var(--primary); }
-.ipo-row.open > .pp-line { padding: 12px 11px; background: var(--primary-soft); }
 .ipo-head .pp-c-st { padding-left: 10px; } /* 칩 안 글자 시작선(칩 좌우 10) */
 .pp-c-name { min-width: 0; }
 .pp-c-next { white-space: nowrap; }
@@ -98,9 +97,6 @@
   @container pp-page (max-width: 399.98px) {
     .pp-page .ipo-top { flex-wrap: wrap; row-gap: 8px; }
     .pp-page .ipo-sumrow { flex: 1 1 100%; }
-    .pp-page .ipo-row.open { margin: 8px; }
-    .pp-page .ipo-row.open > .pp-line { padding: 12px 15px; }
-    .pp-page .pp-detail { padding: 16px 15px 20px; }
     .pp-dfoot { flex-wrap: wrap; row-gap: 8px; }
   }
   /* 300보다 좁으면 수정자는 넘치면 줄바꿈.
@@ -130,7 +126,6 @@
 @media (max-width: 760px) {
   .pp-cols { padding: 0 16px; }
   .pp-line { padding-top: 14px; padding-bottom: 14px; }
-  .ipo-row.open > .pp-line { padding: 14px 7px; }
   .pp-filter .ipo-search { flex: 1 1 140px; }
   #pp-ref .pp-txt, .pp-page .info-txt { display: none; }
   /* 단계 필터는 옆으로 밀지 않고 줄을 바꿔 모두 보이게(다른 딜소싱 탭 필터와 같은 모양) */
@@ -309,24 +304,53 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; }
 .pp-line .ipo-st.pp-stsel:hover, .pp-line .ipo-st.pp-clsel:hover { filter: brightness(0.97); }
-.ipo-row.open .pp-line .ipo-st.pp-stsel, .ipo-row.open .pp-line .ipo-st.pp-clsel { background-color: var(--card); } /* 펼친 줄(파란 배경)에서는 칩을 흰 바탕으로 */
 .pp-stsel:focus-visible, .pp-clsel:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .pp-stsel option, .pp-clsel option, .pp-clsel optgroup { color: var(--ink); background: var(--card); }
 .pp-line .ipo-st.pp-clsel.pp-cl0 { color: var(--text3); } /* 아직 기록 없음: 흐린 '기록' */
 .pp-clmemo { width: 100%; min-height: 96px; margin-top: 12px; }
-/* 탭 줄: 펼친 칸 맨 위 회색 띠(줄 머리와 내용 사이에서 바로 보이게, 2026-11-16 사용자 '탭이 안 보인다') */
-.pp-page .ipo-detail.pp-detail { padding-top: 0; }
-.pp-dtop { display: flex; align-items: center; gap: 16px; margin: 0 -23px 4px; padding: 0 23px; background: var(--row); border-bottom: 1px solid var(--line); }
-.pp-dtop .pp-dtabs { flex: 1; min-width: 0; margin-top: 0; border-bottom: 0; gap: 32px; }
-.pp-dtop .pp-dtabs button { height: 52px; font-size: var(--fs-lg); font-weight: 600; color: var(--text2); }
-.pp-dtop .pp-dtabs button:hover { color: var(--ink); }
-.pp-dtop .pp-dtabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
-.pp-dtop .pp-dtabs .n { font-weight: 600; color: inherit; opacity: .7; }
-.pp-dtop .pp-by { flex: none; }
 .pp-fs { padding-top: 12px; }
-@media (max-width: 760px) { .pp-dtop .pp-by { display: none; } .pp-dtop { margin: 0 -15px 4px; padding: 0 15px; } .pp-dtop .pp-dtabs { gap: 24px; } }
-@media (min-width: 761px) { @container pp-page (max-width: 399.98px) { .pp-dtop { margin: 0 -15px 4px; padding: 0 15px; } } }
 
 /* 지우기 확인 창의 '삭제'(딜 삭제·컨택 기록 지우기): 위험 동작 색 */
 .btn.pp-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.pp-danger:hover { background: color-mix(in srgb, var(--danger) 88%, #000); border-color: color-mix(in srgb, var(--danger) 88%, #000); }
+
+/* 목록 줄 전체가 회사 이름 링크(#pipeline/<id>를 새 탭으로, 가운데·Ctrl 클릭도, 12/04). 단계·컨택 칩과 메모 칸은 링크 위 */
+.pp-page .pp-row { position: relative; }
+.pp-page a.pp-go { color: inherit; text-decoration: none; }
+.pp-page a.pp-go::after { content: ''; position: absolute; inset: 0; }
+.pp-page a.pp-go:focus-visible { outline: none; }
+.pp-page a.pp-go:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r); }
+.pp-cols .pp-stsel, .pp-cols .pp-clsel, .pp-cols .pp-memo-btn { position: relative; z-index: 1; }
+
+/* ---------- 딜 단독 화면 #pipeline/<id> (12/04). 틀은 facts.css 단독 화면(.fs-solo-grid, .fs-toc, .fs-sec)과 같게 ---------- */
+.pp-solo .pp-srow > .pp-sline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: stretch; margin-bottom: 40px; padding: 0; cursor: auto; }
+.pp-solo .pp-sline:hover { background: none; }
+.pp-sline > .pp-s-t { grid-column: 1 / 4; min-width: 0; margin-bottom: 12px; }
+.pp-sline h1 { margin: 0; font-size: var(--fs-4xl); line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
+.pp-sline > .pp-s-acts { grid-column: 4 / 6; align-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo) { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); font-size: var(--fs-base); line-height: 22px; color: var(--ink); white-space: normal; }
+.pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo)::before { display: block; margin-bottom: 8px; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.pp-sline > .pp-c-st::before { content: '단계'; }
+.pp-sline > .pp-c-next::before { content: '다음 연락'; }
+.pp-sline > .pp-c-own::before { content: '담당'; }
+.pp-sline > .pp-c-cl::before { content: '컨택'; }
+.pp-sline > .pp-c-memo::before { content: '메모'; }
+.pp-sline > .pp-c-next .ipo-sub { margin-top: 2px; }
+.pp-solo .fs-secs { container: pp / inline-size; } /* 컨택 플랜의 좁은 폭 규칙(@container pp)이 이 폭으로 */
+.pp-solo .fs-sec > h2 .n { margin-left: 8px; font-weight: 600; color: var(--text3); }
+.pp-solo .fs-sec > h2 .n:empty { display: none; }
+.pp-solo .fs-sec > .pp-sbox { padding: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.pp-solo .pp-form { margin-top: 0; }
+.pp-solo .pp-cp { margin-top: 0; padding-top: 0; border-top: 0; }
+.pp-solo .pp-fs { padding-top: 0; }
+.pp-solo .pp-dfoot { margin-top: 32px; }
+@media (max-width: 760px) {
+  .pp-solo .pp-srow > .pp-sline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 16px 24px; }
+  .pp-sline > :is(.pp-s-t, .pp-s-acts, .pp-c-memo) { grid-column: 1 / -1; }
+  .pp-sline > .pp-s-t { margin-bottom: 4px; }
+  .pp-sline > .pp-s-acts { justify-content: flex-start; margin-bottom: 8px; }
+  .pp-sline h1 { font-size: var(--fs-3xl); line-height: 30px; }
+  .pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo) { padding: 12px 16px; }
+  .pp-solo .fs-sec > .pp-sbox { padding: 16px; border-left: 0; border-right: 0; border-radius: 0; }
+  .pp-solo .pp-dfoot { margin: 24px 16px 0; }
+}

@@ -1,7 +1,7 @@
 /* SPACE WORKS — 딜소싱 › 파이프라인: 개인 소개 딜과 다른 탭(신규상장·상장 준비·펀드 만기·입찰딜 등)에서 올린 딜을 단계별로 관리하는 보드
    데이터: 회사 OneDrive SPACE WORKS/data/pipeline.json — 탁지원·대표님 두 분, 세 사람이 같이 고친다.
    항목 형식은 05. 딜소싱\_자동화\딜레이더\CONTRACT.md 의 pipeline (매일 엑셀 통합 작업도 같은 파일을 읽는다).
-   진입: renderPipeline(host) — host 안에만 그린다. 홈 카드: pipeHomeBlock(). 다른 탭 상세 버튼: pipeHas(ref)·pipeAdd({...}), '있음' 링크에 data-pp-ref="<ref>"를 달면 그 딜을 펼쳐 연다.
+   진입: renderPipeline(host) — host 안에만 그린다. 딜 하나 단독 화면은 renderPipelineSolo(#pipeline/<id>, 맨 아래). 홈 카드: pipeHomeBlock(). 다른 탭 상세 버튼: pipeHas(ref)·pipeAdd({...}), '있음' 링크에 data-pp-ref="<ref>"를 달면 그 딜 단독 화면으로 간다.
    app.js 전역($, esc, pad, ymd, parse, today, addDays, diffDays, md, ico, toast, G, PEOPLE, openSheet, fixYmd)과 graph.js 의 STORE 를 쓴다.
    컨택 플랜(펼친 행 아래)·전화할 곳 목록(2026-11-14): fs.json cp를 읽고, 메일 초안은 mail.js mailLoadSig·MAIL_FONT를 쓴다. 아래 '컨택 플랜' 묶음 참고. */
 
@@ -23,9 +23,10 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '단계: 발굴 → 검토 → 미팅 → 실사 → 투자심의 → 완료(그만 보면 드롭).',
     '딜마다 유형(메자닌·구주·프리IPO·경영권), 소개자, 담당, 다음 할 일과 날짜를 적습니다.',
     '다음 할 일 날짜가 7일 안이거나 지난 딜은 대시보드 홈 카드에도 뜹니다.',
-    '발굴, 검토 단계 딜은 하루 두 번 컨택 플랜이 자동으로 만들어집니다. 딜을 펼치면 키맨, 연락 루트, 메일 초안, 전화 순서가 보입니다.',
+    '발굴, 검토 단계 딜은 하루 두 번 컨택 플랜이 자동으로 만들어집니다. 딜 화면의 컨택 플랜 묶음에 키맨, 연락 루트, 메일 초안, 전화 순서가 보입니다.',
     '단계는 목록의 단계 칸을 눌러 바꿉니다.',
-    '딜을 펼치면 진행, 팩트시트, 검토 노트, 딜 노트, 자료 탭이 있습니다. 검토 노트, 딜 노트, 자료는 공용 폴더 06. 진행중인 딜 안의 딜 폴더 하나에 모입니다.',
+    '회사를 누르면 그 딜 화면이 브라우저 새 탭으로 열립니다. 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료가 위에서 아래로 이어집니다.',
+    '검토 노트, 딜 노트, 자료는 공용 폴더 06. 진행중인 딜 안의 딜 폴더 하나에 모입니다.',
     '딜 폴더 이름은 \'번호. 회사명(구분)\'이고 번호는 주간회의 진행중인 딜 순서입니다. 주간회의에 아직 없는 딜은 발굴 단계 폴더에 번호 없이 있습니다.',
     '딜 노트는 그 폴더의 02. 작성자료에 저장되고 업무일지·회의록 목록에도 \'딜\' 표시로 함께 보입니다.',
     '파이프라인에 올린 딜은 팩트시트를 자동으로 요청합니다. 오전 11시와 오후 4시에 만들어집니다.',
@@ -33,10 +34,10 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
   ['그래서 할 일', [
     '소개받은 딜은 \'새 딜\'로 바로 넣습니다.',
     '미팅·실사가 끝날 때마다 단계와 다음 할 일 날짜를 고칩니다.',
-    '메일을 보내거나 전화한 뒤에는 목록의 컨택 칸에서 골라 주세요. 메일과 전화는 다음 연락일과 다음 할 일이 채워지고, 남긴 메모는 메모 칸에 보입니다. 다음 할 일은 딜을 펼치면 있습니다.',
+    '메일을 보내거나 전화한 뒤에는 목록의 컨택 칸에서 골라 주세요. 메일과 전화는 다음 연락일과 다음 할 일이 채워지고, 남긴 메모는 메모 칸에 보입니다. 다음 할 일은 딜 화면의 진행 묶음에 있습니다.',
     '\'전화할 곳\'을 누르면 전화할 회사와 번호, 찾을 부서가 한 목록으로 나옵니다.',
     '직접 만들고 싶으시면 \'프롬프트 복사\'를 눌러 Claude나 ChatGPT에 붙여 넣으세요. 회사 공용 프롬프트는 공용 폴더 05. 딜소싱의 \'컨택 플랜 프롬프트\'이고, 고치면 자동 작성에도 반영됩니다.',
-    '검토를 시작한 딜은 자료 탭에서 \'폴더 만들기\'를 누르고, IR이나 재무 자료는 그 폴더에 올려 주세요. 검토 내용은 검토 노트 탭에서 바로 고칠 수 있습니다.',
+    '검토를 시작한 딜은 딜 화면 검토 노트 묶음에서 \'폴더 만들기\'를 누르고, IR이나 재무 자료는 그 폴더에 올려 주세요. 검토 내용은 검토 노트 묶음에서 바로 고칠 수 있습니다.',
     '그만 볼 딜은 지우지 말고 드롭으로 둡니다. 나중에 같은 딜이 다시 와도 이력이 남습니다.',
   ]],
 ] };
@@ -48,17 +49,17 @@ const PP_HASH = '#deals/pipeline';
 const PP_TTL = 5 * 60000;
 const PP_WD = '일월화수목금토';
 
-// 새로 고친 뒤에도 보던 검색어·단계·정렬·펼친 딜을 이어 보게 창마다 기억한다(app.js viewGet·viewSet). 지워진 딜 id는 그리지 않을 뿐이다
+// 새로 고친 뒤에도 보던 검색어·단계·정렬을 이어 보게 창마다 기억한다(app.js viewGet·viewSet). 지워진 딜 id는 그리지 않을 뿐이다
 const PP_VIEW = viewGet('pp', null) || {};
 const ppS = {
   items: [], version: null, at: 0, loading: null, dirty: new Map(), saving: Promise.resolve(), host: null,
   q: typeof PP_VIEW.q === 'string' ? PP_VIEW.q : '', stage: typeof PP_VIEW.stage === 'string' ? PP_VIEW.stage : 'live',
-  sort: typeof PP_VIEW.sort === 'string' ? PP_VIEW.sort : 'next', open: typeof PP_VIEW.open === 'string' ? PP_VIEW.open : null,
+  sort: typeof PP_VIEW.sort === 'string' ? PP_VIEW.sort : 'next', solo: null, // solo: 단독 화면 #pipeline/<id>의 딜 id
   focus: null, field: null, ime: false, redraw: false,
   view: PP_VIEW.view === 'call' ? 'call' : 'list', // 'call' = 전화할 곳 목록
   cp: null, cpAt: 0, cpLoading: null, cpErr: '', cpCo: {}, cpMore: new Set(), cpDraft: {}, cpBusy: new Set(), // 컨택 플랜(fs.json)
 };
-const ppViewSave = () => viewSet('pp', { q: ppS.q, stage: ppS.stage, sort: ppS.sort, open: ppS.open, view: ppS.view });
+const ppViewSave = () => viewSet('pp', { q: ppS.q, stage: ppS.stage, sort: ppS.sort, view: ppS.view });
 
 /* ---------- 데이터 ---------- */
 // 파일은 배열이어야 한다. 다른 모양이거나 깨졌으면 덮어쓰지 않도록 읽기부터 멈춘다
@@ -172,7 +173,7 @@ function ppSave() {
     }
     ppRollback('다른 분이 동시에 수정 중입니다. 잠시 후 다시 시도해 주세요.');
   }).finally(() => {
-    if (gone.length) { if (gone.includes(ppS.open)) ppS.open = null; toast('다른 분이 삭제한 딜입니다.'); }
+    if (gone.length) toast('다른 분이 삭제한 딜입니다.');
     if (merged) ppDraw(); // 다른 분이 바꾼 내용도 화면에 반영
   });
   return ppS.saving;
@@ -317,13 +318,13 @@ function ppMemoSheet(id) {
   }, 'pp-sheet');
 }
 
-function ppLine(x, open) {
+function ppLine(x) {
   const nx = ppNext(x);
   let next = ppDash, cls = ' none';
   if (nx) { const [rel, c] = ppRel(nx); cls = c ? ` ${c}` : ''; next = `<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`; }
   return `<div class="pp-line pp-cols">
     <div class="pp-c-next${cls}">${next}</div>
-    <div class="pp-c-name"><button type="button" class="ipo-ttl" aria-expanded="${!!open}" title="${esc(x.name)}">${esc(x.name)}</button>${x.type ? `<div class="ipo-sub">${esc(x.type)}</div>` : ''}</div>
+    <div class="pp-c-name"><a class="ipo-ttl pp-go" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}">${esc(x.name)}</a>${x.type ? `<div class="ipo-sub">${esc(x.type)}</div>` : ''}</div>
     <div class="pp-c-st">${ppStSel(x)}</div>
     <div class="pp-c-src">${x.src ? esc(x.src) : ppDash}${x.introducer ? `<div class="ipo-sub">${esc(x.introducer)}</div>` : ''}</div>
     <div class="pp-c-own">${x.owner ? esc(x.owner) : ppDash}</div>
@@ -333,25 +334,13 @@ function ppLine(x, open) {
   </div>`;
 }
 
+// 줄을 누르면 그 딜 단독 화면 #pipeline/<id>를 브라우저 새 탭으로(12/04 사용자 "이 파이프라인도 클릭하면 새로운 페이지로"). 목록 안 펼침은 없앰
+const ppSoloHref = (id) => `#pipeline/${encodeURIComponent(id)}`;
 function ppRow(x) {
-  const open = ppS.open === x.id;
-  return `<div class="ipo-row pp-row${open ? ' open' : ''}" data-id="${esc(x.id)}">${ppLine(x, open)}${open ? ppDetail(x) : ''}</div>`;
+  return `<div class="ipo-row pp-row" data-id="${esc(x.id)}">${ppLine(x)}</div>`;
 }
 
-// 펼친 행: 글자마다 저장하지 않고 바꾼 칸을 벗어날 때(선택 상자·단계는 바로) 저장한다
-function ppDetail(x) {
-  const tab = ppTabOf(x.ref);
-  const dt = ppDtTab(x.id);
-  if (dt !== 'run') setTimeout(() => ppDtEnsure(x.id), 0);
-  else if (x.folder && !ppT.files.has(x.id)) setTimeout(() => ppFilesLoad(x.id), 0); // 탭의 자료 수
-  return `<div class="ipo-detail pp-detail">
-    <div class="pp-dtop"><div class="tabs pp-dtabs" data-pp-dtabs="${esc(x.id)}">${ppDtTabs(x)}</div><span class="ipo-by pp-by">${ppBy(x)}</span></div>
-    <div class="pp-dbody" data-pp-dbody="${esc(x.id)}">${ppDtInner(x, dt)}</div>
-    <div class="pp-dfoot">${tab ? `<a class="ipo-a" href="${tab[0]}" data-pp-tab="${esc(x.ref)}">${tab[1]}에서 보기${ico('right', 'sm')}</a>` : ''}
-      <button type="button" class="btn ghost sm pp-del" data-pp-del>${ico('trash', 'sm')}삭제</button></div>
-  </div>`;
-}
-// 진행 탭: 딜 정보 칸 + 컨택 플랜
+// 진행 묶음: 딜 정보 칸(컨택 플랜은 따로 묶음)
 function ppRunInner(x) {
   const fid = (f) => esc(`pp-${x.id}-${f}`);
   const fld = (f, label, ctl, cls = '') => `<div class="field${cls}"><label for="${fid(f)}">${label}</label>${ctl}</div>`;
@@ -368,8 +357,7 @@ function ppRunInner(x) {
       ${fld('src', '출처', sel('src', PP_SRCS, x.src ? null : '선택'))}
       ${fld('introducer', '소개자', inp('introducer', 100))}
       ${fld('note', '메모', `<textarea class="area" id="${fid('note')}" data-pp-f="note" rows="4" maxlength="4000">${esc(x.note || '')}</textarea>`, ' wall')}
-    </div>
-    <section class="pp-cp" data-cp="${esc(x.id)}">${ppCpInner(x)}</section>`;
+    </div>`;
 }
 
 /* ---------- 딜 상세 탭: 진행 · 검토 노트 · 자료 (2026-11-16 사용자: 딜 자료를 어디서 볼지 애매) ----------
@@ -380,10 +368,8 @@ function ppRunInner(x) {
    Claude 세션은 PC 동기화 폴더의 같은 파일을 고친다. 노트 원본은 이 파일 하나 */
 const PP_DEAL_DIR = '06. 진행중인 딜/발굴 단계';
 const PP_NOTE_RE = /검토 노트\.md$/;
-const ppT = { tab: {}, files: new Map(), note: new Map(), edit: null };
-{ const v = viewGet('pp.dt', {}); if (v && typeof v === 'object') ppT.tab = v; }
-const ppDtTab = (id) => (['run', 'fs', 'note', 'dn', 'files'].includes(ppT.tab[id]) ? ppT.tab[id] : 'run');
-const ppDtInner = (x, t) => (t === 'run' ? ppRunInner(x) : t === 'fs' ? ppFsInner(x) : t === 'note' ? ppNoteInner(x) : t === 'dn' ? ppDnInner(x) : ppFilesInner(x));
+const ppT = { files: new Map(), note: new Map(), edit: null, sec: '' }; // sec: 단독 화면을 열 때 내려갈 묶음(딜 노트 링크 등)
+const ppDtInner = (x, t) => (t === 'run' ? ppRunInner(x) : t === 'cp' ? `<section class="pp-cp" data-cp="${esc(x.id)}">${ppCpInner(x)}</section>` : t === 'fs' ? ppFsInner(x) : t === 'note' ? ppNoteInner(x) : t === 'dn' ? ppDnInner(x) : ppFilesInner(x));
 
 /* 팩트시트 탭(2026-11-16 사용자: 파이프라인에 올린 딜은 무조건 팩트시트, 검토 노트 앞에).
    키 = 다른 탭에서 올린 딜은 그 탭 키(ref, 팩트시트를 같이 씀), 직접 넣은 딜은 'pp:<딜 id>'. 내용·요청은 fsq.js(fqBox),
@@ -420,12 +406,6 @@ const ppDealCo = (dir, kind) => {
   return s.trim() || last;
 };
 const ppFolderUrl = (p) => `/drives/${flDrive()}/root:/${flEnc(p)}:`;
-function ppDtTabs(x) {
-  const t = ppDtTab(x.id), f = ppT.files.get(x.id), n = f?.items ? f.items.filter((i) => !i.folder).length : 0;
-  const b = (k, l) => `<button type="button" data-pp-dt="${k}" class="${t === k ? 'on' : ''}" aria-pressed="${t === k}">${l}</button>`;
-  const dn = ppDnList(x).length;
-  return b('run', '진행') + b('fs', '팩트시트') + b('note', '검토 노트') + b('dn', `딜 노트${dn ? `<span class="n">${dn}</span>` : ''}`) + b('files', `자료${n ? `<span class="n">${n}</span>` : ''}`);
-}
 /* 딜 노트 탭(2026-11-19): 딜 폴더 02. 작성자료의 글 파일. 목록은 업무일지·회의록이 읽어 둔 것(app.js load → S.notes의 deal),
    누르면 업무일지·회의록 화면에서 열고, 새로 쓰기는 app.js newDealNote */
 const ppDnList = (x) => (x.folder && typeof S !== 'undefined' && S?.notes ? S.notes.filter((n) => n.deal === x.folder) : []);
@@ -436,28 +416,21 @@ function ppDnInner(x) {
   return `${head}<ul class="pp-files">${list.map((n) => `<li><button type="button" class="pp-file" data-pp-dnote="${esc(n.name)}">${flIcon({ name: noteFile(n.name), file: {} })}<span class="nm">${esc(noteTitle(n.name))}</span>
     <span class="dt">${flDate(new Date(n.mtime * 1000).toISOString())}</span></button></li>`).join('')}</ul>`;
 }
+// 단독 화면의 검토 노트, 딜 노트, 자료 묶음을 다시 그린다(진행 칸과 컨택 플랜은 ppPaint·ppCpPaint 몫, 고치는 중인 검토 노트는 그대로)
 function ppDtPaint(id) {
-  const h = ppS.host, x = ppFind(id); if (!h || !x) return;
-  const tb = h.querySelector(`[data-pp-dtabs="${CSS.escape(id)}"]`); if (tb) tb.innerHTML = ppDtTabs(x);
-  const bd = h.querySelector(`[data-pp-dbody="${CSS.escape(id)}"]`); if (!bd) return;
-  const t = ppDtTab(id);
-  if (t === 'run' && bd.querySelector('.pp-form')) return; // 진행 탭 칸은 ppPaint·ppCpPaint가 맡는다(쓰던 입력 지키기)
-  if (t === 'note' && ppT.edit?.id === id && bd.querySelector('[data-pp-note]')) return; // 고치는 중인 칸은 그대로
-  bd.innerHTML = ppDtInner(x, t);
-}
-function ppDtSet(id, t) {
-  if (ppDtTab(id) === t) return;
-  if (ppT.edit?.id === id && ppT.edit.dirty && !confirm('고친 검토 노트를 저장하지 않고 닫을까요?')) return;
-  if (ppT.edit?.id === id) ppT.edit = null;
-  ppT.tab[id] = t; viewSet('pp.dt', ppT.tab);
-  const bd = ppS.host?.querySelector(`[data-pp-dbody="${CSS.escape(id)}"]`); if (bd) bd.innerHTML = '';
-  ppDtPaint(id); ppDtEnsure(id);
+  const h = ppS.host, x = ppFind(id); if (!h || !x || ppS.solo !== id) return;
+  h.querySelectorAll('[data-pp-sbody]').forEach((bd) => {
+    const t = bd.dataset.ppSbody;
+    if (t === 'note' && ppT.edit?.id === id && bd.querySelector('[data-pp-note]')) return;
+    bd.innerHTML = ppDtInner(x, t);
+  });
+  ppSoloCounts(x);
 }
 function ppDtEnsure(id) {
   const x = ppFind(id); if (!x?.folder) return;
   const f = ppT.files.get(id);
   if (!f) { ppFilesLoad(id); return; }
-  if (ppDtTab(id) === 'note' && f.items && !ppT.note.has(id)) ppNoteLoad(id);
+  if (f.items && !ppT.note.has(id)) ppNoteLoad(id);
 }
 async function ppFilesLoad(id, force) {
   const x = ppFind(id); if (!x?.folder) return;
@@ -504,7 +477,7 @@ function ppNoteInner(x) {
   return head + (e ? `<textarea class="area pp-nedit" data-pp-note spellcheck="false" aria-label="검토 노트">${esc(e.text)}</textarea>` : `<div class="pp-md">${ppMdHtml(n.text)}</div>`);
 }
 function ppFilesInner(x) {
-  if (!x.folder) return ppNoFolder(x);
+  if (!x.folder) return '<div class="pp-dempty"><p>아직 딜 폴더가 없습니다.</p></div>';
   const f = ppT.files.get(x.id);
   const head = `<div class="pp-nhead"><span class="muted">${esc(x.folder)}</span><a class="ipo-a" href="#files/${encodeURIComponent(x.folder)}">공용 폴더에서 열기${ico('right', 'sm')}</a></div>`;
   if (!f || (f.loading && !f.items && !f.err)) return `${head}<div class="empty">불러오는 중…</div>`;
@@ -516,7 +489,7 @@ function ppFilesInner(x) {
 function ppFileOpen(id, i) {
   const x = ppFind(id), it = ppT.files.get(id)?.items?.[i]; if (!x || !it) return;
   if (it.folder) { location.hash = `#files/${encodeURIComponent(`${x.folder}/${it.name}`)}`; return; }
-  if (PP_NOTE_RE.test(it.name)) { ppDtSet(id, 'note'); return; }
+  if (PP_NOTE_RE.test(it.name)) { ppSoloGo('note'); return; }
   flOpen(it);
 }
 async function ppMkdir(id) {
@@ -530,7 +503,6 @@ async function ppMkdir(id) {
       .catch((e) => { if (e.status !== 409) throw e; });
     if (!x.folder) ppSet(id, { folder: dir });
     ppT.files.delete(id); ppT.note.delete(id);
-    ppT.tab[id] = 'note'; viewSet('pp.dt', ppT.tab);
     const bd = ppS.host?.querySelector(`[data-pp-dbody="${CSS.escape(id)}"]`); if (bd) bd.innerHTML = '';
     ppDtPaint(id); ppFilesLoad(id, true);
   } catch (e) { toast(e.message); }
@@ -764,7 +736,7 @@ function ppFocusBack(box, k) {
 // 화면에 있는 컨택 플랜 칸(id가 있으면 그것만)과 전화할 곳 목록을 다시 그린다
 function ppCpPaint(id) {
   const h = ppS.host; if (!h || !h.isConnected) return;
-  if (ppS.view === 'call') { ppDraw(); return; }
+  if (ppS.view === 'call' && !ppS.solo) { ppDraw(); return; }
   h.querySelectorAll('.pp-cp[data-cp]').forEach((s) => { if (id && s.dataset.cp !== id) return; const x = ppFind(s.dataset.cp); if (!x) return; const fk = ppFocusKey(s); s.innerHTML = ppCpInner(x); ppFocusBack(s, fk); });
   // 목록 '컨택' 칩도: 플랜을 불러오기 전에 그린 줄은 회사가 여럿인 딜도 회사별로 안 나뉘어 있다
   h.querySelectorAll('.pp-row[data-id] > .pp-line > .pp-c-cl').forEach((c) => { const rid = c.closest('.pp-row').dataset.id; if (id && rid !== id) return; const x = ppFind(rid); if (!x) return; const fk = ppFocusKey(c), ln = c.parentElement; c.outerHTML = ppClCell(x); ppFocusBack(ln?.querySelector(':scope > .pp-c-cl'), fk); });
@@ -926,7 +898,7 @@ function ppCallRow({ x, c, last }) {
   const asks = c.calls.some((k) => k.ask), whens = c.calls.some((k) => k.when);
   return `<div class="pp-call pp-kcols" data-cp-id="${esc(x.id)}" data-cp-c="${esc(c.co)}">
     <div class="pp-k-next pp-c-next${cls}">${next}</div>
-    <div class="pp-k-name"><button type="button" class="ipo-ttl" data-cp-open>${esc(c.co)}</button>${c.co !== x.name ? `<div class="ipo-sub">${esc(x.name)}</div>` : ''}</div>
+    <div class="pp-k-name"><a class="ipo-ttl" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener">${esc(c.co)}</a>${c.co !== x.name ? `<div class="ipo-sub">${esc(x.name)}</div>` : ''}</div>
     <div class="pp-k-own${x.owner ? '' : ' none'}">${x.owner ? esc(x.owner) : ppDash}</div>
     <div class="pp-k-tel">${col((k) => `${ppTel(k.tel)}${k.ask || k.when ? `<span class="pp-k-sub">${k.ask ? `<span>${esc(k.ask)}</span>` : ''}${k.when ? `<span class="w">${esc(k.when)}</span>` : ''}</span>` : ''}`)}</div>
     <div class="pp-k-ask${asks ? '' : ' none'}">${col((k) => esc(k.ask))}</div>
@@ -995,6 +967,7 @@ function ppReveal(r) {
 }
 
 function ppDraw() {
+  if (ppS.solo) { ppSoloDraw(); return; }
   const h = ppS.host, b = h && h.querySelector('#pp-body'); if (!b || !ppS.at) return;
   // 한글 조합 중에 칸을 바꾸면 글자가 깨지므로 조합이 끝나거나 칸을 벗어날 때 그린다
   if (ppS.ime && b.contains(document.activeElement)) { ppS.redraw = true; return; }
@@ -1053,7 +1026,7 @@ function ppPaint(id) {
     if (ln) {
       sc = ln.closest('.scroll'); above = !!sc && ln.getBoundingClientRect().top < sc.getBoundingClientRect().top; b0 = ln.getBoundingClientRect().bottom;
       const fk = ppFocusKey(ln);
-      ln.outerHTML = ppLine(x, row.classList.contains('open'));
+      ln.outerHTML = ppS.solo === id ? ppSoloLine(x) : ppLine(x);
       ppFocusBack(row.querySelector(':scope > .pp-line'), fk);
     }
     const by = row.querySelector('.pp-by'); if (by) by.innerHTML = ppBy(x);
@@ -1063,27 +1036,13 @@ function ppPaint(id) {
   if (Math.abs(dy) >= 0.5) sc.scrollTop += dy;
 }
 
-function ppToggle(id) {
-  const prev = ppS.open;
-  ppS.open = prev === id ? null : id; // 펼친 행은 하나만 — 위에 펼쳐 둔 딜이 접혀도 누른 딜이 제자리에(ppHold)
-  ppViewSave();
-  ppHold(ppS.host && ppS.host.querySelector('#pp-body'), id, () => [prev, ppS.open].forEach((k) => {
-    if (!k || !ppS.host) return;
-    const row = ppS.host.querySelector(`.pp-row[data-id="${CSS.escape(k)}"]`), x = ppFind(k);
-    if (!row || !x) return;
-    const fk = ppFocusKey(row);
-    row.outerHTML = ppRow(x);
-    ppFocusBack(ppS.host.querySelector(`.pp-row[data-id="${CSS.escape(k)}"]`), fk);
-  }));
-}
-
-// 새 딜·홈 카드로 연 딜이 지금 필터에 걸려 안 보이면 필터를 푼다
+// 새 딜이나 다른 탭 '파이프라인에 있음'으로 온 딜이 지금 필터에 걸려 안 보이면 필터를 풀고 그 줄로
 function ppShow(id) {
   const x = ppFind(id); if (!x) return;
   ppS.view = 'list';
   if (!(ppS.stage === 'live' ? ppLive(x) : ppStage(x) === ppS.stage)) ppS.stage = ppLive(x) ? 'live' : ppStage(x);
   if (!ppList().some((m) => m.id === id)) { ppS.q = ''; const q = ppS.host?.querySelector('#pp-q'); if (q) q.value = ''; }
-  ppS.open = id; ppS.focus = id;
+  ppS.focus = id;
   ppDraw();
 }
 
@@ -1170,7 +1129,6 @@ function ppNewSheet() {
 function ppAskDelete(id) {
   const x = ppFind(id); if (!x) return;
   const go = async () => {
-    if (ppS.open === id) ppS.open = null;
     ppTouch(id, { deleted: true });
     ppDraw();
     try { await ppSave(); } catch { /* ppSave가 되돌리고 알린다 */ }
@@ -1249,7 +1207,6 @@ function ppBind(root) {
     if (t.closest('#pp-calls')) { ppS.view = ppS.view === 'call' ? 'list' : 'call'; ppDraw(); return; }
     // 컨택 플랜 칸·전화할 곳 줄: 딜 id는 [data-cp-id], 회사는 [data-cp-c]
     const cw = t.closest('[data-cp-c]'), cpId = cw?.dataset.cpId || t.closest('[data-cp]')?.dataset.cp;
-    if (t.closest('[data-cp-open]') && cpId) { ppShow(cpId); return; }
     const lg = t.closest('[data-cp-log]');
     if (lg && cw) { ppCpLog(cw.dataset.cpId, cw.dataset.cpC, lg.dataset.cpLog); return; }
     const ul = t.closest('[data-cp-unlog]');
@@ -1264,9 +1221,10 @@ function ppBind(root) {
     if (t.closest('[data-pp-del]')) { ppAskDelete(t.closest('.pp-row').dataset.id); return; }
     const tl = t.closest('[data-pp-tab]');
     if (tl) { ppGoTab(tl.dataset.ppTab); return; }
-    // 딜 상세 탭(진행·검토 노트·자료)
-    const rid = t.closest('.pp-row')?.dataset.id, dtb = t.closest('[data-pp-dt]');
-    if (dtb && rid) { ppDtSet(rid, dtb.dataset.ppDt); return; }
+    // 단독 화면 목차, 검토 노트·딜 노트·자료
+    const tc = t.closest('[data-fs-toc]');
+    if (tc) { ppSoloGo(tc.dataset.fsToc, true); return; }
+    const rid = t.closest('.pp-row')?.dataset.id;
     if (t.closest('[data-pp-mkdir]') && rid) { ppMkdir(rid); return; }
     if (t.closest('[data-pp-dnew]') && rid) { newDealNote(rid); return; }
     const dnb = t.closest('[data-pp-dnote]');
@@ -1277,9 +1235,6 @@ function ppBind(root) {
     if (t.closest('[data-pp-nref]') && rid) { ppT.note.delete(rid); ppT.files.delete(rid); ppDtPaint(rid); ppDtEnsure(rid); return; }
     const fb = t.closest('[data-pp-file]');
     if (fb && rid) { ppFileOpen(rid, Number(fb.dataset.ppFile)); return; }
-    if (t.closest('a, input, select, textarea, .ipo-detail')) return;
-    const row = t.closest('.pp-row');
-    if (row) ppToggle(row.dataset.id);
   });
   root.addEventListener('input', (ev) => {
     if (ev.target.id === 'pp-q') { ppS.q = ev.target.value; ppDraw(); return; }
@@ -1318,7 +1273,7 @@ function ppBind(root) {
 }
 
 async function renderPipeline(host) {
-  ppS.host = host;
+  ppS.host = host; ppS.solo = null;
   host.innerHTML = `<div class="ipo-page pp-page" id="pp-root">
     <div class="ipo-top"><div class="ipo-sumrow" id="pp-sum"></div>
       ${infoBtn('deals/pipeline')}
@@ -1362,25 +1317,89 @@ async function pipeHomeBlock() {
     <div class="card-body"><ul class="list">${list.slice(0, 5).map(li).join('')}</ul></div></section>`;
 }
 
-// 홈 카드에서 딜을 누르면 파이프라인에서 그 딜을 펼쳐 보여 준다
+// 홈 카드에서 딜을 누르면 그 딜 단독 화면으로
 document.addEventListener('click', (ev) => {
   const li = ev.target.closest('[data-pp-go]'); if (!li) return;
-  const id = li.dataset.ppGo;
-  ppS.stage = 'live'; ppS.q = ''; ppS.open = id; ppS.focus = id; ppS.view = 'list'; ppViewSave();
-  if (location.hash === PP_HASH && ppS.host?.isConnected) ppShow(id); else location.hash = PP_HASH;
+  location.hash = ppSoloHref(li.dataset.ppGo);
 });
 
-// 업무일지·회의록의 딜 노트 머리에서 딜 이름을 누르면 그 딜의 딜 노트 탭을 펼친다(이동은 링크 주소로)
+// 업무일지·회의록의 딜 노트 머리에서 딜 이름을 누르면 그 딜 단독 화면의 딜 노트 묶음으로
 document.addEventListener('click', (ev) => {
   const id = ev.target.closest('a[data-pp-dn]')?.dataset.ppDn, x = id && ppFind(id); if (!x) return;
-  ppT.tab[id] = 'dn'; viewSet('pp.dt', ppT.tab);
-  ppS.stage = ppLive(x) ? 'live' : ppStage(x); ppS.q = ''; ppS.open = id; ppS.focus = id; ppS.view = 'list'; ppViewSave();
+  ev.preventDefault(); ppT.sec = 'dn'; location.hash = ppSoloHref(id);
 });
 
-// 다른 탭의 '파이프라인에 있음'(data-pp-ref = ref)을 누르면 같은 ref 딜을 펼쳐 보여 준다. 완료·드롭이면 그 단계로(이동은 링크 주소로)
+// 다른 탭의 '파이프라인에 있음'(data-pp-ref = ref)을 누르면 같은 ref 딜 단독 화면으로. 딜을 못 찾으면 링크 주소(목록) 그대로
 document.addEventListener('click', (ev) => {
   const ref = ev.target.closest('a[data-pp-ref]')?.dataset.ppRef; if (!ref) return;
   const x = ppS.items.find((m) => ppOk(m) && m.ref === ref); if (!x) return;
-  if (location.hash === PP_HASH && ppS.host?.isConnected) { ppShow(x.id); return; }
-  ppS.stage = ppLive(x) ? 'live' : ppStage(x); ppS.q = ''; ppS.open = x.id; ppS.focus = x.id; ppS.view = 'list'; ppViewSave();
+  ev.preventDefault(); location.hash = ppSoloHref(x.id);
 });
+
+/* ---------- 딜 단독 화면 #pipeline/<id> (12/04, 목록 줄을 누르면 브라우저 새 탭) ----------
+   팩트시트 단독 화면(facts.js renderFactsSolo)과 같은 틀: 사이드바·위 띠 없이(app.js body.fs-solo-on), 탭 없이 묶음을 다 펼치고 PC는 왼쪽 목차, 폰은 위 가로 칩.
+   예전 펼친 행의 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료 탭을 묶음으로. 고치는 칸과 저장은 목록과 같은 함수(ppBind, ppCommit, ppSet)를 쓰려고
+   전체를 .pp-row[data-id] 하나로 감싸고, 머리 줄은 .pp-line(ppPaint가 ppSoloLine으로 바꿔 그림), 컨택 칩은 그 바로 아래 .pp-c-cl(ppCpPaint) */
+const PP_SECS = [['run', '진행'], ['cp', '컨택 플랜'], ['fs', '팩트시트'], ['note', '검토 노트'], ['dn', '딜 노트'], ['files', '자료']];
+const ppSoloFs = (x) => { const k = ppFsKey(x); return typeof fqState === 'function' && typeof fqS === 'object' && fqS.at && fqState(k).fs ? `#facts/${encodeURIComponent(k)}` : ''; };
+function ppSoloLine(x) {
+  const tab = ppTabOf(x.ref), fs = ppSoloFs(x), nx = ppNext(x);
+  let next = ppDash, cls = ' none';
+  if (nx) { const [rel, c] = ppRel(nx); cls = c ? ` ${c}` : ''; next = `<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`; }
+  const sub = [x.type, x.kind, x.src, x.introducer ? `소개 ${x.introducer}` : ''].filter(Boolean);
+  return `<div class="pp-line pp-sline">
+    <div class="pp-s-t"><h1>${esc(x.name)}</h1>${sub.length ? `<p class="fs-sh-sub">${esc(sub.join(', '))}</p>` : ''}<p class="fs-sh-meta"><span class="pp-by">${ppBy(x)}</span></p></div>
+    <div class="pp-s-acts"><a class="ipo-a" href="${PP_HASH}">파이프라인 목록</a>${tab ? `<a class="ipo-a" href="${tab[0]}" data-pp-tab="${esc(x.ref)}">${tab[1]}에서 보기${ico('right', 'sm')}</a>` : ''}${fs ? `<a class="btn" href="${fs}" target="_blank" rel="noopener">팩트시트 보기</a>` : ''}</div>
+    <div class="pp-c-st">${ppStSel(x)}</div>
+    <div class="pp-c-next${cls}">${next}</div>
+    <div class="pp-c-own">${x.owner ? esc(x.owner) : ppDash}</div>
+    ${ppClCell(x)}
+    ${ppMemoCell(x)}
+  </div>`;
+}
+const ppSoloN = (x, k) => {
+  if (k === 'dn') return ppDnList(x).length;
+  if (k === 'files') { const f = ppT.files.get(x.id); return f?.items ? f.items.filter((i) => !i.folder).length : 0; }
+  return 0;
+};
+function ppSoloCounts(x) {
+  ppS.host?.querySelectorAll('[data-pp-scount]').forEach((el) => { const n = ppSoloN(x, el.dataset.ppScount); el.textContent = n ? String(n) : ''; });
+}
+function ppSoloHtml(x) {
+  const n = (k) => (k === 'dn' || k === 'files' ? `<span class="n" data-pp-scount="${k}">${ppSoloN(x, k) || ''}</span>` : '');
+  const secs = PP_SECS.map(([k, t]) => `<section class="fs-sec pp-ssec" id="fs-sec-${k}" data-sec="${k}"><h2>${t}${n(k)}</h2>
+    <div class="pp-sbox"${['note', 'dn', 'files'].includes(k) ? ` data-pp-sbody="${k}"` : ''}${k === 'note' ? ` data-pp-dbody="${esc(x.id)}"` : ''}>${ppDtInner(x, k)}</div></section>`).join('');
+  return `<div class="pp-row pp-srow" data-id="${esc(x.id)}">${ppSoloLine(x)}
+    <div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${PP_SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav>
+      <div class="fs-secs">${secs}<div class="pp-dfoot"><button type="button" class="btn ghost sm pp-del" data-pp-del>${ico('trash', 'sm')}삭제</button></div></div></div></div>`;
+}
+function ppSoloGo(k, smooth) {
+  ppS.host?.querySelector(`#fs-sec-${CSS.escape(k)}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+}
+function ppSoloDraw() {
+  const h = ppS.host, root = h && h.querySelector('#pp-root'); if (!root || !root.isConnected || !ppS.at) return;
+  if (ppS.ime && root.contains(document.activeElement)) { ppS.redraw = true; return; }
+  if (document.activeElement?.matches?.('[data-pp-note]') && root.contains(document.activeElement)) { ppS.redraw = true; return; } // 검토 노트를 쓰는 중
+  ppS.redraw = false;
+  const x = ppFind(ppS.solo);
+  if (!x) { root.innerHTML = '<div class="card"><div class="empty">이 딜을 찾지 못했습니다.</div></div>'; document.title = '파이프라인 - UNIVERSE WORKS'; return; }
+  ppKeep(root, () => { root.innerHTML = ppSoloHtml(x); });
+  document.title = `${x.name} - UNIVERSE WORKS`;
+  ppFsAuto();
+  if (x.folder) { if (!ppT.files.has(x.id)) ppFilesLoad(x.id); else ppDtEnsure(x.id); }
+  if (typeof fsSoloToc === 'function') fsSoloToc(root);
+  if (ppT.sec) { const k = ppT.sec; ppT.sec = ''; setTimeout(() => ppSoloGo(k), 0); }
+}
+async function renderPipelineSolo(host, key) {
+  let id = key; try { id = decodeURIComponent(key); } catch { /* 그대로 */ }
+  ppS.host = host; ppS.solo = id;
+  host.innerHTML = `<div class="ipo-page pp-page pp-solo" id="pp-root"><div class="card"><div class="empty">불러오는 중…</div></div></div>`;
+  const root = host.querySelector('#pp-root');
+  ppBind(root);
+  const sc = document.querySelector('.scroll'), onScroll = () => { if (!root.isConnected) { sc?.removeEventListener('scroll', onScroll); return; } if (typeof fsSoloToc === 'function') fsSoloToc(root); };
+  sc?.addEventListener('scroll', onScroll, { passive: true });
+  ppCpLoad();
+  if (typeof fqLoad === 'function') fqLoad().then(() => { if (root.isConnected && ppFind(id)) ppPaint(id); }).catch(() => {}); // '팩트시트 보기' 링크
+  try { await pipeLoad(); } catch (e) { if (root.isConnected) root.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
+  if (ppS.host === host && host.isConnected) ppDraw();
+}
