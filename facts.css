@@ -127,16 +127,6 @@
   .fs-page .fs-rounds td:nth-child(2)::before { content: none; }
 }
 
-/* 한 회사 단독 화면 #facts/<키>(목록 줄을 누르면 새 탭, 12/04): 사이드바·위 띠·아래 탭 없이 내용만 */
-body.fs-solo-on .side, body.fs-solo-on .topbar, body.fs-solo-on .tabbar, body.fs-solo-on .req { display: none !important; }
-body.fs-solo-on .app { grid-template-columns: minmax(0, 1fr); }
-body.fs-solo-on .scroll { padding-bottom: 0; }
-body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; }
-.fs-solo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 20px; }
-.fs-solo-head h1 { margin: 0; font-size: var(--fs-3xl); line-height: 30px; font-weight: 700; letter-spacing: -0.03em; }
-.fs-solo-head .sub { color: var(--text3); }
-.fs-solo-card { padding: 0; }
-.fs-solo .ipo-detail { padding: 24px; border-top: 0; border-radius: inherit; }
 /* 목록: 줄 전체가 회사 이름 링크(가운데·Ctrl 클릭도 새 탭). 별·관심 없음은 링크 위에 */
 .fs-page .ipo-row[data-fs] { position: relative; }
 .fs-page a.fs-go { text-decoration: none; }
@@ -144,9 +134,99 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; }
 .fs-page a.fs-go:focus-visible { outline: none; }
 .fs-page a.fs-go:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r); }
 .fs-c-chev .fv-star { position: relative; z-index: 1; }
+
+/* ---------- 한 회사 단독 화면 #facts/<키>(목록 줄을 누르면 새 탭, 12/04). 사이드바·위 띠·아래 탭 없이 내용만 ----------
+   12/04 오후 개편: 탭 없이 묶음을 다 펼침, 왼쪽 고정 목차(폰은 위 가로 칩), 핵심 숫자 카드, 출처는 줄 끝 작은 회색, 빈 칸은 상자 아래로 */
+body.fs-solo-on .side, body.fs-solo-on .topbar, body.fs-solo-on .tabbar, body.fs-solo-on .req { display: none !important; }
+body.fs-solo-on .app { grid-template-columns: minmax(0, 1fr); }
+body.fs-solo-on .scroll { padding-bottom: 0; }
+body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; padding-bottom: 80px; }
+/* 머리 */
+.fs-sh { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; margin-bottom: 24px; }
+.fs-sh-t { flex: 1 1 360px; min-width: 0; }
+.fs-sh h1 { margin: 0; font-size: var(--fs-4xl); line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.fs-sh-sub { margin: 4px 0 0; font-size: var(--fs-base); line-height: 22px; color: var(--text2); }
+.fs-sh-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-sh-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.fs-sh-fav, .fs-sh-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fs-sh-go .ipo-a { margin-right: 4px; }
+.fs-sh-go [data-fq-req] { border-color: transparent; background: none; color: var(--text2); padding: 0 8px; } /* 다시 요청은 글자 버튼 */
+.fs-sh-go [data-fq-req]:hover { background: var(--hover); }
+.fs-sh-go .btn.rd-pipe { background: var(--primary); border-color: var(--primary); color: #fff; } /* 주 버튼은 이것 하나 */
+.fs-sh-go .btn.rd-pipe:hover { background: var(--primary-hover); }
+/* 핵심 숫자 */
+.fs-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.fs-kpi { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.fs-kpi .k { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-kpi .v { margin-top: 4px; font-size: var(--fs-2xl); line-height: 28px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fs-kpi.txt .v { font-size: var(--fs-lg); line-height: 24px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fs-kpi.neg .v { color: var(--danger); }
+.fs-kpi .s { margin-top: 2px; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-sum { max-width: 760px; margin: 0 0 40px; font-size: var(--fs-lg); line-height: 28px; color: var(--ink); }
+/* 목차와 묶음 */
+.fs-solo-grid { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 40px; align-items: start; }
+.fs-toc { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 4px; }
+.fs-toc button { height: 36px; padding: 0 12px; border: 0; border-radius: var(--r); background: none; text-align: left; font: inherit; font-size: var(--fs-md); color: var(--text2); cursor: pointer; }
+.fs-toc button:hover { background: var(--fill); color: var(--ink); }
+.fs-toc button.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.fs-secs { min-width: 0; }
+.fs-sec { scroll-margin-top: 24px; }
+.fs-sec + .fs-sec { margin-top: 48px; }
+.fs-sec > h2 { margin: 0 0 16px; font-size: var(--fs-2xl); line-height: 28px; font-weight: 700; color: var(--ink); }
+.fs-solo .ipo-two-col { grid-template-columns: minmax(0, 1fr); }
+.fs-solo .ipo-stack { gap: 12px; }
+/* 상자: 회색 머리 띠 없이 제목 글자만 */
+.fs-solo .ipo-box-h { padding: 20px 24px 4px; background: none; border-bottom: 0; font-size: var(--fs-lg); line-height: 24px; }
+.fs-solo .ipo-box-b { padding: 8px 24px 20px; }
+.fs-solo .ipo-kv { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 8px 0; line-height: 24px; }
+.fs-solo .ipo-kv .k { line-height: 24px; }
+.fs-solo .ipo-kv .v, .fs-solo .ipo-p, .fs-solo .ipo-ul, .fs-solo .ipo-ol { max-width: 720px; line-height: 24px; }
+.fs-solo .ipo-kv + .ipo-kv { border-top: 1px solid var(--row); }
+.fs-solo .ipo-p.muted { color: var(--text3); }
+/* 출처, 빈 값 */
+.fs-srcs { display: inline-flex; flex-wrap: wrap; gap: 0 8px; margin-left: 8px; vertical-align: baseline; }
+.fs-src { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); white-space: nowrap; }
+.fs-na { color: var(--text3); }
+.fs-miss { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--row); }
+.fs-miss summary { width: max-content; font-size: var(--fs-md); line-height: 20px; color: var(--text3); cursor: pointer; }
+.fs-miss summary:hover { color: var(--ink); }
+.fs-miss dl { margin: 8px 0 0; }
+.fs-miss dl > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 4px 0; font-size: var(--fs-md); line-height: 20px; }
+.fs-miss dt { color: var(--text3); }
+.fs-miss dd { margin: 0; color: var(--text2); }
+.fs-memo { max-width: 720px; margin: 12px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-memo .k { margin-right: 8px; font-weight: 600; }
+.fs-sec-tail { margin-top: 8px; }
+/* 표: 열 너비 같게, 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음) */
+@media (min-width: 761px) {
+  .fs-solo .ipo-tbl th, .fs-solo .ipo-tbl th:nth-child(n) { width: auto; }
+  .fs-solo .ipo-tbl td, .fs-solo .ipo-tbl th { padding: 8px 16px 8px 0; }
+  .fs-solo .fs-prod, .fs-solo .fs-hold { min-width: 560px; }
+}
+.fs-solo .ipo-pnl { max-width: 640px; }
+.fs-solo .ipo-pnl th, .fs-solo .ipo-pnl td, .fs-solo .ipo-pnl th:first-child, .fs-solo .ipo-pnl td:first-child, .fs-solo .ipo-pnl tr.r td:first-child { width: auto; padding: 8px 16px 8px 0; text-align: left; }
+.fs-solo .ipo-tbl td .fs-srcs, .fs-solo .ipo-pnl td .fs-srcs { margin-left: 0; display: flex; }
+@media (max-width: 1023px) {
+  .fs-solo-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .fs-toc { top: 0; z-index: 2; flex-direction: row; gap: 8px; margin: 0 -16px; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; background: var(--page); border-bottom: 1px solid var(--line); }
+  .fs-toc button { flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--card); }
+  .fs-toc button.on { border-color: var(--primary); }
+  .fs-sec { scroll-margin-top: 64px; }
+}
 @media (max-width: 760px) {
-  body.fs-solo-on .page { padding-top: calc(16px + env(safe-area-inset-top)); }
-  .fs-solo-head { margin: 0 16px 12px; }
-  .fs-solo-head h1 { font-size: var(--fs-2xl); line-height: 28px; }
-  .fs-solo .ipo-detail { padding: 16px; }
+  body.fs-solo-on .page { padding: calc(20px + env(safe-area-inset-top)) 0 48px; }
+  .fs-sh, .fs-kpis, .fs-sum, .fs-secs > .fs-sec > h2 { margin-left: 16px; margin-right: 16px; }
+  .fs-sh { margin-bottom: 20px; }
+  .fs-sh h1 { font-size: var(--fs-3xl); line-height: 30px; }
+  .fs-sh-acts { width: 100%; }
+  .fs-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fs-kpi { padding: 12px 16px; }
+  .fs-kpi .v { font-size: var(--fs-xl); line-height: 24px; }
+  .fs-sum { margin-bottom: 24px; font-size: var(--fs-base); line-height: 24px; }
+  .fs-toc { margin: 0; }
+  .fs-sec + .fs-sec { margin-top: 32px; }
+  .fs-solo .ipo-box { border-left: 0; border-right: 0; border-radius: 0; }
+  .fs-solo .ipo-box-h { padding: 16px 16px 4px; }
+  .fs-solo .ipo-box-b { padding: 8px 16px 16px; }
+  .fs-solo .ipo-kv, .fs-miss dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }

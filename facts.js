@@ -25,7 +25,7 @@ function fsFlInit() {
   ['rev', 'gr'].forEach((k) => { if (v[k] && !Number.isFinite(+v[k])) v[k] = ''; });
   return v;
 }
-const fsS = { data: null, at: 0, loading: null, q: viewGet('fs.q', ''), fl: fsFlInit(), sort: viewGet('fs.sort2', 'req'), tab: viewGet('fs.tab', 'inv'), focus: null, host: null, imgs: new Map() };
+const fsS = { data: null, at: 0, loading: null, q: viewGet('fs.q', ''), fl: fsFlInit(), sort: viewGet('fs.sort2', 'req'), tab: viewGet('fs.tab', 'inv'), solo: false, miss: [], memo: [], focus: null, host: null, imgs: new Map() };
 
 TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면에서 요청한 회사와 K-Beauty Expo 2026 참가기업 목록(2026-11-06, 대표님이 고른 40곳)', rows: [
   ['무엇인가', '팩트시트를 요청한 회사와 엑스포 목록 회사를 공통 양식(PE 딜소싱 Fact Sheet)으로 한 장씩 조사한 자료입니다.'],
@@ -81,15 +81,49 @@ function fsNorm(x) {
 const fsEok = (v) => (v == null ? '–' : `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
 const fsPct = (r, sign) => (r == null ? '–' : `${sign && r > 0 ? '+' : ''}${(r * 100).toFixed(1)}%`);
 const fsTotal = (v) => (v == null ? '–' : v === 0 ? '없음' : fsEok(v)); // 누적 투자: 0 = 외부 투자 없음
-const fsT = (s) => esc(s == null || s === '' ? '–' : s).replace(/확인 필요/g, '<span class="fs-chk">확인 필요</span>');
+const fsT = (s) => (fsS.solo ? fsTSolo(s) : esc(s == null || s === '' ? '–' : s).replace(/확인 필요/g, '<span class="fs-chk">확인 필요</span>'));
+/* 단독 화면(fsS.solo, 2026-12-04 사용자 "글이 많아 가독성이 떨어져"): 대괄호 출처는 줄 끝 작은 회색 글씨로 떼고, '확인 필요' 같은 빈 값은 흐린 회색.
+   값이 통째로 빈 칸(fsIsNA)은 fsKv가 fsS.miss에, 작업 메모 칸(FS_MEMO_K)은 fsS.memo에 모아 fsBox가 상자 맨 아래에 붙인다 */
+const FS_NA_RE = /확인 필요|확인 못 함|확인하지 못함|미확인|미공개|비공개/g;
+const FS_MEMO_K = ['확인한 곳', '찾아본 곳', '데이터 출처', '재무 비고'];
+const fsIsNA = (v) => { const t = String(v ?? '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/[.,\s]/g, ''); return !t || /^(확인필요|확인못함|확인하지못함|미확인|미공개|비공개|-|–)$/.test(t); };
+function fsTSolo(s) {
+  if (s == null || s === '') return '<span class="fs-na">–</span>';
+  const src = [];
+  const t = String(s).replace(/\s*\[([^[\]]{1,80})\]/g, (m, g) => { src.push(g.trim()); return ''; }).trim();
+  const h = esc(t).replace(FS_NA_RE, (m) => `<span class="fs-na">${m}</span>`);
+  return h + (src.length ? `<span class="fs-srcs">${[...new Set(src)].map((x) => `<span class="fs-src">${esc(x)}</span>`).join('')}</span>` : '');
+}
+// 단독 화면: 빈 값·작업 메모 칸이면 모아 두고 true(그 자리에는 그리지 않음)
+const fsSoloSkip = (k, v) => {
+  if (!fsS.solo) return false;
+  if (FS_MEMO_K.includes(k)) { fsS.memo.push([k, v]); return true; }
+  if (fsIsNA(v)) { fsS.miss.push([k, v]); return true; }
+  return false;
+};
+// 상자 맨 아래: 확인 안 된 항목(접힘)과 작업 메모(작은 글씨)
+function fsSoloTail() {
+  if (!fsS.solo) return '';
+  const miss = fsS.miss.splice(0), memo = fsS.memo.splice(0);
+  return (miss.length ? `<details class="fs-miss"><summary>확인 안 된 항목 ${miss.length}개</summary><dl>${miss.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${fsT(v)}</dd></div>`).join('')}</dl></details>` : '')
+    + memo.map(([k, v]) => `<p class="fs-memo"><span class="k">${esc(k)}</span>${esc(String(v))}</p>`).join('');
+}
 const fsUrlOf = (u) => (u ? (/^https?:\/\//i.test(u) ? u : `http://${u.replace(/^https?:\/?\/?/i, '')}`) : '');
-const fsKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${esc(k)}</div><div class="v">${fsT(v)}</div></div>` : '');
+const fsKv = (k, v) => (v && !fsSoloSkip(k, v) ? `<div class="ipo-kv"><div class="k">${esc(k)}</div><div class="v">${fsT(v)}</div></div>` : '');
 // 값 + 그 아래 작은 보조 줄('·'로 잇지 않는다)
-const fsKvSub = (k, v, s) => (v ? `<div class="ipo-kv"><div class="k">${esc(k)}</div><div class="v">${fsT(v)}${s ? `<div class="fs-vsub">${fsT(s)}</div>` : ''}</div></div>` : '');
+const fsKvSub = (k, v, s) => (v && !fsSoloSkip(k, v) ? `<div class="ipo-kv"><div class="k">${esc(k)}</div><div class="v">${fsT(v)}${s ? `<div class="fs-vsub">${fsT(s)}</div>` : ''}</div></div>` : '');
 const fsKvs = (obj, keys) => keys.map((k) => fsKv(k, obj?.[k])).join('');
 const fsList = (a) => (a?.length ? `<ul class="ipo-ul">${a.map((s) => `<li>${fsT(s)}</li>`).join('')}</ul>` : '<p class="ipo-p muted">없음</p>');
 const fsNums = (s) => { const p = String(s || '').split(/\s*(?=[①②③④⑤⑥⑦⑧⑨]|Step \d)/).map((t) => t.replace(/^[①②③④⑤⑥⑦⑧⑨]\s*/, '').replace(/\s*→\s*$/, '').trim()).filter(Boolean); return p.length > 1 ? `<ol class="ipo-ol">${p.map((t) => `<li>${fsT(t)}</li>`).join('')}</ol>` : `<p class="ipo-p">${fsT(s)}</p>`; };
-const fsBox = (t, body, sub = '') => `<section class="ipo-box"><div class="ipo-box-h">${esc(t)}${sub ? `<span class="muted">${esc(sub)}</span>` : ''}</div><div class="ipo-box-b">${body}</div></section>`;
+const fsBox = (t, body, sub = '') => `<section class="ipo-box"><div class="ipo-box-h">${esc(t)}${sub ? `<span class="muted">${esc(sub)}</span>` : ''}</div><div class="ipo-box-b">${body}${fsSoloTail()}</div></section>`;
+// 번호 목록 칸(①②, Step 1…)
+const fsKvN = (k, v) => (v && !fsSoloSkip(k, v) ? `<div class="ipo-kv"><div class="k">${esc(k)}</div><div class="v">${fsNums(v)}</div></div>` : '');
+/* 표: cols = [[머리글, 값 함수, 폰에서 붙일 라벨 여부]]. 단독 화면에서는 값이 전부 빈 열(출처 대괄호도 없는 '확인 필요' 등)을 뺀다 */
+function fsTable(cls, cols, rows) {
+  const empty = (v) => !String(v ?? '').trim() || (fsIsNA(v) && !/\[/.test(String(v)));
+  const cs = fsS.solo ? cols.filter(([, g], i) => i === 0 || rows.some((r) => !empty(g(r)))) : cols;
+  return `<table class="ipo-tbl ${cls}"><thead><tr>${cs.map(([h]) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cs.map(([h, g, k, c], i) => `<td${c ? ` class="${c}"` : ''}${k && i ? ` data-k="${esc(h)}"` : ''}>${fsT(g(r))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
 
 /* ---------- 목록: 요청한 회사(fs_req.json·fs.json, fsq.js)와 엑스포 목록(factsheets.json)을 한 목록으로 (2026-11-24 사용자 "K-Beauty 구분 없애")
    같은 회사가 둘 다 있으면 요청 쪽 한 줄로(kbKey = 엑스포 목록 번호. factsFocus·파이프라인 facts:<no>도 이 줄을 찾는다).
@@ -187,15 +221,6 @@ function fsStar(x) {
     + `<button type="button" class="fv-star fs-skip${off ? ' on' : ''}" data-fv-tgl="${esc(fsRefs(x).find(fvSkip) || ref)}" data-fv-kind="skip" aria-pressed="${off}" aria-label="관심 없음" title="관심 없음">${FS_SKIP_ICO}</button>`;
 }
 
-/* 요청한 회사 펼친 칸: 팩트시트 칸(fsq.js fqInner: 상태, 다시 요청, 탭 화면) + 원래 화면 링크·파이프라인 */
-function fsReqDetail(x) {
-  const r = fqS.req.find((y) => y.key === x.key);
-  if (!fqS.ctx.has(x.key)) fqS.ctx.set(x.key, { name: x.name, label: x.src, legacy: null, hint: () => r?.hint || '' });
-  const tab = typeof ppTabOf === 'function' ? ppTabOf(x.key) : null;
-  const go = (typeof fvHead === 'function' ? fvHead(fsRef(x), x) : '') + (tab ? `<a class="ipo-a" href="${tab[0]}" data-fq-go="${esc(x.key)}">${esc(x.src || tab[1])}에서 보기${ico('right', 'sm')}</a>` : '') + (typeof fqPipe === 'function' ? fqPipe(x) : '');
-  return `<div class="ipo-detail"><div class="ipo-pane"><div class="fq-box" data-fq="${esc(x.key)}">${fqInner(x.key, go)}</div></div></div>`;
-}
-
 function fsPipe(x) {
   if (typeof pipeAdd !== 'function') return '';
   const ref = `facts:${x.key}`;
@@ -205,12 +230,6 @@ function fsPipe(x) {
     : `<button type="button" class="btn sm rd-pipe" data-fs-pipe>${ico('plus', 'sm')}파이프라인에 올리기</button>`;
 }
 
-function fsDetail(x) {
-  return `<div class="ipo-detail">
-    <div class="ipo-dhead"><p class="ipo-sum1">${esc(x.business?.['사업 정의'] || '')}</p>${typeof fvHead === 'function' ? `<span class="ipo-acts">${fvHead(fsRef(x), x)}</span>` : ''}${fsPipe(x)}</div>
-    ${fsTabsPane(x)}
-  </div>`;
-}
 // attr = 탭 버튼 속성(팩트시트 목록은 data-fs-tab, 요청한 회사·다른 화면 칸은 data-fq-tab). 탭 기억은 같이 쓴다
 function fsTabsPane(x, attr = 'data-fs-tab') {
   const tabs = FS_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${fsS.tab === k}" class="${fsS.tab === k ? 'on' : ''}" ${attr}="${k}">${k === 'biz' && !fsHas(x.brand) ? '사업' : l}</button>`).join('');
@@ -280,7 +299,7 @@ const FS_DEF = ['방산업체 지정', '주요 납품처', '수출 허가', '국
 function fsDefBox(x) {
   const d = x.defense && typeof x.defense === 'object' ? x.defense : null;
   if (!d || !FS_DEF.some((k) => d[k])) return '';
-  const kv = (k) => (d[k] ? `<div class="ipo-kv"><div class="k">${esc(k)}</div><div class="v">${fsNums(d[k])}</div></div>` : '');
+  const kv = (k) => fsKvN(k, d[k]);
   return `<div class="fs-def">${fsBox('방산 항목', FS_DEF.map(kv).join(''))}</div>`;
 }
 
@@ -298,15 +317,15 @@ function fsPaneProd(x) {
   const imgs = x.images || [];
   const pics = !Array.isArray(x.images) ? '' : imgs.length ? `<div class="fs-pics">${imgs.map((im) => `<figure class="fs-pic"><div class="fs-img" data-fs-img="${esc(im.file)}"></div><figcaption>${esc(im.caption || '')}</figcaption></figure>`).join('')}</div>` : '<p class="ipo-p muted">확보한 제품 이미지가 없습니다.</p>';
   const ps = x.products || [];
-  const tbl = ps.length ? `<table class="ipo-tbl fs-prod"><thead><tr><th>제품명</th><th>카테고리</th><th>용량</th><th>가격</th><th>특징</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${fsT(p.name)}</td><td data-k="카테고리">${fsT(p.category)}</td><td data-k="용량">${fsT(p.size)}</td><td data-k="가격">${fsT(p.price)}</td><td data-k="특징">${fsT(p.note)}</td></tr>`).join('')}</tbody></table>` : '<p class="ipo-p muted">없음</p>';
+  const tbl = ps.length ? fsTable('fs-prod', [['제품명', (p) => p.name], ['카테고리', (p) => p.category, 1], ['용량', (p) => p.size, 1], ['가격', (p) => p.price, 1], ['특징', (p) => p.note, 1]], ps) : '<p class="ipo-p muted">없음</p>';
   return `<div class="ipo-stack">${pics ? fsBox('제품 · 브랜드 이미지', pics, '공식 홈페이지·공식몰, 내부 검토용') : ''}${fsBox('대표 제품 라인업', `<div class="fs-scroll">${tbl}</div>`)}</div>`;
 }
 
 function fsPaneFin(x) {
   const s = x.shareholders || {}, rows = (s.rows || []).filter((r) => r && r.name && r.name !== '-');
-  const tbl = rows.length ? `<table class="ipo-tbl fs-hold"><thead><tr><th>주주명</th><th>관계 · 구분</th><th>주식수</th><th>지분율</th><th>취득 · 발행</th><th>비고</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${fsT(r.name)}</td><td data-k="관계 · 구분">${fsT(r.relation)}</td><td data-k="주식수">${fsT(r.shares)}</td><td data-k="지분율">${fsT(r.pct)}</td><td data-k="취득 · 발행">${fsT(r.acquired)}</td><td data-k="비고">${fsT(r.note)}</td></tr>`).join('')}</tbody></table>` : '<p class="ipo-p muted">없음</p>';
+  const tbl = rows.length ? fsTable('fs-hold', [['주주명', (r) => r.name], ['관계 · 구분', (r) => r.relation, 1], ['주식수', (r) => r.shares, 1], ['지분율', (r) => r.pct, 1], ['취득 · 발행', (r) => r.acquired, 1], ['비고', (r) => r.note, 1]], rows) : '<p class="ipo-p muted">없음</p>';
   return `<div class="ipo-stack">
-    <div class="${x.finList ? 'ipo-stack' : 'ipo-two-col'}">${fsPnl(x)}${fsBox('재무 비고', `<p class="ipo-p">${fsT(x.fin_note || x.fin_src)}</p>`)}</div>
+    <div class="${x.finList ? 'ipo-stack' : 'ipo-two-col'}">${fsPnl(x)}${fsS.solo ? ((x.fin_note || x.fin_src) && fsSoloSkip('재무 비고', x.fin_note || x.fin_src), '') : fsBox('재무 비고', `<p class="ipo-p">${fsT(x.fin_note || x.fin_src)}</p>`)}</div>
     ${fsBox('주주 현황 · 지분구조', `${s.total_shares ? fsKvSub('발행주식 총수', s.total_shares, s.total_shares_note) : fsKv('발행주식 총수', s.total_shares_note)}<div class="fs-scroll">${tbl}</div>
       ${fsKv('RCPS · CB · BW', s.mezz)}${fsKv('FI 투자 이력', s.fi_history)}${fsKv('특이사항', s.special)}`)}
   </div>`;
@@ -320,8 +339,8 @@ function fsPaneView(x) {
 
 function fsPaneInv(x) {
   const v = x.inv, c = x.contact || {}, k = x.keyman || {};
-  const rounds = x.rounds.length ? `<div class="fs-scroll"><table class="ipo-tbl fs-rounds"><thead><tr><th>시기</th><th>라운드</th><th>금액</th><th>투자자</th><th>출처</th></tr></thead><tbody>${x.rounds.map((r) => `<tr><td>${fsT(r.date)}</td><td>${fsT(r.round)}</td><td data-k="금액">${fsT(r.amount)}</td><td data-k="투자자">${fsT(r.investors)}</td><td class="muted" data-k="출처">${fsT(r.source)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  const kv = (label, val) => (val ? `<div class="ipo-kv"><div class="k">${esc(label)}</div><div class="v">${fsNums(val)}</div></div>` : '');
+  const rounds = x.rounds.length ? `<div class="fs-scroll">${fsTable('fs-rounds', [['시기', (r) => r.date], ['라운드', (r) => r.round], ['금액', (r) => r.amount, 1], ['투자자', (r) => r.investors, 1], ['출처', (r) => r.source, 1, 'muted']], x.rounds)}</div>` : '';
+  const kv = fsKvN;
   return `<div class="ipo-stack fs-inv-pane">
     ${fsBox('투자유치 히스토리', `${fsKv('딜 상황', v.deal)}${fsKv('현재 투자 단계', x.stage)}${x.total != null ? fsKvSub('누적 투자', fsTotal(x.total), v.total_note) : ''}${v.summary || x.shareholders?.fi_history ? `<p class="ipo-p fs-inv-sum">${fsT(v.summary || x.shareholders?.fi_history)}</p>` : ''}${rounds}
       ${fsKv('현재 FI', v.current_fi)}${fsKv('최근 밸류', v.valuation)}${fsKv('계획', v.plan)}${fsKv('RCPS · CB · BW', v.mezz || x.shareholders?.mezz)}${fsKv('기존 투자자 활용', k['기존 투자자 (레버리지)'])}${fsKv('확인한 곳', v.checked)}`)}
@@ -442,7 +461,7 @@ async function fsPipeAdd(btn) {
   const kb = btn === document.activeElement;
   btn.disabled = true;
   try { await pipeAdd({ src: '행사·IR', ref: `facts:${x.key}`, name: x.name }); } catch (e) { toast(e?.message || '파이프라인에 올리지 못했습니다.'); }
-  const sel = `#fs-solo[data-fs="${CSS.escape(k)}"] .ipo-dhead > .rd-pipe`, p = document.querySelector(sel);
+  const sel = `#fs-solo[data-fs="${CSS.escape(k)}"] .fs-sh-go > .rd-pipe`, p = document.querySelector(sel);
   if (p) {
     const had = kb || p === document.activeElement;
     p.outerHTML = fsPipe(x);
@@ -487,8 +506,10 @@ async function renderFacts(host) {
   if (typeof pipeLoad === 'function') pipeLoad().then(() => { if (fsS.host === host && host.isConnected) fsDraw(); }).catch(() => {}); // '파이프라인에 있음' 표시
 }
 
-/* 한 회사 단독 화면 #facts/<키>(목록 줄을 누르면 새 탭으로 열림, 2026-12-04). 사이드바·위 띠 없이(app.js render가 body.fs-solo-on),
-   내용은 예전 목록 펼친 칸과 같은 fsDetail·fsReqDetail. 탭 버튼·파이프라인·IR은 여기서, 관심(fav.js)·요청 칸(fsq.js)은 document에서 받는다 */
+/* 한 회사 단독 화면 #facts/<키>(목록 줄을 누르면 새 탭으로 열림, 2026-12-04). 사이드바·위 띠 없이(app.js render가 body.fs-solo-on).
+   12/04 오후 사용자 "잘 안 보이는 토글 별로, 글이 많아 가독성이 떨어져": 탭 없이 묶음을 위에서 아래로 다 펼치고 목차(PC 왼쪽 고정, 폰 위 가로 칩),
+   맨 위 핵심 숫자 카드, 출처는 줄 끝 작은 글씨(fsTSolo), 빈 칸은 상자 아래 '확인 안 된 항목'으로. 관심(fav.js)·요청(fsq.js data-fq-req)·파이프라인(fsq.js data-fq-pipe)은 document에서 받는다 */
+const FS_SECS = [['ov', '개요'], ['biz', '사업'], ['prod', '제품'], ['fin', '재무·주주'], ['inv', '투자유치·컨택'], ['view', '투자 판단']];
 async function renderFactsSolo(host, key) {
   let k = key; try { k = decodeURIComponent(key); } catch { /* 그대로 */ }
   host.innerHTML = `<div class="fs-page fs-solo" id="fs-solo" data-fs="${esc(k)}"><div class="card"><div class="empty">불러오는 중…</div></div></div>`;
@@ -497,26 +518,99 @@ async function renderFactsSolo(host, key) {
     const t = ev.target;
     const irb = t.closest('[data-fs-ir]');
     if (irb) { fsIrOpen(irb.dataset.fsIr); return; }
-    const tb = t.closest('[data-fs-tab]');
-    if (tb) { fsS.tab = tb.dataset.fsTab; viewSet('fs.tab', fsS.tab); fsSoloDraw(); return; }
     const pb = t.closest('[data-fs-pipe]');
-    if (pb) fsPipeAdd(pb);
+    if (pb) { fsPipeAdd(pb); return; }
+    const tc = t.closest('[data-fs-toc]');
+    if (tc) root.querySelector(`#fs-sec-${tc.dataset.fsToc}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
+  const sc = document.querySelector('.scroll'), onScroll = () => { if (!root.isConnected) { sc?.removeEventListener('scroll', onScroll); return; } fsSoloToc(root); };
+  sc?.addEventListener('scroll', onScroll, { passive: true });
   if (typeof fqLoad === 'function') fqLoad(); // 다 읽으면 fqPaint → fsReqPaint로 다시 그린다
   try { await fsLoad(); } catch (e) { if (root.isConnected) root.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
   fsSoloDraw();
   if (typeof pipeLoad === 'function') pipeLoad().then(fsSoloDraw).catch(() => {}); // '파이프라인에 있음' 표시
 }
+// 목차: 화면 위쪽(120px)을 지난 마지막 묶음을 강조. 맨 아래까지 내렸으면 마지막 묶음
+function fsSoloToc(root) {
+  const sc = document.querySelector('.scroll'), secs = [...root.querySelectorAll('.fs-sec')]; if (!sc || !secs.length) return;
+  const top = sc.getBoundingClientRect().top + 120, end = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4;
+  let cur = secs[0];
+  secs.forEach((s) => { if (s.getBoundingClientRect().top <= top) cur = s; });
+  if (end) cur = secs[secs.length - 1];
+  root.querySelectorAll('[data-fs-toc]').forEach((b) => {
+    const on = b.dataset.fsToc === cur.dataset.sec;
+    if (b.classList.contains('on') === on) return;
+    b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'true' : 'false');
+    if (on && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollTo({ left: b.offsetLeft - 16, behavior: 'smooth' }); // 폰 가로 칩
+  });
+}
+const fsNoSrc = (s) => String(s || '').replace(/\s*\[[^[\]]*\]/g, '').trim();
+// 핵심 숫자: 자료에 있는 값만 카드로
+function fsSoloKpis(x) {
+  const ov = x.overview || {}, all = JSON.stringify(ov);
+  const emp = all.match(/(?:임직원|직원 ?수|종업원)[^0-9]{0,12}([\d,]+)\s*명/), est = String(ov['설립'] || '').match(/(19|20)\d{2}/);
+  const top = x.top && x.top.name && !fsIsNA(x.top.name) ? x.top : null;
+  const c = [
+    x.r25 != null && [`${x.fy && x.fy !== '2025' ? `${x.fy}년 ` : ''}매출`, fsEok(x.r25)],
+    x.o25 != null && ['영업이익', fsEok(x.o25), x.opm != null ? `영업이익률 ${fsPct(x.opm)}` : '', x.o25 < 0 ? 'neg' : ''],
+    x.cagr != null && ['매출 성장', fsPct(x.cagr, true), '연평균', x.cagr < 0 ? 'neg' : ''],
+    x.stage && !fsIsNA(x.stage) && ['투자 단계', fsNoSrc(x.stage), '', 'txt'],
+    x.total != null && ['누적 투자', fsTotal(x.total)],
+    top && ['최대주주', fsNoSrc(top.name), fsIsNA(top.pct) ? '' : fsNoSrc(top.pct), 'txt'],
+    emp && ['임직원', `${emp[1]}명`],
+    est && ['설립', `${est[0]}년`],
+  ].filter(Boolean);
+  return c.length ? `<div class="fs-kpis">${c.map(([k, v, s, cls]) => `<div class="fs-kpi${cls ? ` ${cls}` : ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`).join('')}</div>` : '';
+}
+// 개요 묶음(손익은 재무·주주 묶음에만)
+function fsSoloOv(x) {
+  const links = [[x.overview?.['홈페이지'] || x.home, '홈페이지']].filter(([u]) => u && !/확인 필요/.test(u))
+    .map(([u, l]) => `<a class="ipo-a" href="${esc(fsUrlOf(String(u).split(/\s/)[0]))}" target="_blank" rel="noopener">${l}${ico('ext', 'sm')}</a>`).join('');
+  return `<div class="ipo-stack">${fsBox('기업 개요', `${fsKvs(x.overview, ['기업명', '산업군 / 섹터', '대표자', '설립', '본사 소재지', '사업자등록번호', '상장 여부', '기업 형태'])}${fsKv('부스', x.booth)}${links ? `<div class="ipo-links">${links}</div>` : ''}`)}
+    ${x.growth ? fsBox('성장 요약', `<p class="ipo-p">${fsT(x.growth)}</p>`) : ''}${fsDefBox(x)}</div>`;
+}
+function fsSoloBody(x) {
+  const pane = { ov: fsSoloOv, biz: fsPaneBiz, prod: fsPaneProd, fin: fsPaneFin, inv: fsPaneInv, view: fsPaneView };
+  const secs = FS_SECS.map(([k, t]) => {
+    let b;
+    try { b = pane[k](x); } catch { b = '<div class="empty">이 회사 자료 형식이 올바르지 않습니다</div>'; }
+    const rest = fsSoloTail(); // 상자에 못 붙은 빈 칸·메모
+    return `<section class="fs-sec" id="fs-sec-${k}" data-sec="${k}"><h2>${t}</h2>${b}${rest ? `<div class="fs-sec-tail">${rest}</div>` : ''}</section>`;
+  }).join('');
+  return `<div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${FS_SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav><div class="fs-secs">${secs}</div></div>`;
+}
+// 머리: 이름, 업종, 작성·요청 상태 / 관심 | 원래 화면, 다시 요청, 파이프라인(주 버튼)
+function fsSoloHead(x) {
+  const sec = fsNoSrc(x.overview?.['산업군 / 섹터'] || x.biz || '');
+  let meta = [], acts = '';
+  if (x.kind === 'req') {
+    if (!fqS.ctx.has(x.key)) fqS.ctx.set(x.key, { name: x.name, label: x.src, legacy: null, hint: () => fqS.req.find((y) => y.key === x.key)?.hint || '' });
+    const { fs, r, wait, failed } = fqState(x.key, null), who = r ? [r.by, fqWhen(r.at)].filter(Boolean).join(' ') : '';
+    meta = failed ? ['만들지 못했습니다'] : wait ? [`${fs ? '다시 요청됨' : '요청됨'} ${who}`, `${fqNext()} 처리`] : [fs?.made && `작성 ${fs.made}`, x.src && `${x.src}에서 요청`, r?.by && r.by];
+    const tab = typeof ppTabOf === 'function' ? ppTabOf(x.key) : null;
+    acts = `${tab ? `<a class="ipo-a" href="${tab[0]}" data-fq-go="${esc(x.key)}">${esc(x.src || tab[1])}에서 보기${ico('right', 'sm')}</a>` : ''}${fqBtn(failed || !wait ? (fs ? '다시 요청' : '팩트시트 요청') : '요청 취소', wait && !failed, x.key)}${typeof fqPipe === 'function' ? fqPipe(x) : ''}`;
+  } else {
+    meta = [x.made && `작성 ${x.made}`, FS_EXPO];
+    acts = fsPipe(x);
+  }
+  const fav = typeof fvHead === 'function' ? fvHead(fsRef(x), x) : '';
+  return `<header class="fs-sh"><div class="fs-sh-t"><h1>${esc(x.name)}</h1>${sec ? `<p class="fs-sh-sub">${esc(sec)}</p>` : ''}${meta.filter(Boolean).length ? `<p class="fs-sh-meta">${meta.filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('')}</p>` : ''}</div>
+    <div class="fs-sh-acts" data-fq="${esc(x.key)}"><span class="fs-sh-fav">${fav}</span><span class="fs-sh-go">${acts}</span></div></header>`;
+}
 function fsSoloDraw() {
   const root = document.getElementById('fs-solo'); if (!root || !fsS.at || (typeof fqS === 'object' && !fqS.at)) return;
   const x = fsFind(root.dataset.fs);
   if (!x) { root.innerHTML = '<div class="card"><div class="empty">이 회사 팩트시트를 찾지 못했습니다.</div></div>'; document.title = '팩트시트 - UNIVERSE WORKS'; return; }
-  const fk = fsFKey(root), sec = x.overview?.['산업군 / 섹터'] || x.biz || x.src || '';
+  const fk = fsFKey(root), has = x.kind !== 'req' || !!x.st?.fs;
   root.dataset.fs = x.key;
-  root.innerHTML = `<div class="fs-solo-head"><h1>${esc(x.name)}</h1>${sec ? `<span class="sub">${esc(sec)}</span>` : ''}</div>
-    <section class="card fs-solo-card">${x.kind === 'req' ? fsReqDetail(x) : fsDetail(x)}</section>`;
+  fsS.solo = true; fsS.miss = []; fsS.memo = [];
+  try {
+    const sum = x.business?.['사업 정의'];
+    root.innerHTML = `${fsSoloHead(x)}${has ? `${fsSoloKpis(x)}${sum ? `<p class="fs-sum">${fsT(sum)}</p>` : ''}${fsSoloBody(x)}` : '<div class="card"><div class="empty">아직 만든 팩트시트가 없습니다.</div></div>'}`;
+  } finally { fsS.solo = false; fsS.miss = []; fsS.memo = []; }
   document.title = `${x.name} 팩트시트 - UNIVERSE WORKS`;
   fsPaintImgs(root);
+  fsSoloToc(root);
   if (fk) root.querySelector(fk)?.focus({ preventScroll: true });
 }
 
