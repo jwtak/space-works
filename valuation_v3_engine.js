@@ -4,7 +4,7 @@
 // 식의 정본은 설계서 MODEL_SPEC.md 2장과 engine.py. 고치면 파이썬, JS, 엑셀 세 곳을 같이 고친다. 대조: node _v3_parity.mjs
 //
 // 열 배치(c.labels[id].cols): hist+fc 과거 h개 + 명시 n개, fc 명시 n개, dcf 명시 n개 + 전환 m개 + TY 1개, one 값 하나([v])
-// 덮기 키: sw.<스위치>, a.<가정 키>.<시나리오 또는 *>, m.rf, m.erp, i.<input 안 경로>, o.wacc_shift, o.g, o.ty_margin, o.growth_add, o.fade_g_add, o.fade_g_shift(전환 기간 성장률 전체 가산, 민감도 표 2), o.wacc
+// 덮기 키: sw.<스위치>, a.<가정 키>.<시나리오 또는 *>, m.rf, m.erp, i.<input 안 경로>, o.wacc_shift, o.g, o.ty_margin, o.growth_add, o.fade_g_add, o.fade_g_shift(전환 기간 성장률 전체 가산, 민감도 표 2), o.ty_margin_add(종료연도 영업이익률 가산, 민감도 표 4), o.wacc
 
 var V3E = { version: 3, ready: false, done: [], steps: [], SCEN: ['Bull', 'Base', 'Bear'] };
 
@@ -2699,7 +2699,7 @@ function step_fade(c) {
   let m_end;
   if (sw.fade_margin === 'to_target' && m_target != null) m_end = m_target; // 종료연도가 목표에 닿음(전환 j번째 해는 j ÷ (m + 1) 만큼 다가감)
   else m_end = M ? m_fade : m_last;
-  const m_ty = v3eGet(ov, 'o.ty_margin', v3eGet(sw, 'ty_margin') != null ? v3eGet(sw, 'ty_margin') : m_end);
+  const m_ty = v3eGet(ov, 'o.ty_margin', v3eGet(sw, 'ty_margin') != null ? v3eGet(sw, 'ty_margin') : m_end) + v3eGet(ov, 'o.ty_margin_add', 0.0);
   const ebit_ty = rev_ty * m_ty;
   const tt = sw.ty_tax;
   let t_ty;
@@ -3463,7 +3463,7 @@ function v3eCopyCtx(c) {
   return c2;
 }
 // E15 이후에서만 읽는 덮기 키. 이 키만 바뀌면 E14 직후 문맥에서 E15～E19만 다시 돌려도 run(inp, "Base", ov)와 같은 값
-const v3eLATE_KEYS = { 'o.wacc_shift': true, 'o.wacc': true, 'o.fade_g_add': true, 'o.fade_g_shift': true, 'o.ty_margin': true, 'o.ke_shift': true, 'o.rim_roe': true };
+const v3eLATE_KEYS = { 'o.wacc_shift': true, 'o.wacc': true, 'o.fade_g_add': true, 'o.fade_g_shift': true, 'o.ty_margin': true, 'o.ty_margin_add': true, 'o.ke_shift': true, 'o.rim_roe': true };
 // value_only(inp, ov, "Base", "ps"). snap이 있고 덮기가 늦은 키뿐이면 E15～E19만 다시 계산. rid 를 주면 그 행의 첫 값(run(inp, "Base", ov)["rows"][rid][0])
 function v3eSensPs(inp, snap, ov, rid) {
   const pick = (c) => (rid ? c.rows[rid][0] : v3eGet(c.out, 'ps'));
@@ -3551,6 +3551,11 @@ function v3eSensitivities(inp, base, snap, steps) {
     t3 = { x: d5(st.growth), y: wy, z: ws.map((dw) => d5(st.growth).map((dg) => ps(dg === 0 ? { 'o.wacc_shift': sh0 + dw } : { 'o.wacc_shift': sh0 + dw, 'o.growth_add': ga0 + dg }))),
       x_kind: 'growth', x_name: '명시 기간 매출 성장률 가산', x_base: null };
   }
+  // 표 4(로직 노트 27-4): 매출 성장률 × 이익률. 세로 명시 기간 매출 성장률 가산(o.growth_add), 가로 종료연도 영업이익률 가산(o.ty_margin_add). WACC 는 화면 덮기 그대로.
+  // 가운데 행(가산 폭 0)은 o.growth_add 를 빼 E15～E19만 다시 계산(표 2와 같은 방식). x_base 는 가산 0 일 때 이익률
+  const t6 = { x: d5(st.margin), y: d5(st.growth),
+    z: d5(st.growth).map((dg) => d5(st.margin).map((dm) => ps(dg === 0 ? { 'o.wacc_shift': sh0, 'o.ty_margin_add': dm } : { 'o.wacc_shift': sh0, 'o.growth_add': ga0 + dg, 'o.ty_margin_add': dm }))),
+    x_name: '종료연도 영업이익률 가산', y_name: '명시 기간 매출 성장률 가산', x_base: m0 };
   const tor = v3eSensVars(base).map(([n, d, f]) => ({ var: n, lo: -d, hi: d, ps_lo: ps(f(-d)), ps_hi: ps(f(d)) }));
   // DDM, RIM 민감도(설계서 2-17 SENS 보강): Ke × 영구성장률, Ke × 장기 ROE. 값은 각 모형 주당 가치
   const alt_ps = (ov, rid) => v3eSensPs(inp, snap, ov, rid);
@@ -3559,7 +3564,7 @@ function v3eSensitivities(inp, base, snap, steps) {
   const roe0 = v3eNz(base.rows['DCF.rim.roe_last'][0], ke0);
   const t4 = { x: d5(st.g).map((d) => g0 + d), y: ks.map((d) => ke0 + d), z: ks.map((dk) => d5(st.g).map((dg) => alt_ps({ 'o.ke_shift': kk0 + dk, 'o.g': g0 + dg }, 'DCF.ddm.ps'))) };
   const t5 = { x: d5(st.margin).map((d) => roe0 + d), y: ks.map((d) => ke0 + d), z: ks.map((dk) => d5(st.margin).map((dr) => alt_ps({ 'o.ke_shift': kk0 + dk, 'o.rim_roe': roe0 + dr }, 'DCF.rim.ps'))) };
-  return { wacc_g: t1, wacc_margin: t2, wacc_fade: t3, tornado: tor, tornado_k: v3eTornadoK(tor), ddm_ke_g: t4, rim_ke_roe: t5 };
+  return { wacc_g: t1, wacc_margin: t2, wacc_fade: t3, growth_margin: t6, tornado: tor, tornado_k: v3eTornadoK(tor), ddm_ke_g: t4, rim_ke_roe: t5 };
 }
 
 function v3eBisect(fn, lo, hi, n = 200) {
@@ -4134,7 +4139,9 @@ function v3eChecks(inp, ctxs, scen, wavg, rd) {
   }
   const ts = c.out.tv_share;
   if (ts != null && ts > 1) add('tv_share', 'warn', '종료가치 비중 ' + pct(ts) + ': 명시와 전환 기간 현금흐름 합이 음수', ts);
-  else if (ts != null && ts > 0.85) add('tv_share', 'info', '종료가치 비중 ' + pct(ts), ts);
+  // 종료가치 비중(로직 노트 27-1, 27-4 2026-12-05 사용자 결정): 50～70% 정상, 75% 초과 경고, 40% 미만 의심. 엑셀 점검 시트와 같은 문턱
+  else if (ts != null && ts > 0.75) add('tv_share', 'warn', '종료가치 비중 ' + pct(ts) + ': 75% 초과(종료 가정 의존이 큼)', ts);
+  else if (ts != null && ts < 0.4) add('tv_share', 'warn', '종료가치 비중 ' + pct(ts) + ': 40% 미만(종료 가정이 너무 보수적인지 확인)', ts);
   if (!(0.8 <= W.beta_s && W.beta_s <= 1.2)) add('stable_beta', 'warn', '안정기 베타 ' + v3eFmt2(W.beta_s, '.2f') + '가 0.8～1.2 밖');
   const bt = v3eOr(v3eGet(v3eOr(v3eGet(I.beta, 'target'), {}), sw.beta_window), {});
   if (v3eGet(bt, 'raw') != null) {

@@ -3409,7 +3409,7 @@ const v3qTip = (s, tip) => (tip ? `<span class="v3q-tip" title="${esc(tip)}">${s
 const V3Q_TIP = {
   wacc: 'WACC는 높을수록 주당 가치가 내려갑니다. 현금흐름, 영구성장률, 추정 기간은 클수록 올라갑니다.',
   g: '영구성장률을 높이면 주당 가치가 올라갑니다.', gRoc: ' 안정기 ROC를 WACC와 같게 둔 기본 설정에서는 재투자도 같이 늘어 변화가 작습니다.',
-  growth: '전환 기간이 없어 모든 매출 줄의 성장률에 같은 폭을 더해 본 값입니다.', fade_g: '전환 기간 성장률 전체에 같은 폭을 더해 본 값입니다.',
+  growth: '전환 기간이 없어 모든 매출 줄의 성장률에 같은 폭을 더해 본 값입니다.', fade_g: '전환 기간 성장률 전체에 같은 폭을 더해 본 값입니다.', gm: '세로는 모든 매출 줄의 명시 기간 성장률에, 가로는 종료연도 영업이익률에 같은 폭을 더해 본 값입니다. WACC는 그대로입니다.',
   tor: '영업이익을 움직이는 변수(매출 성장률, 영업이익률)가 대개 가장 크게 움직입니다. CAPEX는 길게 보면 감가상각과 맞물리고 운전자본 증가는 금액이 작아 영향이 작습니다.',
   cover: '모두 걸치면 평가가 현재가와 가깝다는 뜻입니다. 증권사 목표가는 높게 잡는 경향이 있고, 목표주가의 기준은 DCF입니다.',
 };
@@ -3428,7 +3428,7 @@ function v3qSensTbl(t, xName, xf, close, o = {}) {
   };
   return `<div class="mk-scroll"><table class="mk-tbl v3-t v3q-st${big ? ' big' : ''}"><thead><tr><th class="st" rowspan="2">${v3qTip(esc(o.yName || 'WACC'), o.yTip)}</th><th class="ax" colspan="${t.x.length}">${v3qTip(esc(xName), o.xTip)}</th></tr>
     <tr>${t.x.map((v, j) => `<th class="${j === cj ? 'c' : ''}"${o.xt ? ` title="${esc(o.xt(v))}"` : ''}>${xf(v)}</th>`).join('')}</tr></thead>
-    <tbody>${t.y.map((w, i) => `<tr><td class="st${i === ci ? ' c' : ''}">${v3Pct(w, 2)}</td>${(t.z[i] || []).map((v, j) => cell(v, i, j)).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${t.y.map((w, i) => `<tr><td class="st${i === ci ? ' c' : ''}">${o.yf ? o.yf(w) : v3Pct(w, 2)}</td>${(t.z[i] || []).map((v, j) => cell(v, i, j)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 /* 토네이도 WACC 줄 툴팁(M1-405). 1%p당 영향 비율은 엔진 값 sens.tornado_k.k(WACC ÷ 영구성장률. 없거나 null이면 배수 문장을 뺌).
    WACC가 가장 큰 줄이 아니면 가장 큰 줄 이름과 WACC 순위를 밝힘. 배수가 크면(안정기 ROC = WACC 설정) 까닭을 덧붙임 */
@@ -3495,7 +3495,7 @@ function v3qSens(x, c) {
   const amBtn = am.length ? `<div class="v3q-amb"><button class="btn ghost sm" type="button" data-v3q-am="${amOpen ? 0 : 1}" aria-expanded="${amOpen}">다른 모형 민감도 ${amOpen ? '접기' : '펴기'}</button></div>` : '';
   const amT = am.length && amOpen ? `<div class="v3q-sg v3q-am">${am.map(([k, nm, xn, xf]) => `<div data-o="q-s-${k}"><h3 class="v3-h3">${nm}<small>주당 가치</small></h3>${v3qSensTbl(s[k], xn, xf, close, { yName: 'Ke', yTip: '자기자본비용', pxL: x.pxL })}</div>`).join('')}</div>` : '';
   const two = v3Sec('이중 변수', `<span class="meta">Base${v3Ok(close) ? `, ${esc(x.pxL)} ${v3Won(close)}` : ''}, 단위 원</span>${v3pSotpTag(x)}`, `<div class="v3q-sg">${steps}
-    ${tb('wacc_g', '영구성장률', (v) => v3Pct(v, 2), { yTip: V3Q_TIP.wacc, xTip: V3Q_TIP.g + (x.sw.roc_s === 'wacc' ? V3Q_TIP.gRoc : '') })}${tb('wacc_margin', '종료연도 영업이익률', (v) => v3Pct(v, dm))}${tb('wacc_fade', fName, (v) => v3qPp(v, df), fo)}</div>${amBtn}${amT}`);
+    ${tb('wacc_g', '영구성장률', (v) => v3Pct(v, 2), { yTip: V3Q_TIP.wacc, xTip: V3Q_TIP.g + (x.sw.roc_s === 'wacc' ? V3Q_TIP.gRoc : '') })}${tb('wacc_margin', '종료연도 영업이익률', (v) => v3Pct(v, dm))}${tb('wacc_fade', fName, (v) => v3qPp(v, df), fo)}${s.growth_margin ? tb('growth_margin', '종료연도 영업이익률 가산', (v) => v3qPp(v, v3qD(s.growth_margin.x)), { yName: '매출 성장률', yTip: V3Q_TIP.gm, yf: (v) => v3qPp(v, v3qD(s.growth_margin.y)), xt: v3Ok(s.growth_margin.x_base) ? (v) => `종료연도 영업이익률 ${v3Pct(s.growth_margin.x_base + v, 2)}` : null }) : ''}</div>${amBtn}${amT}`);
   const rows = v3qTorRows(x, nar);
   const tor = v3Sec(v3qTip('변수별 영향', V3Q_TIP.tor), `<span class="meta">Base, 단위 원</span>${v3pSotpTag(x)}`, `<div data-o="q-tor">${rows.length && v3Ok(b.ps)
     ? `${v3cLegend([{ label: 'Base보다 높음', cls: 'up' }, { label: 'Base보다 낮음', cls: 'dn' }])}${v3cTornado({ w: v3Wd(x), base: b.ps, baseLabel: 'Base', rows, fmt: (v) => v3Num(v) })}`
