@@ -258,3 +258,5 @@ a.mk-hd:hover { color: var(--primary); }
   .mk-chart .xt, .lk-chart .xt { height: 16px; }
   .mk-chart .tip { font-size: var(--fs-sm); }
 }
+/* 섹션 제목 옆 '직전 값(M/D)' 칩(market.js mkCarry) */
+.mk-sec .card-head h2 .mk-carry { margin-left: 8px; vertical-align: 2px; font-weight: 500; }

@@ -108,6 +108,11 @@ const ppOk = (x) => !!x && typeof x === 'object' && !!x.id && !!x.name && !x.del
 const ppStage = (x) => (PP_STAGES.includes(x.stage) ? x.stage : '발굴');
 const ppLive = (x) => !PP_END.includes(ppStage(x));
 const ppNext = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x.next || '') ? x.next : '');
+// 목록 '다음 연락' 칸: 날짜와 남은 날. 날짜가 없고 할 일이 '멈춤'이면 멈춤(컨택 횟수를 채움, ppCpLog)
+function ppNextHTML(x, nx = ppNext(x)) {
+  if (nx) { const [rel, c] = ppRel(nx); return [`<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`, c ? ` ${c}` : '']; }
+  return String(x.action || '').startsWith('멈춤') ? ['<span class="pp-d">멈춤</span>', ' none'] : [ppDash, ' none'];
+}
 const ppFind = (id) => ppS.items.find((x) => ppOk(x) && x.id === id);
 
 /* 저장: pipeline.json 은 세 사람이 같이 쓴다(편집 공유). ipo.js 표시 저장과 같은 방식.
@@ -322,8 +327,7 @@ function ppMemoSheet(id) {
 
 function ppLine(x) {
   const nx = ppNext(x);
-  let next = ppDash, cls = ' none';
-  if (nx) { const [rel, c] = ppRel(nx); cls = c ? ` ${c}` : ''; next = `<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`; }
+  const [next, cls] = ppNextHTML(x, nx);
   return `<div class="pp-line pp-cols">
     <div class="pp-c-next${cls}">${next}</div>
     <div class="pp-c-name"><a class="ipo-ttl pp-go" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}">${esc(x.name)}</a>${x.type ? `<div class="ipo-sub">${esc(x.type)}</div>` : ''}</div>
@@ -818,20 +822,27 @@ function ppCpPaint(id) {
   ppCallN();
 }
 
-/* 기록: 메일 보냄 = 3일 뒤 확인 전화, 전화함 = 7일 뒤 후속 연락(주말이면 월요일), 답 받음 = 미팅 일정 잡기(다음 연락일 그대로) */
-function ppBizDay(n) { const d = addDays(parse(today()), n), w = d.getDay(); return ymd(w === 6 ? addDays(d, 2) : w === 0 ? addDays(d, 1) : d); }
+/* 기록: 메일·전화는 회사별 연락 횟수로 다음 연락일을 정한다(05. 딜소싱\컨택 플랜 프롬프트.md 「원칙」, 2026-12-05).
+   콜드 3주 4번: 첫날, 3일, 11일, 21일 무렵. 소개(출처 '소개') 2주 3번: 첫날, 5일, 14일 무렵. 날짜는 첫 연락일 기준.
+   횟수를 채우면 다음 연락일을 비우고 할 일 '멈춤'. 답 받음 = 미팅 일정 잡기(다음 연락일 그대로), 답을 받은 회사는 이후 메일·전화로 날짜를 바꾸지 않음.
+   48시간 안에 두 번 연락하지 않게 다음 연락일은 오늘부터 2일 뒤보다 앞서지 않음. 주말이면 월요일 */
+const PP_CAD = { cold: [[3, '확인 전화'], [11, '정보 메일'], [21, '정리 메일']], intro: [[5, '후속 메일이나 전화'], [14, '정리 메일']] };
+function ppBizDay(n, from = today()) { const d = addDays(parse(from), n), w = d.getDay(); return ymd(w === 6 ? addDays(d, 2) : w === 0 ? addDays(d, 1) : d); }
 function ppCpLog(id, co, k) {
   const x = ppFind(id); if (!x || !PP_CL[k]) return;
   const c = ppCpState(x).cos.find((m) => m.co === co), tel = c?.calls.map((m) => m.tel).find((t) => /^[\d\s()+-]{7,}$/.test(t || '')) || '';
   const p = { cl: [...ppCl(x), { d: today(), k, by: ppMe(), co }] };
-  if (k === 'mail') { p.next = ppBizDay(3); p.action = `확인 전화 ${co}${tel ? ` ${tel}` : ''}`; }
-  else if (k === 'call') { p.next = ppBizDay(7); p.action = `후속 연락 ${co}`; }
-  else if (k === 'reply') p.action = `미팅 일정 잡기 ${co}`;
+  const mine = p.cl.filter((l) => (l.co || x.name) === co && /^\d{4}-\d{2}-\d{2}$/.test(l.d || ''));
+  if ((k === 'mail' || k === 'call') && !mine.some((l) => l.k === 'reply')) {
+    const out = mine.filter((l) => l.k === 'mail' || l.k === 'call').map((l) => l.d).sort(), step = PP_CAD[x.src === '소개' ? 'intro' : 'cold'][out.length - 1];
+    if (step) { const t = ppBizDay(step[0], out[0]), min = ppBizDay(2); p.next = t > min ? t : min; p.action = `${step[1]} ${co}${step[1] === '확인 전화' && tel ? ` ${tel}` : ''}`; }
+    else { p.next = ''; p.action = `멈춤 ${co}`; }
+  } else if (k === 'reply') p.action = `미팅 일정 잡기 ${co}`;
   ppSet(id, p);
   ppFormSync(id, p);
   ppCpPaint(id);
   ppS.host?.querySelector(`.pp-cp-co[data-cp-id="${CSS.escape(id)}"] [data-cp-memo="${p.cl.length - 1}"]`)?.focus({ preventScroll: true });
-  toast(`기록했습니다${p.next ? `. 다음 연락일 ${mdw(p.next)}` : ''}`);
+  toast(`기록했습니다${p.next ? `. 다음 연락일 ${mdw(p.next)}` : p.action?.startsWith('멈춤') ? '. 연락 멈춤' : ''}`);
 }
 // 목록 칩에서 고른 기록: 기록한 뒤 메모 창(건너뛰어도 기록은 남는다)
 function ppClQuick(id, co, k) {
@@ -967,8 +978,7 @@ const PP_KHEAD = `<div class="ipo-head pp-kcols"><div class="pp-k-next">다음 �
 
 function ppCallRow({ x, c, last }) {
   const nx = ppNext(x);
-  let next = ppDash, cls = ' none';
-  if (nx) { const [rel, k] = ppRel(nx); cls = k ? ` ${k}` : ''; next = `<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`; }
+  const [next, cls] = ppNextHTML(x, nx);
   const col = (f) => c.calls.map((k) => `<div>${f(k) || ppDash}</div>`).join('');
   const asks = c.calls.some((k) => k.ask), whens = c.calls.some((k) => k.when);
   return `<div class="pp-call pp-kcols" data-cp-id="${esc(x.id)}" data-cp-c="${esc(c.co)}">
@@ -1419,8 +1429,7 @@ const PP_SECS = [['run', '진행'], ['cp', '컨택 플랜'], ['fs', '팩트시�
 const ppSoloFs = (x) => { const k = ppFsKey(x); return typeof fqState === 'function' && typeof fqS === 'object' && fqS.at && fqState(k).fs ? `#facts/${encodeURIComponent(k)}` : ''; };
 function ppSoloLine(x) {
   const tab = ppTabOf(x.ref), fs = ppSoloFs(x), nx = ppNext(x);
-  let next = ppDash, cls = ' none';
-  if (nx) { const [rel, c] = ppRel(nx); cls = c ? ` ${c}` : ''; next = `<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`; }
+  const [next, cls] = ppNextHTML(x, nx);
   const sub = [x.type, x.kind, [x.src, x.introducer].filter(Boolean).join(' ')].filter(Boolean);
   return `<div class="pp-line pp-sline">
     <div class="pp-s-t"><h1>${esc(x.name)}</h1>${sub.length ? `<p class="fs-sh-sub">${esc(sub.join(', '))}</p>` : ''}<p class="fs-sh-meta"><span class="pp-by">${ppBy(x)}</span></p></div>

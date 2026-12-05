@@ -157,6 +157,19 @@ function mkStocks(rows, usd) {
 const MK_SECT = [['1d', '일간'], ['1w', '1주'], ['1m', '1개월'], ['3m', '3개월'], ['ytd', '연초 대비'], ['1y', '1년']];
 const mkSectors = (rows) => (rows?.length ? `<div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">섹터</th>${MK_SECT.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td class="st"><b>${esc(r.name)}</b><small>${esc(r.code || '')}</small></td>${MK_SECT.map(([k]) => `<td>${mkPct(r[k], 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">데이터가 없습니다.</div>');
 
+/* 섹션 제목 옆 '직전 값(M/D)': collect_market.py가 실패한 섹션을 직전 값으로 채우면 meta.carried_over에 키(통째) 또는 키.이름(일부)을 적는다.
+   날짜는 meta.carried_since(그 값이 모인 때). 일부만 승계면 이름도 붙임(예: NIKKEI 직전 값(12/4)). 시장동향 노트 11-2절 */
+function mkCarry(d, ...keys) {
+  const co = d.meta?.carried_over || [], since = d.meta?.carried_since || {};
+  const md = (k) => { const t = since[k] || since[k.split('.')[0]]; if (!t) return ''; const x = new Date(t); return Number.isNaN(+x) ? '' : `(${x.getMonth() + 1}/${x.getDate()})`; };
+  const hit = co.filter((k) => keys.includes(k.split('.')[0]));
+  if (!hit.length) return '';
+  const whole = hit.find((k) => !k.includes('.'));
+  const each = hit.map((k) => `${k.split('.').slice(1).join('.')} 직전 값${md(k)}`);
+  const txt = whole ? `직전 값${md(whole)}` : each.length > 2 ? `${each.length}개 직전 값${md(hit[0])}` : each.join(', ');
+  return ` <span class="chip amber mk-carry"${whole || each.length < 3 ? '' : ` title="${esc(each.join(', '))}"`}>${esc(txt)}</span>`;
+}
+
 function mkMarketHTML() {
   const d = mkS.market;
   if (!d) return '<div class="card"><div class="empty">아직 수집 전입니다. 평일 아침 7시 20분에 모읍니다.</div></div>';
@@ -165,17 +178,17 @@ function mkMarketHTML() {
   const pol = (d.policy_rates || []).map((r) => mkTile(`${r.country} 기준금리`, mkNum(r.rate, 2), '%', esc(r.last_updated || ''))).join('')
     + Object.entries(d.cpi || {}).filter(([, v]) => v).map(([c, v]) => mkTile(`${c} 물가(전년비)`, mkNum(v.yoy, 2), '%', esc(v.date || ''))).join('');
   const parts = [
-    mkSec('주요 지수', mkIndexWhen(d.indexes), mkIndexTable(d.indexes)),
-    Object.keys(d.drawdowns || {}).length ? mkSec('고점 대비 낙폭', mkSeg('dd', DD, mkS.dd ?? 'null'), mkDrawdowns(d.drawdowns)) : '',
-    mkSec('금리·환율', mkSeg('rate', RT, mkS.rate ?? 'null'), mkRates(d)),
-    pol ? mkSec('기준금리·물가', '', `<div class="mk-tiles">${pol}</div>`) : '',
-    Object.keys(d.kr_industry || {}).length ? mkSec('업종 대표 ETF', mkIndexWhen(d.kr_industry), mkIndexTable(d.kr_industry, '업종')) : '',
+    mkSec(`주요 지수${mkCarry(d, 'indexes')}`, mkIndexWhen(d.indexes), mkIndexTable(d.indexes)),
+    Object.keys(d.drawdowns || {}).length ? mkSec(`고점 대비 낙폭${mkCarry(d, 'drawdowns')}`, mkSeg('dd', DD, mkS.dd ?? 'null'), mkDrawdowns(d.drawdowns)) : '',
+    mkSec(`금리·환율${mkCarry(d, 'us_bonds', 'kr_rates', 'fx')}`, mkSeg('rate', RT, mkS.rate ?? 'null'), mkRates(d)),
+    pol ? mkSec(`기준금리·물가${mkCarry(d, 'policy_rates', 'cpi')}`, '', `<div class="mk-tiles">${pol}</div>`) : '',
+    Object.keys(d.kr_industry || {}).length ? mkSec(`업종 대표 ETF${mkCarry(d, 'kr_industry')}`, mkIndexWhen(d.kr_industry), mkIndexTable(d.kr_industry, '업종')) : '',
   ];
   const more = mkS.more ? [
-    mkSec('국내 시가총액 TOP 10', mkSeg('stock', [['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.stock), mkStocks(d.top_stocks?.[mkS.stock])),
-    d.top_us_stocks?.length ? mkSec('미국 시가총액 TOP 10', '', mkStocks(d.top_us_stocks, true)) : '',
-    mkSec('섹터별 수익률', mkSeg('sector', [['us', '미국'], ['kr', '국내']], mkS.sector), mkSectors(mkS.sector === 'us' ? d.us_sectors : d.kr_sectors)),
-    d.top_etfs?.length ? mkSec('국내 ETF 순자산 TOP 10', '', mkStocks(d.top_etfs)) : '',
+    mkSec(`국내 시가총액 TOP 10${mkCarry(d, 'top_stocks')}`, mkSeg('stock', [['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.stock), mkStocks(d.top_stocks?.[mkS.stock])),
+    d.top_us_stocks?.length ? mkSec(`미국 시가총액 TOP 10${mkCarry(d, 'top_us_stocks')}`, '', mkStocks(d.top_us_stocks, true)) : '',
+    mkSec(`섹터별 수익률${mkCarry(d, 'us_sectors', 'kr_sectors')}`, mkSeg('sector', [['us', '미국'], ['kr', '국내']], mkS.sector), mkSectors(mkS.sector === 'us' ? d.us_sectors : d.kr_sectors)),
+    d.top_etfs?.length ? mkSec(`국내 ETF 순자산 TOP 10${mkCarry(d, 'top_etfs')}`, '', mkStocks(d.top_etfs)) : '',
   ].join('') : '';
   return `${parts.join('')}${more}<button type="button" class="btn mk-more" data-mk-more>${mkS.more ? '접기' : '더보기'}</button>`;
 }
@@ -722,7 +735,9 @@ function mkMezzHTML() {
   ].join('');
 
   const months = (d.monthly || []).slice(-12);
-  const bars = months.map((m) => [`${+m.ym.slice(5)}월`, +(((bar === 'r3' ? (m.rights_3rd_ex ?? m.rights_3rd) : m.mezz) || 0) / 10000).toFixed(1)]);
+  const [ay, am, ad] = String(d.asof || '').split('-').map(Number);   // 진행 중인 달은 'M/D까지'로(시장동향 노트 11-2절)
+  const open = ad && ad < new Date(ay, am, 0).getDate() ? `${ay}-${pad(am)}` : '';
+  const bars = months.map((m) => [m.ym === open ? `${am}/${ad}까지` : `${+m.ym.slice(5)}월`, +(((bar === 'r3' ? (m.rights_3rd_ex ?? m.rights_3rd) : m.mezz) || 0) / 10000).toFixed(1)]);
 
   const rows = (d.recent || []).filter((x) => ty === 'all' || x.type === ty);
   const shown = mkS.mzAll ? rows : rows.slice(0, 20);
