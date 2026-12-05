@@ -515,10 +515,15 @@ function ppRv(x) {
 // 자료와 검토 노트를 읽을 폴더: 딜 폴더, 없으면 검토 폴더
 const ppDir = (x) => { if (x.folder) return x.folder; const r = ppRv(x); return r?.dir && r.status !== '대기' ? r.dir : ''; };
 const PP_RV_CLS = { 대기: '', '검토 중': ' s-1', 완료: ' pp-done', 실패: ' pp-fail' };
+function ppRvUse(r) {
+  if (!['완료', '실패'].includes(r.status)) return '';
+  const m = r.secs ? `${Math.max(1, Math.round(r.secs / 60))}분` : '', c = r.cost != null ? `$${Number(r.cost).toFixed(2)}` : '';
+  return [m, c].filter(Boolean).map((v) => `<span class="pp-rv-t">${esc(v)}</span>`).join('');
+}
 function ppRvLine(x) {
   const r = ppRv(x); if (!r) return '';
   const when = r.status === '검토 중' ? `${ppWhen(r.started)} 시작` : ['완료', '실패'].includes(r.status) ? ppWhen(r.ended) : '';
-  return `<div class="pp-rv"><span class="pp-rv-l">자동 검토</span><span class="ipo-st${PP_RV_CLS[r.status] ?? ''}">${esc(r.status || '대기')}</span>${when ? `<span class="pp-rv-t">${esc(when)}</span>` : ''}${r.status === '실패' && r.reason ? `<span class="pp-rv-why">${esc(r.reason)}</span>` : ''}</div>`;
+  return `<div class="pp-rv"><span class="pp-rv-l">자동 검토</span><span class="ipo-st${PP_RV_CLS[r.status] ?? ''}">${esc(r.status || '대기')}</span>${when ? `<span class="pp-rv-t">${esc(when)}</span>` : ''}${ppRvUse(r)}${r.status === '실패' && r.reason ? `<span class="pp-rv-why">${esc(r.reason)}</span>` : ''}</div>`;
 }
 // 기사·자료 링크: 이 딜 팩트시트의 출처 주소(fs.json sources, fs_req.py)
 const ppHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
