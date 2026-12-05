@@ -1,0 +1,74 @@
+/* 딜소싱 › 출자사업 › 우주 펀드(sfund.js). 목록·펼친 행은 ipo.css, 보기 전환은 pe.css(.pe-grp·.pe-gn), 필터 줄은 radar.css·filt.css.
+   표는 열 너비 같게, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4·8·12·16·24. */
+.uf-page { container-type: inline-size; }
+/* 조합: 조합 | 운용사 | 출자사업 | 결성일 | 결성액 | 만기 | 투자기업 | 펼침 */
+.uf-page .ipo-cols.uf-fund { grid-template-columns: repeat(7, minmax(0, 1fr)) 16px; }
+/* 투자기업: 회사 | 업종 | 투자 조합 | 최근 투자 | 라운드 | 우리와 겹침 | 펼침 */
+.uf-page .ipo-cols.uf-co { grid-template-columns: repeat(6, minmax(0, 1fr)) 16px; }
+.uf-page .rd-pair { display: none; }
+.uf-page .ipo-line { font-variant-numeric: tabular-nums; }
+.rd-fs-tag.uf-grey { background: var(--fill); color: var(--text2); }
+.uf-page .rd-fs-tag[title] { cursor: help; }
+/* 이름 뒤 표시: 줄이 넘어가도 칸 시작선에 붙게 왼쪽 여백 대신 이름 오른쪽 여백 */
+.uf-page .ipo-c-name > .ipo-ttl, .uf-tbl .uf-lnk { margin-right: 8px; }
+.uf-page .ipo-c-name > .rd-fs-tag, .uf-tbl .rd-fs-tag { margin-left: 0; margin-right: 4px; }
+.uf-page .uf-ours { color: var(--primary); font-weight: 500; }
+.uf-pane { max-width: none; }
+
+/* 이름을 눌러 다른 보기로 가는 단추, 출처 링크 */
+.uf-lnk { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.uf-lnk:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.uf-src { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-md); line-height: 20px; color: var(--primary); text-align: left; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.uf-src:hover, button.uf-src:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.uf-src { cursor: pointer; }
+span.uf-src { color: var(--text2); }
+.uf-srcs { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.uf-srcs.uf-row { flex-direction: row; flex-wrap: wrap; gap: 8px 24px; }
+.uf-srcs.uf-row > .uf-src { font-size: var(--fs-base); line-height: 22px; font-weight: 500; }
+.uf-sub { margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; font-weight: 400; color: var(--text3); overflow-wrap: anywhere; }
+.uf-alt { font-size: var(--fs-base); line-height: 22px; color: var(--text2); }
+
+/* 등급: A 파랑, B 초록, C 회색. 칩 없이 글자만(머리글과 시작선이 같게) */
+.uf-g { font-weight: 700; color: var(--text3); text-decoration: none; cursor: help; }
+a.uf-g { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.uf-gA { color: var(--t-blue-c); }
+.uf-gB { color: var(--t-green-c); }
+.uf-when { margin-left: 8px; font-size: var(--fs-md); color: var(--text2); }
+
+/* 표(펼친 칸의 투자기업·투자 이력, 중복 보기): 머리는 회색 띠 없이 글자와 아래 1px 선 */
+.uf-tw { overflow-x: auto; scrollbar-width: thin; }
+.uf-tbl { width: 100%; min-width: calc(var(--uf-n) * 104px); border-collapse: collapse; table-layout: fixed; font-size: var(--fs-base); line-height: 22px; font-variant-numeric: tabular-nums; }
+.uf-tbl th, .uf-tbl td { padding: 8px 16px 8px 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+.uf-tbl thead th { padding-top: 4px; font-size: var(--fs-md); font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--line); vertical-align: bottom; }
+.uf-tbl tbody tr + tr > * { border-top: 1px solid var(--row); }
+.ipo-box-b.uf-tb { padding-bottom: 8px; }
+
+/* 중복: 회사 × 조합. 회사 칸은 옆으로 밀어도 남는다 */
+.uf-tbl.uf-mx { min-width: calc(var(--uf-n) * 128px); }
+.uf-mx th, .uf-mx td { padding: 12px 16px 12px 0; }
+.uf-mx thead th { padding-top: 16px; color: var(--ink); }
+.uf-mx th:first-child { position: sticky; left: 0; z-index: 1; padding-left: 24px; background: var(--card); }
+.uf-mx thead th:first-child { font-size: var(--fs-lg); font-weight: 700; }
+.uf-mxh { font-size: var(--fs-md); line-height: 20px; }
+.uf-mx td:last-child, .uf-mx th:last-child { padding-right: 24px; }
+.uf-mx tbody tr:hover > * { background: var(--hover); }
+.uf-mx .uf-weak .uf-lnk, .uf-mx .uf-weak .uf-when { color: var(--text4); font-weight: 500; }
+.uf-mx .uf-weak .uf-g { color: var(--text4); }
+
+@container (max-width: 760px) {
+  .uf-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
+  .uf-page .ipo-sumrow { flex: 1 1 100%; }
+  .uf-page .ipo-head { display: none; }
+  .uf-page .ipo-cols.uf-fund, .uf-page .ipo-cols.uf-co { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .uf-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
+  .uf-page .ipo-line > .rd-mh { display: none; }
+  .uf-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
+  .uf-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+  .uf-page .rd-pair > .uf-w1 { flex: none; width: 112px; }
+  .uf-page .rd-pair.uf-ours { color: var(--primary); }
+  .uf-page #uf-view .seg { display: flex; }
+  .uf-page #uf-view button { flex: 1; justify-content: center; white-space: nowrap; }
+  .uf-mx th:first-child { padding-left: 16px; }
+  .uf-mx td:last-child, .uf-mx th:last-child { padding-right: 16px; }
+  .uf-tbl.uf-mx { min-width: calc(var(--uf-n) * 112px); }
+}
