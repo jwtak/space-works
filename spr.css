@@ -1,0 +1,66 @@
+/* 딜소싱 › 출자사업 › 스페이스 리포트(spr.js). 목록과 펼친 행은 ipo.css, 묶음 표시는 pe.css(.pe-gn).
+   표는 열 너비 같게, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4, 8, 12, 16, 24. */
+.sr-page { container-type: inline-size; }
+/* 글 | 종류 | 기준일 | 검사 | 승인 | 펼침 */
+.sr-page .ipo-cols.sr-cols { grid-template-columns: repeat(5, minmax(0, 1fr)) 16px; }
+.sr-page .rd-pair { display: none; }
+.sr-page .ipo-c-name > .ipo-ttl { margin-right: 8px; }
+.sr-page .ipo-c-name > .rd-fs-tag { margin-left: 0; }
+.rd-fs-tag.sr-grey { background: var(--fill); color: var(--text2); }
+.sr-pane { max-width: none; }
+.sr-bad { font-weight: 700; color: var(--danger); }
+.sr-ok { font-weight: 600; color: var(--t-green-c); }
+.sr-sub { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+.sr-none { padding: 8px 0; font-size: var(--fs-base); color: var(--text3); }
+
+/* 검사 줄과 본문 표: 머리는 회색 띠 없이 글자와 아래 1px 선 */
+.sr-tw { overflow-x: auto; scrollbar-width: thin; }
+.sr-tbl { width: 100%; min-width: calc(var(--sr-n) * 104px); border-collapse: collapse; table-layout: fixed; font-size: var(--fs-base); line-height: 22px; font-variant-numeric: tabular-nums; }
+.sr-tbl th, .sr-tbl td { padding: 8px 16px 8px 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+.sr-tbl thead th { padding-top: 4px; font-size: var(--fs-md); font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--line); vertical-align: bottom; }
+.sr-tbl tbody tr + tr > * { border-top: 1px solid var(--row); }
+.sr-ck .sr-blk > td { color: var(--danger); font-weight: 600; }
+.ipo-box-b.sr-tb { padding-bottom: 8px; }
+.sr-memo { margin: 12px 0 0; padding-left: 20px; font-size: var(--fs-base); line-height: 22px; color: var(--text2); }
+.sr-memo li + li { margin-top: 4px; }
+
+/* 링크드인 */
+.sr-li-act { display: flex; align-items: center; gap: 12px; padding: 4px 0 12px; font-size: var(--fs-md); }
+.sr-li { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-base); line-height: 24px; color: var(--ink); }
+.sr-li-img { display: block; width: 100%; max-width: 480px; height: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+
+/* 본문 미리보기(겹 창) */
+.sheet.sr-sheet { max-width: 880px; }
+.sr-docmeta { margin: -4px 0 16px; font-size: var(--fs-md); color: var(--text3); }
+.sr-doc { font-size: var(--fs-base); line-height: 26px; color: var(--ink); overflow-wrap: anywhere; }
+.sr-doc h2 { margin: 32px 0 12px; font-size: var(--fs-xl); line-height: 28px; }
+.sr-doc h3 { margin: 24px 0 8px; font-size: var(--fs-lg); line-height: 24px; }
+.sr-doc h4, .sr-doc h5 { margin: 20px 0 8px; font-size: var(--fs-base); }
+.sr-doc p { margin: 0 0 12px; }
+.sr-doc ul, .sr-doc ol { margin: 0 0 12px; padding-left: 20px; }
+.sr-doc li + li { margin-top: 4px; }
+.sr-doc a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.sr-doc blockquote { margin: 0 0 12px; padding: 8px 16px; border-left: 4px solid var(--line); color: var(--text2); }
+.sr-doc hr { margin: 24px 0; border: 0; border-top: 1px solid var(--line); }
+.sr-doc code { font-size: var(--fs-md); }
+.sr-doc .sr-tw { margin: 0 0 16px; }
+.sr-fig { margin: 16px 0 20px; }
+.sr-fig img { display: block; max-width: 100%; height: auto; }
+.sr-fig figcaption { margin-top: 8px; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+.sr-noimg { padding: 16px; background: var(--fill); border-radius: var(--r-sm); font-size: var(--fs-md); color: var(--text3); }
+.sr-fn { font-size: var(--fs-xs); line-height: 0; color: var(--text3); }
+.sr-fns { margin-top: 32px; padding-top: 16px; padding-left: 20px; border-top: 1px solid var(--line); font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
+
+@container (max-width: 760px) {
+  .sr-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
+  .sr-page .ipo-sumrow { flex: 1 1 100%; }
+  .sr-page .ipo-head { display: none; }
+  .sr-page .ipo-cols.sr-cols { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .sr-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
+  .sr-page .ipo-line > .rd-mh { display: none; }
+  .sr-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
+  .sr-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+  .sr-page .rd-pair .sr-sub { display: inline; margin-left: 8px; }
+  .sr-page #sr-kind .seg { display: flex; }
+  .sr-page #sr-kind button { flex: 1; justify-content: center; white-space: nowrap; }
+}

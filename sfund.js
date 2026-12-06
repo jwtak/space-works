@@ -37,7 +37,7 @@ const ufSrcs = (v) => ufArr(v).map((x) => ({ label: ufStr(x.label), url: /^https
 function ufNorm(raw) {
   const funds = ufArr(raw.funds).filter((f) => ufStr(f.id) && ufStr(f.name)).map((f) => ({
     id: ufStr(f.id), name: ufStr(f.name), formal: f.formal !== false, aka: ufList(f.aka), gp: ufList(f.gp), type: ufStr(f.type), program: ufStr(f.program),
-    focus: ['core', 'adjacent', 'excluded'].includes(f.focus) ? f.focus : 'core', formed: ufStr(f.formed), size: ufNum(f.size), maturity: ufStr(f.maturity),
+    focus: ['core', 'adjacent', 'excluded'].includes(f.focus) ? f.focus : 'core', formed: ufStr(f.formed), size: ufNum(f.size), sizeTxt: ufStr(f.sizeTxt), maturity: ufStr(f.maturity), maturityTxt: ufStr(f.maturityTxt),
     lps: ufArr(f.lps).map((l) => ({ name: ufStr(l.name), amt: ufNum(l.amt) })).filter((l) => l.name), note: ufStr(f.note), sources: ufSrcs(f.sources),
     gpOnly: f.gpOnly === true, unlisted: f.unlisted === true,
   }));
@@ -97,7 +97,7 @@ function ufBase() {
   const d = ufS.data; if (!d) return null;
   if (d.base) return d.base;
   const cos = d.items.map((x) => ufCoOf(x, '', '')).filter((c) => c.n);
-  return (d.base = { funds: d.funds.filter((f) => f.focus !== 'excluded' && !f.gpOnly && !f.unlisted).length, cos: cos.length, dup: cos.filter((c) => c.n >= 2).length, weak: cos.filter((c) => c.n >= 2 && c.ab < 2).length, ours: cos.filter((c) => c.x.ours.length).length });
+  return (d.base = { funds: d.funds.filter((f) => f.focus !== 'excluded' && !f.gpOnly && !f.unlisted).length, nameOnly: d.funds.filter((f) => f.focus === 'excluded' && !f.gpOnly && !f.unlisted).length, cos: cos.length, dup: cos.filter((c) => c.n >= 2).length, weak: cos.filter((c) => c.n >= 2 && c.ab < 2).length, ours: cos.filter((c) => c.x.ours.length).length });
 }
 const ufFundCos = (f) => new Set((ufCalc().byFund.get(f.id) || []).map((e) => e.c.id)).size;
 const UF_FORD = { core: 0, adjacent: 1, excluded: 2 };
@@ -119,6 +119,11 @@ const ufYmd = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? yymd(d) : /^\d{4}-\d{2}$/.
 const ufEok = (v) => (v == null ? '' : `${v.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
 const ufAmt = (n, t) => (n != null ? ufEok(n) : t);
 const ufCell = (v) => (v ? `<span class="rd-clamp">${esc(v)}</span>` : UF_NA);
+// 결성액: 숫자가 없으면 원문(sizeTxt)을 줄여서 '약 53억(추정)', 전체는 툴팁과 펼친 칸. 만기: 청산, 해산 조합은 날짜 대신 원문(maturityTxt)
+const ufSizeShort = (f) => { const t = f.sizeTxt; if (!t) return ''; const b = t.split('(')[0].trim().replace(/(\d)$/, '$1억'); return /추정/.test(t) ? `${b}(추정)` : b; };
+const ufSizeCell = (f) => (f.size != null ? esc(ufEok(f.size)) : f.sizeTxt ? `<span class="rd-clamp" title="${esc(f.sizeTxt)}">${esc(ufSizeShort(f))}</span>` : UF_NA);
+const ufGone = (f) => /^(청산|해산)/.test(f.maturityTxt);
+const ufMatCell = (f) => (ufGone(f) ? `<span class="rd-clamp" title="${esc(f.maturityTxt)}">${esc(f.maturityTxt)}</span>` : ufYmd(f.maturity) ? (f.maturityTxt ? `<span title="${esc(f.maturityTxt)}">${ufYmd(f.maturity)}</span>` : ufYmd(f.maturity)) : f.maturityTxt ? ufCell(f.maturityTxt) : UF_NA);
 const ufChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', 'sm')}</span>`;
 const ufKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
 const ufBox = (t, body, cls = '') => (body ? `<section class="ipo-box"><div class="ipo-box-h">${t}</div><div class="ipo-box-b${cls}">${body}</div></section>` : '');
@@ -135,12 +140,12 @@ function ufFundRow(f) {
   return `<div class="ipo-row${open ? ' open' : ''}" data-fid="${esc(f.id)}">
     <div class="ipo-line ipo-cols uf-fund">
       <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(f.name)}</button>${ufFundTags(f)}
-        <div class="rd-pair"><span class="uf-w1">${gp ? esc(gp) : UF_NA}</span><span>${f.size != null ? esc(ufEok(f.size)) : UF_NA}</span><span>${n ? `투자기업 ${n}` : ''}</span></div></div>
+        <div class="rd-pair"><span class="uf-w1">${gp ? esc(gp) : UF_NA}</span><span>${ufSizeCell(f)}</span><span>${n ? `투자기업 ${n}` : ''}</span></div></div>
       <div class="rd-mh">${ufCell(gp)}</div>
       <div class="rd-mh">${ufCell(f.program)}</div>
       <div class="rd-mh">${ufYmd(f.formed) || UF_NA}</div>
-      <div class="rd-mh">${f.size != null ? esc(ufEok(f.size)) : UF_NA}</div>
-      <div class="rd-mh">${ufYmd(f.maturity) || UF_NA}</div>
+      <div class="rd-mh">${ufSizeCell(f)}</div>
+      <div class="rd-mh">${ufMatCell(f)}</div>
       <div class="rd-mh">${n ? `${n}곳` : UF_NA}</div>
       <div class="ipo-c-st">${ufChev()}</div>
     </div>${open ? ufFundDetail(f) : ''}</div>`;
@@ -151,7 +156,7 @@ function ufFundDetail(f) {
   const rows = pf.map(({ c, d }) => `<tr><td>${ufCoBtn(c)}</td><td>${ufYmd(d.date) || UF_NA}</td><td>${d.round ? esc(d.round) : UF_NA}</td><td>${ufAmt(d.amt, d.amtTxt) ? esc(ufAmt(d.amt, d.amtTxt)) : UF_NA}</td><td>${ufGrade(d.grade)}</td><td>${ufSrcHtml(d.sources)}</td></tr>`);
   const tbl = pf.length ? ufTable(['회사', '투자 시기', '라운드', '금액', '등급', '출처'], rows) : '<div class="empty">확인된 투자기업이 없습니다.</div>';
   const lps = f.lps.map((l) => `${esc(l.name)}${l.amt != null ? ` ${esc(ufEok(l.amt))}` : ''}`).join('<br>');
-  const a = `${ufKv('조합명', f.formal ? esc(f.name) : '<span class="muted">확인 전</span>')}${ufKv('통칭', esc((f.formal ? f.aka : [f.name, ...f.aka]).join(', ')))}${ufKv('운용사', esc(f.gp.join(', ')))}${ufKv('유형', esc(f.type))}${ufKv('출자사업', esc(f.program))}${ufKv('결성일', ufYmd(f.formed))}${ufKv('결성액', esc(ufEok(f.size)))}${ufKv('만기', ufYmd(f.maturity))}`;
+  const a = `${ufKv('조합명', f.formal ? esc(f.name) : '<span class="muted">확인 전</span>')}${ufKv('통칭', esc((f.formal ? f.aka : [f.name, ...f.aka]).join(', ')))}${ufKv('운용사', esc(f.gp.join(', ')))}${ufKv('유형', esc(f.type))}${ufKv('출자사업', esc(f.program))}${ufKv('결성일', ufYmd(f.formed))}${ufKv('결성액', esc(f.size != null ? ufEok(f.size) : f.sizeTxt))}${ufKv('만기', f.maturityTxt ? esc(f.maturityTxt) : ufYmd(f.maturity))}`;
   const b = `${ufKv('출자자', lps)}${ufKv('비고', esc(f.note))}${ufKv('출처', f.sources.length ? `<div class="uf-srcs">${ufSrcHtml(f.sources)}</div>` : '')}`;
   return `<div class="ipo-detail"><div class="ipo-pane uf-pane"><div class="ipo-stack">${ufBox(`투자기업${pf.length ? ` <span class="muted">${new Set(pf.map((e) => e.c.id)).size}곳</span>` : ''}`, tbl, ' uf-tb')}
     <div class="ipo-two-col"><div class="ipo-stack">${ufBox('조합', a)}</div><div class="ipo-stack">${ufBox('출자자와 출처', b)}</div></div></div></div></div>`;
@@ -230,7 +235,7 @@ function ufBody() {
 function ufSummary() {
   const d = ufS.data, b = ufBase(); if (!d || !b) return '';
   const day = /^\d{4}-\d{2}-\d{2}/.test(d.asof || d.generated) ? `<span>${yymd(d.asof || d.generated)} 조사</span>` : '';
-  return `${day}<span>조합 <b>${b.funds}</b></span><span>투자기업 <b>${b.cos}</b></span><span>중복 <b>${b.dup}</b></span>${b.weak ? `<span>C 등급 겹침 <b>${b.weak}</b></span>` : ''}<span>우리와 겹침 <b>${b.ours}</b></span>`;
+  return `${day}<span${b.nameOnly ? ` title="이름에만 우주가 들어간 ${b.nameOnly}개 제외"` : ''}>조합 <b>${b.funds}</b></span><span>투자기업 <b>${b.cos}</b></span><span>중복 <b>${b.dup}</b></span>${b.weak ? `<span>C 등급 겹침 <b>${b.weak}</b></span>` : ''}<span>우리와 겹침 <b>${b.ours}</b></span>`;
 }
 const ufSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 function ufFilterHtml() {
