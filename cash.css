@@ -96,3 +96,4 @@
 .cs-adet-in { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .cs-adet-in p { margin: 0; font-size: var(--fs-sm); color: var(--text2); line-height: 1.6; }
 .cs-adet-in .btn { flex: none; }
+.cs-alloc td { word-break: keep-all; }
