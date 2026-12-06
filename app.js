@@ -537,7 +537,7 @@ function infoOpen(k) {
 }
 const infoBtn = (k) => (TAB_INFO[k] ? `<button class="btn ghost info-btn" type="button" data-info="${esc(k)}" aria-label="화면 설명">${ico('info', 'sm')}<span class="info-txt">화면 설명</span></button>` : '');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) infoOpen(b.dataset.info); });
-const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', corp: '법인 설립', fss: '금감원 면담', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
+const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', spacetech: '스페이스테크', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', corp: '법인 설립', fss: '금감원 면담', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   let r = route();
@@ -548,6 +548,7 @@ function render() {
   if (solo) { document.body.dataset.route = 'facts'; renderFactsSolo(PAGE, r.slice(6)); return; }
   if (ppSolo) { document.body.dataset.route = 'pipeline'; renderPipelineSolo(PAGE, r.slice(9)); return; }
   if (r === 'news' || r === 'pipeline') { r = `deals/${r}`; history.replaceState(null, '', `#${r}`); } // 주소에 #pipeline, #news만 쳐도 그 화면으로(전엔 고른 탭이 없어 멈춤)
+  if (r === 'spacetech' || r === 'deals/spacetech') { r = `deals/${dealSub('spacetech')}`; history.replaceState(null, '', `#${r}`); } // 사이드바 스페이스테크 → 마지막으로 본 탭 주소로
   if (r === 'deals' || r.startsWith('deals/')) { ui.dealTab = dealSub(r.slice(6)); r = DEAL_PAGE[ui.dealTab] || 'deals'; } // #deals/ipo → 딜소싱 > 상장 > 신규상장, #deals/news → 뉴스
   if (r.startsWith('valuation/')) r = 'valuation'; // 가치평가 > 상대가치평가(뒤에 DCF)
   if (r.startsWith('market/')) r = 'market'; // 시장동향 > Pre-IPO·PE 동향
@@ -560,7 +561,7 @@ function render() {
   if (r !== 'notes') { document.body.classList.remove('note-open'); if (cur?.dirty) flushNote(); } // 업무일지를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[r];
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
-  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
+  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, spacetech: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
 }
@@ -743,6 +744,7 @@ function renderHomeMobile() {
     ['#deals/news', 'news', '딜 뉴스', ''],
     ['#market', 'chart', '시장동향', ''],
     ...DEAL_GROUPS.map(([g, t, i]) => [`#deals/${g}`, i, t, '']),
+    ['#spacetech', 'spark', '스페이스테크', ''],
     ['#deals/pipeline', 'inbox', '파이프라인', ''],
     ['#valuation', 'calc', '가치평가', ''],
     ['#weekly', 'week', '주간회의', ''],
@@ -794,9 +796,11 @@ matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && rou
 
 /* ---------- 딜소싱·뉴스·파이프라인 (2026-11-11 사용자 승인으로 11개 탭을 정리)
    뉴스(사이드바): 딜 뉴스 — 회사 목록이 아니라 매일 훑는 소식
-   딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글) | 매물장터) / 타깃(오너기업 | 중복상장 | 상폐 위험·CB | 섹터 | 소비재 | 딥테크 | SI 타깃, 소비재·딥테크는 11/16, SI 타깃은 11/18 사용자 요청) / 출자사업(출자사업 | 우주 펀드, 12/05)
+   딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글) | 매물장터) / 타깃(오너기업 | 중복상장 | 상폐 위험·CB | 섹터 | 소비재 | 딥테크 | SI 타깃, 소비재·딥테크는 11/16, SI 타깃은 11/18 사용자 요청) / 출자사업(출자사업)
+   스페이스테크(사이드바, 12/06 사용자 "사이드바에 독립으로"): 우주·방산 | 우주 펀드 | 스페이스 리포트. 타깃·출자사업 묶음에서 옮김
    파이프라인(사이드바): 파이프라인(모든 탭에서 올린 카드가 모이는 곳, 12/04 사용자 요청으로 맨 왼쪽) | 팩트시트(관심 회사 모음, 11/16 사용자가 타깃에서 옮김) | 관심 기업
    주소는 예전 그대로 #deals/<화면>(다른 화면·홈 카드·파이프라인 '돌아가기'가 쓴다). #deals/<묶음>은 그 묶음에서 마지막으로 본 화면으로.
+   스페이스테크 세 화면도 주소는 #deals/space·sfund·spr 그대로(옛 북마크, spaceFocus, 파이프라인 '돌아가기'). 사이드바 #spacetech는 마지막으로 본 탭으로.
    PE 앵글은 오너기업(heir)·중복상장(dup) 두 화면으로 펼친다 — pe.js 안의 묶음 값(peS.grp)만 바꿔서 그리고 pe.js 자체 전환 줄은 숨긴다.
    각 화면은 events.js·news.js·ipo.js·radar.js·kmx.js·pe.js·delist.js·sector.js·tgt.js·si.js·facts.js·pipeline.js가 host 안에 그린다 ---------- */
 const DEAL_SCREENS = {
@@ -819,16 +823,18 @@ const DEAL_SCREENS = {
   si: ['SI 타깃', 'link', () => (typeof renderSi === 'function' ? renderSi : null)], // si.js: SI별로 들고 갈 회사(2026-11-18)
   fund: ['출자사업', 'file', () => (typeof renderFund === 'function' ? renderFund : null)], // fund.js: 우주항공 펀드 출자 공고 트래커(2026-11-25)
   space: ['우주·방산', 'spark', () => (typeof renderSpace === 'function' ? renderSpace : null)], // space.js: 우주·방산 섹터 리서치 후보(2026-11-25)
-  sfund: ['우주 펀드', 'spark', () => (typeof renderSfund === 'function' ? renderSfund : null)], // sfund.js: 우주 투자조합과 투자기업, 조합끼리 겹치는 회사(2026-12-05). 출자사업 묶음 둘째 탭, 뒤에 탭을 더 붙일 수 있음
+  sfund: ['우주 펀드', 'spark', () => (typeof renderSfund === 'function' ? renderSfund : null)], // sfund.js: 우주 투자조합과 투자기업, 조합끼리 겹치는 회사(2026-12-05). 사이드바 스페이스테크 둘째 탭
   spr: ['스페이스 리포트', 'news', () => (typeof renderSpr === 'function' ? renderSpr : null)], // spr.js: 스페이스 리포트 초안 검수(2026-12-06). 읽기만, 승인은 approve.py
   pipeline: ['파이프라인', 'inbox', () => (typeof renderPipeline === 'function' ? renderPipeline : null)],
 };
-const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'sell', 'kmx']], ['target', '타깃', 'link', ['heir', 'dup', 'delist', 'sector', 'cons', 'deep', 'space', 'si']], ['fund', '출자사업', 'file', ['fund', 'sfund', 'spr']]];
+const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'sell', 'kmx']], ['target', '타깃', 'link', ['heir', 'dup', 'delist', 'sector', 'cons', 'deep', 'si']], ['fund', '출자사업', 'file', ['fund']]];
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
-const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline' }; // 나머지는 딜소싱
+const DEAL_SPACE = ['space', 'sfund', 'spr']; // 사이드바 '스페이스테크' 화면의 탭(12/06)
+const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', space: 'spacetech', sfund: 'spacetech', spr: 'spacetech' }; // 나머지는 딜소싱
 // 주소 끝 → 화면 키. 빈 값은 첫 묶음, 묶음 이름은 그 묶음에서 마지막으로 본 화면, pe는 PE 앵글에서 보던 묶음
 function dealSub(s) {
   if (s === 'pe') return typeof peS !== 'undefined' && peS.grp === 'dup' ? 'dup' : 'heir';
+  if (s === 'spacetech') { const last = viewGet('deal.spacetech', null); return DEAL_SPACE.includes(last) ? last : DEAL_SPACE[0]; }
   if (DEAL_SCREENS[s]) return s;
   const g = DEAL_GROUPS.find(([k]) => k === s) || DEAL_GROUPS[0], last = viewGet(`deal.${g[0]}`, null);
   return g[3].includes(last) ? last : g[3][0];
@@ -845,7 +851,11 @@ function renderDeals() {
     viewSet(`deal.${grp[0]}`, k);
     segs = `<div class="deal-seg" role="tablist">${DEAL_GROUPS.map(([g, t, i]) => btn(`#deals/${g}`, [t, i], g === grp[0])).join('')}</div>
       ${grp[3].length < 2 ? '' : `<div class="deal-sub" role="tablist">${grp[3].map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}`;
-  } else if (DEAL_PIPE.includes(k)) segs = `<div class="deal-sub" role="tablist">${DEAL_PIPE.map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
+  } else {
+    const side = [DEAL_PIPE, DEAL_SPACE].find((l) => l.includes(k));
+    if (side === DEAL_SPACE) viewSet('deal.spacetech', k);
+    if (side) segs = `<div class="deal-sub" role="tablist">${side.map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
+  }
   PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1></div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
   PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => { if (!b.classList.contains('on')) location.hash = b.dataset.dt; })); // 주소에 남겨 뒤로 가기로 전환
   const host = $('#deal-host'), fn = DEAL_SCREENS[k][2]();

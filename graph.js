@@ -52,9 +52,9 @@ const CFG = {
       'data/si_targets.json': '012DPUXZXFEUXZ22JC3NG3DFKAUMJMJZPE', // 딜소싱 › 타깃 › SI 타깃(2026-11-18)
       'data/fund_calls.json': '012DPUXZSOSPROT2AYJ5HYWND6GKAEXVQQ', // 딜소싱 › 출자사업(2026-11-25)
       'data/fund_hist_marks.json': '012DPUXZQ6PFITLGLWNJE3CGKPJZZLTWT7', // 출자사업 선정 이력 확인·고친 값(세 분 편집 공유, 2026-11-25)
-      'data/space_cands.json': '012DPUXZW5ALVCHXAVWNDJMVZVODLS4YKG', // 딜소싱 › 타깃 › 우주·방산 후보, 다른 탭 우주·방산 표시(2026-11-25)
-      'data/space_funds.json': '012DPUXZW5AKT7CHMPYZFKG6CM2AGCWFHP', // 딜소싱 › 출자사업 › 우주 펀드(2026-12-05)
-      'data/space_report.json': '012DPUXZWYXYX2MVGEBVEZCA5GRF3USAOM', // 딜소싱 › 출자사업 › 스페이스 리포트 초안(2026-12-06, 도구\works_push.py)
+      'data/space_cands.json': '012DPUXZW5ALVCHXAVWNDJMVZVODLS4YKG', // 스페이스테크 › 우주·방산 후보, 다른 탭 우주·방산 표시(2026-11-25)
+      'data/space_funds.json': '012DPUXZW5AKT7CHMPYZFKG6CM2AGCWFHP', // 스페이스테크 › 우주 펀드(2026-12-05)
+      'data/space_report.json': '012DPUXZWYXYX2MVGEBVEZCA5GRF3USAOM', // 스페이스테크 › 스페이스 리포트 초안(2026-12-06, 도구\works_push.py)
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 매물 › 펀드 만기 › PE 앵글(2026-11-25)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
     },
