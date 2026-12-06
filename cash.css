@@ -94,6 +94,12 @@
 .cs-alloc tr[aria-expanded="true"] .cs-tog::after { transform: rotate(-135deg); vertical-align: -1px; }
 .cs-adet > td { background: var(--fill); }
 .cs-adet-in { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.cs-adet-in p { margin: 0; font-size: var(--fs-sm); color: var(--text2); line-height: 1.6; }
+.cs-adet dl { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: var(--fs-sm); line-height: 1.6; }
+.cs-adet dt { color: var(--text3); }
+.cs-adet dd { margin: 0; color: var(--text2); }
+.cs-cnt { margin-left: 6px; font-size: var(--fs-sm); color: var(--text3); }
+.cs-adet-list { margin-top: 8px; }
+.cs-adet-list > div { display: grid; grid-template-columns: 1.4fr 1fr .8fr .6fr 2fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text2); }
+@media (max-width: 720px) { .cs-adet-list > div { grid-template-columns: 1fr 1fr; } }
 .cs-adet-in .btn { flex: none; }
 .cs-alloc td { word-break: keep-all; }
