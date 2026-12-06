@@ -727,8 +727,9 @@ function csPlanHTML() {
       <tr class="cs-adet" data-pdet="${esc(p.id)}" hidden><td colspan="6"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(p.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-pedit="${esc(p.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">계획 항목 없음</div>'}</section>`;
   const wc = `<section class="card"><div class="card-head"><h2>운전자본, 출자 약정, 보증금</h2><div class="act"><button type="button" class="btn sm" data-wadd>${ico('plus', 'sm')}항목 추가</button></div></div>
     <div class="cs-wc">${[['현금성 자산', csStart()], ['미수금', recv], ['미지급금', pay], ['순운전자본', csStart() + recv - pay], ['출자 약정', cmt], ['보증금', dep]].map(([k, v]) => `<div><span>${k}</span><b class="cs-n ${v < 0 ? 'cs-neg' : ''}">${csWon(v)}</b></div>`).join('')}</div>
-    ${P.wc.length ? `<table class="tbl cs-tbl"><thead><tr><th>항목</th><th>구분</th><th>금액</th><th>예정일</th><th>메모</th></tr></thead><tbody>
-      ${P.wc.map((w) => `<tr class="row" data-wid="${esc(w.id)}">${csTd('항목', `<span class="name">${esc(w.name)}</span>`)}${csTd('구분', esc(CS_WC_LBL[w.type] || w.type))}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}${csTd('메모', esc(w.memo || ''))}</tr>`).join('')}</tbody></table>` : ''}</section>`;
+    ${P.wc.length ? `<table class="tbl cs-tbl cs-fold"><thead><tr><th>항목</th><th>구분</th><th>금액</th><th>예정일</th></tr></thead><tbody>
+      ${P.wc.map((w) => `<tr class="row" data-wrow="${esc(w.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(w.name.replace(/\s*\S+$/, ''))}${/\s/.test(w.name) ? ' ' : ''}<span class="cs-tail">${esc(w.name.match(/\S+$/)?.[0] || w.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(CS_WC_LBL[w.type] || w.type))}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}</tr>
+      <tr class="cs-adet" data-wdet="${esc(w.id)}" hidden><td colspan="4"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(w.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-wedit="${esc(w.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
   return tiles + csSheetHTML() + csAllocHTML() + plan + csSaveHTML() + csPvaHTML() + wc;
 }
 function csPvaHTML() {
@@ -822,6 +823,8 @@ document.addEventListener('click', (e) => {
   if (t.closest('[data-sadd]')) { csSaveEdit(''); return; }
   const sr = t.closest('[data-sid]'); if (sr) { csSaveEdit(sr.dataset.sid); return; }
   if (t.closest('[data-wadd]')) { csWcEdit(''); return; }
+  const we = t.closest('[data-wedit]'); if (we) { csWcEdit(we.dataset.wedit); return; }
+  const wrw = t.closest('[data-wrow]'); if (wrw) { const dt = document.querySelector(`[data-wdet="${CSS.escape(wrw.dataset.wrow)}"]`); if (dt) { dt.hidden = !dt.hidden; wrw.setAttribute('aria-expanded', String(!dt.hidden)); } return; } // 2026-12-06 사용자 "거기도 똑같이": 운전자본 표도 메모를 펼친 줄로
   const wr = t.closest('[data-wid]'); if (wr) { csWcEdit(wr.dataset.wid); }
 });
 document.addEventListener('change', (e) => {
@@ -886,7 +889,7 @@ document.addEventListener('drop', (e) => {
 TAB_INFO.cash = {
   title: '자금',
   rows: [
-    ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = 현금성 자산 / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
+    ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표와 운전자본 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = 현금성 자산 / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
     ['계좌', ['예치 통장, CMA, 정기예금을 직접 등록. 계좌번호는 끝 4자리만', '잔고는 직접 고치거나, 은행 거래내역을 올리면 그 계좌의 마지막 잔액으로 바뀜', '만기 30일 안은 주황색']],
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],
     ['저장 위치', '내 OneDrive SPACE WORKS/data/cash. 지금은 탁지원 계정에서만 보임'],
