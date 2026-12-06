@@ -1671,6 +1671,30 @@ function weekRowsHTML(start, n, events, first, td) {
   return html;
 }
 
+/* PC 월간 '+N' 작은 창: 그날 일정 전체(숨긴 캘린더 빼고). 항목을 누르면 칸의 막대를 누른 것과 같다(onItem: 보기·수정 창, 할 일·마일스톤은 아래 목록에서 고치기).
+   바깥 누르기, Esc, 뒤로 가기(pushLayer), 스크롤, 창 크기 바꾸기, 화면 이동 때 닫힌다 */
+let calMore = null, calMoreShut = 0; // calMoreShut: 바깥을 눌러 닫은 시각(그 누름이 날짜 칸의 일정 추가로 이어지지 않게)
+function calMoreClose() { const m = calMore; if (!m) return; calMore = null; m.box.remove(); m.off(); m.unbind(); }
+function calMoreOpen(btn, events, onItem) {
+  calMoreClose();
+  const k = btn.dataset.day, its = dayItems(k, events), r = btn.closest('.mweek')?.querySelector(`.wbg[data-day="${k}"]`)?.getBoundingClientRect() || btn.getBoundingClientRect();
+  const box = document.createElement('div');
+  box.className = 'cal-more'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', `${mdw(k)} 일정`);
+  box.innerHTML = `<div class="cal-more-hd">${mdw(k)}</div><ul>${its.map((it) => `<li><button type="button" class="cm-it c-${calKey(it)}${it.over ? ' over' : ''}" data-item="${it.type}|${esc(it.id)}" data-d="${k}" title="${esc(it.title)}">${it.type === 'ev' && /\d/.test(it.time) ? `${it.time} ` : ''}${esc(it.title)}</button></li>`).join('')}</ul>`;
+  document.body.appendChild(box);
+  const w = box.offsetWidth, h = box.offsetHeight, W = innerWidth, H = innerHeight; // 날짜 칸 위에 겹쳐(구글 캘린더처럼), 화면 밖으로 나가지 않게
+  box.style.left = `${Math.max(16, Math.min(r.left + (r.width - w) / 2, W - w - 16))}px`;
+  box.style.top = `${Math.max(16, Math.min(r.top - 4, H - h - 16))}px`;
+  const t0 = Date.now(), away = (e) => { if (!box.contains(e.target)) { if (e.type === 'mousedown') calMoreShut = Date.now(); calMoreClose(); } }, key = (e) => { if (e.key === 'Escape') calMoreClose(); };
+  const onScroll = (e) => { if (Date.now() - t0 > 300) away(e); }; // 여는 순간 단추를 화면에 맞추는 스크롤로는 닫지 않음
+  const drop = () => { if (calMore?.box === box) { calMore = null; box.remove(); unbind(); } };
+  const unbind = () => { document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', key, true); removeEventListener('resize', calMoreClose); document.removeEventListener('scroll', onScroll, true); };
+  document.addEventListener('mousedown', away, true); document.addEventListener('keydown', key, true); addEventListener('resize', calMoreClose); document.addEventListener('scroll', onScroll, true);
+  calMore = { box, off: pushLayer(drop, drop), unbind };
+  box.querySelectorAll('[data-item]').forEach((x) => x.addEventListener('click', (e) => { calMoreClose(); onItem(x, e); }));
+  box.querySelector('button')?.focus();
+}
+
 async function mountMonth(el) {
   if (!ui.month) { const [vm, vd] = viewGet('month', []), n = new Date(); ui.month = vm ? parse(vm) : new Date(n.getFullYear(), n.getMonth(), 1); ui.selDay ||= vd; }
   if (!ui.selDay) ui.selDay = today();
@@ -1759,12 +1783,15 @@ async function mountMonth(el) {
       const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) nav(dx < 0 ? 1 : -1);
     }, { passive: true });
-    el.querySelectorAll('.mcal [data-day]').forEach((c) => {
+    // PC 월간 '+N'(12/06 사용자: 눌러도 반응이 없어 보임 — 선택 날짜만 바뀌고 그날 목록은 화면 아래에 생겼음): 그 칸 옆에 그날 일정 전체를 작은 창으로
+    el.querySelectorAll('.mcal .more2').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); calMoreOpen(b, events, onItem); }));
+    el.querySelectorAll('.mcal [data-day]:not(.more2)').forEach((c) => {
       c.addEventListener('click', () => {
+        if (Date.now() - calMoreShut < 600) return; // '+N' 창을 닫으려고 누른 것
         if (ui.selDay !== c.dataset.day) ui.calEdit = null;
         ui.selDay = c.dataset.day; draw();
-        // PC는 날짜 칸을 한 번 누르면 바로 일정 추가 (+N은 그날 목록만)
-        if (!isMobile() && S.auth.connected && !c.classList.contains('more2')) openEventModal(null, events, refetch, c.dataset.day);
+        // PC는 날짜 칸을 한 번 누르면 바로 일정 추가
+        if (!isMobile() && S.auth.connected) openEventModal(null, events, refetch, c.dataset.day);
       });
       c.addEventListener('dblclick', () => {
         if (!isMobile() && S.auth.connected) return;
@@ -1773,7 +1800,8 @@ async function mountMonth(el) {
         ui.calEdit = { kind: 'new-td' }; draw();
       });
     });
-    el.querySelectorAll('[data-item]').forEach((x) => x.addEventListener('click', (e) => {
+    el.querySelectorAll('[data-item]').forEach((x) => x.addEventListener('click', (e) => onItem(x, e)));
+    function onItem(x, e) {
       e.stopPropagation();
       if (e.target.closest('a')) return; // Teams 참가·Outlook 링크
       const [kind, id] = x.dataset.item.split('|');
@@ -1785,7 +1813,7 @@ async function mountMonth(el) {
       if (ev) { ui.calEdit = null; draw(); return openEventView(ev, refetch); }
       ui.calEdit = it && it.editable && kind !== 'ev' ? { kind, id } : null;
       draw();
-    }));
+    }
     el.querySelectorAll('[data-show]').forEach((x) => x.addEventListener('change', () => {
       ui.calShow[x.dataset.show] = x.checked;
       try { localStorage.setItem('calShow', JSON.stringify(ui.calShow)); } catch { /* 저장 못 해도 이번 화면엔 적용 */ }
