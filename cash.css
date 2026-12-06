@@ -34,7 +34,7 @@
 .cs-sheet th:last-child, .cs-sheet td:last-child { border-right: 0; }
 .cs-sheet td.cs-ind:first-child { padding-left: 40px; color: var(--text2); }
 .cs-sheet .cs-sumr td { background: var(--fill); font-weight: 600; }
-.cs-wc { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 0 24px 20px; }
+.cs-wc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 0 24px 20px; }
 .cs-wc > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: var(--r); background: var(--fill); }
 .cs-wc span { font-size: var(--fs-sm); color: var(--text2); }
 .cs-wc b { font-size: var(--fs-xl); }
