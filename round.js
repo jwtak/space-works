@@ -318,7 +318,7 @@ function rnDraw(full) {
   const h = rnS.host; if (!h || !h.isConnected) return;
   const ae = document.activeElement;
   if (ae && ae.matches?.('[data-rn-note]') && h.contains(ae)) { rnS.redraw = true; return; } // 메모를 쓰는 중이면 칸을 떠날 때 다시 그린다
-  const all = rnAll(), vis = rnFv(all)[0]; // 요약 숫자·빠른 보기·업종 숫자는 관심 없음을 뺀 목록으로
+  const all = typeof spOnly === 'function' && spOnly() ? rnAll().filter((e) => rnSp(e).sp) : rnAll(), vis = rnFv(all)[0]; // 요약 숫자·빠른 보기·업종 숫자는 관심 없음을 뺀 목록으로(스페이스테크 › 기업 › 딜은 우주·방산만)
   if (full) h.querySelector('#rn-filter').innerHTML = rnFilterHtml(vis);
   h.querySelector('#rn-quick').innerHTML = rnQuickHtml(vis);
   h.querySelector('#rn-sum').innerHTML = rnSummary(vis);

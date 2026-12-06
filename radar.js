@@ -45,8 +45,13 @@ const rdBrs = (x) => (x.mn ? [...x.lead, ...x.co] : rdSplit(x.broker)).map(rdBrN
 const RD_SP_IN = {
   yesim: (x) => ({ name: x.name, names: [x.dartName], ind: x.sector, text: [x.product, x.line, x.fs?.biz, x.fs?.product] }),
   sell: (x) => ({ name: x.name, fund: [x.fund?.name, x.seller].filter(Boolean).join(' ') }),
+  // 펀드 만기 PE 앵글·공동 투자: 스페이스테크 › 기업 › 딜에서만 거른다(원래 화면에는 테마 묶음이 없음)
+  spe: (x) => ({ name: x.name, sector: x.sector === 'defense' ? '방산·항공우주' : '', text: [x.sub], fund: x.fund }),
+  sco: (x) => ({ name: x.name, sector: x.sector, text: [x.line] }),
 };
 const rdSp = (tab, x) => (typeof spOf === 'function' && RD_SP_IN[tab] ? spOf(x, RD_SP_IN[tab]) : { sp: false, coi: false });
+// 스페이스테크 › 기업 › 상장(spClsOk 우주 분류)·딜(spOnly 테마 우주·방산) 안이면 그 회사만. 목록, 요약 숫자, 칩·묶음 숫자가 같은 기준을 쓴다
+const rdSpIn = (t, x) => (t !== 'yesim' || typeof spClsOk !== 'function' || spClsOk(x)) && !(typeof spOnly === 'function' && spOnly() && RD_SP_IN[t] && !rdSp(t, x).sp);
 const rdSpB = (tab, x) => (typeof spBadge === 'function' ? spBadge(rdSp(tab, x)) : '');
 // 테마 묶음 단추 옆 수: 상장 준비 = 청구 회사 + 청구 전 주관사 선정, 펀드 만기 = VC 앵글 전체 행
 const rdSpN = (t) => { const d = rdS[t]?.data; if (!d) return null; const l = t === 'yesim' ? [...d.items, ...d.mandates.filter((m) => m.pre)] : d.items; return l.filter((x) => rdSp(t, x).sp).length; };
@@ -1111,6 +1116,7 @@ function rdSellDetail(x) {
 /* ---------- 펀드 만기 › PE 앵글 ---------- */
 function rdPeOk(x, s) {
   const p = x.p;
+  if (!rdSpIn('spe', x)) return false;
   if (typeof ffOk === 'function' && !ffOk(s, { rev: p.rev, op: p.op, gr: p.gr })) return false;
   if (s.yr && !(x.years >= +s.yr)) return false;
   if (s.lst === 'n' ? x.listed : s.lst === 'y' ? !x.listed : false) return false;
@@ -1168,6 +1174,7 @@ function rdPeDetail(x) {
 /* ---------- 펀드 만기 › 공동 투자 ---------- */
 function rdCoOk(x, s) {
   const p = x.p;
+  if (!rdSpIn('sco', x)) return false;
   if (typeof ffOk === 'function' && !ffOk(s, { rev: p.rev, op: p.op, gr: p.gr })) return false;
   if (s.cst && rdCoStg(x) !== s.cst) return false;
   if (s.csame && !x.same) return false;
@@ -1342,7 +1349,7 @@ const rdRowEl = (root, id) => [...root.querySelectorAll('.ipo-row[data-id]')].fi
 function rdSummary(tab) {
   const pe = tab === 'sell' && rdS.sell.ang === 'pe', co = tab === 'sell' && rdS.sell.ang === 'co', d = pe ? rdS.sell.data?.pe : co ? rdS.sell.data?.co : rdS[tab].data;
   if (!d) return '';
-  const cls = (x) => tab !== 'yesim' || typeof spClsOk !== 'function' || spClsOk(x); // 스페이스테크 › 기업 › 상장은 우주 분류만 센다
+  const cls = (x) => rdSpIn(pe ? 'spe' : co ? 'sco' : tab, x); // 스페이스테크 › 기업 › 상장·딜은 거른 회사만 센다
   const g = d.generated ? new Date(d.generated) : null, ok = g && !isNaN(g), it = d.items.filter(cls);
   const gl = ok ? `${ymd(g) === today() ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집` : '';
   const n = (f) => it.filter(f).length;
@@ -1684,8 +1691,8 @@ async function rdRender(tab, host) {
 // 펀드 만기 보기 전환(VC 앵글 n | PE 앵글 n, 출자사업·PE 묶음 전환과 같은 모양). 수는 관심 없음·회수 끝을 뺀 행
 function rdAngHtml() {
   const s = rdS.sell, d = s.data;
-  const n = { vc: d ? d.items.filter((x) => !rdIsSkip('sell', x.id)).length : null, pe: d?.pe ? d.pe.items.filter((x) => x.st !== 'done' && !rdIsSkip('sell', x.id)).length : null,
-    co: d?.co ? d.co.items.filter((x) => !rdIsSkip('sell', x.id)).length : null };
+  const n = { vc: d ? d.items.filter((x) => !rdIsSkip('sell', x.id) && rdSpIn('sell', x)).length : null, pe: d?.pe ? d.pe.items.filter((x) => x.st !== 'done' && !rdIsSkip('sell', x.id) && rdSpIn('spe', x)).length : null,
+    co: d?.co ? d.co.items.filter((x) => !rdIsSkip('sell', x.id) && rdSpIn('sco', x)).length : null };
   return `<div class="seg" role="tablist">${RD_ANG.map(([k, l]) => `<button type="button" role="tab" data-rd-ang="${k}" class="${s.ang === k ? 'on' : ''}" aria-selected="${s.ang === k}">${l}${n[k] != null ? `<span class="pe-gn">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
 }
 function rdAngSwitch(root) {

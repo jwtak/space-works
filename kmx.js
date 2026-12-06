@@ -18,6 +18,8 @@ const kmxS = {
 };
 // 우주·방산 테마: 업종·찾는 대상·특징·원문 문장(회사 이름은 가려져 있어 이름 대조는 없음)
 const kmxSp = (x) => (typeof spOf === 'function' ? spOf(x, (y) => ({ ind: y.industry, text: [y.industry, y.want, y.point, y.text] })) : { sp: false, coi: false });
+// 스페이스테크 › 기업 › 딜(space.js spOnly)이면 요약 숫자·매도/매수 숫자도 우주·방산만 센다
+const kmxSpIn = (x) => !(typeof spOnly === 'function' && spOnly()) || kmxSp(x).sp;
 function kmxSpHtml() {
   if (typeof ffRangeHtml !== 'function') return '';
   FF_RG.kmx = { st: () => kmxS, apply: () => { viewSet('kmx.sp', kmxS.sp); kmxDraw(); }, spN: () => (kmxS.data ? kmxS.data.items.filter((x) => x.side === kmxS.side && kmxSp(x).sp).length : null) };
@@ -127,7 +129,7 @@ function kmxBody() {
 
 function kmxSummary() {
   const d = kmxS.data; if (!d) return '';
-  const it = d.items.filter((x) => x.side === kmxS.side), posts = new Set(it.map((x) => x.no || x.url)).size;
+  const it = d.items.filter((x) => x.side === kmxS.side && kmxSpIn(x)), posts = new Set(it.map((x) => x.no || x.url)).size;
   const old = d.checked && (Date.now() - new Date(`${d.checked}T00:00:00`)) / 86400000 > KMX_STALE;
   // ok로 시작하지 않는 출처만 이름으로(값은 마우스를 올리면) — pe.js와 같다
   const bad = Object.entries(d.sources).filter(([, v]) => !/^ok/i.test(kmxStr(v))).map(([k, v]) => `<span class="ipo-stale" title="${esc(kmxStr(v))}">${esc(k)} 확인 필요</span>`);
@@ -136,7 +138,7 @@ function kmxSummary() {
 
 function kmxSideHtml() {
   const d = kmxS.data;
-  return `<div class="seg" role="tablist">${KMX_SIDES.map((k) => `<button type="button" role="tab" data-kmx-side="${k}" class="${kmxS.side === k ? 'on' : ''}" aria-selected="${kmxS.side === k}">${k}${d ? `<span class="pe-gn">${d.items.filter((x) => x.side === k).length}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="seg" role="tablist">${KMX_SIDES.map((k) => `<button type="button" role="tab" data-kmx-side="${k}" class="${kmxS.side === k ? 'on' : ''}" aria-selected="${kmxS.side === k}">${k}${d ? `<span class="pe-gn">${d.items.filter((x) => x.side === k && kmxSpIn(x)).length}</span>` : ''}</button>`).join('')}</div>`;
 }
 
 function kmxDraw() {

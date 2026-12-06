@@ -273,6 +273,8 @@ const peDlLink = (code) => (peDlOk() && dlS.data?.byCode?.has(code) ? `<a class=
 /* ---------- 목록 ---------- */
 // 우주·방산 테마(space.js): 오너기업은 회사 개요 글이 없어 이름(후보 목록)과 업종 코드만 본다. 약한 업종(기타 무선 통신장비 등)은 후보 목록에 있을 때만
 const peSp = (x) => (typeof spOf === 'function' ? spOf(x, (y) => ({ name: y.name, ind: y.induty })) : { sp: false, coi: false });
+// 스페이스테크 › 기업 › 딜(space.js spOnly)이면 요약 숫자·묶음 숫자도 우주·방산만 센다
+const peSpIn = (l) => (typeof spOnly === 'function' && spOnly() ? l.filter((x) => peSp(x).sp) : l);
 function peHeirList() {
   const s = peS.heir, d = peS.data?.heir; if (!d) return [];
   const q = s.q.trim().toLowerCase(), [lo, hi] = s.rev ? s.rev.split('-').map((v) => (v === '' ? null : +v)) : [null, null];
@@ -459,7 +461,7 @@ function peDupDetail(x) {
 function peSummary() {
   const d = peS.data; if (!d) return '';
   const g = d.generated ? new Date(d.generated) : null, t = peTime(d.generated);
-  const all = peS.grp === 'heir' ? d.heir.items : peDupBase(), it = peVis(all), n = (f) => it.filter(f).length;
+  const all = peS.grp === 'heir' ? d.heir.items : peDupBase(), it = peVis(peSpIn(all)), n = (f) => it.filter(f).length;
   const done = n((x) => peSt(x.key) !== '미접촉');
   const pg = d.heir.progress;
   const parts = peS.grp === 'heir'
@@ -474,7 +476,7 @@ function peSummary() {
 const peSeg = (attr, opts, cur, cls = 'seg') => `<div class="${cls}">${opts.map(([k, l]) => `<button type="button" data-${attr}="${esc(k)}" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}">${esc(l)}</button>`).join('')}</div>`;
 function peGrpHtml() {
   const d = peS.data;
-  return `<div class="seg" role="tablist">${PE_GRPS.map(([k, l]) => `<button type="button" role="tab" data-pe-g="${k}" class="${peS.grp === k ? 'on' : ''}" aria-selected="${peS.grp === k}">${l}${d ? `<span class="pe-gn">${peVis(k === 'heir' ? d.heir.items : peDupBase()).length}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="seg" role="tablist">${PE_GRPS.map(([k, l]) => `<button type="button" role="tab" data-pe-g="${k}" class="${peS.grp === k ? 'on' : ''}" aria-selected="${peS.grp === k}">${l}${d ? `<span class="pe-gn">${peVis(peSpIn(k === 'heir' ? d.heir.items : peDupBase())).length}</span>` : ''}</button>`).join('')}</div>`;
 }
 
 function peFilterHtml() {
