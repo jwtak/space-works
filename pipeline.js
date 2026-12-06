@@ -9,7 +9,12 @@ const PP_STAGES = ['발굴', '검토', '미팅', '실사', '투자심의', '완�
 const PP_END = ['완료', '드롭'];            // '진행 중'에서 빼는 단계
 const PP_HOT = ['미팅', '실사', '투자심의'];  // 목록 칩을 파랑으로
 const PP_SRCS = ['소개', '투자 라운드', '신규상장', '상장 준비', '펀드 만기', '입찰딜', '행사·IR', '상폐 위험·CB', '오너기업', '중복상장', '소비재', '딥테크', 'SI 타깃', '기타'];
-const PP_TYPES = ['메자닌', '구주', '프리IPO', '경영권', '기타'];
+// 분류(type, 2026-12-06 사용자 "1. 바이아웃 2. Pre-IPO 3. Growth Cap 4. 상장 딜(CB, EB 등)"). 비면 미분류.
+// 옛 유형 경영권·프리IPO는 새 이름으로 보고, 메자닌·구주·기타는 미분류로 본다(다른 탭 pipeAdd가 옛 이름을 넘겨도 ppCreate가 바꿔 저장)
+const PP_TYPES = ['바이아웃', 'Pre-IPO', 'Growth Cap', '상장 딜'];
+const PP_TYPE_OLD = { 경영권: '바이아웃', 프리IPO: 'Pre-IPO' };
+const PP_NOCLS = '미분류';
+const ppType = (x) => { const t = PP_TYPE_OLD[x?.type] || x?.type; return PP_TYPES.includes(t) ? t : ''; };
 // 구분(kind) = 주간회의 '진행중인 딜' 회사 옆 칸 값. 딜 폴더 이름 '번호. 회사명(구분)'에 들어간다(2026-11-20)
 const PP_KINDS = ['Buyout', 'Bolt-on', 'Growth Cap.', 'Pre-IPO', 'Series-A', 'Series-B', 'Series-C'];
 const ppKindsEl = () => { if (!document.getElementById('pp-kinds')) document.body.insertAdjacentHTML('beforeend', `<datalist id="pp-kinds">${PP_KINDS.map((k) => `<option value="${k}">`).join('')}</datalist>`); };
@@ -21,7 +26,8 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
   ['왜 보나', '누가 어떤 딜을 어디까지 봤고 다음에 무엇을 할지를 세 사람이 같이 봅니다.'],
   ['어떻게 보나', [
     '단계: 발굴 → 검토 → 미팅 → 실사 → 투자심의 → 완료(그만 보면 드롭).',
-    '딜마다 유형(메자닌·구주·프리IPO·경영권), 소개자, 담당, 다음 할 일과 날짜를 적습니다.',
+    '딜마다 분류(바이아웃, Pre-IPO, Growth Cap, 상장 딜), 소개자, 담당, 다음 할 일과 날짜를 적습니다. 분류는 딜 화면 진행 묶음에서 고르고, 고르지 않은 딜은 미분류입니다.',
+    '목록 위 분류 칩으로 네 분류와 미분류를 나눠 봅니다.',
     '다음 할 일 날짜가 7일 안이거나 지난 딜은 대시보드 홈 카드에도 뜹니다.',
     '발굴, 검토 단계 딜은 하루 두 번 컨택 플랜이 자동으로 만들어집니다. 딜 화면의 컨택 플랜 묶음에 키맨, 연락 루트, 메일 초안, 전화 순서가 보입니다.',
     '단계는 목록의 단계 칸을 눌러 바꿉니다.',
@@ -57,11 +63,12 @@ const ppS = {
   items: [], version: null, at: 0, loading: null, dirty: new Map(), saving: Promise.resolve(), host: null,
   q: typeof PP_VIEW.q === 'string' ? PP_VIEW.q : '', stage: typeof PP_VIEW.stage === 'string' ? PP_VIEW.stage : 'live',
   sort: typeof PP_VIEW.sort === 'string' ? PP_VIEW.sort : 'next', solo: null, // solo: 단독 화면 #pipeline/<id>의 딜 id
+  cls: [...PP_TYPES, PP_NOCLS].includes(PP_VIEW.cls) ? PP_VIEW.cls : '', // 분류 칩('' = 전체)
   focus: null, field: null, ime: false, redraw: false,
   view: PP_VIEW.view === 'call' ? 'call' : 'list', // 'call' = 전화할 곳 목록
   cp: null, cpAt: 0, cpLoading: null, cpErr: '', cpCo: {}, cpMore: new Set(), cpDraft: {}, cpBusy: new Set(), // 컨택 플랜(fs.json)
 };
-const ppViewSave = () => viewSet('pp', { q: ppS.q, stage: ppS.stage, sort: ppS.sort, view: ppS.view });
+const ppViewSave = () => viewSet('pp', { q: ppS.q, stage: ppS.stage, sort: ppS.sort, view: ppS.view, cls: ppS.cls });
 
 /* ---------- 데이터 ---------- */
 // 파일은 배열이어야 한다. 다른 모양이거나 깨졌으면 덮어쓰지 않도록 읽기부터 멈춘다
@@ -201,7 +208,7 @@ function ppCreate(f) {
   let id;
   do { id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; } while (ppS.items.some((x) => x && x.id === id));
   const item = {
-    id, name: f.name, src: f.src || '기타', ref: f.ref || '', type: f.type || '', kind: f.kind || '', introducer: f.introducer || '',
+    id, name: f.name, src: f.src || '기타', ref: f.ref || '', type: ppType(f), kind: f.kind || '', introducer: f.introducer || '',
     stage: PP_STAGES.includes(f.stage) ? f.stage : '발굴', owner: f.owner ?? by, next: f.next || '', action: f.action || '', note: f.note || '', created: at,
   };
   ppS.items.push({ ...item, at, by });
@@ -262,10 +269,12 @@ function ppOpts(list, cur, blank) {
 }
 
 /* ---------- 목록 ---------- */
-function ppList() {
+const ppCls = (x) => ppType(x) || PP_NOCLS;
+// cls: 분류 칩('' = 전체). 칩 건수는 단계·검색만 건 목록(ppList(''))에서 센다
+function ppList(cls = ppS.cls) {
   const q = ppS.q.trim().toLowerCase();
-  const list = ppS.items.filter((x) => ppOk(x) && (ppS.stage === 'live' ? ppLive(x) : ppStage(x) === ppS.stage)
-    && (!q || [x.name, x.src, x.introducer, x.type, x.kind, x.owner, x.action, x.note, ppStage(x)].join(' ').toLowerCase().includes(q)));
+  const list = ppS.items.filter((x) => ppOk(x) && (ppS.stage === 'live' ? ppLive(x) : ppStage(x) === ppS.stage) && (!cls || ppCls(x) === cls)
+    && (!q || [x.name, x.src, x.introducer, ppCls(x), x.kind, x.owner, x.action, x.note, ppStage(x)].join(' ').toLowerCase().includes(q)));
   const s = (v) => String(v || '');
   const by = {
     next: (a, b) => (ppNext(a) || '9999').localeCompare(ppNext(b) || '9999') || s(b.at).localeCompare(s(a.at)),
@@ -273,6 +282,11 @@ function ppList() {
     created: (a, b) => s(b.created).localeCompare(s(a.created)),
   }[ppS.sort] || (() => 0);
   return list.sort(by);
+}
+function ppClsHtml() {
+  const base = ppList(''), n = (k) => base.filter((x) => ppCls(x) === k).length;
+  return [['', '전체', base.length], ...[...PP_TYPES, PP_NOCLS].map((k) => [k, k, n(k)])]
+    .map(([k, l, c]) => `<button type="button" data-pp-cls="${esc(k)}" class="${ppS.cls === k ? 'on' : ''}" aria-pressed="${ppS.cls === k}">${esc(l)}<span class="n">${c}</span></button>`).join('');
 }
 
 // 머리글 칸도 같은 이름표를 달아 좁은 폭에서 값 칸과 함께 숨긴다. 단계 머리글은 칩 안 글자 시작선(10)에 맞춘다
@@ -330,7 +344,7 @@ function ppLine(x) {
   const [next, cls] = ppNextHTML(x, nx);
   return `<div class="pp-line pp-cols">
     <div class="pp-c-next${cls}">${next}</div>
-    <div class="pp-c-name"><a class="ipo-ttl pp-go" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}">${esc(x.name)}</a>${x.type ? `<div class="ipo-sub">${esc(x.type)}</div>` : ''}</div>
+    <div class="pp-c-name"><a class="ipo-ttl pp-go" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}">${esc(x.name)}</a><div class="ipo-sub">${esc(ppCls(x))}</div></div>
     <div class="pp-c-st">${ppStSel(x)}</div>
     <div class="pp-c-src">${x.src ? esc(x.src) : ppDash}${x.introducer ? `<div class="ipo-sub">${esc(x.introducer)}</div>` : ''}</div>
     <div class="pp-c-own">${x.owner ? esc(x.owner) : ppDash}</div>
@@ -358,7 +372,7 @@ function ppRunInner(x) {
       ${fld('action', '다음 할 일', inp('action', 200), ' w2')}
       ${fld('owner', '담당', sel('owner', ppPeople(), '선택'))}
       ${fld('name', '회사명', inp('name', 100))}
-      ${fld('type', '유형', sel('type', PP_TYPES, '선택'))}
+      ${fld('type', '분류', `<select class="select" id="${fid('type')}" data-pp-f="type">${ppOpts(PP_TYPES, ppType(x), PP_NOCLS)}</select>`)}
       ${fld('kind', '구분', `<input class="input" id="${fid('kind')}" data-pp-f="kind" value="${esc(x.kind || '')}" maxlength="40" autocomplete="off" list="pp-kinds">`)}
       ${fld('src', '출처', sel('src', PP_SRCS, x.src ? null : '선택'))}
       ${fld('introducer', '소개자', inp('introducer', 100))}
@@ -389,7 +403,7 @@ const ppFsKey = (x) => {
   return ppFsHas(ref) || !ppFsHas(pk) ? ref : pk;
 };
 const ppFsLabel = (x) => (ppFsKey(x) === x.ref ? ppTabOf(x.ref)?.[1] || '파이프라인' : '파이프라인');
-const ppFsHint = (x) => { try { return JSON.stringify({ 회사: x.name, 유형: x.type, 출처: x.src, 소개자: x.introducer, 다음할일: x.action, 메모: x.note }).slice(0, 3000); } catch { return ''; } };
+const ppFsHint = (x) => { try { return JSON.stringify({ 회사: x.name, 분류: ppType(x), 출처: x.src, 소개자: x.introducer, 다음할일: x.action, 메모: x.note }).slice(0, 3000); } catch { return ''; } };
 function ppFsInner(x) {
   if (typeof fqBox !== 'function') return '<div class="empty">팩트시트를 불러오지 못했습니다.</div>';
   const k = ppFsKey(x), html = fqBox(k, { name: x.name }, ppFsLabel(x));
@@ -1060,6 +1074,7 @@ function ppDraw() {
   ppS.redraw = false;
   ppKeep(b, () => { b.innerHTML = ppBody(); });
   const s = h.querySelector('#pp-sum'); if (s) s.innerHTML = ppSummary();
+  const cg = h.querySelector('#pp-cls'); if (cg) cg.innerHTML = ppClsHtml();
   h.querySelectorAll('[data-pp-stage]').forEach((x) => { const on = x.dataset.ppStage === ppS.stage; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   const call = ppS.view === 'call', cb = h.querySelector('#pp-calls');
   h.querySelector('.pp-card')?.classList.toggle('pp-callmode', call);
@@ -1126,6 +1141,7 @@ function ppShow(id) {
   const x = ppFind(id); if (!x) return;
   ppS.view = 'list';
   if (!(ppS.stage === 'live' ? ppLive(x) : ppStage(x) === ppS.stage)) ppS.stage = ppLive(x) ? 'live' : ppStage(x);
+  if (ppS.cls && ppCls(x) !== ppS.cls) ppS.cls = '';
   if (!ppList().some((m) => m.id === id)) { ppS.q = ''; const q = ppS.host?.querySelector('#pp-q'); if (q) q.value = ''; }
   ppS.focus = id;
   ppDraw();
@@ -1175,7 +1191,7 @@ function ppNewSheet() {
       ${r('pp-nf-co', '회사명', '<input class="input" id="pp-nf-co" name="company" maxlength="100" placeholder="회사명을 입력하세요.">')}
       ${r('pp-nf-src', '출처', `<select class="select narrow" id="pp-nf-src" name="src">${ppOpts(PP_SRCS, '소개')}</select>`)}
       ${r('pp-nf-in', '소개자', '<input class="input" id="pp-nf-in" name="introducer" maxlength="100">')}
-      ${r('pp-nf-ty', '유형', `<select class="select narrow" id="pp-nf-ty" name="type">${ppOpts(PP_TYPES, '', '선택')}</select>`)}
+      ${r('pp-nf-ty', '분류', `<select class="select narrow" id="pp-nf-ty" name="type">${ppOpts(PP_TYPES, ppType({ type: ppS.cls }), PP_NOCLS)}</select>`)}
       ${r('pp-nf-kd', '구분', '<input class="input narrow" id="pp-nf-kd" name="kind" maxlength="40" list="pp-kinds">')}
       ${r('pp-nf-st', '단계', `<select class="select narrow" id="pp-nf-st" name="stage">${ppOpts(PP_STAGES, '발굴')}</select>`)}
       ${r('pp-nf-ow', '담당', `<select class="select narrow" id="pp-nf-ow" name="owner">${ppOpts(ppPeople(), ppMe(), '선택')}</select>`)}
@@ -1272,7 +1288,7 @@ function ppSelKey(ev) {
     if (!el.dataset.pend) return;
     delete el.dataset.pend; delete el.dataset.kb;
     const x = ppFind(el.closest('.pp-row')?.dataset.id);
-    if (el.matches('[data-pp-f]')) { el.value = x ? String(x[el.dataset.ppF] ?? '') : el.value; return; }
+    if (el.matches('[data-pp-f]')) { el.value = x ? String((el.dataset.ppF === 'type' ? ppType(x) : x[el.dataset.ppF]) ?? '') : el.value; return; }
     el.value = el.matches('[data-pp-clsel]') || !x ? '' : ppStage(x);
     return;
   }
@@ -1287,6 +1303,8 @@ function ppBind(root) {
     if (mb) { const id = mb.closest('.pp-row')?.dataset.id; if (id) ppMemoSheet(id); return; }
     const fs = t.closest('[data-pp-stage]');
     if (fs) { ppS.stage = fs.dataset.ppStage; ppDraw(); return; }
+    const fc = t.closest('[data-pp-cls]');
+    if (fc) { ppS.cls = fc.dataset.ppCls; ppDraw(); return; }
     if (t.closest('#pp-ref')) { ppRefresh(t.closest('#pp-ref')); return; }
     if (t.closest('#pp-new')) { ppNewSheet(); return; }
     if (t.closest('#pp-calls')) { ppS.view = ppS.view === 'call' ? 'list' : 'call'; ppDraw(); return; }
@@ -1370,6 +1388,7 @@ async function renderPipeline(host) {
         <button type="button" class="btn pp-callbtn${ppS.view === 'call' ? ' on' : ''}" id="pp-calls" aria-pressed="${ppS.view === 'call'}">전화할 곳<span class="n" id="pp-calls-n"></span></button>
         <div class="seg pp-seg" role="group" aria-label="단계">${[['live', '진행 중'], ...PP_STAGES.map((s) => [s, s])].map(([k, l]) => `<button type="button" data-pp-stage="${k}" class="${ppS.stage === k ? 'on' : ''}" aria-pressed="${ppS.stage === k}">${l}</button>`).join('')}</div>
         <select class="select" id="pp-sort" aria-label="정렬">${PP_SORTS.map(([k, l]) => `<option value="${k}"${ppS.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <div class="pp-cls" id="pp-cls" role="group" aria-label="분류"></div>
       </div>
       <div class="pp-body" id="pp-body"><div class="empty">불러오는 중…</div></div>
     </section></div>`;
@@ -1430,7 +1449,7 @@ const ppSoloFs = (x) => { const k = ppFsKey(x); return typeof fqState === 'funct
 function ppSoloLine(x) {
   const tab = ppTabOf(x.ref), fs = ppSoloFs(x), nx = ppNext(x);
   const [next, cls] = ppNextHTML(x, nx);
-  const sub = [x.type, x.kind, [x.src, x.introducer].filter(Boolean).join(' ')].filter(Boolean);
+  const sub = [ppCls(x), x.kind, [x.src, x.introducer].filter(Boolean).join(' ')].filter(Boolean);
   return `<div class="pp-line pp-sline">
     <div class="pp-s-t"><h1>${esc(x.name)}</h1>${sub.length ? `<p class="fs-sh-sub">${esc(sub.join(', '))}</p>` : ''}<p class="fs-sh-meta"><span class="pp-by">${ppBy(x)}</span></p></div>
     <div class="pp-s-acts"><a class="ipo-a" href="${PP_HASH}">파이프라인 목록</a>${tab ? `<a class="ipo-a" href="${tab[0]}" data-pp-tab="${esc(x.ref)}">${tab[1]}에서 보기${ico('right', 'sm')}</a>` : ''}${fs ? `<a class="btn" href="${fs}" target="_blank" rel="noopener">팩트시트 보기</a>` : ''}</div>

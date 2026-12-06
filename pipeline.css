@@ -24,6 +24,17 @@
   .pp-filter .pp-seg button { margin: -1px 0 0 -1px; height: 35px; border-top: 1px solid var(--line2); border-left: 1px solid var(--line2); }
 }
 
+/* 분류 칩(12/06): 필터 아래 한 줄, 딜소싱 필터 칩(filt.css .ff)과 같은 모양. 넘치면 줄을 바꿔 모두 보이게 */
+.pp-filter .pp-cls { order: 4; flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-cls button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--text2); font: inherit; font-size: var(--fs-md); white-space: nowrap; cursor: pointer; }
+.pp-cls button .n { color: var(--text3); font-variant-numeric: tabular-nums; }
+.pp-cls button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.pp-cls button.on .n { color: var(--primary); }
+.pp-callmode .pp-filter .pp-cls { display: none; }
+@media (max-width: 760px) {
+  .pp-cls button { height: 36px; padding: 0 14px; font-size: var(--fs-base); }
+}
+
 /* 목록: 다음 연락·펼침 표시만 고정, 나머지 5칸은 같은 폭. 펼친 행 머리 글자 시작선은 목록과 같게(12 + 1 + 11 = 24) */
 .pp-cols { display: grid; grid-template-columns: 88px repeat(6, minmax(0, 1fr)) 16px; gap: 16px; padding: 0 24px; }
 .ipo-head.pp-cols { display: grid; } /* ipo.css 폰 규칙(.ipo-head 숨김)보다 앞서게 — 숨기는 건 아래 카드 폭 규칙만 */
