@@ -104,3 +104,8 @@
 .cs-adet-in .btn { flex: none; }
 .cs-alloc td, .cs-fold td { word-break: keep-all; }
 .cs-alloc .cs-tail, .cs-fold .cs-tail { white-space: nowrap; }
+.cs-cardtog { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.cs-cardtog::after { content: ''; width: 7px; height: 7px; margin-left: 10px; border-right: 1.5px solid var(--text3); border-bottom: 1.5px solid var(--text3); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.cs-cardtog[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+.cs-cardsum { margin-left: 12px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.cs-savecard:has(.cs-savebody[hidden]) .card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
