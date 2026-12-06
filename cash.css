@@ -88,3 +88,11 @@
   .cs-wc { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px 16px; gap: 8px; }
   .cs-map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* 단위 표시, 운용 배분 설명 접기(2026-12-06) */
+.cs-unit { font-size: var(--fs-sm); color: var(--text3); align-self: center; margin-right: 4px; }
+.cs-alloc .cs-tog::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-right: 1.5px solid var(--text3); border-bottom: 1.5px solid var(--text3); transform: rotate(45deg); vertical-align: 3px; transition: transform .15s; }
+.cs-alloc tr[aria-expanded="true"] .cs-tog::after { transform: rotate(-135deg); vertical-align: -1px; }
+.cs-adet > td { background: var(--fill); }
+.cs-adet-in { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.cs-adet-in p { margin: 0; font-size: var(--fs-sm); color: var(--text2); line-height: 1.6; }
+.cs-adet-in .btn { flex: none; }
