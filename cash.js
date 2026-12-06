@@ -600,12 +600,85 @@ function csForecast(n = 12) { // rows[].by: 항목별 금액('p:'+계획 id, 'w:
       by.set(`p:${p.id}`, a);
       if (p.type === '수입') inn += a; else out += a;
     }
+    const gap = csGap(ym); if (gap) { by.set('x:gap', gap); out += gap; }
     for (const w of P.wc) { const wy = w.due ? csYm(w.due) : ym0; if ((i === 0 && wy <= ym0) || wy === ym) { by.set(`w:${w.id}`, Number(w.amt) || 0); if (w.type === '받을 돈') inn += Number(w.amt) || 0; else out += Number(w.amt) || 0; } }
     bal += inn - out; rows.push({ ym, inn, out, bal, by });
   }
   const avg = (t) => { let s = 0; for (let i = 0; i < 12; i++) { const ym = csYmAdd(ym0, i); for (const p of P.items) if (p.type === t && csOccurs(p, ym)) s += Number(p.amt) || 0; } return s / 12; };
-  const aOut = avg('지출'), aIn = avg('수입'), burn = aOut - aIn;
-  return { rows, aOut, aIn, burn, runway: burn > 0 ? csStart() / burn : null, short: rows.find((r) => r.bal < 0)?.ym || '' };
+  let gapS = 0; for (let i = 0; i < 12; i++) gapS += csGap(csYmAdd(ym0, i));
+  const aOut = avg('지출') + gapS / 12, aIn = avg('수입'), burn = aOut - aIn;
+  const tied = P.wc.reduce((s, w) => s + (w.type === '받을 돈' ? -1 : 1) * (Number(w.amt) || 0), 0); // 출자 약정, 보증금, 미지급금은 이미 쓸 곳이 정해진 돈
+  return { rows, aOut, aIn, burn, runway: burn > 0 ? Math.max(0, csStart() - tied) / burn : null, short: rows.find((r) => r.bal < 0)?.ym || '' };
+}
+/* 자금 점검(2026-12-06 사용자 "기준을 찾아서, 돈을 잘 쓰고 있는지"): 지표와 기준값 근거는 01. 법인 설립\자금 점검 조사\ A(운영비), B(정책 LP 재무 요건), C(재무관리 지표).
+   plan.chk = { opex: 사업계획 월 운영비(인건비 포함), heads: 인원, asof: 금리 기준일, bm: { call, cd, cp, ktb1 } }. 운용 배분 항목 bm: 'op'(결제 통장), 'call', 'cd', 'ktb1' */
+const csChk = () => CS.f.plan.d.chk || {};
+const csRecur = (ym) => (CS.f.plan.d.items || []).reduce((s, p) => s + (p.type !== '수입' && (p.freq || '매월') !== '한 번' && csOccurs(p, ym) ? Number(p.amt) || 0 : 0), 0);
+const csGap = (ym) => { const o = Number(csChk().opex) || 0; return o ? Math.max(0, o - csRecur(ym)) : 0; }; // 월 운영비 계획 가운데 계획 표에 따로 없는 몫(인건비 등)
+const csRate = (s) => { const m = String(s || '').match(/(\d+(?:\.\d+)?)\s*%/); return m ? Number(m[1]) : null; };
+const csFoldName = (s) => `<span class="name">${esc(s.replace(/\s*\S+$/, ''))}${/\s/.test(s) ? ' ' : ''}<span class="cs-tail">${esc(s.match(/\S+$/)?.[0] || s)}<span class="cs-tog" aria-hidden="true"></span></span></span>`;
+const CS_BM = { call: '콜금리', cd: 'CD 91일', ktb1: '국고채 1년' };
+function csCheckHTML(f) {
+  const P = CS.f.plan.d, c = csChk(), bm = c.bm || {}, opex = Number(c.opex) || 0, heads = Number(c.heads) || 0, cap = csCap(), ym0 = csThisYm(), rows = [];
+  const add = (name, val, std, st, why) => rows.push({ name, val, std, st, why });
+  const lv = (v, good, warn, hi = true) => (hi ? (v >= good ? '좋음' : v >= warn ? '주의' : '위험') : (v <= good ? '좋음' : v <= warn ? '주의' : '위험'));
+  const rw = f.runway;
+  add('런웨이', rw == null ? '흑자' : `${rw >= 100 ? '100+' : rw.toFixed(1)}개월`, '18개월 이상 좋음, 12개월 미만 위험', rw == null ? '좋음' : lv(rw, 18, 12),
+    '현금성 자산에서 GP 출자 약정, 보증금, 미지급금을 빼고 향후 12개월 월평균 순유출로 나눔. 18개월과 12개월은 스타트업 회계법인 Kruze의 투자자 점수표, 12개월은 감사기준의 계속기업 평가 기간');
+  const fst = P.wc.filter((w) => w.type === '출자 약정' && w.due).map((w) => csYm(w.due)).sort()[0];
+  const mg = rw != null && fst ? rw - csYmDiff(ym0, fst) : null;
+  add('결성 여유', !fst ? '출자 약정 없음' : mg == null ? '흑자' : `${mg.toFixed(1)}개월`, '12개월 이상 좋음, 6개월 미만 위험', !fst ? '' : mg == null ? '좋음' : lv(mg, 12, 6),
+    `런웨이에서 첫 GP 출자 약정월(${fst ? csYmTxt(fst) : '없음'})까지 남은 개월을 뺀 값. 첫 출자 약정월을 1호 결성과 첫 관리보수 시점으로 봄. 런웨이가 10～12개월 남았을 때 조달을 준비하고(Kruze) 조달에 3～6개월이 걸린다는(CRV) 기준을 GP에 옮김. 결성이 1년 늦으면 결손이 약 3억 더 쌓임`);
+  let loss = 0;
+  for (const r of f.rows.slice(0, 12)) for (const [k, a] of r.by) { if (k.startsWith('w:')) continue; loss += P.items.find((x) => `p:${x.id}` === k)?.type === '수입' ? -a : a; }
+  const fee = P.items.some((p) => p.type === '수입' && /관리보수/.test(`${p.cat || ''} ${p.name}`)), er = cap ? Math.max(0, loss) / cap * 100 : null;
+  add('12개월 뒤 자본잠식률', er == null ? '-' : `${er.toFixed(0)}%`, '20% 미만 좋음, 40% 이상 위험', er == null ? '' : lv(er, 20, 40, false),
+    `향후 12개월 계획 손실 ${csWon(loss)}원 ÷ 자본금. 잠식률 50% 이상(누적 결손 5억)이면 모태펀드 선정배제, 노란우산 지원 불가, 첫 손실부터 과학기술인공제회 정량평가 감점. 4억 근처에서 증자나 비용 조정을 정함. GP 출자와 보증금은 자산이라 손실에서 뺌${fee ? '' : '. 관리보수 수입이 계획에 없어 보수적으로 계산'}`);
+  const mons = [...new Set(CS.f.tx.d.items.map((x) => csYm(x.date)))].filter((m) => m < ym0).sort().slice(-3);
+  let sp = null;
+  if (opex && mons.length) { let a = 0; for (const m of mons) for (const [k, v] of csActual(m)) if (csCatType(k) === '지출') a += v; sp = a / (opex * mons.length) * 100; }
+  add('계획 대비 소진 속도', sp == null ? '첫 달 마감 뒤' : `${sp.toFixed(0)}%`, '100% 이하 좋음, 110% 넘으면 위험', sp == null ? '' : lv(sp, 100, 110, false),
+    '최근 3개월(마감한 달) 실제 지출 ÷ 같은 기간 월 운영비 계획. 예산 차이는 10%부터 원인을 따지는 것이 관행(관리회계 교재, CFO 자문사). 보증금, GP 출자처럼 자산으로 가는 돈은 수입·지출 탭에서 제외 분류로 둠');
+  const pp = opex && heads ? opex * 12 / heads : null;
+  add('1인당 운영비(연)', pp == null ? '입력 필요' : `${(pp / 1e8).toFixed(2)}억 원`, '1.44억 이하 좋음, 2.03억 넘으면 위험', pp == null ? '' : lv(pp, 1.44e8, 2.03e8, false),
+    '설립 2022～2024, 자본금 30억 이하 창투사 26곳(DIVA 2025 재무)의 1인당 영업비용 중앙값 0.95억, 상위 4분의 1 경계 1.44억. 창투사 전체 중앙값 2.03억');
+  const rent = P.items.filter((p) => p.type !== '수입' && /임차|관리비/.test(p.cat || '') && (p.freq || '매월') === '매월' && csOccurs(p, ym0)).reduce((s, p) => s + (Number(p.amt) || 0), 0), rr = opex ? rent / opex * 100 : null;
+  add('임차 비용 비중', rr == null ? '입력 필요' : `${rr.toFixed(1)}%`, '10% 이하 좋음, 15% 넘으면 위험', rr == null ? '' : lv(rr, 10, 15, false),
+    `분류가 임차료, 관리비인 매월 항목 ${csWon(rent)}원 ÷ 월 운영비 계획. 신생 소형 창투사 감사보고서 21곳 중앙값 10%(사분위 7.5～15%), 국내 소기업 판관비 중 임차료 4.1～4.4%(한국은행 기업경영분석 2025)`);
+  const op = (P.alloc || []).filter((a) => a.bm === 'op').reduce((s, a) => s + (Number(a.amt) || 0), 0), om = opex && op ? op / opex : null;
+  add('결제 통장 잔액', om == null ? '입력 필요' : `${om.toFixed(1)}개월치`, '2개월치 이상 좋음, 1개월치 미만 위험', om == null ? '' : lv(om, 2, 1),
+    `운용 배분에서 결제 통장으로 정한 돈 ${csWon(op)}원 ÷ 월 운영비 계획. 2개월치는 자금 운용 노트 4절 규칙. 미국 소기업 실제 보유 중앙값은 27일(JPMorgan Chase Institute)`);
+  const ev = (P.alloc || []).filter((a) => CS_BM[a.bm] && bm[a.bm] != null && csRate(a.rate) != null).map((a) => {
+    const r = csRate(a.rate), b = Number(bm[a.bm]), over = a.bm === 'cd' && bm.cp != null && r > Number(bm.cp);
+    return { k: `${a.grp || a.name} ${r.toFixed(2)}% 대 ${CS_BM[a.bm]} ${b.toFixed(2)}%${over ? `(CP 91일 ${Number(bm.cp).toFixed(2)}%보다 높아 위험을 더 진 신호)` : ''}`, st: over || r - b < -0.25 ? '위험' : r < b ? '주의' : '좋음' };
+  });
+  const evs = [...new Map(ev.map((e) => [e.k, e])).values()];
+  add('운용 금리 대 기준금리', evs.length ? `${evs.length}개 중 ${evs.filter((e) => e.st === '좋음').length}개 기준 이상` : '입력 필요', '모두 기준금리 이상', ['위험', '주의', '좋음'].find((s) => evs.some((e) => e.st === s)) || '',
+    `${evs.map((e) => e.k).join(', ')}${evs.length ? '. ' : ''}금리 기준일 ${c.asof ? yymd(c.asof) : '미입력'}. MMF는 콜금리, 단기채는 CD 91일(위로는 CP 91일), 12개월 예금은 국고채 1년과 비교. 건강보험 준비금의 현금성 기준수익률이 콜금리와 거의 같고, 해외 대학 기금은 3개월 국채 이상을 요구. 0.25%p 넘게 낮으면 위험`);
+  const CC = { 좋음: 'green', 주의: 'amber', 위험: 'red' };
+  const cnt = ['좋음', '주의', '위험', ''].map((k) => [k || '확인 전', rows.filter((r) => r.st === k).length]).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ');
+  return `<section class="card"><div class="card-head"><h2>자금 점검<span class="cs-cardsum">${cnt}</span></h2><div class="act"><button type="button" class="btn sm" data-cedit>기준 고치기</button></div></div>
+    <table class="tbl cs-tbl cs-fold cs-chk"><thead><tr><th>지표</th><th>우리 값</th><th>기준</th><th>판정</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr class="row" data-krow="${i}" aria-expanded="false">${csTd('지표', csFoldName(r.name))}${csTd('우리 값', `<span class="cs-n">${esc(r.val)}</span>`)}${csTd('기준', esc(r.std))}${csTd('판정', `<span class="chip ${CC[r.st] || 'line'}">${r.st || '확인 전'}</span>`)}</tr>
+      <tr class="cs-adet" data-kdet="${i}" hidden><td colspan="4"><div class="cs-adet-in"><dl><dt>근거</dt><dd>${esc(r.why)}</dd></dl></div></td></tr>`).join('')}</tbody></table></section>`;
+}
+function csChkEdit() {
+  const c = csChk(), b = c.bm || {}, num = (k, v, lbl) => `<div class="field"><label>${lbl}</label><input class="input" name="${k}" value="${esc(v ?? '')}" inputmode="decimal" autocomplete="off"></div>`;
+  openSheet(`<h3>점검 기준</h3><form class="cs-form">
+    <div class="cs-pair"><div class="field"><label>월 운영비 계획(인건비 포함)</label><input class="input cs-money" name="opex" value="${c.opex ? csWon(c.opex) : ''}" inputmode="numeric" autocomplete="off"></div>${num('heads', c.heads, '인원')}</div>
+    <div class="field"><label>금리 기준일</label><input class="input" name="asof" value="${esc(c.asof || '')}" placeholder="2026-12-04" autocomplete="off"></div>
+    <div class="cs-pair">${num('call', b.call, '콜금리(%)')}${num('cd', b.cd, 'CD 91일(%)')}</div>
+    <div class="cs-pair">${num('cp', b.cp, 'CP 91일(%)')}${num('ktb1', b.ktb1, '국고채 1년(%)')}</div>
+    <div class="cs-foot"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
+    const f = el.querySelector('form'); csMoneyInputs(f); csSheetGuard(el, close);
+    f.querySelector('[data-close]').onclick = () => close();
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f)), n = (s) => { const t = String(s ?? '').trim(); return t === '' || !Number.isFinite(Number(t)) ? null : Number(t); }, asof = v.asof.trim();
+      const rec = { opex: csNum(v.opex), heads: n(v.heads), asof: fixYmd(asof) || asof, bm: { call: n(v.call), cd: n(v.cd), cp: n(v.cp), ktb1: n(v.ktb1) } };
+      close(); csAct('plan', (d) => { d.chk = rec; });
+    });
+  });
 }
 /* 자금계획 맨 위 표(2026-12-03 사용자 "엑셀처럼 월별 혹은 분기"): 줄 = 항목, 열 = 12개월 또는 이번 분기부터 8개 분기.
    값은 csForecast 하나에서 나온다(아래 있던 12개월 월말 잔고 표는 겹쳐서 뺌). 이번 달(이번 분기)은 남은 계획만 */
@@ -624,6 +697,7 @@ function csSheetHTML() {
   const live = (id) => all.some((r) => r.by.has(id));
   const line = (key, attr, name) => (live(key) ? `<tr class="row" ${attr}><td class="cs-ind" title="${esc(name)}">${esc(name)}</td>${cols.map((c) => `<td><span class="cs-n">${csAmt(c.by.get(key))}</span></td>`).join('')}<td><span class="cs-n">${csAmt(cols.reduce((s, c) => s + (c.by.get(key) || 0), 0))}</span></td></tr>` : '');
   const group = (pt, wt) => P.items.filter((p) => (p.type === '수입') === (pt === '수입')).map((p) => line(`p:${p.id}`, `data-pid="${esc(p.id)}"`, p.name)).join('')
+    + (pt === '지출' ? line('x:gap', 'data-cedit', '인건비 등 기타 운영비') : '')
     + P.wc.filter((w) => (w.type === '받을 돈') === (wt === '받을 돈')).map((w) => line(`w:${w.id}`, `data-wid="${esc(w.id)}"`, w.name)).join('');
   const sum = (name, get, o = {}) => { const v = (n) => `<td><b class="cs-n ${n < 0 ? 'cs-neg' : ''}">${csWon(n)}</b></td>`; return `<tr class="cs-sumr"><td>${name}</td>${cols.map((c) => v(get(c))).join('')}${o.bal ? '<td></td>' : v(cols.reduce((s, c) => s + get(c), 0))}</tr>`; };
   const u = qtr ? '분기' : '월';
@@ -667,7 +741,8 @@ function csAllocHTML() {
       <div class="field"><label>용도</label><input class="input" name="use" value="${esc(x.use || '')}" maxlength="60" autocomplete="off"></div></div>
     <div class="cs-pair"><div class="field"><label>만기</label><input class="input" name="due" value="${esc(x.due || '')}" maxlength="40" placeholder="2027-02-18, 수시" autocomplete="off"></div>
       <div class="field"><label>금리</label><input class="input" name="rate" value="${esc(x.rate || '')}" maxlength="40" autocomplete="off"></div></div>
-    <div class="field"><label>첫해 이자(세전)</label><input class="input cs-money" name="pre" value="${x.pre === '' ? '' : csWon(x.pre)}" inputmode="numeric" autocomplete="off"></div>
+    <div class="cs-pair"><div class="field"><label>첫해 이자(세전)</label><input class="input cs-money" name="pre" value="${x.pre === '' ? '' : csWon(x.pre)}" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label>점검 기준</label><select class="select" name="bm">${[['', '없음'], ['op', '결제 통장'], ['call', '콜금리와 비교'], ['cd', 'CD 91일과 비교'], ['ktb1', '국고채 1년과 비교']].map(([k, t]) => `<option value="${k}" ${k === (x.bm || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off"></div>
     <div class="cs-foot">${x.id ? '<button type="button" class="btn ghost cs-del" data-del>삭제</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
     const f = el.querySelector('form'); csMoneyInputs(f); csSheetGuard(el, close);
@@ -676,7 +751,7 @@ function csAllocHTML() {
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f)), due = v.due.trim();
-      const rec = { id: x.id || uid(), name: v.name.trim(), ...(v.grp.trim() ? { grp: v.grp.trim() } : {}), amt: csNum(v.amt), use: v.use.trim(), due: fixYmd(due) || due, rate: v.rate.trim(), pre: csNum(v.pre), memo: v.memo.trim() };
+      const rec = { id: x.id || uid(), name: v.name.trim(), ...(v.grp.trim() ? { grp: v.grp.trim() } : {}), amt: csNum(v.amt), use: v.use.trim(), due: fixYmd(due) || due, rate: v.rate.trim(), pre: csNum(v.pre), memo: v.memo.trim(), ...(v.bm ? { bm: v.bm } : {}) };
       close(); csAct('plan', (d) => { d.alloc ||= []; const i = d.alloc.findIndex((a) => a.id === rec.id); if (i >= 0) d.alloc[i] = rec; else d.alloc.push(rec); });
     });
   });
@@ -723,7 +798,7 @@ function csPlanHTML() {
   const recv = P.wc.filter((w) => w.type === '받을 돈').reduce((s, w) => s + (Number(w.amt) || 0), 0), pay = P.wc.filter((w) => w.type === '줄 돈').reduce((s, w) => s + (Number(w.amt) || 0), 0), cmt = P.wc.filter((w) => w.type === '출자 약정').reduce((s, w) => s + (Number(w.amt) || 0), 0), dep = P.wc.filter((w) => w.type === '보증금').reduce((s, w) => s + (Number(w.amt) || 0), 0);
   const lastAt = csAccs().map((a) => a.balAt).filter(Boolean).sort().pop();
   const tiles = `<div class="tiles cs-tiles">${tot || !csCap() ? csTile('계좌 잔고', csV(tot), 'blue', lastAt ? `${yymd(lastAt)} 기준` : '') : csTile('현금성 자산', csV(csCap()), 'blue', '계좌 등록 전, 운용 배분 합계')}${csTile('월평균 지출', csV(f.aOut), 'red', '향후 12개월')}${csTile('월평균 수입', csV(f.aIn), 'green', '향후 12개월')}
-    ${csTile('런웨이', f.runway == null ? (P.items.length ? '흑자' : '-') : `${f.runway >= 100 ? '100+' : f.runway.toFixed(1)}<small>개월</small>`, f.runway != null && f.runway < 6 ? 'red' : 'violet', f.short ? `현금 부족 ${csYmTxt(f.short)}` : '')}</div>`;
+    ${csTile('런웨이', f.runway == null ? (P.items.length ? '흑자' : '-') : `${f.runway >= 100 ? '100+' : f.runway.toFixed(1)}<small>개월</small>`, f.runway != null && f.runway < 6 ? 'red' : 'violet', f.short ? `현금 부족 ${csYmTxt(f.short)}` : P.wc.length ? '출자 약정, 보증금 뺀 기준' : '')}</div>`;
   const plan = `<section class="card"><div class="card-head"><h2>고정비·수입 계획<span class="n">${P.items.length}</span></h2><div class="act"><button type="button" class="btn primary sm" data-padd>${ico('plus', 'sm')}항목 추가</button></div></div>
     ${P.items.length ? `<table class="tbl cs-tbl cs-fold"><thead><tr><th>항목</th><th>구분</th><th>분류</th><th>금액</th><th>주기</th><th>기간</th></tr></thead><tbody>
       ${P.items.map((p) => `<tr class="row" data-prow="${esc(p.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(p.name.replace(/\s*\S+$/, ''))}${/\s/.test(p.name) ? ' ' : ''}<span class="cs-tail">${esc(p.name.match(/\S+$/)?.[0] || p.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(p.type))}${csTd('분류', esc(p.cat || ''))}${csTd('금액', `<span class="cs-n ${p.type === '수입' ? 'cs-in' : ''}">${csWon(p.amt)}</span>`)}${csTd('주기', esc(p.freq || '매월'))}${csTd('기간', `<span class="cs-n">${esc(p.freq === '한 번' ? (p.start ? csYmTxt(p.start) : '') : `${p.start ? csYmTxt(p.start) : ''} ～ ${p.end ? csYmTxt(p.end) : ''}`.trim())}</span>`)}</tr>
@@ -733,7 +808,7 @@ function csPlanHTML() {
     ${P.wc.length ? `<table class="tbl cs-tbl cs-fold"><thead><tr><th>항목</th><th>구분</th><th>금액</th><th>예정일</th></tr></thead><tbody>
       ${P.wc.map((w) => `<tr class="row" data-wrow="${esc(w.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(w.name.replace(/\s*\S+$/, ''))}${/\s/.test(w.name) ? ' ' : ''}<span class="cs-tail">${esc(w.name.match(/\S+$/)?.[0] || w.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(CS_WC_LBL[w.type] || w.type))}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}</tr>
       <tr class="cs-adet" data-wdet="${esc(w.id)}" hidden><td colspan="4"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(w.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-wedit="${esc(w.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
-  return tiles + csSheetHTML() + csAllocHTML() + plan + csPvaHTML() + wc + csSaveHTML();
+  return tiles + csCheckHTML(f) + csSheetHTML() + csAllocHTML() + plan + csPvaHTML() + wc + csSaveHTML();
 }
 function csPvaHTML() {
   const P = CS.f.plan.d, mons = [...new Set(CS.f.tx.d.items.map((x) => csYm(x.date)))].filter((m) => m <= csThisYm()).sort().reverse();
@@ -816,6 +891,8 @@ document.addEventListener('click', (e) => {
   }
   const pd = t.closest('[data-paydel]');
   if (pd) { if (!confirm('이 달 급여 합계 줄을 지울까요? 다시 넣으려면 그 달 거래내역을 다시 올립니다.')) return; const id = pd.dataset.paydel; csAct('tx', (d) => { d.items = d.items.filter((x) => x.id !== id); }); return; }
+  if (t.closest('[data-cedit]')) { csChkEdit(); return; }
+  const krw = t.closest('[data-krow]'); if (krw) { const dt = document.querySelector(`[data-kdet="${CSS.escape(krw.dataset.krow)}"]`); if (dt) { dt.hidden = !dt.hidden; krw.setAttribute('aria-expanded', String(!dt.hidden)); } return; }
   if (t.closest('[data-padd]')) { csPlanEdit(''); return; }
   const pe = t.closest('[data-pedit]'); if (pe) { csPlanEdit(pe.dataset.pedit); return; }
   const pr = t.closest('[data-pid]'); if (pr) { csPlanEdit(pr.dataset.pid); return; }
@@ -894,7 +971,7 @@ document.addEventListener('drop', (e) => {
 TAB_INFO.cash = {
   title: '자금',
   rows: [
-    ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표, 비용 절감 표, 운전자본 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록으로 맨 아래에 접혀 있고, 제목을 누르면 펼쳐짐. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = 현금성 자산 / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
+    ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표, 비용 절감 표, 운전자본 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록으로 맨 아래에 접혀 있고, 제목을 누르면 펼쳐짐. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = (현금성 자산 - 출자 약정, 보증금, 미지급금) / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '자금 점검은 런웨이, 결성 여유, 자본잠식률, 소진 속도, 1인당 운영비, 임차 비용, 결제 통장, 운용 금리를 업계 기준과 비교. 줄을 누르면 근거가 펼쳐짐. 월 운영비 계획과 기준금리는 기준 고치기에서 바꾸고, 월 운영비 계획에서 고정비 표에 없는 몫은 월별 표에 인건비 등 기타 운영비로 들어감', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
     ['계좌', ['예치 통장, CMA, 정기예금을 직접 등록. 계좌번호는 끝 4자리만', '잔고는 직접 고치거나, 은행 거래내역을 올리면 그 계좌의 마지막 잔액으로 바뀜', '만기 30일 안은 주황색']],
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],
     ['저장 위치', '내 OneDrive SPACE WORKS/data/cash. 지금은 탁지원 계정에서만 보임'],
