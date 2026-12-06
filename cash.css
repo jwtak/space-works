@@ -103,3 +103,4 @@
 @media (max-width: 720px) { .cs-adet-list > div { grid-template-columns: 1fr 1fr; } }
 .cs-adet-in .btn { flex: none; }
 .cs-alloc td { word-break: keep-all; }
+.cs-alloc .cs-tail { white-space: nowrap; }
