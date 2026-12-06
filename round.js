@@ -135,7 +135,7 @@ function rnOk(e, s, skipQuick) {
   if (typeof ffOk === 'function' && !ffOk(s, { rev: e.p.rev, op: e.p.op, gr: e.p.gr })) return false;
   if (s.prof === 'turn' && !e.p.turn) return false;
   if (s.ipo && !rnHasIpo(e)) return false;
-  if (s.sp && !rnSp(e).sp) return false;
+  if ((s.sp || (typeof spOnly === 'function' && spOnly())) && !rnSp(e).sp) return false; // spOnly: 스페이스테크 › 기업 › 딜
   return true;
 }
 function rnAll() { return rnS.data ? rnS.data.items : rnFromTg(); }

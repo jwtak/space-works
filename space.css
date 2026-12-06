@@ -39,3 +39,12 @@
   .sp-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .sp-page .rd-pair > .sp-w1 { flex: none; width: 96px; }
 }
+
+/* 스페이스테크 › 기업 › 상장·딜(app.js spSubRender, 12/06): 원래 화면 고르는 단추 줄, 우주 분류 표시(전업 파랑, 겸업 회색) */
+.sp-subs { margin: 0 0 16px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.sp-subs::-webkit-scrollbar { display: none; }
+.sp-subs button { flex: none; white-space: nowrap; }
+.rd-fs-tag.sp-cls[title] { cursor: help; }
+.rd-fs-tag.sp-cls2 { background: var(--fill); color: var(--text2); }
+@media (max-width: 760px) { .sp-subs { margin: 0 16px 12px; max-width: calc(100% - 32px); } }
+#deal-host.deal-slist .rd-card2, #deal-host.deal-sdeal .rd-card2 { display: none; } /* 청구 전 신호, 만기 임박 조합은 회사 거르기 밖이라 원래 화면에서만 */

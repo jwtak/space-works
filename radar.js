@@ -51,7 +51,8 @@ const rdSpB = (tab, x) => (typeof spBadge === 'function' ? spBadge(rdSp(tab, x))
 // 테마 묶음 단추 옆 수: 상장 준비 = 청구 회사 + 청구 전 주관사 선정, 펀드 만기 = VC 앵글 전체 행
 const rdSpN = (t) => { const d = rdS[t]?.data; if (!d) return null; const l = t === 'yesim' ? [...d.items, ...d.mandates.filter((m) => m.pre)] : d.items; return l.filter((x) => rdSp(t, x).sp).length; };
 function rdFinOk(x, s) {
-  if (s.sp && !rdSp('yesim', x).sp) return false;
+  if ((s.sp || (typeof spOnly === 'function' && spOnly())) && !rdSp('yesim', x).sp) return false; // spOnly: 스페이스테크 › 기업 › 딜
+  if (typeof spClsOk === 'function' && !spClsOk(x)) return false; // 스페이스테크 › 기업 › 상장: 우주 분류 전업·겸업만
   if (s.br && !rdBrs(x).includes(s.br)) return false;
   if (!s.rev && !s.op) return true;
   const f = x.fy ? x.fin.years[x.fy] : null;
@@ -412,6 +413,7 @@ function rdNormYesim(raw) {
       phone: rdStr(x.phone), home: rdStr(x.home), fin, years, fy, rev,
       holders: holders.length ? holders : th ? [th] : [], code: rdStr(x.code), listed: rdDay(x.listed),
       dartUrl: rdStr(x.dartUrl), kindUrl: rdStr(x.kindUrl), news,
+      space_cls: rdStr(x.space_cls), space_seg: rdStr(x.space_seg), space_check: rdStr(x.space_check), // 우주 분류(12/06)
     };
     o.isNew = [filed, decided, changedAt, ...news.map((n) => n.dt)].some((t) => t && t >= d7);
     o.q = rdQ(o.name, o.sector, o.product, o.broker, o.ceo, o.addr, o.market, o.type, rdYsLabel(o.status), o.techSpecial, holders.map((h) => h.name));
@@ -429,6 +431,7 @@ function rdNormYesim(raw) {
       stage, pre: stage ? stage.replace(/\s+/g, '') === '주관사선정' : !yesimId, yesimId, filed: rdDay(x.filed),
       sector: rdStr(x.sector), ceo: rdStr(x.ceo), addr: rdStr(x.addr), phone: rdStr(x.phone), home: rdStr(x.home), founded: rdStr(x.founded),
       ...rdFinN(x), finNote: rdStr(x.finNote), holders, last: rdDay(x.last), isNewC: x.isNew === true, dartUrl: rdStr(x.dartUrl), dartName: rdStr(x.dartName), news: rdNewsN(x.news), fs: rdFsN(x.fs),
+      space_cls: rdStr(x.space_cls), space_seg: rdStr(x.space_seg), space_check: rdStr(x.space_check),
     };
     // 11/18: 재무가 fin에 없으면 perf(감사보고서 두 해)로 채운다 — 매출 칸·재무 필터·주요 손익이 같이 쓴다
     const pf = rdPerfN(x.perf);
@@ -894,7 +897,7 @@ function rdYsRow(x) {
   return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div>${rdMd(x.filed) || RD_NA}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${rdSpB('yesim', x)}<div class="ipo-sub">${esc(x.product || x.sector)}</div>${rdYsPair(x, br[0], x.product || x.sector)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${rdSpB('yesim', x)}${typeof spClsTag === 'function' ? spClsTag(x) : ''}<div class="ipo-sub">${esc(x.product || x.sector)}</div>${rdYsPair(x, br[0], x.product || x.sector)}</div>
       <div class="rd-mh">${rdProgCell(x, p)}</div>
       <div class="rd-mh">${br.length ? rdNm(br[0]) : RD_NA}</div>
       <div class="rd-mh rd-c2">${x.rev != null ? rdEok(x.rev) : RD_NA}</div>
@@ -954,7 +957,7 @@ function rdMnRow(x) {
   return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div>${rdMd(x.selected) || RD_NA}${x.last && x.last !== x.selected ? `<div class="ipo-sub" title="마지막 기사일">기사 ${esc(rdMd(x.last))}</div>` : ''}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${x.isNewC ? '<span class="rd-fs-tag">신규</span>' : ''}${x.fs ? '<span class="rd-fs-tag">팩트시트</span>' : ''}${rdSpB('yesim', x)}<div class="ipo-sub">${esc(x.sector)}</div>${rdYsPair(x, x.lead[0], x.sector)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${x.isNewC ? '<span class="rd-fs-tag">신규</span>' : ''}${x.fs ? '<span class="rd-fs-tag">팩트시트</span>' : ''}${rdSpB('yesim', x)}${typeof spClsTag === 'function' ? spClsTag(x) : ''}<div class="ipo-sub">${esc(x.sector)}</div>${rdYsPair(x, x.lead[0], x.sector)}</div>
       <div class="rd-mh">${rdProgCell(x, p)}</div>
       <div class="rd-mh">${x.lead.length ? rdClamp(x.lead.join(', '), rdNm) : RD_NA}</div>
       <div class="rd-mh rd-c2">${x.rev != null ? rdEok(x.rev) : '<span class="muted">확인 불가</span>'}</div>
@@ -1028,7 +1031,7 @@ function rdSignals() {
 /* ---------- 펀드 만기 › VC 앵글(옛 이름 매각희망, FI 회수, 구주 매물) ---------- */
 function rdSellOk(x, s) {
   const p = x.p;
-  if (s.sp && !rdSp('sell', x).sp) return false;
+  if ((s.sp || (typeof spOnly === 'function' && spOnly())) && !rdSp('sell', x).sp) return false;
   if (typeof ffOk === 'function' && !ffOk(s, { rev: p.rev, op: p.op, gr: p.gr })) return false;
   if (s.prof === 'turn' && !p.turn) return false;
   if (s.pre && !x.pre) return false;
@@ -1339,10 +1342,11 @@ const rdRowEl = (root, id) => [...root.querySelectorAll('.ipo-row[data-id]')].fi
 function rdSummary(tab) {
   const pe = tab === 'sell' && rdS.sell.ang === 'pe', co = tab === 'sell' && rdS.sell.ang === 'co', d = pe ? rdS.sell.data?.pe : co ? rdS.sell.data?.co : rdS[tab].data;
   if (!d) return '';
-  const g = d.generated ? new Date(d.generated) : null, ok = g && !isNaN(g), it = d.items;
+  const cls = (x) => tab !== 'yesim' || typeof spClsOk !== 'function' || spClsOk(x); // 스페이스테크 › 기업 › 상장은 우주 분류만 센다
+  const g = d.generated ? new Date(d.generated) : null, ok = g && !isNaN(g), it = d.items.filter(cls);
   const gl = ok ? `${ymd(g) === today() ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집` : '';
   const n = (f) => it.filter(f).length;
-  const mn = tab === 'yesim' ? d.mandates.filter((x) => x.pre) : []; // 주관사 선정(청구 전)은 items 밖이라 따로 센다
+  const mn = tab === 'yesim' ? d.mandates.filter((x) => x.pre && cls(x)) : []; // 주관사 선정(청구 전)은 items 밖이라 따로 센다
   const parts = {
     yesim: () => [...(d.hasMn ? [['주관사 선정', mn.length]] : []), ['심사 중', n((x) => x.status === '심사중')], ['승인', n((x) => x.status === '승인')], ['새 소식', n((x) => x.isNew)]],
     sell: () => (pe ? [['매각 신호', n((x) => x.sig && x.st !== 'done')], ...Object.entries(RD_PE_ST).map(([k, l]) => [l, n((x) => x.st === k)])]
@@ -1369,7 +1373,7 @@ function rdSumDraw() {
 // 주관사 선택 상자: 관심 없음을 뺀 회사(주관사 선정 + 예심) 기준으로 맡은 곳이 많은 순, 고른 값은 자료에 없어도 남긴다
 function rdBrOpts() {
   const s = rdS.yesim, d = s.data, n = new Map();
-  if (d) [...d.mandates.filter((x) => x.pre), ...d.items].filter((x) => !rdIsSkip('yesim', x.id)).forEach((x) => new Set(rdBrs(x)).forEach((b) => n.set(b, (n.get(b) || 0) + 1)));
+  if (d) [...d.mandates.filter((x) => x.pre), ...d.items].filter((x) => !rdIsSkip('yesim', x.id) && (typeof spClsOk !== 'function' || spClsOk(x)) && !(typeof spOnly === 'function' && spOnly() && !rdSp('yesim', x).sp)).forEach((x) => new Set(rdBrs(x)).forEach((b) => n.set(b, (n.get(b) || 0) + 1)));
   if (s.br && !n.has(s.br)) n.set(s.br, 0);
   const list = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
   return `<option value="">주관사 전체</option>${list.map(([b, c]) => `<option value="${esc(b)}"${b === s.br ? ' selected' : ''}>${esc(b)} ${c}</option>`).join('')}`;

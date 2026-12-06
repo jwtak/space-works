@@ -70,7 +70,7 @@ function kmxLoad(force) {
 function kmxList() {
   const d = kmxS.data; if (!d) return [];
   const q = kmxS.q.trim().toLowerCase();
-  return d.items.filter((x) => x.side === kmxS.side && (!q || x.q.includes(q)) && (!kmxS.sp || kmxSp(x).sp));
+  return d.items.filter((x) => x.side === kmxS.side && (!q || x.q.includes(q)) && (!(kmxS.sp || (typeof spOnly === 'function' && spOnly())) || kmxSp(x).sp));
 }
 
 /* ---------- 그리기 ---------- */

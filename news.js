@@ -9,10 +9,11 @@ const NW_CATS = [['all', '전체'], ['deal', '딜'], ['space', '우주·항공·
 const NW_PERIODS = [['1', '오늘'], ['3', '최근 3일'], ['7', '최근 7일'], ['14', '최근 2주']];
 const NW_PICK = 5;
 const NW_STAR = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.6 5.1.8-3.7 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.7-3.6 5.1-.8z"/></svg>';
-const nwS = { data: null, at: 0, loading: null, cat: 'all', q: viewGet('nwQ', ''), period: '3' };
+const nwS = { data: null, at: 0, loading: null, cat: 'all', q: viewGet('nwQ', ''), period: '3', lock: '' }; // lock: 스페이스테크 › 우주 뉴스('space')는 분류를 고정하고 분류 탭을 숨긴다
 const nwM = { items: [], version: null, ok: false, dirty: new Map(), saving: Promise.resolve() }; // 중요 체크
 try { Object.assign(nwS, JSON.parse(localStorage.getItem('nwFilter') || '{}')); } catch { /* 기본값 */ }
-const nwSave = () => { try { localStorage.setItem('nwFilter', JSON.stringify({ cat: nwS.cat, period: nwS.period })); } catch { /* 기억 못 해도 됨 */ } };
+const nwSaved = () => { try { return JSON.parse(localStorage.getItem('nwFilter') || '{}'); } catch { return {}; } };
+const nwSave = () => { try { localStorage.setItem('nwFilter', JSON.stringify({ cat: nwS.lock ? nwSaved().cat || 'all' : nwS.cat, period: nwS.period })); } catch { /* 기억 못 해도 됨 */ } };
 
 function nwLoad(force) {
   if (!force && nwS.at && Date.now() - nwS.at < NW_TTL) return Promise.resolve();
@@ -160,9 +161,10 @@ function nwDraw() {
   }).join('');
 }
 
-async function renderNews(host) {
+async function renderNews(host, lock) {
+  if (lock) { nwS.lock = lock; nwS.cat = lock; } else if (nwS.lock) { nwS.lock = ''; nwS.cat = NW_CATS.some(([k]) => k === nwSaved().cat) ? nwSaved().cat : 'all'; } // 우주 뉴스에서 딜 뉴스로 오면 딜 뉴스에서 고른 분류로
   host.innerHTML = `<section class="card nw-card" id="nw-root">
-      <div class="tabs nw-tabs">${NW_CATS.map(([k, l]) => `<button type="button" data-nw-cat="${k}" class="${nwS.cat === k ? 'on' : ''}">${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>
+      ${lock ? '' : `<div class="tabs nw-tabs">${NW_CATS.map(([k, l]) => `<button type="button" data-nw-cat="${k}" class="${nwS.cat === k ? 'on' : ''}">${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>`}
       <div class="nw-filter">
         <div class="nw-search"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="nw-q" type="search" placeholder="기사·매체·회사 검색" value="${esc(nwS.q)}"></div>
         <select class="select" id="nw-period" aria-label="기간">${NW_PERIODS.map(([k, l]) => `<option value="${k}"${nwS.period === k ? ' selected' : ''}>${l}</option>`).join('')}</select>

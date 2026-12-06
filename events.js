@@ -21,7 +21,11 @@ const EV_TTL = 5 * 60000;
 const EV_STAR = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.6 5.1.8-3.7 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.7-3.6 5.1-.8z"/></svg>';
 const EV_ARROW = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
 const EV_CHECK = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
-const evDefaults = () => ({ period: '12m', type: '', inds: [], region: '', min: 40, show: '', sort: 'date' });
+let evSpace = false; // 스페이스테크 › 우주 행사(12/06): 우주·방산 행사만, 필터·검색은 딜소싱 행사와 따로 기억(해외 우주 행사가 점수·지역 기본값에 걸리지 않게 모든 점수, 모든 지역에서 시작)
+const EV_SPACE_RE = /우주|항공|방산|방위|국방|군수|디펜스|defen[cs]e|space|satellite|air ?show|adex|k-dex|madex/i;
+const evIsSpace = (e) => e.industry.includes('스페이스테크') || EV_SPACE_RE.test(e.title);
+const evDefaults = () => ({ period: '12m', type: '', inds: [], region: '', min: evSpace ? 0 : 40, show: '', sort: 'date' });
+const evFKey = () => (evSpace ? 'evFilterSpace' : 'evFilter3'), evQKey = () => (evSpace ? 'ev.sq' : 'ev.q');
 const EV_FKEYS = ['type', 'inds', 'region', 'min', 'show']; // 초기화·'필터 n' 대상
 const evChanged = (k) => (k === 'inds' ? evState.f.inds.length > 0 : evState.f[k] !== evDefaults()[k]);
 
@@ -37,7 +41,7 @@ function evLoadMonth() { const m = /^(\d{4})-(\d{2})$/.exec(viewGet('ev.month', 
 function evLoadFilter() {
   const f = evDefaults();
   try {
-    const s = JSON.parse(localStorage.getItem('evFilter3') || '{}');
+    const s = JSON.parse(localStorage.getItem(evFKey()) || '{}');
     for (const k of Object.keys(f)) if (s[k] !== undefined && typeof s[k] === typeof f[k]) f[k] = s[k];
     f.inds = Array.isArray(f.inds) ? f.inds.filter((x) => EV_INDS.includes(x)) : [];
     if (s.ind && EV_INDS.includes(s.ind) && !s.inds) f.inds = [s.ind]; // 예전 '산업' 한 개 고르기
@@ -47,7 +51,7 @@ function evLoadFilter() {
   if (!EV_SHOWS.some(([k]) => k === f.show)) f.show = ''; // 예전 '숨긴 행사'
   return f;
 }
-function evSaveFilter() { try { localStorage.setItem('evFilter3', JSON.stringify(evState.f)); } catch { /* 이번 화면엔 적용 */ } }
+function evSaveFilter() { try { localStorage.setItem(evFKey(), JSON.stringify(evState.f)); } catch { /* 이번 화면엔 적용 */ } }
 
 const evMarkList = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : []).filter((m) => m && m.id);
 const evMarkOf = (id) => evState.marks.items.find((m) => m.id === id);
@@ -172,6 +176,7 @@ const evTier = (s) => (s >= 80 ? 1 : s >= 60 ? 2 : 3);
 
 function evPass(e, noInd) { // noInd: 산업 버튼 옆 건수는 산업 조건만 빼고 센다
   const f = evState.f;
+  if (evSpace && !evIsSpace(e)) return false;
   if (f.show === 'star' && evSt(e.id) !== 'star') return false;
   // 날짜·링크 없이 달만 추정한 행사(연간·증권사 컨퍼런스 시드)는 '예상 일정'을 고를 때만(11/11 사용자). 관심 표시한 것은 관심에서도
   if (e.extra.estimated ? !['est', 'star'].includes(f.show) : f.show === 'est') return false;
@@ -598,7 +603,7 @@ function evBind(root) {
     if (hit('[data-mf]')) { evState.mOpen = !evState.mOpen; $('#ev-filter').innerHTML = evFilterHTML(); return evDrawMain(); }
     if ((el = hit('[data-hm]'))) return evHmOpen(el);
     if (hit('[data-reset]')) {
-      evState.f = { ...evDefaults(), period: f.period, sort: f.sort }; evState.q = ''; viewSet('ev.q', '');
+      evState.f = { ...evDefaults(), period: f.period, sort: f.sort }; evState.q = ''; viewSet(evQKey(), '');
       evSaveFilter(); return evDraw();
     }
     if (hit('#ev-ref') || hit('[data-evretry]')) return evRender(evState.el, true);
@@ -624,12 +629,14 @@ function evBind(root) {
   root.addEventListener('input', (ev) => {
     if (ev.target.id !== 'ev-q') return;
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { evState.q = ev.target.value; viewSet('ev.q', evState.q); evDrawMain(); }, 150);
+    qTimer = setTimeout(() => { evState.q = ev.target.value; viewSet(evQKey(), evState.q); evDrawMain(); }, 150);
   });
 }
 
 /* ---------- 진입점 ---------- */
-function renderEvents(el) { return evRender(el, false); }
+function evMode(on) { if (evSpace === on) return; evSpace = on; evState.f = evLoadFilter(); evState.q = viewGet(evQKey(), ''); }
+function renderEvents(el) { evMode(false); return evRender(el, false); }
+function renderSpaceEvents(el) { evMode(true); return evRender(el, false); }
 
 async function evRender(el, force) {
   const host = el && el.nodeType === 1 ? el : PAGE;

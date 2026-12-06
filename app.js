@@ -540,6 +540,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-in
 const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', spacetech: '스페이스테크', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', corp: '법인 설립', fss: '금감원 면담', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
+  if (typeof spView !== 'undefined') spView = ''; // 스페이스테크 › 상장·딜의 우주 거르기는 그 화면에서만(space.js)
   let r = route();
   const solo = r.startsWith('facts/') && typeof renderFactsSolo === 'function'; // 팩트시트 한 회사 단독 화면(팩트시트 탭 줄을 누르면 새 탭, 12/04). 사이드바·위 띠 없이
   const ppSolo = r.startsWith('pipeline/') && r.length > 9 && typeof renderPipelineSolo === 'function'; // 파이프라인 딜 단독 화면(목록 줄을 누르면 새 탭, 12/04)
@@ -796,11 +797,14 @@ matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && rou
 
 /* ---------- 딜소싱·뉴스·파이프라인 (2026-11-11 사용자 승인으로 11개 탭을 정리)
    뉴스(사이드바): 딜 뉴스 — 회사 목록이 아니라 매일 훑는 소식
-   딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글) | 매물장터) / 타깃(오너기업 | 중복상장 | 상폐 위험·CB | 섹터 | 소비재 | 딥테크 | SI 타깃, 소비재·딥테크는 11/16, SI 타깃은 11/18 사용자 요청) / 출자사업(출자사업)
-   스페이스테크(사이드바, 12/06 사용자 "사이드바에 독립으로"): 우주·방산 | 우주 펀드 | 스페이스 리포트. 타깃·출자사업 묶음에서 옮김
+   딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글) | 매물장터) / 타깃(오너기업 | 중복상장 | 상폐 위험·CB | 섹터 | 소비재 | 딥테크 | SI 타깃, 소비재·딥테크는 11/16, SI 타깃은 11/18 사용자 요청)
+   스페이스테크(사이드바, 12/06 사용자 "사이드바에 독립으로", 같은 날 "합칠 수 있는 건 합쳐서"): 딜소싱처럼 묶음 세 개(SPACE_GROUPS)
+     동향(리포트 | 뉴스 | 행사) / 펀드·출자(우주 펀드 | 출자사업) / 기업(우주·방산 | 상장 | 딜). 출자사업은 딜소싱 출자사업 묶음에서 옮김(묶음은 없앰)
+   뉴스·행사·상장·딜은 새 자료 없이 원래 화면을 우주 쪽만 걸러 다시 쓴다. 원래 메뉴(딜 뉴스, 딜소싱 행사·상장·매물·타깃)는 그대로
+     뉴스 renderNews(host, 'space'), 행사 renderSpaceEvents(events.js), 상장·딜 spSubRender(space.js spView: list = 우주 분류 전업·겸업, deal = 테마 우주·방산)
    파이프라인(사이드바): 파이프라인(모든 탭에서 올린 카드가 모이는 곳, 12/04 사용자 요청으로 맨 왼쪽) | 팩트시트(관심 회사 모음, 11/16 사용자가 타깃에서 옮김) | 관심 기업
    주소는 예전 그대로 #deals/<화면>(다른 화면·홈 카드·파이프라인 '돌아가기'가 쓴다). #deals/<묶음>은 그 묶음에서 마지막으로 본 화면으로.
-   스페이스테크 세 화면도 주소는 #deals/space·sfund·spr 그대로(옛 북마크, spaceFocus, 파이프라인 '돌아가기'). 사이드바 #spacetech는 마지막으로 본 탭으로.
+   스페이스테크 화면도 주소는 #deals/<화면>(space·sfund·spr·fund 옛 북마크, spaceFocus, 파이프라인 '돌아가기'). 사이드바 #spacetech는 마지막으로 본 묶음의 마지막 화면으로.
    PE 앵글은 오너기업(heir)·중복상장(dup) 두 화면으로 펼친다 — pe.js 안의 묶음 값(peS.grp)만 바꿔서 그리고 pe.js 자체 전환 줄은 숨긴다.
    각 화면은 events.js·news.js·ipo.js·radar.js·kmx.js·pe.js·delist.js·sector.js·tgt.js·si.js·facts.js·pipeline.js가 host 안에 그린다 ---------- */
 const DEAL_SCREENS = {
@@ -825,18 +829,38 @@ const DEAL_SCREENS = {
   space: ['우주·방산', 'spark', () => (typeof renderSpace === 'function' ? renderSpace : null)], // space.js: 우주·방산 섹터 리서치 후보(2026-11-25)
   sfund: ['우주 펀드', 'spark', () => (typeof renderSfund === 'function' ? renderSfund : null)], // sfund.js: 우주 투자조합과 투자기업, 조합끼리 겹치는 회사(2026-12-05). 사이드바 스페이스테크 둘째 탭
   spr: ['스페이스 리포트', 'news', () => (typeof renderSpr === 'function' ? renderSpr : null)], // spr.js: 스페이스 리포트 초안 검수(2026-12-06). 읽기만, 승인은 approve.py
+  snews: ['우주 뉴스', 'news', () => (typeof renderNews === 'function' ? (h) => renderNews(h, 'space') : null)], // 딜 뉴스의 우주·항공·방산 분류만(12/06)
+  sevents: ['우주 행사', 'ticket', () => (typeof renderSpaceEvents === 'function' ? renderSpaceEvents : null)], // 행사 가운데 우주·방산만(events.js evSpace, 12/06)
+  slist: ['우주 상장', 'flag', () => spSubRender('slist')], // 상장 준비·신규상장 중 우주 분류 전업·겸업(12/06)
+  sdeal: ['우주 딜', 'link', () => spSubRender('sdeal')], // 투자 라운드·상장 준비·펀드 만기·오너기업·매물장터 중 테마 우주·방산(12/06)
   pipeline: ['파이프라인', 'inbox', () => (typeof renderPipeline === 'function' ? renderPipeline : null)],
 };
-const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'sell', 'kmx']], ['target', '타깃', 'link', ['heir', 'dup', 'delist', 'sector', 'cons', 'deep', 'si']], ['fund', '출자사업', 'file', ['fund']]];
+const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'sell', 'kmx']], ['target', '타깃', 'link', ['heir', 'dup', 'delist', 'sector', 'cons', 'deep', 'si']]];
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
-const DEAL_SPACE = ['space', 'sfund', 'spr']; // 사이드바 '스페이스테크' 화면의 탭(12/06)
-const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', space: 'spacetech', sfund: 'spacetech', spr: 'spacetech' }; // 나머지는 딜소싱
+// 사이드바 '스페이스테크'의 묶음(12/06). 하위 탭 이름은 묶음 안에서 짧게(SPACE_SHORT), 묶음 키는 화면 키와 겹치지 않게
+const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '펀드·출자', 'file', ['sfund', 'fund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];
+const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', slist: '상장', sdeal: '딜' };
+const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', ...Object.fromEntries(SPACE_GROUPS.flatMap((g) => g[3]).map((k) => [k, 'spacetech'])) }; // 나머지는 딜소싱
+// 스페이스테크 › 상장·딜: 원래 화면을 우주 쪽만 걸러(space.js spView) 그린다. 안의 원래 화면은 작은 단추로 고르고 viewGet으로 기억(F5 그대로)
+const SP_SUBS = { slist: ['list', ['yesim', 'ipo']], sdeal: ['deal', ['round', 'yesim', 'sell', 'heir', 'kmx']] };
+function spSubRender(key) {
+  return (host) => {
+    const [mode, subs] = SP_SUBS[key], last = viewGet(`deal.${key}`, null), sub = subs.includes(last) ? last : subs[0];
+    host.className = `deal-${key} deal-${sub}`; // 오너기업은 #deal-host.deal-heir 규칙으로 pe.js 묶음 줄을 숨긴다
+    host.innerHTML = `<div class="seg sp-subs" role="group" aria-label="원래 화면">${subs.map((s) => `<button type="button" data-sp-sub="${s}" class="${s === sub ? 'on' : ''}" aria-pressed="${s === sub}">${esc(DEAL_SCREENS[s][0])}</button>`).join('')}</div><div id="sp-sub-host"></div>`;
+    host.querySelectorAll('[data-sp-sub]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.spSub !== sub) { viewSet(`deal.${key}`, b.dataset.spSub); renderDeals(); } }));
+    if (typeof spView !== 'undefined') spView = mode;
+    const fn = DEAL_SCREENS[sub][2](), inner = $('#sp-sub-host');
+    if (!fn) { inner.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>'; return null; }
+    return fn(inner);
+  };
+}
 // 주소 끝 → 화면 키. 빈 값은 첫 묶음, 묶음 이름은 그 묶음에서 마지막으로 본 화면, pe는 PE 앵글에서 보던 묶음
 function dealSub(s) {
   if (s === 'pe') return typeof peS !== 'undefined' && peS.grp === 'dup' ? 'dup' : 'heir';
-  if (s === 'spacetech') { const last = viewGet('deal.spacetech', null); return DEAL_SPACE.includes(last) ? last : DEAL_SPACE[0]; }
+  if (s === 'spacetech') s = viewGet('deal.spacetech', null) || SPACE_GROUPS[0][0]; // 마지막으로 본 스페이스테크 묶음
   if (DEAL_SCREENS[s]) return s;
-  const g = DEAL_GROUPS.find(([k]) => k === s) || DEAL_GROUPS[0], last = viewGet(`deal.${g[0]}`, null);
+  const g = [...DEAL_GROUPS, ...SPACE_GROUPS].find(([k]) => k === s) || DEAL_GROUPS[0], last = viewGet(`deal.${g[0]}`, null);
   return g[3].includes(last) ? last : g[3][0];
 }
 function dealPe(g) {
@@ -844,16 +868,18 @@ function dealPe(g) {
   return (host) => { if (peS.grp !== g) { peS.grp = g; viewSet('pe.grp', g); } return renderPe(host); };
 }
 function renderDeals() {
-  const k = DEAL_SCREENS[ui.dealTab] ? ui.dealTab : (ui.dealTab = dealSub('')), page = DEAL_PAGE[k] || 'deals', grp = DEAL_GROUPS.find((g) => g[3].includes(k));
+  if (typeof spView !== 'undefined') spView = ''; // 상장·딜(spSubRender)만 다시 켠다
+  const k = DEAL_SCREENS[ui.dealTab] ? ui.dealTab : (ui.dealTab = dealSub('')), page = DEAL_PAGE[k] || 'deals';
+  const groups = page === 'spacetech' ? SPACE_GROUPS : DEAL_GROUPS, grp = groups.find((g) => g[3].includes(k));
   const btn = (href, [t, i], on) => `<button type="button" role="tab" data-dt="${href}" aria-selected="${on}" class="${on ? 'on' : ''}">${i ? ico(i) : ''}${t}</button>`;
   let segs = '';
   if (grp) {
     viewSet(`deal.${grp[0]}`, k);
-    segs = `<div class="deal-seg" role="tablist">${DEAL_GROUPS.map(([g, t, i]) => btn(`#deals/${g}`, [t, i], g === grp[0])).join('')}</div>
-      ${grp[3].length < 2 ? '' : `<div class="deal-sub" role="tablist">${grp[3].map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}`;
+    if (groups === SPACE_GROUPS) viewSet('deal.spacetech', grp[0]);
+    segs = `<div class="deal-seg" role="tablist">${groups.map(([g, t, i]) => btn(`#deals/${g}`, [t, i], g === grp[0])).join('')}</div>
+      ${grp[3].length < 2 ? '' : `<div class="deal-sub" role="tablist">${grp[3].map((s) => btn(`#deals/${s}`, [SPACE_SHORT[s] || DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}`;
   } else {
-    const side = [DEAL_PIPE, DEAL_SPACE].find((l) => l.includes(k));
-    if (side === DEAL_SPACE) viewSet('deal.spacetech', k);
+    const side = [DEAL_PIPE].find((l) => l.includes(k));
     if (side) segs = `<div class="deal-sub" role="tablist">${side.map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
   }
   PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1></div>${segs}<div id="deal-host" class="deal-${k}"></div>`;

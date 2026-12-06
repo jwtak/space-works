@@ -43,6 +43,7 @@ function ffCur(s, k) {
 const ffChipText = (k, label, mode, v) => (v == null ? '' : `${k === 'op' ? (mode === 'opm' ? '영업이익률' : '영업이익') : label} ${ffFmt(mode, v)} 이상`);
 function ffRangeHtml(id, k, label) {
   const s = FF_RG[id]?.st(); if (!s) return '';
+  if (k === 'sp' && typeof spView !== 'undefined' && spView) return ''; // 스페이스테크 › 기업 › 상장·딜은 이미 우주 쪽만이라 묶음을 숨긴다
   if (k === 'sp') { // 테마 묶음(2026-11-25 우주·방산, space.js spTag). 화면이 FF_RG[id].spN()으로 우주·방산 수를 준다
     const on = s.sp === '1', n = FF_RG[id].spN?.();
     return `<div class="rd-fing ff-rg" data-ff-id="${id}" data-ff-k="sp" data-ff-label="${esc(label)}" data-ff-on="${on ? '우주·방산' : ''}"><span class="rd-finl">${esc(label)}</span><div class="seg">${[['', '전체'], ['1', '우주·방산']].map(([v, l]) => `<button type="button" data-ff-sp="${v}" class="${(s.sp || '') === v ? 'on' : ''}" aria-pressed="${(s.sp || '') === v}">${l}${v && n != null ? `<span class="rd-qn">${n}</span>` : ''}</button>`).join('')}</div></div>`;

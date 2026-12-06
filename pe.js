@@ -285,7 +285,7 @@ function peHeirList() {
   return d.items.filter((x) => (s.f === 'all' || (s.f === 'pass') === x.pass)
     && (!s.rev || (x.last?.rev != null && (lo == null || x.last.rev >= lo) && (hi == null || x.last.rev < hi)))
     && (!s.opm || (x.opm != null && x.opm >= +s.opm))
-    && (!s.old || (x.years != null && x.years >= PE_OLD)) && (!s.team || x.team) && (!s.sp || peSp(x).sp) && (!q || x.q.includes(q)))
+    && (!s.old || (x.years != null && x.years >= PE_OLD)) && (!s.team || x.team) && (!(s.sp || (typeof spOnly === 'function' && spOnly())) || peSp(x).sp) && (!q || x.q.includes(q)))
     .sort((a, b) => by(a, b) || a.idx - b.idx);
 }
 

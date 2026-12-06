@@ -85,6 +85,15 @@ function spOf(x, input) {
 const spCoiTip = () => `${spS.data?.coiWith ? `${spS.data.coiWith}와 ` : ''}사업이 겹치는 회사. 컨택 전 이해상충 확인`;
 const SP_COI_B = () => `<span class="rd-fs-tag rd-coi" title="${esc(spCoiTip())}">이해상충 확인</span>`;
 const spBadge = (t) => `${t.sp ? `<span class="rd-fs-tag rd-sp" title="${esc(t.why)}">${SP_TAG}</span>` : ''}${t.coi ? SP_COI_B() : ''}`;
+/* 스페이스테크 › 기업 › 상장·딜(app.js spSubRender, 12/06): 원래 화면을 그대로 그리되 spView가 켜져 있으면 우주 쪽만 남긴다.
+   deal = 테마 우주·방산(spTag)만, list = 우주 분류(yesim.json·ipo.json space_cls, CONTRACT.md 「우주 분류 칸」) 우주 전업·항공우주 겸업만.
+   원래 화면의 필터 값은 건드리지 않고(테마 묶음만 숨김), 다른 화면으로 가면 app.js render가 끈다 */
+let spView = '';
+const SP_CLS = ['우주 전업', '항공우주 겸업'];
+const spOnly = () => spView === 'deal';
+const spClsOk = (x) => spView !== 'list' || SP_CLS.includes(x?.space_cls);
+// 우주 분류 표시: 전업은 파랑, 겸업은 회색. 갈래(space_seg)와 볼 이유(space_check)는 툴팁
+const spClsTag = (x) => (SP_CLS.includes(x?.space_cls) ? `<span class="rd-fs-tag sp-cls${x.space_cls === SP_CLS[0] ? '' : ' sp-cls2'}"${x.space_seg || x.space_check ? ` title="${esc([x.space_seg, x.space_check].filter(Boolean).join(' | '))}"` : ''}>${esc(x.space_cls)}</span>` : '');
 // 공용 필터 줄의 '테마' 묶음(filt.js ffRangeHtml 'sp'). n = 지금 목록에서 우주·방산 수
 const spOk = (s, t) => !s.sp || t.sp;
 

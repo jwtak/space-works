@@ -230,7 +230,7 @@ function ipoWriterCell(x) {
 function ipoList() {
   const d = ipoState.data; if (!d) return [];
   const q = ipoState.q.trim().toLowerCase(), d30 = ymd(addDays(new Date(), 30));
-  let list = d.items.filter((x) => !q || x._q.includes(q));
+  let list = d.items.filter((x) => (!q || x._q.includes(q)) && (typeof spClsOk !== 'function' || spClsOk(x))); // spClsOk: 스페이스테크 › 기업 › 상장
   const f = ipoState.f;
   if (f === 'lock') list = list.filter((x) => x.next && x.next.d <= d30);
   if (f === 'direct') list = list.filter((x) => x.writer?.direct);
@@ -251,7 +251,7 @@ function ipoRow(x) {
   return `<div class="ipo-row${open ? ' open' : ''}${st === IPO_DONE ? ' ct-done' : ''}" data-code="${esc(x.code)}">
     <div class="ipo-line ipo-cols">
       <div class="ipo-c-date">${md(x.listed)}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${ipoNm(x.name)}</button><div class="ipo-sub">${esc(x.product || x.sector)}</div>${ipoPair(x)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${ipoNm(x.name)}</button>${typeof spClsTag === 'function' ? spClsTag(x) : ''}<div class="ipo-sub">${esc(x.product || x.sector)}</div>${ipoPair(x)}</div>
       <div class="ipo-c-cap">${ipoEok(x.mcapNow)} ${ipoChange(x)}</div>
       <div class="ipo-c-rev">${ipoEok(f25[0])}</div>
       <div class="ipo-c-writer">${ipoWriterCell(x)}</div>
@@ -466,9 +466,10 @@ function ipoSummary() {
   const d = ipoState.data; if (!d) return '';
   const g = d.generated ? new Date(d.generated) : null, ok = g && !isNaN(g), td = today(), d30 = ymd(addDays(new Date(), 30));
   const gl = ok ? `${ymd(g) === td ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집` : '';
-  const lock = d.items.filter((x) => x.next && x.next.d <= d30).length;
-  const done = d.items.filter((x) => ipoSt(x.code) !== '미접촉').length;
-  return `${gl ? `<span class="${ok && Date.now() - g > 36 * 3600000 ? 'ipo-stale' : ''}">${gl}</span>` : ''}<span>${d.items.length}곳</span><span>락업 30일 <b>${lock}</b></span><span>컨택 <b>${done}</b></span>`;
+  const its = d.items.filter((x) => typeof spClsOk !== 'function' || spClsOk(x)); // 스페이스테크 › 기업 › 상장은 우주 분류만 센다
+  const lock = its.filter((x) => x.next && x.next.d <= d30).length;
+  const done = its.filter((x) => ipoSt(x.code) !== '미접촉').length;
+  return `${gl ? `<span class="${ok && Date.now() - g > 36 * 3600000 ? 'ipo-stale' : ''}">${gl}</span>` : ''}<span>${its.length}곳</span><span>락업 30일 <b>${lock}</b></span><span>컨택 <b>${done}</b></span>`;
 }
 
 // 관심 없음(fav.js, 사람별): ref = ipo:<종목코드>(펼친 칸 fqHead와 같은 키). fav.js가 없으면 아무것도 떼지 않는다
