@@ -125,7 +125,7 @@ function srCheckTxt(x) {
 function srApprTxt(x, long) {
   const a = x.approved;
   if (!a) return long ? '승인 전, approve.py로 승인' : '<span class="muted">승인 전</span>';
-  const by = srStr(a.by || a.approver || a.name), at = srStr(a.at || a.time || a.approved_at);
+  const by = srStr(a.approved_by || a.by), at = srStr(a.approved_at || a.at); // approve.py: approved_by, approved_at
   return `<span class="sr-ok">승인</span>${[by, at && srWhen(at)].filter(Boolean).length ? `<span class="sr-sub">${esc([by, at && srWhen(at)].filter(Boolean).join(', '))}</span>` : ''}`;
 }
 const SR_HEAD = '<div class="ipo-head ipo-cols sr-cols"><div>글</div><div>종류</div><div>기준일</div><div>검사</div><div>승인</div><div></div></div>';
