@@ -64,7 +64,7 @@
 .va .dcf-tbl { table-layout: auto; }
 .dcf-tbl th, .dcf-tbl td { overflow: visible; text-overflow: clip; }
 .dcf-tbl th { word-break: keep-all; }
-.dcf-tbl th:not(.st), .dcf-tbl td:not(.st) { text-align: right; }
+.dcf-tbl th:not(.st), .dcf-tbl td:not(.st) { text-align: left; } /* 2026-12-06 표는 숫자까지 왼쪽 */
 .dcf-tbl th.tx, .dcf-tbl td.tx { text-align: left; }
 .dcf-tbl td.st { color: var(--ink); }
 .va .dcf-tbl td.st { white-space: nowrap; }

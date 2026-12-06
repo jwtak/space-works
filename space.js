@@ -195,7 +195,8 @@ function spDetail(x) {
 function spSummary() {
   const d = spS.data; if (!d) return '';
   const n = d.items.length, coi = d.items.filter((x) => x.nara === '겹침').length, un = d.items.filter((x) => !spListed(x)).length;
-  return `${d.generated ? `<span>${yymd(d.generated)} 조사</span>` : ''}<span>후보 <b>${n}</b></span><span>비상장 <b>${un}</b></span><span>이해상충 확인 <b>${coi}</b></span>`;
+  const k = (l, v, cls = '') => `<div class="sp-k${cls}"><span class="l">${l}</span><b class="v">${v}</b></div>`;
+  return `${k('후보', n)}${k('비상장', un)}${k('이해상충 확인', coi, coi ? ' warn' : '')}${d.generated ? `<span class="sp-asof">${yymd(d.generated)} 조사</span>` : ''}`;
 }
 const spSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 function spFilterHtml() {
@@ -280,7 +281,7 @@ function spaceFocus(ref) {
 async function renderSpace(host) {
   spS.host = host;
   host.innerHTML = `<div class="ipo-page rd-page sp-page" id="sp-root">
-    <div class="ipo-top"><div class="ipo-sumrow" id="sp-sum"></div>${infoBtn('deals/space')}
+    <div class="ipo-top"><div class="ipo-sumrow sp-kpis" id="sp-sum"></div>${infoBtn('deals/space')}
       <button class="btn ghost" type="button" id="sp-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card"><div id="sp-filter"></div><div class="ipo-body" id="sp-body"><div class="empty">불러오는 중…</div></div></section></div>`;
   spBind(host.querySelector('#sp-root'));

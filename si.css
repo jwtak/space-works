@@ -3,11 +3,11 @@
 
 /* SI 요약 카드: SI 고르기(빠른 보기 모양) / 이름·코드·기준일·리서치 PDF / 항목 표 */
 .si-card { margin-bottom: 12px; }
-.si-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 24px 4px; }
-.si-h h2 { margin: 0; font-size: var(--fs-xl); line-height: 24px; font-weight: 600; color: var(--ink); }
+.si-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: var(--sp-4) var(--pad-card) var(--sp-2); }
+.si-h h2 { margin: 0; font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; color: var(--ink); }
 .si-h .muted { font-size: var(--fs-md); }
 .si-h .si-rep { margin-left: auto; align-self: center; }
-.si-kv { padding: 0 24px 16px; }
+.si-kv { padding: 0 var(--pad-card) var(--sp-5); }
 .si-own { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text2); }
 
 /* 사내 대화 표시(상장사 미공개 정보일 수 있는 내용): 목록 이름 옆 칩, 인수 업종 칩 */
@@ -23,8 +23,8 @@
   .si-h { padding: 16px 16px 4px; }
   .si-kv { padding: 0 16px 16px; }
   .si-card .rd-quick { padding: 16px 16px 0; }
-  .si-h .si-rep { height: 44px; margin-left: 0; }
-  .si-page .ipo-dhead > .si-go, .si-page .ipo-acts > .si-go { min-height: 44px; }
+  .si-h .si-rep { height: var(--h-lg); margin-left: 0; }
+  .si-page .ipo-dhead > .si-go, .si-page .ipo-acts > .si-go { min-height: var(--h-lg); }
   .si-page .si-why { display: none; } /* 폰은 펼친 칸 머리에서 */
 }
 

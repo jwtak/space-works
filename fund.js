@@ -276,7 +276,7 @@ function fcBody() {
 function fcSummary() {
   const d = fcS.data; if (!d) return '';
   const n = (st) => d.items.filter((x) => x.st === st).length, go = d.items.filter((x) => fcPathOf(x) === 'go' && x.st !== '완료').length;
-  return `${d.generated ? `<span>${yymd(d.generated)} 갱신</span>` : ''}<span>공고 <b>${d.items.length}</b></span><span>예정 <b>${n('예정')}</b></span><span>수시 <b>${n('수시')}</b></span><span>우리 길 있음 <b>${go}</b></span>${d.scanAt ? `<span>새 공고 ${esc(d.scanAt.slice(2, 10).replace(/-/g, '.'))} 확인</span>` : ''}${fcS.view === 'hist' && d.hist.length ? `<span>선정 <b>${d.hist.filter((h) => h.chk !== 'drop').length}</b></span><span>확인 전 <b>${d.hist.filter((h) => h.chk === 'wait').length}</b></span>${d.histAuto ? `<span>선정 결과 ${esc(d.histAuto.slice(2, 10).replace(/-/g, '.'))} 읽음</span>` : ''}` : ''}`;
+  return `${d.generated ? `<span>${yymd(d.generated)} 갱신</span>` : ''}<span>예정 <b>${n('예정')}</b></span><span>수시 <b>${n('수시')}</b></span><span>우리 길 있음 <b>${go}</b></span>${d.scanAt ? `<span>새 공고 ${esc(d.scanAt.slice(2, 10).replace(/-/g, '.'))} 확인</span>` : ''}${fcS.view === 'hist' && d.hist.length ? `<span>선정 <b>${d.hist.filter((h) => h.chk !== 'drop').length}</b></span><span>확인 전 <b>${d.hist.filter((h) => h.chk === 'wait').length}</b></span>${d.histAuto ? `<span>선정 결과 ${esc(d.histAuto.slice(2, 10).replace(/-/g, '.'))} 읽음</span>` : ''}` : ''}`;
 }
 const fcSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 function fcFilterHtml() {
@@ -307,7 +307,7 @@ function fcHistFilterHtml() {
 function fcViewHtml() {
   const d = fcS.data;
   const n = { list: d?.items.length, plan: d?.plan.length, scan: d?.hasScan ? d.scan.length : null, hist: d?.hist.filter((h) => h.chk !== 'drop').length || null };
-  return `<div class="seg" role="tablist">${FC_VIEWS.map(([k, l]) => `<button type="button" role="tab" data-fc-view="${k}" class="${fcS.view === k ? 'on' : ''}" aria-selected="${fcS.view === k}">${l}${n[k] != null ? `<span class="pe-gn">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="sp-vt" role="tablist" style="--sp-vt-n:${FC_VIEWS.length}">${FC_VIEWS.map(([k, l]) => `<button type="button" role="tab" data-fc-view="${k}" class="${fcS.view === k ? 'on' : ''}" aria-selected="${fcS.view === k}"><span class="l">${l}</span><b class="v">${n[k] ?? '–'}</b></button>`).join('')}</div>`; // 보기 고르기 = 숫자 타일(space.css .sp-vt, 12/06)
 }
 // 다시 그린 뒤 포커스 되돌리기: 누르던 요소를 id, data-* 값(없으면 class)으로 새 화면에서 찾는다
 const fcFKey = (root) => {
@@ -418,7 +418,7 @@ window.addEventListener('beforeunload', (e) => { if (fcS.host?.isConnected && fc
 async function renderFund(host) {
   fcS.host = host; fcS.err = '';
   host.innerHTML = `<div class="ipo-page rd-page fc-page" id="fc-root">
-    <div class="pe-grp" id="fc-view">${fcViewHtml()}</div>
+    <div id="fc-view">${fcViewHtml()}</div>
     <div class="ipo-top"><div class="ipo-sumrow" id="fc-sum"></div>${infoBtn('deals/fund')}
       <button class="btn ghost" type="button" id="fc-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card"><div id="fc-filter">${fcFilterHtml()}</div><div class="ipo-body" id="fc-body"><div class="empty">불러오는 중…</div></div></section></div>`;

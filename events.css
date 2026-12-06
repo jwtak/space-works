@@ -33,8 +33,8 @@
 .ev-cnt b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ev-ref { flex: none; }
 /* 산업: 여러 개 고르는 버튼 줄(필터 아래 한 줄) */
-.ev-inds { order: 5; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.ev-inds-l { margin-right: 8px; font-size: var(--fs-base); font-weight: 700; color: var(--text2); }
+.ev-inds { order: 5; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
+.ev-inds-l { margin-right: var(--sp-2); font-size: var(--fs-base); font-weight: 600; color: var(--text3); }
 .ev-ind { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: var(--r-full); background: var(--row); font: inherit; font-size: var(--fs-base); color: var(--text2); cursor: pointer; }
 .ev-ind:hover { background: #E8EBEF; color: var(--ink); }
 .ev-ind span { font-size: var(--fs-sm); color: var(--text3); font-variant-numeric: tabular-nums; }
@@ -48,7 +48,7 @@
 .ev-mcal .c { min-height: 92px; }
 .ev-mcal .it.ev-t1 { --c: var(--primary);  background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
 .ev-mcal .it.ev-t2 { --c: var(--text3);  background: var(--fill); color: var(--ink); }
-.ev-mcal .it.ev-t3 { --c: #C4C9D1;  background: none; color: var(--text3); box-shadow: inset 0 0 0 1px var(--line); }
+.ev-mcal .it.ev-t3 { --c: var(--text4);  background: none; color: var(--text3); } /* 12/06 칸마다 겹치던 테두리 상자 걷음 */
 .ev-mcal .it.ev-on::before { content: '★ '; color: #FDC036; }
 .ev-mcal .it.more { color: var(--primary); font-weight: 600; }
 
@@ -90,11 +90,11 @@
 /* ---------- 목록 (ipo-cols 와 같은 방식) ---------- */
 .ev-list { border-top: 1px solid var(--line); }
 .ev-cols { display: grid; grid-template-columns: 24px 120px 80px repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; padding: 0 24px; }
-.ev-head { min-height: 48px; align-items: center; font-size: var(--fs-lg); font-weight: 600; color: var(--ink); background: var(--row); border-bottom: 1px solid var(--line); } /* 사용자 11/6: 머리글은 잘 보여야 함 */
+.ev-head { min-height: 44px; align-items: center; font-size: var(--fs-th); font-weight: 600; color: var(--text3); background: none; border-bottom: 1px solid var(--line); } /* 12/06 회색 띠 없이 글자와 아래 선(신규상장 표와 같게). 11/6 '머리글은 잘 보여야 함'은 세미볼드로 */
 /* 머리글 = 늘 보이는 둥근 버튼(누르면 정렬·볼 항목 메뉴). 글자 시작선은 값과 맞춘다(테두리 1 + 여백 8 = -9) */
-.ev-head .ev-hbtn { display: inline-flex; align-items: center; gap: 2px; width: max-content; height: 32px; margin-left: -8px; padding: 0 4px 0 8px; border: 0; border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--fs-lg); font-weight: 600; line-height: 22px; color: var(--ink); cursor: pointer; }
+.ev-head .ev-hbtn { display: inline-flex; align-items: center; gap: 2px; width: max-content; height: 32px; margin-left: -8px; padding: 0 4px 0 8px; border: 0; border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-md); color: var(--text3); cursor: pointer; }
 .ev-hbtn .i { color: var(--text3); }
-.ev-hbtn:hover, .ev-hbtn[aria-expanded="true"] { background: #E4E7EB; }
+.ev-hbtn:hover, .ev-hbtn[aria-expanded="true"] { background: var(--fill); color: var(--ink); }
 .ev-hbtn.on, .ev-hbtn.on .i, .ev-hbtn:has(b, .dot), .ev-hbtn:has(b, .dot) .i { color: var(--primary); }
 .ev-hbtn b { min-width: 20px; height: 20px; margin: 0 2px 0 6px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-sm); font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .ev-hbtn .dot { width: 6px; height: 6px; margin: 0 2px 0 6px; border-radius: 50%; background: var(--primary); }
@@ -113,11 +113,11 @@
 
 .ev-row { border-top: 1px solid var(--row); scroll-margin-top: 8px; }
 .ev-head + .ev-row, .ev-grp + .ev-row { border-top: 0; }
-.ev-line { padding-top: 12px; padding-bottom: 12px; cursor: pointer; }
+.ev-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; }
 .ev-line:hover { background: var(--hover); }
 .ev-row.open > .ev-line { background: var(--primary-soft); }
 
-.ev-star { width: 24px; height: 20px; padding: 0; border: 0; background: none; color: #C4C9D1; cursor: pointer; display: inline-flex; align-items: center; }
+.ev-star { width: 24px; height: 20px; padding: 0; border: 0; background: none; color: var(--text4); cursor: pointer; display: inline-flex; align-items: center; }
 .ev-star:hover { color: var(--text2); }
 .ev-star.on { color: #FDC036; }
 .ev-star.on svg { fill: currentColor; }
@@ -168,7 +168,7 @@
 /* 본문 폭 기준(요청사항 칸이 늘 붙어 있어 화면 폭과 본문 폭이 다르다): 넓으면 검색 옆 한 줄, 좁으면 필터만 아래 한 줄에 고르게 */
 @media (min-width: 761px) {
   .ev-filter { container-type: inline-size; flex-wrap: wrap; }
-  @container (max-width: 1099.98px) {
+  @container (max-width: 939.98px) { /* 12/06: 1440 화면(본문 1080)에서도 검색 옆 한 줄에 들어가 줄 하나를 덜어냄 */
     .ev-sels { order: 3; flex: 1 1 100%; flex-wrap: wrap; } /* 검색 아래 한 줄, 상자는 글자 폭 그대로 */
   }
 }

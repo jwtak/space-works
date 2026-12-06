@@ -1,6 +1,6 @@
 /* UNIVERSE WORKS — 딜소싱·팩트시트 공용 필터 틀 (2026-11-24 사용자 "필터 쪽이 너무 난잡해. 밑으로 좀 내리든지" → "ㅇㅇ ㄱㄱ")
    각 화면이 그리는 칩 묶음 줄(.ipo-filter.rd-finf 안의 .rd-fing = 묶음 이름 .rd-finl + 단추들)을 그대로 두고 모양과 보조 기능만 더한다.
-   - 한 줄에 한 묶음, 왼쪽 묶음 이름 고정 폭(filt.css). 묶음은 늘 다 보인다(11/24 오후 사용자 "필터는 그냥 항상 전체 다 볼 수 있게", 더보기 없앰)
+   - 한 줄에 한 묶음, 왼쪽 묶음 이름 고정 폭(filt.css). 묶음 안 단추는 늘 다 보인다(11/24 오후 사용자 "필터는 그냥 항상 전체 다 볼 수 있게", 더보기 없앰). PC는 12/06부터 묶음 전체를 '필터' 단추로 접고 펼침(ffOpen)
    - 맨 위에 고른 필터 칩(누르면 그 묶음을 '전체'로)과 '초기화'
    - 매출·영업이익·매출 성장은 칩 대신 슬라이더(ffRangeHtml, 11/24 사용자 "bar로 해서 몇 억 이상, 10% 이렇게"). 화면이 FF_RG[id]에 상태와 다시 그리기를 걸고,
      거를 때 ffOk(상태, {rev 억, op 억, gr %})를 부른다. 상태 값: rev = '300'(억 이상), op = 'a:10'(영업이익 10억 이상) · 'm:5'(영업이익률 5% 이상), gr = '20'(% 이상),
@@ -103,7 +103,11 @@ document.addEventListener('change', (ev) => {
   }
 }, true);
 
-/* ---------- 묶음 줄 꾸미기: 고른 필터 칩 + 초기화 ---------- */
+/* ---------- 묶음 줄 꾸미기: 고른 필터 칩 + 초기화 ----------
+   PC 접기(2026-12-06 사용자 "웍스가 답답하고 안 읽힌다"): 묶음이 줄마다 쌓여 목록이 화면 아래로 밀렸다(투자 라운드 406px).
+   기본은 접어서 '필터' 단추와 고른 칩 한 줄만, 단추로 펼친다. 펼친 상태는 이 기기에 남겨 모든 화면에 같이 쓴다(11/24 "필터는 항상 다 볼 수 있게"였던 사람은 한 번 펼치면 계속 펼친 채) */
+const FF_OPEN_KEY = 'works.ff.open';
+const ffOpen = () => { try { return localStorage.getItem(FF_OPEN_KEY) === '1'; } catch { return false; } };
 function ffApply() {
   document.querySelectorAll('#page .ipo-filter.rd-finf').forEach((box) => {
     const groups = [...box.querySelectorAll(':scope > .rd-fing')];
@@ -115,13 +119,34 @@ function ffApply() {
     const on = groups.flatMap((g) => (g.classList.contains('ff-rg')
       ? (g.dataset.ffOn ? [[g.dataset.ffOn, `rg:${g.dataset.ffId}:${g.dataset.ffK}`]] : [])
       : ffOn(g).map((b) => [`${ffLabel(g)} ${ffBtnName(b)}`, `bt:${ffLabel(g)}:${ffBtnName(b)}`])));
-    const sig = JSON.stringify(on);
+    const open = ffOpen();
+    if (box.classList.contains('ff-shut') === open) box.classList.toggle('ff-shut', !open);
+    // '필터' 단추(PC만, 폰은 app.js 시트): 바로 위 검색 줄이 있으면 검색 칸 옆에, 없으면 묶음 상자 맨 앞에. 접으면 묶음을 숨기고 고른 칩만 남긴다
+    const pri = box.previousElementSibling?.matches('.ipo-filter:not(.rd-finf)') ? box.previousElementSibling : null;
+    const tgHtml = `필터${on.length ? `<b class="ff-n">${on.length}</b>` : ''}${ico('right', 'sm')}`;
+    const ctl = (box.id ||= `ff-${Math.random().toString(36).slice(2, 8)}`);
+    const tgSet = (tg) => {
+      if (tg.innerHTML !== tgHtml) tg.innerHTML = tgHtml;
+      if (tg.getAttribute('aria-expanded') !== String(open)) { tg.setAttribute('aria-expanded', open); tg.classList.toggle('on', open); }
+      if (tg.getAttribute('aria-controls') !== ctl) tg.setAttribute('aria-controls', ctl);
+    };
+    if (pri) {
+      let tg = pri.querySelector(':scope > .ff-tg');
+      if (!tg) {
+        tg = document.createElement('button'); tg.type = 'button'; tg.className = 'btn sm ff-tg'; tg.dataset.ffTg = '';
+        const sb = pri.querySelector(':scope > .ipo-search'); if (sb) sb.after(tg); else pri.prepend(tg);
+      }
+      tgSet(tg);
+    }
+    const sig = JSON.stringify([open, on, !!pri]);
     let head = box.querySelector(':scope > .ff-on');
-    if (!on.length) { head?.remove(); } else if (!head || head.dataset.sig !== sig) {
-      const html = on.map(([t, c]) => `<button type="button" class="ff-chip" data-ff-clr="${esc(c)}" aria-label="${esc(t)} 풀기">${esc(t)}<span aria-hidden="true">×</span></button>`).join('')
-        + '<button type="button" class="btn ghost sm ff-reset" data-ff-clr="*">초기화</button>';
+    if (!head || head.dataset.sig !== sig) {
+      const html = (pri ? '' : '<button type="button" class="btn sm ff-tg" data-ff-tg></button>')
+        + on.map(([t, c]) => `<button type="button" class="ff-chip" data-ff-clr="${esc(c)}" aria-label="${esc(t)} 풀기">${esc(t)}<span aria-hidden="true">×</span></button>`).join('')
+        + (on.length ? '<button type="button" class="btn ghost sm ff-reset" data-ff-clr="*">초기화</button>' : '');
       if (!head) { head = document.createElement('div'); head.className = 'ff-on'; box.prepend(head); }
-      head.innerHTML = html; head.dataset.sig = sig;
+      head.innerHTML = html; head.dataset.sig = sig; head.classList.toggle('ff-none', !on.length);
+      if (!pri) tgSet(head.querySelector('.ff-tg'));
     }
   });
 }
@@ -139,6 +164,7 @@ function ffClear(c) {
 }
 
 document.addEventListener('click', (ev) => {
+  if (ev.target.closest?.('[data-ff-tg]')) { ev.stopPropagation(); try { localStorage.setItem(FF_OPEN_KEY, ffOpen() ? '0' : '1'); } catch { /* 기억 못 해도 된다 */ } ffApply(); return; }
   const t = ev.target, box = t.closest?.('.ipo-filter.rd-finf'); if (!box) return;
   const sb = t.closest('[data-ff-sp]');
   if (sb) { ev.stopPropagation(); const g = sb.closest('.ff-rg'); ffSet(g.dataset.ffId, 'sp', sb.dataset.ffSp, true); return; }

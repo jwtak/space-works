@@ -560,3 +560,37 @@ button.va-gr.me:hover { background: var(--primary-soft); }
   .px-xc .va-x { width: 44px; height: 44px; margin: -12px 0 -12px -12px; }
   .px-g3 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- 2026-12-06 가독성 손질(손PB 대비 '답답하고 흐리다') ---------- */
+/* 업종별 PER 비교: 이름과 숫자를 표 값 크기와 진한 글자로, 줄 높이 40, 머리글과 값 모두 왼쪽 */
+.va-gr, .va-grh { grid-template-columns: minmax(0, 1.2fr) minmax(64px, 1.4fr) 64px 60px 48px; gap: 0 var(--sp-3); }
+.va-gr { min-height: 40px; padding: var(--sp-2); }
+.va-gr .nm { font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
+.va-gr em { font-size: var(--fs-base); line-height: var(--lh-base); text-align: left; }
+.va-gr em.mt { color: var(--ink); }
+.va-gr > small { font-size: var(--fs-md); color: var(--text2); text-align: left; }
+.va-grh { padding-bottom: var(--sp-2); border-bottom-color: var(--line); font-size: var(--fs-th); line-height: var(--lh-md); font-weight: 600; color: var(--text3); }
+.va-grh span:nth-child(n+3) { text-align: left; }
+.va-gh { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 700; color: var(--text3); }
+/* 계산 표(PER 평가, EV/EBITDA 교차 확인): 회색 면 줄 대신 가는 선, 라벨과 값 두 칸 같은 폭에 모두 왼쪽 */
+.va-calc { table-layout: fixed; font-size: var(--fs-td); line-height: var(--lh-base); }
+.va-calc th, .va-calc td { padding: var(--sp-2) var(--sp-3); text-align: left; background: none; border-bottom: 1px solid var(--row); }
+.va-calc th { color: var(--text2); }
+.va-calc tbody.res th, .va-calc tbody.res td { border-bottom-color: var(--card); }
+/* 보조 글 행간 */
+.va-note { line-height: var(--lh-sm); }
+.va-sim dd { line-height: var(--lh-sm); }
+.va-memo p { font-size: var(--fs-base); line-height: var(--lh-base); }
+.va-warn, .va-prof { font-size: var(--fs-base); line-height: var(--lh-base); }
+/* 카드로 접힌 구역(대상과 비교기업 위치, PER 회귀): 아래 유사거래 접기 규칙에 덮여 여백과 글자가 작아지던 것 */
+.card.va-fold > summary { padding: 0 var(--pad-card); font-size: var(--fs-xl); line-height: var(--lh-lg); font-weight: 600; color: var(--ink); }
+@media (max-width: 760px) {
+  .card.va-fold > summary { padding: 0 16px; }
+  .va-gr, .va-grh { grid-template-columns: minmax(0, 1.2fr) minmax(48px, 1fr) 60px 56px 44px; gap: 0 var(--sp-2); }
+}
+/* 2026-12-06 시장동향 화면과 같은 방식: 차트 카드는 테두리 없이 간격으로만 나누고(주가 추이 일별 종가) */
+#va-host .mk-card { padding: 0; border: 0; border-radius: 0; }
+#va-host .mk-grid2.px-g3 { gap: var(--sp-6) var(--sp-8); }
+#va-host .mk-card-h b { font-size: var(--fs-lg); line-height: var(--lh-lg); }
+#va-host .mk-legend { font-size: var(--fs-md); line-height: var(--lh-md); }/* 2026-12-06 공통 위 탭(.deal-seg) 높이가 36으로 줄어 안쪽 탭(결과, 배수 상세 등)이 위 탭보다 커 보이던 것: PC는 한 단계 작게 */
+@media (min-width: 761px) { .va-tabs .mk-seg button { min-height: var(--h-sm); padding: 0 var(--sp-4); font-size: var(--fs-md); } }

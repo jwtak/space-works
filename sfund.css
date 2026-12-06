@@ -52,8 +52,8 @@ a.uf-g { cursor: pointer; text-decoration: underline; text-underline-offset: 3px
 .uf-mxh { font-size: var(--fs-md); line-height: 20px; }
 .uf-mx td:last-child, .uf-mx th:last-child { padding-right: 24px; }
 .uf-mx tbody tr:hover > * { background: var(--hover); }
-.uf-mx .uf-weak .uf-lnk, .uf-mx .uf-weak .uf-when { color: var(--text4); font-weight: 500; }
-.uf-mx .uf-weak .uf-g { color: var(--text4); }
+.uf-mx .uf-weak .uf-lnk, .uf-mx .uf-weak .uf-when { color: var(--text3); font-weight: 500; }
+.uf-mx .uf-weak .uf-g { color: var(--text3); }
 
 @container (max-width: 760px) {
   .uf-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
@@ -66,8 +66,6 @@ a.uf-g { cursor: pointer; text-decoration: underline; text-underline-offset: 3px
   .uf-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .uf-page .rd-pair > .uf-w1 { flex: none; width: 112px; }
   .uf-page .rd-pair.uf-ours { color: var(--primary); }
-  .uf-page #uf-view .seg { display: flex; }
-  .uf-page #uf-view button { flex: 1; justify-content: center; white-space: nowrap; }
   .uf-mx th:first-child { padding-left: 16px; }
   .uf-mx td:last-child, .uf-mx th:last-child { padding-right: 16px; }
   .uf-tbl.uf-mx { min-width: calc(var(--uf-n) * 112px); }

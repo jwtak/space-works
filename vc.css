@@ -36,26 +36,26 @@
 button.vc-hr { cursor: pointer; }
 button.vc-hr:hover { background: var(--hover); }
 .vc-hr.on { background: var(--primary-soft); }
-.vc-hr .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); color: var(--ink); }
+.vc-hr .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); color: var(--ink); }
 .vc-hr .l em { display: inline-block; width: 22px; font-style: normal; color: var(--text3); font-variant-numeric: tabular-nums; }
 .vc-hr .bar { height: 10px; border-radius: var(--r-xs); background: var(--row); overflow: hidden; }
 .vc-hr .bar i { display: block; height: 100%; min-width: 2px; background: var(--t-blue-i); border-radius: var(--r-xs); }
 .vc-hb > .vc-hr:first-child .bar i, .vc-hr.on .bar i { background: var(--primary); }
 .vc-hr .v { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; min-width: 112px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.vc-hr .v b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.vc-hr .v b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
 .vc-hr .v small { min-width: 36px; text-align: right; font-size: var(--fs-md); color: var(--text3); }
 .vc-hr.on .l, .vc-hr.on .v b { color: var(--primary); }
 
 /* 월별 막대: 고른 달만 진하게, 글자 14 */
 .vc-bars .b:last-child i { background: var(--t-blue-i); }
 .vc-bars .b.on i { background: var(--primary); }
-.vc-bars .v, .vc-bars .l { font-size: var(--fs-md); }
+#mk-host .vc-bars .v, #mk-host .vc-bars .l { font-size: var(--fs-md); }
 .vc-bars .b.on .l { color: var(--ink); font-weight: 600; }
 
 /* 누적 추이 선: 축 글자 14, 오른쪽 축 칸을 '10,961억'이 들어가게 */
 .vc-page .mk-chart .plot { margin-right: 72px; }
 .vc-page .mk-chart .xt { height: 20px; margin-right: 72px; }
-.vc-page .mk-chart .yl, .vc-page .mk-chart .xt span, .vc-page .mk-chart .tip { font-size: var(--fs-md); }
+#mk-host .vc-page .mk-chart .yl, #mk-host .vc-page .mk-chart .xt span, #mk-host .vc-page .mk-chart .tip { font-size: var(--fs-md); }
 .vc-page .mk-legend { font-size: var(--fs-md); }
 
 /* 투자사 목록 */
@@ -77,6 +77,9 @@ button.vc-hr:hover { background: var(--hover); }
 .vc-row.open .vc-chev { transform: rotate(90deg); color: var(--primary); }
 .vc-tbl tr.vc-row:hover td.st b, .vc-tbl tr.vc-row.open td.st b { color: var(--primary); }
 .vc-tbl td.st small.vc-alt { padding-left: 20px; }
+/* 이름 앞 펼침 화살표(16 + 사이 4)만큼 머리글도 들여써 시작선을 맞춤 */
+.vc-tbl th.st { padding-left: 32px; }
+@media (max-width: 760px) { .vc-tbl th.st { padding-left: 20px; } }
 .vc-tbl td.vc-dcell { padding: 0 12px 16px; white-space: normal; overflow: visible; background: var(--primary-soft); border-bottom: 1px solid var(--line); cursor: default; }
 .vc-hold .ipo-box-h { align-items: baseline; }
 .vc-hold .ipo-box-b { padding: 8px 16px 12px; }
@@ -117,7 +120,7 @@ button.vc-hr:hover { background: var(--hover); }
   .vc-bars .v { display: none; }
   .vc-bars .b.on .v { display: block; white-space: nowrap; }
   .vc-page .mk-seg button { height: 44px; }
-  .vc-page .mk-chart .yl, .vc-page .mk-chart .xt span { font-size: var(--fs-md); }
+  #mk-host .vc-page .mk-chart .yl, #mk-host .vc-page .mk-chart .xt span { font-size: var(--fs-md); }
   /* 표: 주력 업종 칸 대신 이름 아래 작은 글씨, 정렬 머리는 누르기 쉽게 44 */
   .vc-tbl .vc-c-main { display: none; }
   .vc-tbl td.st small.vc-alt { display: block; }

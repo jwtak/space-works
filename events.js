@@ -306,7 +306,7 @@ function evFilterHTML() {
 function evIndsHTML() {
   const f = evState.f, base = evState.data ? evState.data.items.filter((e) => evInPeriod(e) && evPass(e, true) && !evSkip(e)) : [];
   const b = (k, label, on, n) => `<button type="button" class="ev-ind${on ? ' on' : ''}" data-ind="${k}" aria-pressed="${on}">${label}${n == null ? '' : `<span>${n}</span>`}</button>`;
-  return `<span class="ev-inds-l">산업</span>${b('', '전체', !f.inds.length, base.length)}${EV_INDS.map((k) => b(k, k, f.inds.includes(k), base.filter((e) => e.industry.includes(k)).length)).join('')}`;
+  return `<span class="ev-inds-l">산업</span>${b('', '전체', !f.inds.length, base.length)}${EV_INDS.map((k) => [k, base.filter((e) => e.industry.includes(k)).length]).filter(([k, n]) => n || f.inds.includes(k)).map(([k, n]) => b(k, k, f.inds.includes(k), n)).join('')}`; // 0건 산업은 숨김(고른 것은 남김, 12/06)
 }
 
 /* 행사 → 일정 추가 창(일정 탭과 같은 창)을 행사 내용으로 채워 연다. 누가 가는지는 그 창의 담당자로 고른다.

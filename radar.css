@@ -258,7 +258,10 @@
   #rd-root .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); font-variant-numeric: tabular-nums; }
   .rd-page .rd-card2 { margin-top: 0; border-top: 8px solid var(--row); }
   .rd-grp { padding: 16px 16px 8px; }
-  .rd-quick { padding: 12px 16px 0; }
+  /* 빠른 보기 칩은 한 줄 옆으로 밀기(12/06: 세 줄로 쌓여 목록이 밀렸음) */
+  .rd-quick { flex-wrap: nowrap; padding: 12px 16px 0; overflow-x: auto; scrollbar-width: none; }
+  .rd-quick::-webkit-scrollbar { display: none; }
+  .rd-quick button { flex: none; }
   .rd-page .ipo-dhead > .rd-pipe { height: 40px; justify-content: center; }
   /* 기사 표는 폰에서 제목 한 줄 + 날짜·매체 한 줄 목록으로 */
   .ipo-tbl.rd-tbl-n, .ipo-tbl.rd-tbl-n tbody { display: block; }

@@ -86,8 +86,6 @@
   .fc-hbar, .fc-hgrp { padding-left: 16px; padding-right: 16px; }
   .fc-org-h { padding: 20px 16px 4px; }
   .fc-sel { margin: 16px; }
-  .fc-page #fc-view .pe-gn { display: none; } /* 보기 넷이 한 줄에 들어가게 폰에서는 수를 뺌 */
-  .fc-page #fc-view button { white-space: nowrap; }
   .fc-selr { grid-template-columns: 72px minmax(0, 1fr); }
   .fc-selr > .muted { grid-column: 2; }
 }

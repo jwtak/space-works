@@ -226,7 +226,7 @@ async function load() {
 }
 
 const homeNotesHtml = () => S.notes.slice(0, 4).map((n) => `
-            <li class="click" data-note="${esc(n.name)}"><div class="t"><div class="ttl">${noteTag(n.name)}${esc(noteTitle(n.name))}</div><div class="meta">${relTime(n.mtime)} 수정</div></div></li>`).join('') || '<div class="empty">기록이 없습니다.</div>';
+            <li class="click" data-note="${esc(n.name)}"><div class="t"><div class="ttl">${noteTagL(n.name)}${esc(noteTitle(n.name))}</div><div class="meta">${relTime(n.mtime)} 수정</div></div></li>`).join('') || '<div class="empty">기록이 없습니다.</div>';
 const homeNotesBind = (root) => root.querySelectorAll('[data-note]').forEach((el) => el.addEventListener('click', () => { ui.note = el.dataset.note; location.hash = '#notes'; }));
 
 /* 로그인한 사람 이름·직급 (대표님도 각자 계정으로 쓴다) */
@@ -649,22 +649,15 @@ function renderHome() {
   const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
   const prog = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status));
   const b = S.briefing, bt = b.mtime ? new Date(b.mtime * 1000) : null;
-  const tile = (color, title, value, sub) => `<a class="tile ${color}" href="#calendar">
-    <div class="top"><span class="h">${title}</span></div>
-    <div><div class="v">${value}</div><div class="s2">${sub}</div></div></a>`;
-
+  const nTodo = over.length + dueToday.length + soon.length;
+  const stat = (tab, cls, label, n) => `<a href="#todos" data-tab-link="${tab}" class="hs-it"><span class="hs-k">${label}</span><b class="hs-v ${n ? cls : ''}">${n}</b></a>`;
+  // 12/06 첫눈에 오늘 할 것: 오른쪽 맨 위에 인사·D-day → 오늘·내일 일정 → 해야 할 일(현황 숫자 포함). 달력은 왼쪽 위 그대로(PC 일정 메뉴 대신)
   PAGE.innerHTML = `
     <div class="home">
       <div class="col">
         <section class="card sec-month" id="home-month"></section>
-        ${ms.length ? `<section class="card sec-tiles">
-          <div class="card-head"><h2>D-day</h2></div>
-          <div class="tiles">
-            ${ms.map((m, i) => tile(i ? 'violet' : 'blue', esc(m.title.replace(/\s*\(.*\)$/, '')), `D-${diffDays(m.date, td)}`, mdw(m.date))).join('')}
-          </div>
-        </section>` : ''}
-        <div id="home-pn"></div>
         <div id="home-pp"></div>
+        <div id="home-pn"></div>
         <div id="home-ev"></div>
         <div id="home-ipo"></div>
         <div id="home-news"></div>
@@ -672,42 +665,35 @@ function renderHome() {
           <div class="card-head"><h2>AI 브리핑</h2><span class="meta">${bt ? `${bt.getMonth() + 1}/${bt.getDate()} ${pad(bt.getHours())}:${pad(bt.getMinutes())} 갱신` : ''}</span></div>
           <div class="card-body brief">${b.text ? mdRender(b.text) : '<div class="empty">브리핑 없음</div>'}</div>
         </section>
-        <section class="card sec-todo">
-          <div class="card-head"><h2>해야 할 일 <span class="n">${over.length + dueToday.length + soon.length}</span></h2><a class="btn sm act" href="#todos">전체 보기</a></div>
-          <div class="card-body" style="padding-top:0">
-            ${homeTodoBlock('기한 지남', over)}${homeTodoBlock('오늘', dueToday, true)}${homeTodoBlock('7일 안', soon)}
-            ${!over.length && !dueToday.length && !soon.length ? '<div class="empty">7일 안에 마감인 할 일이 없습니다.</div>' : ''}
-          </div>
-        </section>
       </div>
       <div class="col">
         <section class="card sec-profile">
-          <div class="profile"><span class="ph">${ico('user', 'lg')}</span><div><div class="nm">${esc(myName())} 님, ${greet(d.getHours())}</div><div class="dp">${esc(myRole())}</div></div></div>
-          <div class="timebox">
-            <div class="cell"><div class="k">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</div><div class="v blue" id="live-time">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</div></div>
-            ${G.isOwner ? `<div class="cell"><div class="k">입사 후</div><div class="v">Day-${workDay(td)}</div></div>` : ''}
+          <div class="hp-top"><div class="nm">${esc(myName())} 님, ${greet(d.getHours())}</div><div class="dp">${esc(myRole())}</div></div>
+          <div class="hp-kv">
+            <div class="kv"><span class="k">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</span><span class="v blue" id="live-time">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</span></div>
+            ${G.isOwner ? `<div class="kv"><span class="k">입사 후</span><span class="v">Day-${workDay(td)}</span></div>` : ''}
+            ${ms.map((m) => `<a class="kv" href="#calendar"><span class="k">${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><span class="v">D-${diffDays(m.date, td)}</span><span class="s">${mdw(m.date)}</span></a>`).join('')}
           </div>
         </section>
         <section class="card sec-today">
           <div class="card-head"><h2>오늘·내일 일정</h2><a class="btn sm act" href="#calendar">일정</a></div>
-          <div class="card-body" id="home-cal" style="padding-top:0"><div class="empty">불러오는 중…</div></div>
+          <div class="card-body" id="home-cal"><div class="empty">불러오는 중…</div></div>
         </section>
-        <section class="card sec-status">
-          <div class="card-head"><h2>할 일 현황 <span class="n">[${open.length}]</span></h2><a class="btn sm act" href="#todos">할 일</a></div>
-          <div class="card-body status">
-            <a href="#todos" data-tab-link="over"><span class="si ${over.length ? 'red' : ''}">${ico('alert', 'sm')}</span>기한 지남<span class="sv ${over.length ? 'red' : ''}">${over.length}건</span></a>
-            <a href="#todos" data-tab-link="today"><span class="si ${dueToday.length ? 'blue' : ''}">${ico('clock', 'sm')}</span>오늘 마감<span class="sv ${dueToday.length ? 'blue' : ''}">${dueToday.length}건</span></a>
-            <a href="#todos" data-tab-link="open"><span class="si">${ico('week', 'sm')}</span>이번 주 마감<span class="sv">${thisWeek.length}건</span></a>
-            <a href="#todos" data-tab-link="done"><span class="si">${ico('done', 'sm')}</span>이번 주 완료<span class="sv">${doneWeek.length}건</span></a>
+        <section class="card sec-todo">
+          <div class="card-head"><h2>해야 할 일 <span class="n">${nTodo}</span></h2><a class="btn sm act" href="#todos">전체 보기</a></div>
+          <div class="hs">${stat('over', 'red', '기한 지남', over.length)}${stat('today', 'blue', '오늘 마감', dueToday.length)}${stat('open', '', '이번 주 마감', thisWeek.length)}${stat('done', '', '이번 주 완료', doneWeek.length)}</div>
+          <div class="card-body">
+            ${homeTodoBlock('기한 지남', over)}${homeTodoBlock('오늘', dueToday, true)}${homeTodoBlock('7일 안', soon)}
+            ${!nTodo ? (open.some((t) => t.due) ? homeTodoBlock('다음 마감', open.filter((t) => t.due).sort(sortTodos).slice(0, 3)) : `<div class="empty">마감 있는 할 일 없음</div>`) : ''}
           </div>
         </section>
         <section class="card sec-notes">
           <div class="card-head"><h2>업무일지·회의록</h2><a class="btn sm act" href="#notes">전체</a></div>
-          <div class="card-body" style="padding-top:0"><ul class="list">${homeNotesHtml()}</ul></div>
+          <div class="card-body"><ul class="list">${homeNotesHtml()}</ul></div>
         </section>
         <section class="card sec-prog">
           <div class="card-head"><h2>진행 중 프로그램</h2><a class="btn sm act" href="#programs">전체</a></div>
-          <div class="card-body" style="padding-top:0"><ul class="list">${prog.map((p) => `
+          <div class="card-body"><ul class="list">${prog.map((p) => `
             <li><div class="t"><div class="ttl">${esc(p.name)}</div></div><span class="chip blue">${esc(p.status)}</span></li>`).join('') || '<div class="empty">진행 중인 프로그램이 없습니다.</div>'}</ul></div>
         </section>
       </div>
@@ -729,7 +715,7 @@ function homePrenew() {
   prenewHomeBlock().then((h) => { const box = $('#home-pn'); if (!box) return; if (h) { box.outerHTML = h; prenewBind($('#home-pn')); } else box.remove(); }).catch(() => { $('#home-pn')?.remove(); });
 }
 
-// ---------- 폰 첫 화면: 하이웍스 앱처럼 메뉴 모음 + 오늘 한 묶음 ----------
+// ---------- 폰 첫 화면: 오늘 한 묶음 + 하이웍스 앱처럼 메뉴 모음(12/06 '첫눈에 오늘 할 것'으로 오늘을 위로) ----------
 function renderHomeMobile() {
   const td = today(), d = new Date();
   const open = todoAll().filter((t) => !t.done);
@@ -762,7 +748,6 @@ function renderHomeMobile() {
       <div class="sub">${greet(d.getHours())}</div>
       ${ms.length ? `<div class="mh-dd">${ms.map((m) => `<a class="mh-ddc" href="#calendar"><span>${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><b>D-${diffDays(m.date, td)}</b></a>`).join('')}</div>` : ''}
     </section>
-    <nav class="mh-grid">${menu.map(([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`).join('')}</nav>
     <section class="mh-today">
       <div class="mh-head"><h2>오늘</h2></div>
       <ul class="mh-list" id="mh-ev"><li class="mh-empty">불러오는 중…</li></ul>
@@ -770,6 +755,7 @@ function renderHomeMobile() {
         <li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="mh-tt">${esc(t.title)}${ttWho(t)}</span><span class="mh-due ${t.due < td ? 'red' : 'blue'}">${t.due < td ? `${diffDays(td, t.due)}일 지남` : '오늘'}</span></li>`).join('')}</ul>
         ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}` : ''}
     </section>
+    <nav class="mh-grid">${menu.map(([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`).join('')}</nav>
     <div id="home-pn"></div>
   </div>`;
   PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
@@ -847,14 +833,20 @@ function spSubRender(key) {
   return (host) => {
     const [mode, subs] = SP_SUBS[key], last = viewGet(`deal.${key}`, null), sub = subs.includes(last) ? last : subs[0];
     host.className = `deal-${key} deal-${sub}`; // 오너기업은 #deal-host.deal-heir 규칙으로 pe.js 묶음 줄을 숨긴다
-    host.innerHTML = `<div class="seg sp-subs" role="group" aria-label="원래 화면">${subs.map((s) => `<button type="button" data-sp-sub="${s}" class="${s === sub ? 'on' : ''}" aria-pressed="${s === sub}">${esc(DEAL_SCREENS[s][0])}</button>`).join('')}</div><div id="sp-sub-host"></div>`;
-    host.querySelectorAll('[data-sp-sub]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.spSub !== sub) { viewSet(`deal.${key}`, b.dataset.spSub); renderDeals(); } }));
+    const seg = `<div class="seg sp-subs" role="group" aria-label="원래 화면">${subs.map((s) => `<button type="button" data-sp-sub="${s}" class="${s === sub ? 'on' : ''}" aria-pressed="${s === sub}">${esc(DEAL_SCREENS[s][0])}</button>`).join('')}</div>`;
+    // 하위 탭 줄 오른쪽 끝에 붙여 탐색 줄을 두 겹으로(12/06). 줄이 넘치면(폰의 딜 다섯 단추 등) 화면 위에 따로
+    const row = PAGE.querySelector('.deal-sub');
+    host.innerHTML = '<div id="sp-sub-host"></div>';
+    if (row) row.insertAdjacentHTML('beforeend', seg);
+    if (!row || row.scrollWidth > row.clientWidth + 1) { row?.querySelector(':scope > .sp-subs')?.remove(); host.insertAdjacentHTML('afterbegin', seg); }
+    PAGE.querySelectorAll('[data-sp-sub]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.spSub !== sub) { viewSet(`deal.${key}`, b.dataset.spSub); render(); } }));
     if (typeof spView !== 'undefined') spView = mode;
     const fn = DEAL_SCREENS[sub][2](), inner = $('#sp-sub-host');
     if (!fn) { inner.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>'; return null; }
     return fn(inner);
   };
 }
+matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && document.querySelector('.sp-subs')) render(); }); // 원래 화면 단추 자리(탭 줄 끝 ↔ 화면 위)를 폭에 맞게
 // 주소 끝 → 화면 키. 빈 값은 첫 묶음, 묶음 이름은 그 묶음에서 마지막으로 본 화면, pe는 PE 앵글에서 보던 묶음
 function dealSub(s) {
   if (s === 'pe') return typeof peS !== 'undefined' && peS.grp === 'dup' ? 'dup' : 'heir';
@@ -1212,11 +1204,11 @@ async function homeCalendar() {
     const r = await fetchCal(ymd(s), ymd(addDays(s, 2)));
     if (!$('#home-cal')) return;
     const ev = r.events.filter((e) => !e.cancelled);
-    if (!ev.length) { box.innerHTML = '<div class="empty">오늘·내일 일정이 없습니다.</div>'; return; }
+    if (!ev.length) { box.innerHTML = '<div class="empty">오늘·내일 일정 없음</div>'; return; }
     const row = (e) => `<li><span class="time">${e.allDay ? '종일' : e.start.slice(11, 16)}</span>
       <div class="t"><div class="ttl">${esc(e.subject)}</div>${e.location ? `<div class="meta">${esc(e.location)}</div>` : ''}</div>${e.join ? `<a class="btn sm" href="${esc(e.join)}" target="_blank" rel="noopener">참가</a>` : ''}</li>`;
     const td = today(), a = ev.filter((e) => e.start.slice(0, 10) <= td), b = ev.filter((e) => e.start.slice(0, 10) > td);
-    box.innerHTML = [['오늘', a], ['내일', b]].filter(([, l]) => l.length).map(([h, l]) => `<div class="sec-label">${h}</div><ul class="list">${l.map(row).join('')}</ul>`).join('');
+    box.innerHTML = [['오늘', a], ['내일', b]].filter(([h, l]) => l.length || h === '오늘').map(([h, l]) => `<div class="sec-label">${h}</div>${l.length ? `<ul class="list">${l.map(row).join('')}</ul>` : '<div class="hc-none">일정 없음</div>'}`).join(''); // 오늘이 비어도 '오늘' 줄을 남겨 오늘 일정이 없다는 걸 바로 알게
   } catch (e) { box.innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; }
 }
 
@@ -1652,7 +1644,7 @@ function weekRowsHTML(start, n, events, first, td) {
     for (let c = 0; c < 7; c++) {
       const k = ymd(addDays(start, w * 7 + c));
       dayItems(k, events).filter((it) => !(it.type === 'ev' && multiIds.has(it.id))).forEach((it) => {
-        segs.push({ l: place(c, c), c0: c, c1: c, cls: `one c-${calKey(it)}${it.over ? ' over' : ''}`, item: `${it.type}|${it.id}`, d: k, text: (it.type === 'ev' && /\d/.test(it.time) ? `${it.time} ` : '') + it.title });
+        segs.push({ l: place(c, c), c0: c, c1: c, cls: `one c-${calKey(it)}${it.over ? ' over' : ''}`, item: `${it.type}|${it.id}`, d: k, tm: it.type === 'ev' && /\d/.test(it.time) ? it.time : '', text: it.title });
       });
     }
     let bg = '';
@@ -1666,7 +1658,7 @@ function weekRowsHTML(start, n, events, first, td) {
       for (let c = sg.c0; c <= sg.c1; c++) hidden[c]++;
       return false;
     });
-    html += `<div class="mweek">${bg}${shown.map((sg) => `<span class="it2 ${sg.cls}" data-item="${sg.item}" data-d="${sg.d}" title="${esc(sg.text)}" style="grid-column:${sg.c0 + 1} / ${sg.c1 + 2};grid-row:${sg.l + 2}">${esc(sg.text)}</span>`).join('')}${hidden.map((h, c) => (h ? `<button type="button" class="more2" data-day="${ymd(addDays(start, w * 7 + c))}" style="grid-column:${c + 1}">+${h}</button>` : '')).join('')}</div>`;
+    html += `<div class="mweek">${bg}${shown.map((sg) => `<span class="it2 ${sg.cls}" data-item="${sg.item}" data-d="${sg.d}" title="${esc((sg.tm ? `${sg.tm} ` : '') + sg.text)}" style="grid-column:${sg.c0 + 1} / ${sg.c1 + 2};grid-row:${sg.l + 2}">${sg.tm ? `<span class="tm">${esc(sg.tm)} </span>` : ''}${esc(sg.text)}</span>`).join('')}${hidden.map((h, c) => (h ? `<button type="button" class="more2" data-day="${ymd(addDays(start, w * 7 + c))}" style="grid-column:${c + 1}">+${h}</button>` : '')).join('')}</div>`;
   }
   return html;
 }
@@ -1974,7 +1966,7 @@ function renderPrograms() {
     <div class="${sel ? 'split' : ''}"><section class="card" style="overflow:hidden">
     <div class="tabs">${Object.entries(groups).map(([k, [lbl, f]]) => `<button data-ptab="${k}" class="${ui.progTab === k ? 'on' : ''}">${lbl}<span class="n">${S.programs.items.filter(f).length}</span></button>`).join('')}</div>
       <table class="tbl">
-        <colgroup><col><col style="width:120px"><col><col style="width:96px"></colgroup>
+        <colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup>
         <thead><tr><th>이름</th><th class="chip-col">상태</th><th>위치</th><th>수정</th></tr></thead>
         <tbody>${items.map((p) => `<tr class="row ${p.id === ui.progSel ? 'sel' : ''}" data-p="${p.id}">
           <td><div class="name">${esc(p.name)}</div><div class="desc">${esc(p.desc)}</div></td><td>${badge(p.status)}</td>
@@ -2032,7 +2024,7 @@ function renderHomepage() {
 const noteListHtml = () => {
   const q = ui.noteQ.trim().toLowerCase();
   const list = S.notes.filter((n) => !q || n.name.toLowerCase().includes(q) || n.preview.toLowerCase().includes(q));
-  return list.map((n) => `<li data-n="${esc(n.name)}" class="${n.name === ui.note ? 'on' : ''}"><div class="nm">${noteTag(n.name)}${esc(noteTitle(n.name))}</div><span class="tm">${relTime(n.mtime)}</span></li>`).join('') || '<div class="empty">기록이 없습니다.</div>';
+  return list.map((n) => `<li data-n="${esc(n.name)}" class="${n.name === ui.note ? 'on' : ''}"><div class="nm">${noteTagL(n.name)}${esc(noteTitle(n.name))}</div><span class="tm">${relTime(n.mtime)}</span></li>`).join('') || '<div class="empty">기록이 없습니다.</div>';
 };
 function noteListBind(ul) {
   ul.querySelectorAll('[data-n]').forEach((li) => li.addEventListener('click', async () => { await flushNote(); ui.note = li.dataset.n; ui.noteOpen = true; renderNotes(); }));
@@ -2082,6 +2074,7 @@ const isDealNote = (name) => String(name || '').startsWith('딜/'); // 딜 노�
 const noteFile = (name) => String(name).slice(String(name).lastIndexOf('/') + 1);
 const noteTitle = (name) => noteFile(name).replace(/\.(txt|md)$/i, '');
 const noteTag = (name) => (isDealNote(name) ? '<span class="note-team deal">딜</span>' : isTeamNote(name) ? '<span class="note-team">팀</span>' : '');
+const noteTagL = (name) => noteTag(name) || '<span class="note-team me">내</span>'; // 목록용: 내 업무일지도 표시를 달아 제목 시작선을 맞춤(12/06)
 const noteRead = (name) => (isDealNote(name) ? STORE.readDealNote(name) : isTeamNote(name) ? STORE.readTeamNote(name) : STORE.readNote(name));
 const noteWrite = (name, text, version, lf) => (isDealNote(name) ? STORE.writeDealNote(name, text, version, lf) : isTeamNote(name) ? STORE.writeTeamNote(name, text, version) : STORE.writeNote(name, text, version));
 const noteDealOf = (name) => (isDealNote(name) && typeof ppS !== 'undefined' ? ppS.items.find((x) => ppOk(x) && x.folder && name.startsWith(`딜/${x.folder}/`)) : null);
@@ -2188,7 +2181,7 @@ async function noteRename(c, title) {
     const n = S.notes.find((x) => x.name === old); if (n) { n.name = name; n.version = ver; }
     if (ui.note === old) ui.note = name;
     const li = [...PAGE.querySelectorAll('[data-n]')].find((el) => el.dataset.n === old);
-    if (li) { li.dataset.n = name; li.querySelector('.nm').innerHTML = noteTag(name) + esc(noteTitle(name)); }
+    if (li) { li.dataset.n = name; li.querySelector('.nm').innerHTML = noteTagL(name) + esc(noteTitle(name)); }
     toast('제목을 바꿨습니다');
   } catch (e) { toast(e.message); }
 }

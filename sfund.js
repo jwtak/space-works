@@ -235,7 +235,7 @@ function ufBody() {
 function ufSummary() {
   const d = ufS.data, b = ufBase(); if (!d || !b) return '';
   const day = /^\d{4}-\d{2}-\d{2}/.test(d.asof || d.generated) ? `<span>${yymd(d.asof || d.generated)} 조사</span>` : '';
-  return `${day}<span${b.nameOnly ? ` title="이름에만 우주가 들어간 ${b.nameOnly}개 제외"` : ''}>조합 <b>${b.funds}</b></span><span>투자기업 <b>${b.cos}</b></span><span>중복 <b>${b.dup}</b></span>${b.weak ? `<span>C 등급 겹침 <b>${b.weak}</b></span>` : ''}<span>우리와 겹침 <b>${b.ours}</b></span>`;
+  return `${day}${b.weak ? `<span>C 등급 겹침 <b>${b.weak}</b></span>` : ''}`; // 조합, 투자기업, 중복, 우리와 겹침 수는 위 숫자 타일(ufViewHtml)에
 }
 const ufSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 function ufFilterHtml() {
@@ -245,13 +245,17 @@ function ufFilterHtml() {
       <div class="rd-fing"><span class="rd-finl">등급</span>${ufSeg('uf-grade', UF_GRADE, s.grade)}</div>
       ${s.view === 'co' ? `<div class="rd-fing"><span class="rd-finl">우리와 겹침</span>${ufSeg('uf-ours', UF_OURS, s.ours)}</div>` : ''}</div>`;
 }
+// 보기 고르기 = 숫자 타일(12/06). 넷째 '우리와 겹침'은 투자기업 보기 + 우리와 겹침 필터
 function ufViewHtml() {
-  const b = ufBase(), n = { fund: b?.funds, co: b?.cos, dup: b?.dup };
-  return `<div class="seg" role="tablist">${UF_VIEWS.map(([k, l]) => `<button type="button" role="tab" data-uf-view="${k}" class="${ufS.view === k ? 'on' : ''}" aria-selected="${ufS.view === k}">${l}${n[k] != null ? `<span class="pe-gn">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
+  const b = ufBase(), ours = ufS.view === 'co' && ufS.ours === '1';
+  const ts = [...UF_VIEWS.map(([k, l]) => [k, l, { fund: b?.funds, co: b?.cos, dup: b?.dup }[k], k === 'co' ? ufS.view === 'co' && !ours : ufS.view === k]), ['ours', '우리와 겹침', b?.ours, ours]];
+  if (b?.nameOnly) ts[0].push(`이름에만 우주가 들어간 ${b.nameOnly}개 제외`);
+  return `<div class="sp-vt" role="tablist" style="--sp-vt-n:${ts.length}">${ts.map(([k, l, n, on, tip]) => `<button type="button" role="tab" data-uf-view="${k}" class="${on ? 'on' : ''}" aria-selected="${on}"${tip ? ` title="${esc(tip)}"` : ''}><span class="l">${l}</span><b class="v">${n ?? '–'}</b></button>`).join('')}</div>`;
 }
 function ufDraw(full) {
   const h = ufS.host; if (!h || !h.isConnected) return;
-  if (full) { h.querySelector('#uf-filter').innerHTML = ufFilterHtml(); h.querySelector('#uf-view').innerHTML = ufViewHtml(); }
+  if (full) h.querySelector('#uf-filter').innerHTML = ufFilterHtml();
+  h.querySelector('#uf-view').innerHTML = ufViewHtml(); // '우리와 겹침' 필터를 바꿔도 타일 선택이 따라가게 늘 다시 그림
   h.querySelector('#uf-sum').innerHTML = ufSummary();
   h.querySelector('#uf-body').innerHTML = ufBody();
   ufSave();
@@ -271,7 +275,11 @@ function ufBind(root) {
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     const vb = t.closest('[data-uf-view]');
-    if (vb) { if (ufS.view !== vb.dataset.ufView) { ufS.view = vb.dataset.ufView; ufDraw(true); } return; }
+    if (vb) {
+      const v = vb.dataset.ufView, view = v === 'ours' ? 'co' : v, ours = v === 'ours' ? '1' : v === 'co' ? '' : ufS.ours;
+      if (ufS.view !== view || ufS.ours !== ours) { ufS.view = view; ufS.ours = ours; ufDraw(true); }
+      return;
+    }
     const fb = t.closest('[data-uf-focus], [data-uf-grade], [data-uf-ours]');
     if (fb) {
       const k = ['focus', 'grade', 'ours'].find((y) => `uf${y[0].toUpperCase()}${y.slice(1)}` in fb.dataset);
@@ -311,7 +319,7 @@ function ufBind(root) {
 async function renderSfund(host) {
   ufS.host = host; ufS.err = '';
   host.innerHTML = `<div class="ipo-page rd-page uf-page" id="uf-root">
-    <div class="pe-grp" id="uf-view">${ufViewHtml()}</div>
+    <div id="uf-view">${ufViewHtml()}</div>
     <div class="ipo-top"><div class="ipo-sumrow" id="uf-sum"></div>${infoBtn('deals/sfund')}
       <button class="btn ghost" type="button" id="uf-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card"><div id="uf-filter">${ufFilterHtml()}</div><div class="ipo-body" id="uf-body"><div class="empty">불러오는 중…</div></div></section></div>`;

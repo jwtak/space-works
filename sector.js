@@ -365,7 +365,7 @@ function secFilterHtml() {
   const map = secS.view === 'map', s = map ? secS.m : secS.d;
   const search = `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="sec-q" type="search" placeholder="${map ? '업종 검색' : '업종·회사 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div></div>`;
   if (map) return search;
-  return `${search}<div class="ipo-filter sec-finf"><div class="rd-fing"><span class="rd-finl">유형</span>${secSeg('sec-type', SEC_TYPES, s.type)}</div>
+  return `${search}<div class="ipo-filter rd-finf sec-finf"><div class="rd-fing"><span class="rd-finl">유형</span>${secSeg('sec-type', SEC_TYPES, s.type)}</div>
     <div class="rd-fing"><span class="rd-finl">단계</span>${secSeg('sec-stage', SEC_STAGES, s.stage)}</div>
     <div class="rd-fing"><span class="rd-finl">라운드 참여</span><div class="seg">${[['', '전체'], ['1', '후보만']].map(([k, l]) => `<button type="button" data-sec-rnf="${k}" class="${s.rn === k ? 'on' : ''}" aria-pressed="${s.rn === k}">${l}</button>`).join('')}</div></div></div>`;
 }

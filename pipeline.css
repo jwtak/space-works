@@ -32,13 +32,16 @@
 .pp-cls button.on .n { color: var(--primary); }
 .pp-callmode .pp-filter .pp-cls { display: none; }
 @media (max-width: 760px) {
-  .pp-cls button { height: 36px; padding: 0 14px; font-size: var(--fs-base); }
+  .pp-cls button { flex: none; height: 36px; padding: 0 14px; font-size: var(--fs-base); }
+  /* 분류 칩은 한 줄 옆으로 밀기(12/06: 두 줄로 쌓여 목록이 밀렸음) */
+  .pp-filter .pp-cls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; flex-basis: calc(100% + 32px); }
+  .pp-filter .pp-cls::-webkit-scrollbar { display: none; }
 }
 
 /* 목록: 다음 연락·펼침 표시만 고정, 나머지 5칸은 같은 폭. 펼친 행 머리 글자 시작선은 목록과 같게(12 + 1 + 11 = 24) */
 .pp-cols { display: grid; grid-template-columns: 88px repeat(6, minmax(0, 1fr)) 16px; gap: 16px; padding: 0 24px; }
 .ipo-head.pp-cols { display: grid; } /* ipo.css 폰 규칙(.ipo-head 숨김)보다 앞서게 — 숨기는 건 아래 카드 폭 규칙만 */
-.pp-line { align-items: start; padding-top: 12px; padding-bottom: 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pp-line { align-items: start; padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
 .pp-line:hover { background: var(--hover); }
 .pp-line:hover .ipo-ttl { color: var(--primary); }
 .ipo-head .pp-c-st { padding-left: 10px; } /* 칩 안 글자 시작선(칩 좌우 10) */
@@ -51,6 +54,10 @@
 .pp-memo-btn:hover { color: var(--primary); }
 .pp-memo-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .pp-memo-add { color: var(--text3); }
+/* '+ 메모 추가'가 줄마다 되풀이돼 표가 시끄러웠음(12/06): 마우스가 있는 PC는 그 줄에 올리거나 키보드로 들어갈 때만 */
+@media (hover: hover) and (min-width: 761px) {
+  .pp-line:not(:hover):not(:focus-within) .pp-memo-add { visibility: hidden; }
+}
 .pp-memo-btn:hover .pp-memo-add { color: var(--primary); }
 .pp-c-memo .pp-memo-btn { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .pp-c-chev { display: flex; padding-top: 2px; }
@@ -81,6 +88,10 @@
   .pp-c-next .ipo-sub { margin-top: 0; }
   .pp-cols > .pp-c-memo { grid-area: memo; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .pp-cols > .none { display: none; }
+  /* 메모가 없으면 '+ 메모 추가'를 컨택 줄 오른쪽에 붙여 한 건에 한 줄을 덜어냄(12/06) */
+  .pp-cols:has(.pp-memo-add) { grid-template-areas: "name st chev" "next next next" "cl memo memo"; }
+  .pp-cols > .pp-c-memo:has(.pp-memo-add), .pp-cols:has(.pp-memo-add) > .pp-c-cl { align-self: center; }
+  .pp-cols > .pp-c-memo .pp-memo-btn:has(.pp-memo-add) { display: flex; align-items: center; justify-content: flex-end; }
 }
 
 /* 펼친 행: 단계·수정자 → 입력 칸(라벨 위) → 출처 탭 링크·삭제 */

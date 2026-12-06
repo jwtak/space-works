@@ -83,7 +83,8 @@ function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), mar
   const ylab = grid.map((g) => `<span class="yl" style="top:${(y(g) / H) * 100}%">${esc(fmt(g))}</span>`).join('');
   const dots = series.map((s) => { const l = s.data[s.data.length - 1]; return `<i class="dot" style="left:${(x(l.t) / W) * 100}%;top:${(y(l.v) / H) * 100}%;background:${s.color}"></i>`; }).join('');
   const mk = marker && marker.t >= t0 && marker.t <= t1 ? `<div class="mk-mark" style="left:${(x(marker.t) / W) * 100}%"><span class="${x(marker.t) / W > 0.65 ? 'r' : ''}">${esc(marker.label)}</span></div>` : '';
-  const xt = (ticks || mkTicks(t0, t1)).map((k) => `<span style="left:${(x(k.t) / W) * 100}%">${k.l}</span>`).join('');
+  const xt = (ticks || mkTicks(t0, t1).filter((k) => x(k.t) / W > 0.05 && x(k.t) / W < 0.95)).map( // 자동 눈금은 양 끝 5% 안은 빼서 글자가 겹치거나 잘리지 않게
+(k) => `<span style="left:${(x(k.t) / W) * 100}%">${k.l}</span>`).join('');
   // 화면낭독기용 차트 이름(화면 글자는 그대로): 무엇의 추이인지, 기간, 마지막 값
   const day = !series.every((s) => s.freq === 'M'), when = xfmt || ((t) => mkDate(t, day)), last = series.map((s) => `${s.name} ${fmt(s.data[s.data.length - 1].v)}`).join(', ');
   const aria = `${title || series.map((s) => s.name).join(', ')} ${mode === 'area' ? '고점 대비 낙폭' : '추이'}, ${when(t0)}부터 ${when(t1)}까지. 마지막 ${last}${marker ? `. 최저 ${marker.label}` : ''}`;

@@ -167,10 +167,20 @@ function srBody() {
   const l = srList();
   return l.length ? SR_HEAD + l.map(srRow).join('') : '<div class="empty">이 종류의 초안이 없습니다.</div>';
 }
-function srSummary() {
+function srSummary() { // 초안, 차단, 승인 전 수는 위 최신 초안 띠(srLead)에
   const d = srS.data; if (!d) return '';
-  const all = d.items, nb = all.filter((x) => x.block).length, na = all.filter((x) => !x.approved).length;
-  return `${/^\d{4}-\d{2}-\d{2}/.test(d.generated) ? `<span>${esc(srWhen(d.generated))} 갱신</span>` : ''}${d.source === '견본' ? '<span>견본</span>' : ''}<span>초안 <b>${all.length}</b></span><span>차단 <b>${nb}</b></span><span>승인 전 <b>${na}</b></span>`;
+  return `${/^\d{4}-\d{2}-\d{2}/.test(d.generated) ? `<span>${esc(srWhen(d.generated))} 갱신</span>` : ''}${d.source === '견본' ? '<span>견본</span>' : ''}`;
+}
+// 맨 위 띠(12/06): 가장 최근 초안 한 편과 그 상태, 본문 보기. 오른쪽은 승인 전, 차단 수
+function srLead() {
+  const all = srS.data?.items || []; if (!all.length) return '';
+  const x = [...all].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updated || '').localeCompare(a.updated || ''))[0];
+  const nb = all.filter((y) => y.block).length, na = all.filter((y) => !y.approved).length;
+  const k = (l, v, cls = '') => `<div class="sp-k${cls}"><span class="l">${l}</span><b class="v">${v}</b></div>`;
+  return `<section class="sr-lead"><div class="sr-lead-t"><div class="sr-lead-k">최신 초안</div><div class="sr-lead-h">${esc(x.title)}</div>
+      <div class="sr-lead-m"><span>${esc(SR_KIND_L[x.kind] || '')}</span><span>${esc(srDay(x.date))}</span><span>${srCheckTxt(x)}</span><span>${srApprTxt(x)}</span></div></div>
+    <div class="sp-kpis">${k('승인 전', na)}${k('차단', nb, nb ? ' bad' : '')}</div>
+    <button type="button" class="btn primary" data-sr-doc="${esc(x.name)}">${ico('file', 'sm')}본문 보기</button></section>`;
 }
 function srKindHtml() {
   const n = (k) => (srS.data?.items || []).filter((x) => !k || x.kind === k).length;
@@ -178,6 +188,7 @@ function srKindHtml() {
 }
 function srDraw() {
   const h = srS.host; if (!h || !h.isConnected) return;
+  h.querySelector('#sr-lead').innerHTML = srLead();
   h.querySelector('#sr-kind').innerHTML = srKindHtml();
   h.querySelector('#sr-sum').innerHTML = srSummary();
   h.querySelector('#sr-body').innerHTML = srBody();
@@ -207,8 +218,8 @@ function srBind(root) {
 async function renderSpr(host) {
   srS.host = host; srS.err = '';
   host.innerHTML = `<div class="ipo-page rd-page sr-page" id="sr-root">
-    <div class="pe-grp" id="sr-kind">${srKindHtml()}</div>
-    <div class="ipo-top"><div class="ipo-sumrow" id="sr-sum"></div>${infoBtn('deals/spr')}
+    <div id="sr-lead"></div>
+    <div class="ipo-top"><div class="pe-grp" id="sr-kind">${srKindHtml()}</div><div class="ipo-sumrow" id="sr-sum"></div>${infoBtn('deals/spr')}
       <button class="btn ghost" type="button" id="sr-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card"><div class="ipo-body" id="sr-body"><div class="empty">불러오는 중…</div></div></section></div>`;
   srBind(host.querySelector('#sr-root'));

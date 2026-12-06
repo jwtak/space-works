@@ -1,7 +1,8 @@
 /* 딜소싱 › 팩트시트 (facts.js) — 목록·상자 모양은 ipo.css 를 그대로 쓰고 칸 나누기만 따로 */
 #fs-root { container-type: inline-size; }
 /* 위아래 여백은 ipo.css .ipo-line(12px)을 따른다: 좌우만 지정(padding 한 줄로 쓰면 위아래가 0이 되어 행이 붙는다) */
-.fs-cols { display: grid; grid-template-columns: 40px minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 0.8fr) 64px 80px minmax(0, 1.1fr) 88px 88px; gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
+/* 칸: No. | 회사 | 요청 | 최근 매출 | OPM | 매출 성장 | 현재 투자 단계 | 누적 투자 | 아이콘. 수치 칸은 같은 폭(OPM -45505.3%도 한 줄), 글이 긴 회사·투자 단계만 넓게 */
+.fs-cols { display: grid; grid-template-columns: 40px minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr) minmax(0, 1fr) 88px; gap: var(--sp-4); align-items: start; padding-left: 24px; padding-right: 24px; }
 .fs-c-no { color: var(--text3); font-variant-numeric: tabular-nums; }
 .ipo-head.fs-cols { align-items: center; } /* .fs-cols의 align-items: start가 머리줄 글자를 위로 붙이지 않게 */
 .fs-c-chev { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-top: 2px; }
@@ -15,15 +16,15 @@
 /* 좁은 폭·폰 목록 한 건의 수치 두 칸(최근 매출 | 요청): 이름표 위·값 아래, 자리 고정 */
 .fs-mg { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
 .fs-mg > div { min-width: 0; }
-.fs-mg dt { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); white-space: nowrap; }
-.fs-mg dd { margin: 2px 0 0; font-size: var(--fs-base); line-height: 22px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fs-vsub { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+.fs-mg dt { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
+.fs-mg dd { margin: 2px 0 0; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-vsub { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
 .fs-up { color: var(--danger); }
 .fs-dn { color: var(--primary); }
 .fs-chk { color: var(--danger); }
-/* 현재 투자 단계·누적 투자(목록 메인), 외부 투자 라운드가 있으면 진하게 */
+/* 현재 투자 단계·누적 투자(목록 메인), 외부 투자 라운드가 있으면 진한 글자(굵기는 회사 이름만) */
 .fs-c-stage { overflow-wrap: anywhere; color: var(--text2); }
-.fs-c-stage.has { color: var(--ink); font-weight: 600; }
+.fs-c-stage.has { color: var(--ink); }
 .fs-c-total { font-variant-numeric: tabular-nums; }
 .fs-name-l { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .fs-name-l .ipo-ttl { min-width: 0; }
@@ -51,7 +52,7 @@
 .fs-img { aspect-ratio: 1 / 1; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--hover); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .fs-img img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .fs-img.fs-noimg::after { content: '이미지 없음'; font-size: var(--fs-md); color: var(--text3); }
-.fs-pic figcaption { margin-top: 8px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+.fs-pic figcaption { margin-top: 8px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
 .fs-scroll { overflow-x: auto; scrollbar-width: thin; }
 .fs-prod, .fs-hold { min-width: 640px; }
 .fs-prod th:nth-child(1), .fs-hold th:nth-child(1) { width: 26%; }
@@ -64,7 +65,7 @@
   #fs-root .ipo-tabs { flex-wrap: wrap; row-gap: 0; }
   /* 카드가 좁으면 영업이익률·매출 성장 칸을 접는다(투자 단계·누적 투자는 남김) */
   @container (max-width: 899px) {
-    #fs-root .fs-cols { grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.1fr) 80px 88px; } /* 접힘: 칸 7개 */
+    #fs-root .fs-cols { grid-template-columns: 40px minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.6fr) minmax(0, 1fr) 88px; } /* 접힘: 칸 7개 */
     #fs-root .fs-c-opm, #fs-root .fs-c-grow { display: none; }
   }
   @container (max-width: 719px) {
@@ -103,13 +104,13 @@
 
   /* 목록: 순번은 이름 왼쪽 칸, 업종 한 줄은 두 줄까지, 매출·투자 줄은 본문 크기 */
   .fs-page .fs-cols { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 8px; }
-  .fs-page .fs-c-no { grid-column: 1; grid-row: 1; font-size: var(--fs-base); line-height: 22px; }
+  .fs-page .fs-c-no { grid-column: 1; grid-row: 1; font-size: var(--fs-base); line-height: var(--lh-base); }
   .fs-page .fs-c-no::before { content: none; }
   .fs-page .fs-c-name { grid-column: 2; grid-row: 1; }
   .fs-page .fs-c-chev { grid-column: 3; grid-row: 1; }
-  .fs-page .fs-c-name > .ipo-sub { margin-top: 2px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+  .fs-page .fs-c-name > .ipo-sub { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
   .fs-ir { height: 22px; font-size: var(--fs-sm); }
-  .fs-page .ipo-filter .seg button { height: 40px; font-size: var(--fs-base); }
+  .fs-page .ipo-filter .seg button { height: var(--h-lg); font-size: var(--fs-base); }
 
   /* 펼친 칸 표(투자 라운드·제품·주주)는 한 건씩: 첫 칸 굵게, 나머지는 이름표 + 값 */
   :is(.fs-page, .fq-box) .fs-scroll { overflow: visible; }
@@ -118,12 +119,12 @@
   :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) thead { display: none; }
   :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) tr { display: flex; flex-wrap: wrap; column-gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--row); }
   :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) tr:last-child { border-bottom: 0; }
-  :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) td { position: relative; display: block; flex: 1 1 100%; padding: 2px 0 2px 96px; border: 0; font-size: var(--fs-md); line-height: 20px; color: var(--text2); overflow-wrap: anywhere; }
+  :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) td { position: relative; display: block; flex: 1 1 100%; padding: 2px 0 2px 96px; border: 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); overflow-wrap: anywhere; }
   :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) td::before { content: attr(data-k); position: absolute; left: 0; top: 2px; width: 84px; color: var(--text3); }
-  :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) td:first-child { display: block; flex: 1 1 100%; padding: 0 0 4px; font-size: var(--fs-base); line-height: 22px; font-weight: 600; color: var(--ink); }
+  :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) td:first-child { display: block; flex: 1 1 100%; padding: 0 0 4px; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); }
   :is(.fs-page, .fq-box) :is(.fs-rounds, .fs-prod, .fs-hold) td:first-child::before { content: none; }
   :is(.fs-page, .fq-box) .fs-rounds td:first-child { flex: none; font-weight: 400; color: var(--text3); }
-  :is(.fs-page, .fq-box) .fs-rounds td:nth-child(2) { display: block; flex: 1 1 0; min-width: 0; padding: 0 0 4px; font-size: var(--fs-base); line-height: 22px; font-weight: 600; color: var(--ink); }
+  :is(.fs-page, .fq-box) .fs-rounds td:nth-child(2) { display: block; flex: 1 1 0; min-width: 0; padding: 0 0 4px; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); }
   :is(.fs-page, .fq-box) .fs-rounds td:nth-child(2)::before { content: none; }
 }
 
@@ -145,8 +146,8 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 .fs-sh { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; margin-bottom: 24px; }
 .fs-sh-t { flex: 1 1 360px; min-width: 0; }
 .fs-sh h1 { margin: 0; font-size: var(--fs-4xl); line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
-.fs-sh-sub { margin: 4px 0 0; font-size: var(--fs-base); line-height: 22px; color: var(--text2); }
-.fs-sh-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-sh-sub { margin: 4px 0 0; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--text2); }
+.fs-sh-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
 .fs-sh-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .fs-sh-fav, .fs-sh-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fs-sh-go .ipo-a { margin-right: 4px; }
@@ -157,11 +158,11 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 /* 핵심 숫자 */
 .fs-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .fs-kpi { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
-.fs-kpi .k { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-kpi .k { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
 .fs-kpi .v { margin-top: 4px; font-size: var(--fs-2xl); line-height: 28px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fs-kpi.txt .v { font-size: var(--fs-lg); line-height: 24px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .fs-kpi.neg .v { color: var(--danger); }
-.fs-kpi .s { margin-top: 2px; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-kpi .s { margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
 .fs-sum { max-width: 760px; margin: 0 0 40px; font-size: var(--fs-lg); line-height: 28px; color: var(--ink); }
 /* 목차와 묶음 */
 .fs-solo-grid { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 40px; align-items: start; }
@@ -185,7 +186,7 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 .fs-solo .ipo-p.muted { color: var(--text3); }
 /* 출처, 빈 값 */
 .fs-srcs { display: inline-flex; flex-wrap: wrap; gap: 0 8px; margin-left: 8px; vertical-align: baseline; }
-.fs-src { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); white-space: nowrap; }
+.fs-src { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
 .fs-na { color: var(--text3); }
 /* 출처 링크(12/04): 글자색은 그대로, 옅은 밑줄, 올리면 진하게 */
 a.fs-srca { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
@@ -193,16 +194,16 @@ a.fs-srca:hover { color: var(--primary); text-decoration-color: currentColor; }
 /* 매출 구성 표(12/04): 열 너비 같게, 전부 왼쪽 */
 .ipo-tbl.fs-mix { max-width: 640px; }
 .ipo-tbl.fs-mix th:nth-child(n) { width: auto; }
-.fs-mix-src { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 8px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
-.fs-mix-note { max-width: 720px; margin: 4px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-mix-src { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 8px 0 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+.fs-mix-note { max-width: 720px; margin: 4px 0 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
 .fs-miss { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--row); }
-.fs-miss summary { width: max-content; font-size: var(--fs-md); line-height: 20px; color: var(--text3); cursor: pointer; }
+.fs-miss summary { width: max-content; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); cursor: pointer; }
 .fs-miss summary:hover { color: var(--ink); }
 .fs-miss dl { margin: 8px 0 0; }
-.fs-miss dl > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 4px 0; font-size: var(--fs-md); line-height: 20px; }
+.fs-miss dl > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 4px 0; font-size: var(--fs-md); line-height: var(--lh-md); }
 .fs-miss dt { color: var(--text3); }
 .fs-miss dd { margin: 0; color: var(--text2); }
-.fs-memo { max-width: 720px; margin: 12px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.fs-memo { max-width: 720px; margin: 12px 0 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
 .fs-memo .k { margin-right: 8px; font-weight: 600; }
 .fs-sec-tail { margin-top: 8px; }
 /* 표: 열 너비 같게, 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음) */

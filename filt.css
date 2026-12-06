@@ -3,6 +3,12 @@
 .ff-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--primary); border-radius: var(--r-full); background: var(--primary-soft); color: var(--primary); font: inherit; font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
 .ff-chip span { font-size: var(--fs-lg); line-height: 1; }
 .ipo-filter.ff > .rd-fing[hidden] { display: none; }
+/* '필터' 접기 단추(filt.js ffOpen, 12/06): 접으면 화살표가 아래, 펼치면 위. 고른 조건 수는 파란 동그라미 */
+.ff-tg { gap: var(--sp-1); height: var(--h-sm); font-weight: 600; color: var(--text2); }
+.ff-tg .i { transform: rotate(90deg); transition: transform .15s; }
+.ff-tg.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.ff-tg.on .i { transform: rotate(-90deg); }
+.ff-tg .ff-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 761px) {
   /* 한 줄에 한 묶음: 왼쪽 묶음 이름 고정 폭(가장 긴 '영업이익률'·'매출 성장'이 들어가는 80), 오른쪽 칩 */
   #page .ipo-filter.ff { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
@@ -13,6 +19,12 @@
   #page .ipo-filter.ff > .rd-fing > .seg > button { height: 32px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--text2); font-size: var(--fs-md); white-space: nowrap; }
   #page .ipo-filter.ff > .rd-fing > .seg > button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
   #page .ipo-filter.ff > .rd-fing[hidden] { display: none; }
+  /* 접힌 상태: '필터' 단추와 고른 칩 한 줄만 */
+  #page .ipo-filter.ff.ff-shut { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
+  #page .ipo-filter.ff.ff-shut > .rd-fing { display: none; }
+  /* 단추가 검색 줄로 갔고 고른 칩도 없으면 상자째 숨김 */
+  #page .ipo-filter.ff.ff-shut:has(> .ff-on.ff-none) { display: none; }
+  #page .ipo-filter:not(.ff) > .ff-tg { height: var(--h-md); }
 }
 
 /* 슬라이더 묶음(ffRangeHtml): [금액|이익률] 전환, 막대, 지금 값, 직접 입력. 칠한 부분은 --p(0～100%) */
@@ -31,6 +43,9 @@
 .ff-nn { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--text2); cursor: pointer; }
 .ff-nn input { width: 16px; height: 16px; accent-color: var(--primary); }
 @media (max-width: 760px) {
+  /* 폰은 app.js '필터' 시트가 접고 펼치므로 이 단추는 숨김 */
+  #page .ff-tg { display: none; }
+  #page .ff-on.ff-none { display: none; }
   /* 손가락으로 잡기 쉽게: 막대 칸 높이와 손잡이 44 */
   #page .ff-rgb { width: 100%; grid-template-columns: minmax(0, 1fr) max-content; }
   #page .ff-range { grid-column: 1 / -1; height: 44px; }

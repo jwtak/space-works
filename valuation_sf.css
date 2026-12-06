@@ -9,7 +9,7 @@
 .sf-dir { display: inline-block; width: 12px; color: var(--primary); }
 .sf-tbl td small, .sf-tbl td.st small { font-size: var(--fs-sm); }
 .sf-tbl td.st small { padding-left: 20px; overflow: hidden; text-overflow: ellipsis; }
-.sf-tbl td.sf-na { color: var(--text4); }
+.sf-tbl td.sf-na { color: var(--text3); }
 
 .sf-tbl tr.sf-g { cursor: pointer; }
 .sf-tbl tr.sf-g:hover td { background: var(--hover); }
@@ -54,7 +54,7 @@
 .sf-br.on .bar i { opacity: 1; }
 .sf-br.all .bar i { background: var(--text3); opacity: .8; }
 .sf-br.few .bar i { opacity: .2; }
-.sf-br.few .nm, .sf-br.few em { color: var(--text4); }
+.sf-br.few .nm, .sf-br.few em { color: var(--text3); }
 .sf-br em { font-size: var(--fs-md); font-style: normal; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sf-br small { font-size: var(--fs-sm); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sf-bars .more-wrap { padding: 8px 8px 0; }

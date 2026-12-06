@@ -368,14 +368,14 @@
   .mail-shell[data-view="read"] .mail-list, .mail-shell[data-view="compose"] .mail-list { display: none; }
 
   /* 폴더 패널 */
-  .mail-folders { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; gap: 16px; padding: 20px 16px; background: #F3F7FD; border-right: 1px solid var(--line); overflow-y: auto; }
+  .mail-folders { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; gap: 16px; padding: 20px 16px; background: var(--t-blue); border-right: 1px solid var(--line); overflow-y: auto; }
   .mail-write { width: 100%; height: 48px; border-radius: var(--r); font-size: var(--fs-xl); font-weight: 600; }
   .mail-write svg.i { width: 18px; height: 18px; stroke-width: 2.2; }
   .mail-fnav { flex-direction: column; gap: 2px; }
   .mail-f { height: 44px; padding: 0 12px; font-size: var(--fs-lg); color: var(--text2); white-space: nowrap; }
   .mail-f svg.i { width: 18px; height: 18px; color: var(--text3); }
-  .mail-f:hover { background: #E7EEF9; }
-  .mail-f.on { background: #DCE7F9; color: var(--primary); font-weight: 600; }
+  .mail-f:hover { background: color-mix(in srgb, var(--t-blue-i) 55%, var(--t-blue)); }
+  .mail-f.on { background: var(--t-blue-i); color: var(--primary); font-weight: 600; }
   .mail-f.on svg.i { color: var(--primary); }
   .mail-fc { margin-left: auto; min-width: 24px; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-sm); line-height: 22px; font-weight: 600; text-align: center; }
   .mail-f[data-f="drafts"] .mail-fc, .mail-f[data-f="junkemail"] .mail-fc { background: var(--line); color: var(--text2); }
@@ -404,7 +404,7 @@
 
   /* 한 줄 표형 목록: ☐ · ☆ · 상태 · 보낸 사람 · 📎 · 제목 · 시각 (전부 왼쪽 정렬) */
   .mail-items { padding: 0 28px 24px; }
-  .mail-item { display: grid; grid-template-columns: 24px 28px 24px 180px 20px minmax(0, 1fr) 104px; align-items: center; column-gap: 10px; height: 48px; padding: 0 10px; border-bottom: 1px solid var(--row); }
+  .mail-item { display: grid; grid-template-columns: 24px 28px 24px 180px 20px minmax(0, 1fr) 104px; align-items: center; column-gap: 10px; height: 52px; padding: 0 10px; border-bottom: 1px solid var(--row); }
   .mail-item.unread::before { display: none; }
   .mail-item:hover { background: #F8FAFD; }
   .mail-item.on { background: none; }
@@ -412,12 +412,12 @@
   .mail-r1 { display: contents; }
   .mail-item > *, .mail-r1 > * { grid-row: 1; } /* DOM 순서(시각이 제목보다 앞)와 무관하게 한 줄 */
   .mail-ck { display: grid; grid-column: 1; }
-  .mail-lstar { display: inline-flex; grid-column: 2; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: #C3C8D0; cursor: pointer; }
+  .mail-lstar { display: inline-flex; grid-column: 2; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--line2); cursor: pointer; }
   .mail-lstar:hover { color: var(--text3); background: var(--hover); }
   .mail-lstar svg.i { width: 18px; height: 18px; }
   .mail-lstar.on { color: #F5B700; }
   .mail-lstar.on svg.i { fill: currentColor; }
-  .mail-st { display: inline-flex; grid-column: 3; color: #A3AAB5; }
+  .mail-st { display: inline-flex; grid-column: 3; color: var(--text4); }
   .mail-st svg.i { width: 18px; height: 18px; }
   .mail-st.unread { color: var(--primary); }
   .mail-who { grid-column: 4; font-size: var(--fs-base); color: var(--text2); }

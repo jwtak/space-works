@@ -7,9 +7,10 @@
 /* 표: 거래일 | 대상회사 | 세부 업종 | 매수자 | 매도자 | 인수 지분 | 거래금액 | 추정 EV | EBITDA | EV/EBITDA | EV/영업이익 | 펼침
    글자 칸 넷은 같은 폭, 숫자 칸 여섯도 같은 폭 */
 .ma-cols { display: grid; grid-template-columns: 72px repeat(4, minmax(0, 1.5fr)) repeat(6, minmax(0, 1fr)) 16px; gap: 16px; align-items: center; padding: 0 24px; }
-.ma-head { min-height: 48px; font-size: var(--fs-lg); font-weight: 700; line-height: 22px; color: var(--ink); background: var(--row); border-bottom: 1px solid var(--line); word-break: keep-all; }
+/* 머리글은 값보다 한 단계 약하게: 회색 띠 없이 14 세미볼드 --text3 + 아래 1px 선(market.css .mk-tbl과 같은 모양) */
+.ma-head { min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); background: none; border-bottom: 1px solid var(--line2); word-break: keep-all; }
 .ma-head + .ma-row { border-top: 0; }
-.ma-line { padding-top: 12px; padding-bottom: 12px; cursor: pointer; font-size: var(--fs-base); line-height: 22px; font-variant-numeric: tabular-nums; }
+.ma-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
 .ma-line:hover { background: var(--hover); }
 .ipo-row.open > .ma-line { padding: 12px 11px; background: var(--primary-soft); }
 .ipo-row.open > .ma-line .pe-ds { background: var(--card); }

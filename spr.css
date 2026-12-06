@@ -8,6 +8,16 @@
 .sr-page .ipo-c-name > .rd-fs-tag { margin-left: 0; }
 .rd-fs-tag.sr-grey { background: var(--fill); color: var(--text2); }
 .sr-pane { max-width: none; }
+/* 맨 위 최신 초안 띠(srLead, 12/06): 제목과 상태 | 승인 전·차단 수(space.css .sp-k) | 본문 보기. 종류 단추는 요약 줄과 한 줄 */
+.sr-lead { display: flex; align-items: center; gap: var(--sp-4) var(--sp-10); margin-bottom: var(--gap-card); padding: var(--sp-5) var(--pad-card); border: 1px solid var(--line-card); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow-card); }
+.sr-lead-t { flex: 1 1 auto; min-width: 0; }
+.sr-lead-k { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 500; color: var(--text3); }
+.sr-lead-h { margin-top: var(--sp-1); font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.sr-lead-m { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
+.sr-lead-m .sr-sub { display: inline; margin-left: var(--sp-2); font-size: inherit; line-height: inherit; }
+.sr-lead > .sp-kpis { flex: none; }
+.sr-lead > .btn { flex: none; }
+.sr-page .ipo-top > .pe-grp { margin: 0; }
 .sr-bad { font-weight: 700; color: var(--danger); }
 .sr-ok { font-weight: 600; color: var(--t-green-c); }
 .sr-sub { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
@@ -51,6 +61,11 @@
 .sr-fn { font-size: var(--fs-xs); line-height: 0; color: var(--text3); }
 .sr-fns { margin-top: 32px; padding-top: 16px; padding-left: 20px; border-top: 1px solid var(--line); font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
 
+/* 폰: 종류 단추를 첫 줄 전체로, 갱신 시각과 아이콘 단추는 둘째 줄(mobile.css의 한 줄 고정보다 앞서게 .ipo-page.sr-page) */
+@media (max-width: 760px) {
+  #page .ipo-page.sr-page > .ipo-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+  #page .ipo-page.sr-page > .ipo-top > #sr-kind { flex: 1 1 100%; }
+}
 @container (max-width: 760px) {
   .sr-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
   .sr-page .ipo-sumrow { flex: 1 1 100%; }
@@ -61,6 +76,9 @@
   .sr-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
   .sr-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .sr-page .rd-pair .sr-sub { display: inline; margin-left: 8px; }
+  .sr-lead { flex-wrap: wrap; margin: 0 var(--sp-4) var(--sp-4); padding: var(--sp-4); }
+  .sr-lead-t { flex: 1 1 100%; }
+  .sr-lead > .btn { margin-left: auto; }
   .sr-page #sr-kind .seg { display: flex; }
   .sr-page #sr-kind button { flex: 1; justify-content: center; white-space: nowrap; }
 }
