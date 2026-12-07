@@ -5,7 +5,7 @@
    기본값은 그 사례 result.json에서 다시 꺼냄(IPOV.dfltFromResult). 대조: ipoval\tests\js_parity.mjs.
    app.js 전역($, esc, ico, toast, viewGet, viewSet), graph.js STORE, valuation.js vaSec·vaNum·vaWon·vaNumIn·vaFocKey·vaFocBack을 쓴다. */
 const IPO_IDX = 'data/ipoval/index.json';
-const IPO_TRACK = { kosdaq_general: '코스닥 일반', kosdaq_tech: '코스닥 기술특례', kospi: '유가증권' };
+const IPO_TRACK = { kosdaq_general: '코스닥 일반', kosdaq_tech: '코스닥 기술특례', kosdaq_tech_foreign: '코스닥 외국기업 기술특례', kospi: '유가증권' };
 const IPO_KIND = { actual: '실적', forecast: '추정' };
 // id: 보는 항목, ov: 항목별 바꿔 보기 {dlo, dhi, pv, hc(소수), pu: {피어 번호: 사용 여부}}, fold: 참고 접기 열림
 const ipS = { idx: null, at: 0, err: '', docs: {}, id: null, ov: {}, fold: false };
@@ -83,19 +83,19 @@ function ipResult(r, js) {
   const hc = r.ref?.haircut, mc = r.mcap;
   const kv = [['주당 평가가액', vaWon(r.per_share_value)], ['밴드', ipBand(r.band)], ['할인율', `${ipPct(r.disc.lo)}～${ipPct(r.disc.hi)}`], ['공모 시가총액', `${ipEok(mc.lo.post_basic)}～${ipEok(mc.hi.post_basic)}`]];
   let rows = '';
-  if (hc) {
+  if (hc?.band) { // 추정 이익이거나 실적이 당사 추정(metric.is_estimate)일 때만 엔진이 냄
     const post = r.shares_post_basic;
     rows = ipTbl(['구분', '주당 평가가액', '밴드', '공모 시가총액'], [
-      ipTr(['회사 계획', vaWon(r.per_share_value), ipBand(r.band), `${ipEok(mc.lo.post_basic)}～${ipEok(mc.hi.post_basic)}`]),
+      ipTr([r.metric?.kind === 'forecast' ? '회사 계획' : '기준', vaWon(r.per_share_value), ipBand(r.band), `${ipEok(mc.lo.post_basic)}～${ipEok(mc.hi.post_basic)}`]),
       ipTr([`보수(haircut ${ipPct(hc.haircut, 0)})`, vaWon(hc.per_share_value), ipBand(hc.band), `${ipEok(hc.band.lo * post)}～${ipEok(hc.band.hi * post)}`]),
     ], 'ivl-res');
   }
   return vaSec('상장 밸류', js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : '', `<dl class="va-kv ivl-kv">${kv.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
 }
 function ipTry(doc, r, o) {
-  const fc = r.metric?.kind === 'forecast';
+  const fc = r.metric?.kind === 'forecast', est = fc || !!r.metric?.is_estimate || !!r.ref?.haircut;
   const f = (k, lab, v) => { v = o?.[k] ?? v; return `<label class="ivl-f"><span>${lab}</span><input class="input" inputmode="decimal" data-ip-ov="${k}" value="${esc(ipTrim(vaNum(v * 100, k === 'hc' ? 1 : 2)))}%" aria-label="${lab}"></label>`; }; // 넣은 값이 있으면 그 값, 없으면 지금 결과의 값
-  const body = `<div class="ivl-fs">${f('dlo', '할인율 하단가 기준', r.disc.lo)}${f('dhi', '할인율 상단가 기준', r.disc.hi)}${fc ? f('pv', '현가 할인율', r.metric.pv_rate) + f('hc', 'haircut', r.ref?.haircut?.haircut ?? 0.5) : ''}</div>`;
+  const body = `<div class="ivl-fs">${f('dlo', '할인율 하단가 기준', r.disc.lo)}${f('dhi', '할인율 상단가 기준', r.disc.hi)}${fc && r.metric.pv_rate != null ? f('pv', '현가 할인율', r.metric.pv_rate) : ''}${est ? f('hc', 'haircut', r.ref?.haircut?.haircut ?? 0.5) : ''}</div>`;
   return vaSec('바꿔 보기', ipDirty(o, doc) ? '<button type="button" class="btn ghost sm" data-ip-reset>처음 값으로</button>' : '', body);
 }
 function ipPeers(r) {
