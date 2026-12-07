@@ -123,7 +123,9 @@ function ffApply() {
     if (box.classList.contains('ff-shut') === open) box.classList.toggle('ff-shut', !open);
     // '필터' 단추(PC만, 폰은 app.js 시트): 바로 위 검색 줄이 있으면 검색 칸 옆에, 없으면 묶음 상자 맨 앞에. 접으면 묶음을 숨기고 고른 칩만 남긴다
     const pri = box.previousElementSibling?.matches('.ipo-filter:not(.rd-finf)') ? box.previousElementSibling : null;
-    const tgHtml = `필터${on.length ? `<b class="ff-n">${on.length}</b>` : ''}${ico('right', 'sm')}`;
+    // 숫자는 접혀서 안 보이는 묶음에서 고른 것만(12/07). 펼치면 묶음이 다 보이므로 숫자를 뺀다. 검색 줄에 늘 보이는 칸은 처음부터 세지 않는다
+    const nHid = open ? 0 : on.length;
+    const tgHtml = `필터${nHid ? `<b class="ff-n">${nHid}</b>` : ''}${ico('right', 'sm')}`;
     const ctl = (box.id ||= `ff-${Math.random().toString(36).slice(2, 8)}`);
     const tgSet = (tg) => {
       if (tg.innerHTML !== tgHtml) tg.innerHTML = tgHtml;

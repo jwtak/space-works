@@ -480,8 +480,8 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-selc li:last-child { border-bottom: 0; }
 .va-chips { gap: 6px; }
 .va-chips span, .va-two .va-chips span { padding: 2px 8px; border-radius: var(--r-xs); background: var(--fill); font-size: var(--fs-sm); line-height: 20px; font-weight: 500; color: var(--text2); }
-/* 표 안 보조 글자는 13px(공용 .mk-tbl 은 12px) */
-.va-mt td small, .va-split td small, .va-ap td small, .va-pos td small, .va-loo td small, .va-peers td small, .va-sct td small, .va-plist td small { font-size: var(--fs-sm); }
+/* 표 안 보조 글자는 공용 .mk-tbl 과 같은 14px(12/07) */
+.va-mt td small, .va-split td small, .va-ap td small, .va-pos td small, .va-loo td small, .va-peers td small, .va-sct td small, .va-plist td small { font-size: var(--fs-md); line-height: var(--lh-sm); }
 .va-mt tr.va-stat td { white-space: normal; }
 /* 요약 탭 절대가치평가 시나리오 점: 색 변수는 절대가치평가 화면(#va-host[data-v3])에만 있어 여기서도 같은 값 */
 .va-sct { --v3-bull: var(--danger); --v3-base: var(--text2); --v3-bear: color-mix(in srgb, var(--primary) 55%, var(--card)); }
@@ -594,3 +594,14 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 #va-host .mk-card-h b { font-size: var(--fs-lg); line-height: var(--lh-lg); }
 #va-host .mk-legend { font-size: var(--fs-md); line-height: var(--lh-md); }/* 2026-12-06 공통 위 탭(.deal-seg) 높이가 36으로 줄어 안쪽 탭(결과, 배수 상세 등)이 위 탭보다 커 보이던 것: PC는 한 단계 작게 */
 @media (min-width: 761px) { .va-tabs .mk-seg button { min-height: var(--h-sm); padding: 0 var(--sp-4); font-size: var(--fs-md); } }
+/* ---------- 2026-12-07 표 열 간격 ---------- */
+/* 평가한 회사: 회사 칸도 나머지와 같은 폭(6칸 균등), 평가 칸은 두 줄까지 */
+.va .mk-tbl.va-plist .st { width: auto; }
+.va .mk-tbl.va-plist td:nth-child(5) { white-space: normal; }
+/* 업종별 PER 비교 머리글: 폰은 짧은 표기로 한 줄 */
+.va-grh i { font-style: normal; }
+.va-grh .ph { display: none; }
+@media (max-width: 760px) {
+  .va-grh .pc { display: none; }
+  .va-grh .ph { display: inline; }
+}

@@ -112,8 +112,12 @@
 .v3-opt > div > span { font-size: var(--fs-md); color: var(--text2); white-space: nowrap; }
 .v3-opt + .mk-scroll, .v3-opt + .v3-fs, .mk-scroll + .v3-opt, .v3-fs + .mk-scroll, .mk-scroll + .v3-fs { margin-top: 16px; }
 
-/* 표: 머리글과 값 모두 왼쪽(2026-12-06, 숫자는 tabular-nums). 열 폭은 내용에 맞추고 넘치면 감싸개(.mk-scroll)만 가로로 */
-.va .v3-t { table-layout: auto; }
+/* 표: 머리글과 값 모두 왼쪽(2026-12-06, 숫자는 tabular-nums). 열 폭은 고정 배치(2026-12-07): 이름 열, 단추 열, 긴 글 열만 폭을 주고 값 열은 남는 폭을 똑같이 나눔.
+   폭은 valuation.js vaColFit이 내용을 재서 colgroup과 표 최소 폭으로 넣음(칸에 따로 준 width는 그때 풂). 넘치면 감싸개(.mk-scroll)만 가로로 */
+.va .v3-t { table-layout: fixed; }
+#va-host .v3-t[data-v3c] > * > tr > :is(th, td) { width: auto; }
+.va .v3-t.v3-msr input:not([type=checkbox]):not([type=radio]) { width: 0; }
+.va .v3-t.v3-msr :is(th, td).st { min-width: 0; max-width: none; }
 .v3-t th, .v3-t td { overflow: visible; text-overflow: clip; }
 .va .v3-t th { white-space: nowrap; }
 .v3-t th:not(.st), .v3-t td:not(.st) { text-align: left; }
@@ -1333,3 +1337,8 @@
 .v3-fc span { font-size: var(--fs-md); color: var(--text3); }
 .v3-fc small { font-size: var(--fs-md); }
 .v3-fcf, .v3-eq { gap: var(--sp-2); }
+/* 2026-12-07 표 정렬: 묶음 머리글, 세 시나리오가 같은 칸, 표 안 입력 칸과 체크도 왼쪽 시작선에 */
+.va .v3w-mt th.v3w-mg, .va .v3q-st th.ax, .va .v3l-st th.ax, .v3b-as th.g, .va .v3t-sc td.v3t-all { text-align: left; }
+.va .v3-t .v3-ci, .va .v3-t .v3-iw { margin-left: 0; }
+.va .v3-t .v3-iw input { text-align: left; }
+.va .v3-t .v3o-ck { justify-content: flex-start; }

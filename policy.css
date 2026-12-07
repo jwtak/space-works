@@ -67,6 +67,8 @@
 .pol-tbl th.pol-hot { color: var(--t-amber-c); }
 .pol-tbl td.pol-wrap { white-space: normal; word-break: keep-all; line-height: 20px; }
 .pol-tbl td.st.pol-wrap b { white-space: normal; }
+/* 긴 글이 들어가는 칸만 넓힘(12/7 사용자 확정: 같은 폭이면 '정책' 칸이 6줄로 꺾임) */
+.pol-tbl th.pol-wide { width: 30%; }
 
 /* 펀드 결성과 만기: 위 결성, 아래 만기 */
 .pol-mat { display: grid; grid-template-columns: 48px repeat(var(--n), minmax(48px, 1fr)); min-width: calc(48px + var(--n) * 52px); }

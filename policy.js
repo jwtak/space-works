@@ -206,7 +206,7 @@ function polHist(fc) {
   const drop = (v) => (v == null ? polDim : `<span class="dn">-${mkNum(Math.abs(v), 1)}%</span>`); // 낙폭: 부호와 상관없이 내린 폭
   const src = (s) => (polUrl(s) ? polLink('출처', s) : esc(s));
   const notes = fc.history.filter((h) => h.src); // 출처 글이 길어 표 아래에 시기별로
-  return mkSec('과거 사례', '', `<div class="mk-scroll"><table class="mk-tbl pol-tbl"><thead><tr><th class="st">시기</th><th>정책</th><th>시작</th><th>시작 지수</th><th>고점</th><th>고점 월</th><th>고점까지</th><th>고점 뒤 낙폭</th></tr></thead><tbody>${fc.history.map((h) => `<tr>
+  return mkSec('과거 사례', '', `<div class="mk-scroll"><table class="mk-tbl pol-tbl"><thead><tr><th class="st">시기</th><th class="pol-wide">정책</th><th>시작</th><th>시작 지수</th><th>고점</th><th>고점 월</th><th>고점까지</th><th>고점 뒤 낙폭</th></tr></thead><tbody>${fc.history.map((h) => `<tr>
     <td class="st"><b title="${esc(h.period)}">${esc(h.period || '-')}</b></td><td class="pol-wrap">${h.policy ? esc(h.policy) : polDim}</td><td>${h.start ? esc(polDay(h.start)) : polDim}</td><td>${polIdx(h.ks)}</td><td class="strong">${polIdx(h.kp)}</td><td>${h.peak ? esc(polDay(h.peak)) : polDim}</td><td>${h.mo == null ? polDim : `${mkNum(h.mo, 0)}개월`}</td><td>${drop(h.drop)}</td></tr>`).join('')}</tbody></table></div>${notes.length ? `<ul class="pol-notes">${notes.map((h) => `<li><b>${esc(h.period)}</b><span>${src(h.src)}</span></li>`).join('')}</ul>` : ''}`, 'pol-hist');
 }
 function polPaths(fc) {

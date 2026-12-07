@@ -31,7 +31,8 @@
 .mk-tbl .st { position: sticky; left: 0; z-index: 1; width: 150px; background: var(--card); box-shadow: 1px 0 0 var(--row); }
 .mk-tbl th.st { z-index: 2; }
 .mk-tbl td.st b { color: var(--ink); font-weight: 600; }
-.mk-tbl td.st small, .mk-tbl td small { display: block; font-size: var(--fs-sm); color: var(--text3); margin-top: 1px; font-weight: 400; }
+.mk-tbl td.st small, .mk-tbl td small { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); margin-top: 1px; font-weight: 400; } /* 12/07: 표 안 보조 글자 14(최소 14), 값 15, 머리글 14 */
+.mk-tbl .more-rest { font-size: var(--fs-md); }
 .mk-tbl .strong { color: var(--ink); font-weight: 600; }
 .mk-tbl .bl { border-left: 1px solid var(--line); }
 /* 업종 대표 ETF 표의 비교 기준 줄(코스피·코스닥): 회색 바탕, 업종 줄과 굵은 선으로 나눔 */
@@ -218,7 +219,7 @@ a.mk-hd:hover { color: var(--primary); }
   .mk-tbl th { white-space: normal; word-break: keep-all; line-height: 18px; vertical-align: bottom; text-overflow: clip; }
   .mk-tbl .st { width: 104px; padding-left: 0; }
   .mk-tbl td.st { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 20px; text-overflow: clip; }
-  .mk-tbl td small, .mk-tbl td.st small { font-size: var(--fs-sm); line-height: 18px; }
+  .mk-tbl td small, .mk-tbl td.st small { font-size: var(--fs-md); line-height: var(--lh-sm); }
   .mk-tl-g td { padding-left: 0; }
   .mk-tbl.mk-ex th, .mk-tbl.mk-ex td { padding-left: 4px; padding-right: 4px; }
   .mk-tbl.mk-ex .st { width: 84px; padding-left: 0; }
@@ -233,13 +234,13 @@ a.mk-hd:hover { color: var(--primary); }
   .mk-ref td.st { position: static; flex: 1 1 100%; width: auto; background: none; box-shadow: none; font-size: var(--fs-md); line-height: 20px; }
   .mk-ref td.st b { color: var(--text2); }
   .mk-ref td:nth-child(3) { order: 1; flex: 1 1 100%; margin-top: 2px; font-size: var(--fs-lg); line-height: 24px; font-weight: 700; color: var(--ink); }
-  .mk-ref td:nth-child(2) { order: 2; margin-top: 4px; font-size: var(--fs-sm); line-height: 18px; }
-  .mk-ref td:nth-child(4) { order: 3; margin-top: 4px; font-size: var(--fs-sm); line-height: 18px; }
+  .mk-ref td:nth-child(2) { order: 2; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); }
+  .mk-ref td:nth-child(4) { order: 3; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); }
   .mk-ref td:nth-child(4):not(:empty) { margin-left: 12px; }
   /* 연도별로 나눈 수치는 칸마다 연도가 붙어 있어 기간 줄을 빼고, 연도 라벨은 작게 */
   .mk-ref td.dup { display: none; }
   .mk-ref td.dup ~ td:nth-child(4) { margin-left: 0; }
-  .mk-ref .mk-kv > i { font-size: var(--fs-sm); }
+  .mk-ref .mk-kv > i { font-size: var(--fs-md); }
 
   .mk-sub { margin-top: 24px; font-size: var(--fs-base); line-height: 22px; color: var(--ink); }
   .mk-foot { padding: 0 16px; line-height: 20px; }

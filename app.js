@@ -290,6 +290,8 @@ const isTT = (t) => TT.items.includes(t);
 const ttCan = (t) => isMe(t.assignee) || isMe(t.by); // 완료·수정·삭제는 담당자와 만든 사람만
 const ttGiven = () => TT.items.filter((t) => isMe(t.by) && !isMe(t.assignee));
 const todoAll = () => [...S.todos.items, ...TT.items.filter((t) => isMe(t.assignee))];
+// 할 일 숫자는 사이드바, 홈, 폰 배지 모두 이 기준(12/07 사용자 확정): 기한 지남 + 오늘 + 7일 안
+const todoSoonN = (td = today()) => todoAll().filter((t) => !t.done && t.due && diffDays(t.due, td) <= 7).length;
 const todoFind = (id) => S.todos.items.find((x) => x.id === id) || TT.items.find((x) => x.id === id && ttCan(x));
 const tMemo = (t) => (isTT(t) ? t.memo : t.note) || '';
 const ttWho = (t) => (isTT(t) ? `<span class="tt-who">${esc(`${isMe(t.by) ? '나' : personName(t.by)} → ${isMe(t.assignee) ? '나' : personName(t.assignee)}`)}</span>` : '');
@@ -477,11 +479,9 @@ async function mailGoto(id) {
 }
 
 function counts() {
-  const all = todoAll(); // 나에게 맡겨진 팀 할 일 포함
-  const open = all.filter((t) => !t.done).length;
-  document.querySelectorAll('[data-cnt=todos]').forEach((el) => { el.textContent = open || ''; });
-  const urgent = all.filter((t) => !t.done && t.due && t.due <= today()).length;
-  document.querySelectorAll('[data-badge=todos]').forEach((el) => { el.textContent = urgent || ''; });
+  const n = todoSoonN(); // 나에게 맡겨진 팀 할 일 포함
+  document.querySelectorAll('[data-cnt=todos]').forEach((el) => { el.textContent = n || ''; });
+  document.querySelectorAll('[data-badge=todos]').forEach((el) => { el.textContent = n || ''; });
   document.querySelectorAll('[data-cnt=programs]').forEach((el) => { el.textContent = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status)).length || ''; });
 }
 
@@ -726,7 +726,7 @@ function renderHomeMobile() {
   const menu = [
     ['#mail', 'mail', '메일', '<i class="mh-n" id="mh-mail" hidden></i>'],
     ['#calendar', 'cal', '일정', '<i class="mh-n" id="mh-cal" hidden></i>'],
-    ['#todos', 'check', '할 일', over.length + dueToday.length ? `<i class="mh-n ${over.length ? 'red' : ''}">${over.length + dueToday.length}</i>` : ''],
+    ['#todos', 'check', '할 일', todoSoonN(td) ? `<i class="mh-n ${over.length ? 'red' : ''}">${todoSoonN(td)}</i>` : ''],
     ['#notes', 'file', '업무일지·회의록', ''],
     ['#deals/news', 'news', '딜 뉴스', ''],
     ['#market', 'chart', '시장동향', ''],

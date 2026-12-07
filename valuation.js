@@ -630,7 +630,7 @@ function vaCmp(x, g, key) { // 업종별 PER 비교: 분류 단계와 순서를 
   };
   let body = '', sec = null;
   for (const r of rows) { if (head && r.sec && r.sec !== sec) { body += `<div class="va-gh">${esc(r.sec)}</div>`; sec = r.sec; } body += row(r); }
-  const hdr = `<div class="va-grh"><span>업종</span><span>PER 25～75%</span>${ord === 'tv' ? '<span title="전체 거래대금 가운데 비중">비중</span>' : '<span title="1개월 상승률 중앙값">1개월</span>'}<span>PER</span><span>종목</span></div>`;
+  const hdr = `<div class="va-grh"><span>업종</span><span title="PER 25～75% 구간"><i class="pc">PER 25～75%</i><i class="ph">PER 범위</i></span>${ord === 'tv' ? '<span title="전체 거래대금 가운데 비중">비중</span>' : '<span title="1개월 상승률 중앙값">1개월</span>'}<span>PER</span><span>종목</span></div>`;
   const open = isTh ? vaS.thAll : vaS.gAll;
   const more = ord !== 'base' && total > VA_GMAX ? `<button class="va-more" type="button" ${isTh ? 'data-va-thall' : 'data-va-gall'}>${open ? '접기' : `나머지 ${total - VA_GMAX}개`}</button>` : '';
   const leg = `<div class="va-leg"><span class="bd">PER 25～75% 구간</span><span class="md">PER 중앙값</span>${rows.some(dotOn) ? `<span class="tg">${esc(x.name)} ${vaX(tv)}</span>` : ''}</div>`;
@@ -1006,6 +1006,87 @@ function vaDcf() { // 절대가치평가: 고른 회사의 v3 사례(valuation_v
   renderV3(host);
 }
 
+/* 모델 v3 표 열 폭(2026-12-07). 표는 table-layout: fixed(valuation_v3.css)이고 열 폭은 그릴 때마다 내용을 재서 colgroup으로 정함.
+   이름 열(.st)과 단추만 있는 열은 내용 폭, 값 열은 모두 같은 폭, 긴 글 열(.tx, .why)이 있으면 남는 폭은 긴 글 열이 가짐. 값 열이 가장 넓은 값보다
+   좁아지지 않게 표 최소 폭을 두고 넘치면 감싸개(.mk-scroll)만 가로로. 머리글은 그 열 값 글자 시작선에 맞춤(값 앞 점, 입력 칸 안쪽 여백만큼).
+   자기 열 폭 규칙이 있는 표(V3_OWN)와 폰에서 카드로 바꾸는 표는 그대로 */
+const V3_OWN = '.v3y-t, .v3w-mtn, .v3b-sct, .v3b-asn, .v3b-dln, .v3t-mt, .v3t-sg, .v3t-ch, .v3t-sc, .v3t-gc, .v3q-st, .v3l-st, .v3l-fsn, .v3o-ext';
+let vaColMO = null, vaColRO = null;
+const vaTxL = (c) => { // 칸 안 글자 시작 x(입력 칸은 입력 글자 시작). 글자가 없으면 null
+  if (!c.getClientRects().length) return null;
+  const inp = c.querySelector('input:not([type=checkbox]):not([type=radio]), select');
+  if (inp) { const s = getComputedStyle(inp); return inp.getBoundingClientRect().left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft); }
+  const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, { acceptNode: (k) => (k.textContent.trim() && k.parentElement.getClientRects().length ? 1 : 3) }), k = tw.nextNode(); if (!k) return null;
+  const i = k.textContent.search(/\S/), r = document.createRange(); r.setStart(k, i); r.setEnd(k, i + 1); return r.getBoundingClientRect().left;
+};
+function vaColAlign(t, body) { // 머리글 시작선: 열마다 값 글자와 머리글 글자의 차이 가운데 가장 흔한 값만큼 머리글을 옮김(모자라는 왼쪽 여백은 text-indent로)
+  if (!t.tHead) return;
+  const occ = [], hd = [];
+  [...t.tHead.rows].forEach((r, i) => { let j = 0; for (const c of r.cells) { while (occ[i]?.[j]) j++; if (c.colSpan === 1) hd[j] = c; for (let a = 0; a < c.rowSpan; a++) for (let b = 0; b < c.colSpan; b++) (occ[i + a] ||= [])[j + b] = 1; j += c.colSpan; } });
+  hd.forEach((h, j) => {
+    const hx = vaTxL(h); if (hx == null) return;
+    const cnt = {}; body.forEach((r) => { const c = r.cells[j], v = c && vaTxL(c); if (v != null) { const d = Math.round(v - hx); cnt[d] = (cnt[d] || 0) + 1; } });
+    const d = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (!d || Math.abs(d) < 2 || Math.abs(d) > 40) return;
+    const p = parseFloat(getComputedStyle(h).paddingLeft) + d;
+    h.style.paddingLeft = `${Math.max(0, p)}px`; if (p < 0) h.style.textIndent = `${p}px`; h.dataset.v3p = '';
+  });
+}
+function vaColFit(t) {
+  if (!t.isConnected) return;
+  const own = t.matches(V3_OWN);
+  if (!own) { t.querySelector(':scope > colgroup[data-v3c]')?.remove(); t.removeAttribute('data-v3c'); t.style.minWidth = ''; }
+  t.querySelectorAll('th[data-v3p]').forEach((h) => { h.style.paddingLeft = ''; h.style.textIndent = ''; h.removeAttribute('data-v3p'); });
+  if (getComputedStyle(t).display !== 'table') return;
+  if (!t.getClientRects().length || !t.offsetWidth) { vaColRO?.observe(t); return; } // 접힌 칸 안: 보일 때 잼
+  const rows = [...t.rows], sum = (r) => [...r.cells].reduce((s, c) => s + c.colSpan, 0);
+  const span = rows.filter((r) => r.cells.length === 1 && r.cells[0].colSpan > 1); // 근거 줄, 묶음 제목 줄: 재지 않고, 칸 수보다 넓게 걸친 만큼은 폭 0 열
+  const n = Math.max(0, ...rows.filter((r) => !span.includes(r)).map(sum)), N = Math.max(n, ...rows.map(sum));
+  const full = rows.filter((r) => r.cells.length === n && [...r.cells].every((c) => c.colSpan === 1)), body = full.filter((r) => r.parentElement.tagName === 'TBODY'), row = body[0] || full[0];
+  if (n < 2 || !row) return;
+  if (own) { vaColAlign(t, body); return; }
+  const sc = t.closest('.mk-scroll'), x = sc?.scrollLeft || 0;
+  const ms = (w) => { t.style.width = w; return [...row.cells].map((c) => c.getBoundingClientRect().width); };
+  t.classList.add('v3-msr'); span.forEach((r) => { r.style.display = 'none'; }); t.style.tableLayout = 'auto';
+  const w = ms('max-content'), c0 = row.cells[0], cs0 = c0.classList.contains('st') ? getComputedStyle(c0) : null, wrap = cs0 && cs0.whiteSpace !== 'nowrap';
+  const wn = ms('min-content'), lo = wrap ? wn[0] : 0; // 값 열은 최소 내용 폭(줄바꿈하게 둔 머리글은 줄바꿈한 폭)
+  t.classList.remove('v3-msr'); span.forEach((r) => { r.style.display = ''; }); t.style.tableLayout = ''; t.style.width = '';
+  const tds = (j) => full.map((r) => r.cells[j]).filter((c) => c.tagName === 'TD');
+  const kind = w.map((v, j) => (j === 0 && cs0 ? 'st' : !row.cells[j].getClientRects().length ? 'hid' // 폰에서 숨긴 열
+    : tds(j).some((c) => c.querySelector('button')) && tds(j).every((c) => [...c.childNodes].every((k) => (k.nodeType === 3 ? !k.textContent.trim() : k.tagName === 'BUTTON'))) ? 'btn'
+    : v > 200 && full.some((r) => r.cells[j].matches('.tx, .why')) ? 'tx' : 'v'));
+  const reg = wn.filter((_, j) => kind[j] === 'v'), W = reg.length ? Math.ceil(Math.max(...reg)) : 0, hasTx = kind.includes('tx');
+  // 값 열 최소 폭: 오른쪽 여백은 2px만 남기고 값이 들어가도 됨(다음 열 왼쪽 여백이 있어 붙지 않음). 긴 글 열이 있으면 값 열은 W로 고정
+  const Wm = hasTx ? W : Math.ceil(Math.max(0, ...wn.map((v, j) => (kind[j] === 'v' ? v - Math.max(0, parseFloat(getComputedStyle(row.cells[j]).paddingRight) - 2) : 0))));
+  const txMin = (j) => { const c = full.map((r) => r.cells[j]).find((y) => y.matches('.tx, .why')); return Math.ceil(Math.min(w[j], Math.max(160, parseFloat(getComputedStyle(c).minWidth) || 0))); };
+  const hf = cs0 ? Math.ceil(Math.max(lo, Math.min(w[0], 56))) : 0, mn0 = cs0 ? Math.max(hf, Math.ceil(parseFloat(cs0.minWidth) || 0)) : 0;
+  const px = w.map((v, j) => (kind[j] === 'st' ? Math.ceil(wrap ? Math.max(mn0, Math.min(v, parseFloat(cs0.maxWidth) || 200)) : Math.max(v, mn0))
+    : kind[j] === 'btn' ? Math.ceil(v) : kind[j] === 'v' && hasTx ? W : 0));
+  const tot = () => px.reduce((s, v, j) => s + (kind[j] === 'v' ? Wm : kind[j] === 'tx' ? txMin(j) : v), 0);
+  if (wrap && sc && tot() > sc.clientWidth) { const k = px[0] - (tot() - sc.clientWidth); px[0] = k >= hf ? k : mn0; } // 넘치면 이름 열부터 줄바꿈해 줄임(그래도 넘치면 원래 최소 폭)
+  const cg = document.createElement('colgroup'); cg.dataset.v3c = '';
+  for (let j = 0; j < N; j++) { const c = document.createElement('col'); if (j >= n || kind[j] === 'hid') c.style.width = '0'; else if (px[j]) c.style.width = `${px[j]}px`; cg.append(c); }
+  t.prepend(cg); t.dataset.v3c = '1';
+  if (sc || t.closest('.v3y-wrap')) t.style.minWidth = `${tot()}px`;
+  vaColAlign(t, body);
+  if (sc) sc.scrollLeft = x;
+}
+function vaColWatch() { // 가치평가 화면에서 v3 표가 새로 그려지거나 값이 바뀌면 다시 잼. 다른 화면으로 가면 멈춤
+  if (vaColMO || typeof MutationObserver !== 'function') return;
+  vaColRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => { for (const e of es) if (e.contentRect.width) { vaColRO.unobserve(e.target); vaColFit(e.target); } vaColMO?.takeRecords(); }) : null;
+  vaColMO = new MutationObserver((ms) => {
+    if (!document.getElementById('va-host')) { vaColMO.disconnect(); vaColRO?.disconnect(); vaColMO = vaColRO = null; return; }
+    const q = new Set();
+    for (const m of ms) {
+      const nodes = [...m.addedNodes, ...m.removedNodes];
+      if (m.target.nodeName === 'TABLE' && nodes.length && nodes.every((k) => k.nodeName === 'COLGROUP')) continue;
+      const t = (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest('table.v3-t'); if (t) q.add(t);
+      for (const k of m.addedNodes) if (k.nodeType === 1) { if (k.matches('table.v3-t')) q.add(k); k.querySelectorAll('table.v3-t').forEach((y) => q.add(y)); }
+    }
+    q.forEach(vaColFit); vaColMO.takeRecords();
+  });
+  vaColMO.observe(PAGE, { childList: true, subtree: true, characterData: true });
+}
+
 function vaBindCo(co) { // 회사 줄: 검색해서 고르기, 평가한 회사 바로가기, 선택 해제
   co.addEventListener('input', (e) => {
     if (e.target.matches('[data-va-q]')) { vaS.q = e.target.value; const box = $('#va-sug'); if (box) box.innerHTML = vaSug(vaS.q); }
@@ -1113,6 +1194,7 @@ async function renderValuation() {
   PAGE.querySelectorAll('[data-vt]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.vt === 'val' ? vaS.vsub || 'sum' : b.dataset.vt; location.hash = k === 'mkt' ? '#valuation' : `#valuation/${k}`; })); // 가치평가는 마지막에 본 하위 탭으로
   const host = $('#va-host');
   vaBindCo($('#va-co'));
+  vaColWatch();
   vaRO?.disconnect();
   if (['mkt', 'sf', 'sum', 'rel'].includes(vt)) vaBind(host);
   if (vt === 'sf' && typeof sfBind === 'function') sfBind(host);

@@ -303,7 +303,7 @@
 .pp-md li { margin: 3px 0; }
 .pp-md li > ul, .pp-md li > ol { margin: 3px 0 0; }
 .pp-md code { font: inherit; font-size: var(--fs-md); padding: 1px 5px; border-radius: var(--r-xs); background: var(--row); }
-.pp-md blockquote { margin: 0 0 10px; padding: 4px 14px; border-left: 3px solid var(--line); color: var(--text2); }
+.pp-md blockquote { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r); background: var(--fill); color: var(--text2); } /* 12/07: 왼쪽 3px 강조 선 대신 회색 면(카드 규칙) */
 .pp-md hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .pp-mdt { overflow-x: auto; margin: 6px 0 14px; }
 .pp-md table { border-collapse: collapse; font-size: var(--fs-md); line-height: 1.55; }
