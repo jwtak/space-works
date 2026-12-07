@@ -176,9 +176,11 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 .fs-sec > h2 { margin: 0 0 16px; font-size: var(--fs-2xl); line-height: 28px; font-weight: 700; color: var(--ink); }
 .fs-solo .ipo-two-col { grid-template-columns: minmax(0, 1fr); }
 .fs-solo .ipo-stack { gap: 12px; }
-/* 상자: 회색 머리 띠 없이 제목 글자만 */
-.fs-solo .ipo-box-h { padding: 20px 24px 4px; background: none; border-bottom: 0; font-size: var(--fs-lg); line-height: 24px; }
-.fs-solo .ipo-box-b { padding: 8px 24px 20px; }
+/* 상자: 흰 카드(.card와 같은 겉모습), 회색 머리 띠 없이 제목 글자만.
+   12/06 ipo.css가 .ipo-box를 바탕 없는 묶음으로 바꾸면서(다른 화면은 카드 안에 들어감) 이 화면 상자도 회색 바탕에 떠 있었음. 12/07 사용자 "박스로 묶어도" */
+.fs-solo .ipo-box { border: 1px solid var(--line-card); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow-card); }
+.fs-solo .ipo-box-h { padding: var(--sp-5) var(--pad-card) var(--sp-1); background: none; border-bottom: 0; font-size: var(--fs-lg); line-height: var(--lh-lg); }
+.fs-solo .ipo-box-b { padding: var(--sp-2) var(--pad-card) var(--sp-5); }
 .fs-solo .ipo-kv { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 8px 0; line-height: 24px; }
 .fs-solo .ipo-kv .k { line-height: 24px; }
 .fs-solo .ipo-kv .v, .fs-solo .ipo-p, .fs-solo .ipo-ul, .fs-solo .ipo-ol { max-width: 720px; line-height: 24px; }
@@ -235,7 +237,7 @@ a.fs-srca:hover { color: var(--primary); text-decoration-color: currentColor; }
   .fs-sum { margin-bottom: 24px; font-size: var(--fs-base); line-height: 24px; }
   .fs-toc { margin: 0; }
   .fs-sec + .fs-sec { margin-top: 32px; }
-  .fs-solo .ipo-box { border-left: 0; border-right: 0; border-radius: 0; }
+  .fs-solo .ipo-box { border-left: 0; border-right: 0; border-radius: 0; box-shadow: none; }
   .fs-solo .ipo-box-h { padding: 16px 16px 4px; }
   .fs-solo .ipo-box-b { padding: 8px 16px 16px; }
   .fs-solo .ipo-kv, .fs-miss dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
