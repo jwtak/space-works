@@ -65,18 +65,18 @@ const ipX = (v, d = 2) => (v == null ? '-' : `${vaNum(v, d)}배`);
 const ipSh = (v) => (v == null ? '-' : `${vaNum(v)}주`);
 const ipBand = (b) => `${vaNum(b.lo)}～${vaNum(b.hi)}원`;
 const ipStepV = (s) => (s.unit === '배' ? ipX(s.value, 4) : s.unit === '주' ? ipSh(s.value) : s.unit === '비율' ? ipPct(s.value, 2) : s.key === 'psv' || s.key.startsWith('band') ? vaWon(s.value) : ipEok(s.value, 1));
-const ipTbl = (head, rows, cls = '') => `<div class="mk-scroll"><table class="mk-tbl ipo-t ${cls}"><thead><tr>${head.map((h) => `<th${h.c ? ` class="${h.c}"` : ''}>${h.t ?? h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+const ipTbl = (head, rows, cls = '') => `<div class="mk-scroll"><table class="mk-tbl ivl-t ${cls}"><thead><tr>${head.map((h) => `<th${h.c ? ` class="${h.c}"` : ''}>${h.t ?? h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const ipTr = (cells, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}>${cells.map((c) => (typeof c === 'object' && c !== null ? `<td class="${c.c || ''}"${c.title ? ` title="${esc(c.title)}"` : ''}>${c.v}</td>` : `<td>${c}</td>`)).join('')}</tr>`;
 
 // ---------- 그리기
 function ipHead(g, it, doc, r) {
   const gs = ipGroups();
   const pick = `<select class="va-case" data-ip-co aria-label="회사">${gs.map((x) => `<option value="${esc(x.key)}" ${x.key === g.key ? 'selected' : ''}>${esc(x.name)}${x.sample ? ' 견본' : ''}</option>`).join('')}</select>`;
-  const sc = g.items.length > 1 ? `<div class="mk-seg ipo-sc">${ipScSort(g.items).map((x) => `<button type="button" data-ip-id="${esc(x.id)}" class="${x.id === it.id ? 'on' : ''}">${esc(ipScName(x))}</button>`).join('')}</div>` : '';
+  const sc = g.items.length > 1 ? `<div class="mk-seg ivl-sc">${ipScSort(g.items).map((x) => `<button type="button" data-ip-id="${esc(x.id)}" class="${x.id === it.id ? 'on' : ''}">${esc(ipScName(x))}</button>`).join('')}</div>` : '';
   const used = (r.peers || []).filter((p) => p.use).length;
   const kv = [['트랙', IPO_TRACK[r.track] || r.track], ['방법', `${r.method}, ${IPO_KIND[r.metric?.kind] || ''}`], ['기준일', r.base_date || '-'], ['비교회사', `${used}곳`]];
-  return `<section class="card va-head ipo-head"><p class="ipo-notice">당사 추정 상장 밸류, 공모가 아님</p>
-    <div class="va-ttl ipo-ttl">${pick}${sc}</div>
+  return `<section class="card va-head ivl-head"><p class="ivl-notice">당사 추정 상장 밸류, 공모가 아님</p>
+    <div class="va-ttl ivl-ttl">${pick}${sc}</div>
     <dl class="va-kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
 }
 function ipResult(r, js) {
@@ -88,14 +88,14 @@ function ipResult(r, js) {
     rows = ipTbl(['구분', '주당 평가가액', '밴드', '공모 시가총액'], [
       ipTr(['회사 계획', vaWon(r.per_share_value), ipBand(r.band), `${ipEok(mc.lo.post_basic)}～${ipEok(mc.hi.post_basic)}`]),
       ipTr([`보수(haircut ${ipPct(hc.haircut, 0)})`, vaWon(hc.per_share_value), ipBand(hc.band), `${ipEok(hc.band.lo * post)}～${ipEok(hc.band.hi * post)}`]),
-    ], 'ipo-res');
+    ], 'ivl-res');
   }
-  return vaSec('상장 밸류', js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : '', `<dl class="va-kv ipo-kv">${kv.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
+  return vaSec('상장 밸류', js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : '', `<dl class="va-kv ivl-kv">${kv.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
 }
 function ipTry(doc, r, o) {
   const fc = r.metric?.kind === 'forecast';
-  const f = (k, lab, v) => { v = o?.[k] ?? v; return `<label class="ipo-f"><span>${lab}</span><input class="input" inputmode="decimal" data-ip-ov="${k}" value="${esc(ipTrim(vaNum(v * 100, k === 'hc' ? 1 : 2)))}%" aria-label="${lab}"></label>`; }; // 넣은 값이 있으면 그 값, 없으면 지금 결과의 값
-  const body = `<div class="ipo-fs">${f('dlo', '할인율 하단가 기준', r.disc.lo)}${f('dhi', '할인율 상단가 기준', r.disc.hi)}${fc ? f('pv', '현가 할인율', r.metric.pv_rate) + f('hc', 'haircut', r.ref?.haircut?.haircut ?? 0.5) : ''}</div>`;
+  const f = (k, lab, v) => { v = o?.[k] ?? v; return `<label class="ivl-f"><span>${lab}</span><input class="input" inputmode="decimal" data-ip-ov="${k}" value="${esc(ipTrim(vaNum(v * 100, k === 'hc' ? 1 : 2)))}%" aria-label="${lab}"></label>`; }; // 넣은 값이 있으면 그 값, 없으면 지금 결과의 값
+  const body = `<div class="ivl-fs">${f('dlo', '할인율 하단가 기준', r.disc.lo)}${f('dhi', '할인율 상단가 기준', r.disc.hi)}${fc ? f('pv', '현가 할인율', r.metric.pv_rate) + f('hc', 'haircut', r.ref?.haircut?.haircut ?? 0.5) : ''}</div>`;
   return vaSec('바꿔 보기', ipDirty(o, doc) ? '<button type="button" class="btn ghost sm" data-ip-reset>처음 값으로</button>' : '', body);
 }
 function ipPeers(r) {
@@ -141,7 +141,7 @@ function ipRef(doc, r) {
   if (Object.keys(du).length) dl.push(['기본값으로 채운 것', Object.keys(du).map((k) => DU[k] || k).join(', ')]);
   if (ref.haircut) dl.push(['haircut 근거', ref.haircut.note || '-']);
   if (ex?.per_share_value) dl.push(['원문 주당 평가가액', `${vaWon(ex.per_share_value)}, 차이 ${vaNum(r.per_share_value - ex.per_share_value)}원`]);
-  parts.push(`<h3 class="va-h3">기준일과 기본값</h3><dl class="va-asm ipo-dl">${dl.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`);
+  parts.push(`<h3 class="va-h3">기준일과 기본값</h3><dl class="va-asm ivl-dl">${dl.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`);
   if (r.warnings?.length) parts.push(`<h3 class="va-h3">확인할 것</h3><ul class="va-warn">${r.warnings.map((w) => `<li>${esc(w.msg)}</li>`).join('')}</ul>`);
   return `<details class="card va-fold" ${ipS.fold ? 'open' : ''}><summary data-ip-fold>참고</summary><div class="mk-body">${parts.join('')}</div></details>`;
 }
@@ -158,7 +158,7 @@ async function ipDraw(host) {
   try { doc = await ipDoc(it); } catch (e) { host.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
   if (!host.isConnected || ipS.id !== it.id) return;
   const o = ipS.ov[it.id] || {}, { r, js, err } = ipCalc(doc, o), f = vaFocKey(host);
-  host.innerHTML = ipHead(g, it, doc, r) + `<div class="ipo-top">${ipResult(r, js)}${ipTry(doc, r, o)}</div>`
+  host.innerHTML = ipHead(g, it, doc, r) + `<div class="ivl-top">${ipResult(r, js)}${ipTry(doc, r, o)}</div>`
     + (err ? `<div class="card"><div class="empty">${esc(err)}</div></div>` : '')
     + ipPeers(r) + ipMetric(r) + ipShares(r) + ipSteps(r) + ipBandT(r) + ipRef(doc, r);
   vaFocBack(host, f);

@@ -1,40 +1,40 @@
 /* 가치평가 › 상장 밸류(valuation_ipo.js, 2026-12-07). 표는 market.css .mk-tbl 그대로(table-layout: fixed 같은 폭, 전부 왼쪽, 머리글 띠 없음),
    체크 칸만 고정 폭. 머리글과 값은 같은 왼쪽 여백(12px, 폰 8px)이라 시작선이 맞음 */
-.ipo-head { gap: var(--sp-4); align-items: stretch; }
-.ipo-notice { margin: 0; font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; color: var(--danger); }
-.ipo-ttl { flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
-.ipo-ttl .va-case { min-width: 200px; }
-.ipo-sc { flex-wrap: wrap; }
-.ipo-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; } /* .mk 카드 사이 16과 같음 */
-.ipo-kv { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.ipo-kv .k dd { font-size: var(--fs-3xl); line-height: var(--lh-3xl); color: var(--primary); }
-.ipo-kv + .mk-scroll { margin-top: var(--sp-5); }
-.ipo-fs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); }
-.ipo-f { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-.ipo-f span { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
-.ipo-f .input { width: 100%; font: inherit; font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
-.ipo-t .ck { width: 64px; }
-.ipo-t td.ck input { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: var(--primary); cursor: pointer; }
-.ipo-t td.tx { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; color: var(--text2); }
-.ipo-t tr.off td:not(.ck) { color: var(--text4); text-decoration: line-through; }
-.ipo-t tr.sub td { color: var(--text2); }
-.ipo-t tbody tr.sub:first-of-type td, .ipo-t tr:not(.sub) + tr.sub td { border-top: 1px solid var(--line2); }
-.ipo-t tr.k td { color: var(--ink); font-weight: 600; }
-.ipo-t tr.k td.tx { font-weight: 400; }
-.ipo-t td small { display: inline; margin: 0 0 0 var(--sp-1); }
-.ipo-dl div { align-items: baseline; }
-.ipo-dl dd { max-width: 70%; text-align: left; font-weight: 500; white-space: normal; word-break: keep-all; }
+.ivl-head { gap: var(--sp-4); align-items: stretch; }
+.ivl-notice { margin: 0; font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; color: var(--danger); }
+.ivl-ttl { flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.ivl-ttl .va-case { min-width: 200px; }
+.ivl-sc { flex-wrap: wrap; }
+.ivl-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; } /* .mk 카드 사이 16과 같음 */
+.ivl-kv { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.ivl-kv .k dd { font-size: var(--fs-3xl); line-height: var(--lh-3xl); color: var(--primary); }
+.ivl-kv + .mk-scroll { margin-top: var(--sp-5); }
+.ivl-fs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); }
+.ivl-f { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.ivl-f span { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+.ivl-f .input { width: 100%; font: inherit; font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
+.ivl-t .ck { width: 64px; }
+.ivl-t td.ck input { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: var(--primary); cursor: pointer; }
+.ivl-t td.tx { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; color: var(--text2); }
+.ivl-t tr.off td:not(.ck) { color: var(--text4); text-decoration: line-through; }
+.ivl-t tr.sub td { color: var(--text2); }
+.ivl-t tbody tr.sub:first-of-type td, .ivl-t tr:not(.sub) + tr.sub td { border-top: 1px solid var(--line2); }
+.ivl-t tr.k td { color: var(--ink); font-weight: 600; }
+.ivl-t tr.k td.tx { font-weight: 400; }
+.ivl-t td small { display: inline; margin: 0 0 0 var(--sp-1); }
+.ivl-dl div { align-items: baseline; }
+.ivl-dl dd { max-width: 70%; text-align: left; font-weight: 500; white-space: normal; word-break: keep-all; }
 @media (max-width: 1199px) {
-  .ipo-top { grid-template-columns: minmax(0, 1fr); }
+  .ivl-top { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .ipo-ttl { align-items: stretch; }
-  .ipo-ttl .va-case { width: 100%; min-width: 0; height: var(--h-lg); font-size: var(--fs-base); }
-  .ipo-sc { align-self: flex-start; }
-  .ipo-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ipo-fs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ipo-t .ck { width: 48px; }
-  .ipo-t td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-overflow: clip; }
-  .ipo-t.w { min-width: 520px; }
-  .ipo-dl dd { max-width: 60%; }
+  .ivl-ttl { align-items: stretch; }
+  .ivl-ttl .va-case { width: 100%; min-width: 0; height: var(--h-lg); font-size: var(--fs-base); }
+  .ivl-sc { align-self: flex-start; }
+  .ivl-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ivl-fs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ivl-t .ck { width: 48px; }
+  .ivl-t td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-overflow: clip; }
+  .ivl-t.w { min-width: 520px; }
+  .ivl-dl dd { max-width: 60%; }
 }
