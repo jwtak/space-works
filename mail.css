@@ -122,10 +122,14 @@
 .mail-chip button:hover { background: var(--line); color: var(--ink); }
 .mail-chip.bad { background: var(--danger-soft); color: var(--danger); }
 .mail-chip-ro { padding-right: 12px; }
-.mail-tok .mail-chip[draggable] { cursor: grab; }
+.mail-tok .mail-chip[draggable=true] { cursor: grab; }
 .mail-chip.drag { opacity: .4; }
 .mail-chip.drop-b { box-shadow: -4px 0 0 -1px var(--primary); }
 .mail-chip.drop-a { box-shadow: 4px 0 0 -1px var(--primary); }
+/* 칩 고치기: 고치는 칩 자리에 든 입력 칸(칩 모양 테두리, 글자 폭만큼) */
+.mail-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mail-tok .mail-chip button { flex: none; }
+.mail-tok-in.edit { flex: 0 1 auto; min-width: 80px; max-width: 100%; height: 26px; padding: 0 var(--sp-3); border-radius: var(--r-full); box-shadow: inset 0 0 0 1px var(--primary); field-sizing: content; }
 
 /* ---------- 공통: 파랑 글자 버튼(읽기·쓰기 위 줄), 편집 본문, 펼침 메뉴, 옵션, 미리보기·주소록 창 ---------- */
 .mail-tbtn { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; color: var(--primary); font-size: var(--fs-lg); font-weight: 500; white-space: nowrap; cursor: pointer; }
@@ -320,7 +324,14 @@
   .mail-tok { min-height: 63px; padding: 8px 0; gap: 6px; border: 0; border-radius: 0; background: transparent; box-shadow: none !important; }
   .mail-tok-in { min-width: 80px; height: 40px; padding: 0; font-size: var(--fs-xl); }
   .mail-tok .mail-chip { height: 32px; padding: 0 4px 0 14px; border-radius: var(--r-full); font-size: var(--fs-base); }
-  .mail-tok .mail-chip button { width: 28px; height: 28px; }
+  /* 폰 터치 영역 44px: 칩 상자와 × 는 44px, 보이는 알약은 32px(::before) */
+  .mail-tok { row-gap: 0; }
+  .mail-tok .mail-chip { position: relative; isolation: isolate; height: 44px; margin-block: -3px; padding: 0 0 0 14px; background: none; }
+  .mail-tok .mail-chip::before { content: ''; position: absolute; inset: 6px 0; z-index: -1; border-radius: var(--r-full); background: var(--fill); }
+  .mail-tok .mail-chip.bad::before { background: var(--danger-soft); }
+  .mail-tok .mail-chip button { width: 40px; height: 44px; border-radius: 0; }
+  .mail-tok .mail-chip button:hover { background: none; }
+  .mail-tok-in.edit { min-width: 80px; height: 32px; padding: 0 var(--sp-3); }
   .mail-ccf { display: none; }
   .mail-compose.cc-open .mail-ccf { display: grid; }
   .mail-subjf { grid-template-columns: minmax(0, 1fr); }

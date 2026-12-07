@@ -389,7 +389,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-plist tr.va-prow { cursor: pointer; }
 .va-plist tr.va-prow:hover td { background: var(--hover); }
 .va-plist td.st b { color: var(--ink); }
-.va-plist td.st small { font-size: var(--fs-sm); color: var(--text3); }
+.va-plist td.st small { font-size: var(--fs-md); color: var(--text3); }
 .va-plist td b { color: var(--ink); font-weight: 600; }
 /* 상대가치평가 결과의 목표주가 칸: 색 면 대신 큰 숫자 */
 .va-tpbox { background: var(--card); color: var(--ink); border: 1px solid var(--line); }

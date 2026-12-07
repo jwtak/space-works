@@ -1601,20 +1601,52 @@ async function mailOpenCompose({ mode, id, box }) {
 const mailTokens = (s) => (s || '').split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
 const mailTokLabel = (t) => { const mm = t.match(/^(.*?)\s*<([^>]+)>$/); return mm && mm[1] ? mm[1].replace(/^"|"$/g, '') : t; };
 const mailTokOk = (t) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test((t.match(/<([^>]+)>$/) || [, t])[1].trim());
+// 칩 고치기(사용자 12/7): PC는 더블클릭, 폰은 탭. 고치는 칩 자리에 입력 칸이 들어가고(앞 칩은 .mail-chips, 뒤 칩은 .mail-chips2),
+// Enter·쉼표·칸 벗어나기로 그 자리에 다시 칩, Esc는 취소, 비우고 확정하면 삭제. 빈 칸에서 Backspace는 마지막 칩을 고치기로 꺼낸다
+const mailTapEdit = () => matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+const MAIL_FS = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
 function mailTokInit(box) {
-  const hidden = box.querySelector('input[type=hidden]'), inp = box.querySelector('.mail-tok-in'), chips = box.querySelector('.mail-chips');
+  const hidden = box.querySelector('input[type=hidden]'), inp = box.querySelector('.mail-tok-in'), chips = box.querySelector('.mail-chips'), chips2 = box.querySelector('.mail-chips2');
+  let ed = null, blurT = 0; // ed: 고치는 중인 칩 자리 { i }
   const toks = () => mailTokens(hidden.value);
   const set = (arr) => { hidden.value = arr.join(', '); hidden.dispatchEvent(new Event('input', { bubbles: true })); draw(); };
+  const chip = (t, i) => { const ok = mailTokOk(t); return `<span class="mail-chip ${ok ? '' : 'bad'}" title="${esc(ok ? t : '더블클릭해서 수정')}" draggable="${ed ? 'false' : 'true'}" data-i="${i}"><span class="mail-chip-t">${esc(mailTokLabel(t))}</span><button type="button" data-x="${i}" aria-label="${esc(mailTokLabel(t))} 빼기">×</button></span>`; };
+  // field-sizing이 없는 브라우저(iOS 등)는 고치는 칸 폭을 글자에 맞춘다
+  const fit = () => {
+    if (MAIL_FS) return;
+    if (!ed) { inp.style.width = ''; return; }
+    const cx = (fit.cx ||= document.createElement('canvas').getContext('2d')); cx.font = getComputedStyle(inp).font;
+    inp.style.width = `${Math.ceil(cx.measureText(inp.value).width) + 32}px`;
+  };
   const draw = () => {
-    chips.innerHTML = toks().map((t, i) => `<span class="mail-chip ${mailTokOk(t) ? '' : 'bad'}" title="${esc(t)}" draggable="true" data-i="${i}">${esc(mailTokLabel(t))}<button type="button" data-x="${i}" aria-label="${esc(mailTokLabel(t))} 빼기">×</button></span>`).join('');
-    chips.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); const a = toks(); a.splice(Number(b.dataset.x), 1); set(a); inp.focus(); }));
-    chips.querySelectorAll('.mail-chip').forEach((el) => {
+    const a = toks(), k = ed ? ed.i : a.length;
+    chips.innerHTML = a.slice(0, k).map((t, i) => chip(t, i)).join('');
+    if (chips2) chips2.innerHTML = ed ? a.slice(k + 1).map((t, j) => chip(t, k + 1 + j)).join('') : '';
+    inp.classList.toggle('edit', !!ed); fit();
+    box.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const n = settle(Number(b.dataset.x)); const a = toks(); a.splice(n, 1); set(a); inp.focus(); }));
+    box.querySelectorAll('.mail-chip').forEach((el) => {
       el.addEventListener('dragstart', (e) => { mailDrag = { box, i: Number(el.dataset.i) }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', toks()[mailDrag.i] || ''); el.classList.add('drag'); });
       el.addEventListener('dragend', () => { mailDrag = null; document.querySelectorAll('.mail-chip.drag').forEach((x) => x.classList.remove('drag')); mailDropMark(null); });
+      el.addEventListener('dblclick', (e) => { if (e.target.closest('button') || mailTapEdit()) return; e.preventDefault(); edit(Number(el.dataset.i)); });
+      el.addEventListener('click', (e) => { if (e.target.closest('button') || !mailTapEdit()) return; e.preventDefault(); edit(Number(el.dataset.i)); });
     });
   };
+  // 다른 칩을 누르기 전에 고치던 칩부터 확정하고, 앞 칩이 지워지거나 둘로 나뉘었으면 누른 칩 자리를 보정
+  const settle = (i) => {
+    clearTimeout(blurT);
+    if (!ed) { if (inp.value.trim()) commit(); return i; } // 치다 만 주소는 맨 끝 칩으로
+    const at = ed.i, n0 = toks().length; commit();
+    return at < i ? i + toks().length - n0 : i;
+  };
+  const edit = (i) => {
+    i = settle(i);
+    const t = toks()[i]; if (t == null) return;
+    ed = { i }; inp.value = t; draw();
+    inp.focus(); inp.setSelectionRange(t.length, t.length);
+  };
+  const cancel = () => { ed = null; inp.value = ''; draw(); };
   // 칩을 끌어 놓을 자리: 포인터보다 오른쪽(또는 아래 줄)에 있는 첫 칩 앞, 없으면 맨 끝
-  const dropAt = (e) => { const cs = [...chips.querySelectorAll('.mail-chip')]; const k = cs.findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2); }); return k < 0 ? cs.length : k; };
+  const dropAt = (e) => { const cs = [...box.querySelectorAll('.mail-chip')]; const k = cs.findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2); }); return k < 0 ? cs.length : k; };
   box.addEventListener('dragover', (e) => { if (!mailDrag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; mailDropMark(box, dropAt(e)); });
   box.addEventListener('dragleave', (e) => { if (mailDrag && !box.contains(e.relatedTarget)) mailDropMark(null); });
   box.addEventListener('drop', (e) => {
@@ -1623,15 +1655,24 @@ function mailTokInit(box) {
     if (src.box === box) { const a = toks(), [t] = a.splice(src.i, 1); a.splice(at > src.i ? at - 1 : at, 0, t); set(a); return; }
     const from = src.box.mailToks(), [t] = from.splice(src.i, 1), a = toks(); a.splice(at, 0, t); src.box.mailSet(from); set(a);
   });
-  const commit = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; set([...toks(), ...mailTokens(v)]); };
+  const commit = () => {
+    const v = inp.value.trim();
+    if (ed) { // 고친 칩은 제자리에, 비웠으면 삭제, 그대로면 저장 표시 없이 다시 칩
+      const a = toks(), was = a.join(', '); a.splice(ed.i, 1, ...mailTokens(v)); ed = null; inp.value = '';
+      if (a.join(', ') === was) draw(); else set(a);
+      return;
+    }
+    if (!v) return; inp.value = ''; set([...toks(), ...mailTokens(v)]);
+  };
   inp.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
-    if ((e.key === 'Enter' || e.key === ',' || e.key === ';') && inp.value.trim()) { e.preventDefault(); commit(); }
-    else if (e.key === 'Backspace' && !inp.value && toks().length) { const a = toks(); a.pop(); set(a); }
+    if ((e.key === 'Enter' || e.key === ',' || e.key === ';') && (inp.value.trim() || ed)) { e.preventDefault(); commit(); }
+    else if (e.key === 'Escape' && ed) { e.preventDefault(); e.stopPropagation(); cancel(); }
+    else if (e.key === 'Backspace' && !inp.value && !ed && toks().length) { e.preventDefault(); edit(toks().length - 1); }
   });
-  inp.addEventListener('input', () => { if (/[,;]/.test(inp.value)) commit(); });
-  inp.addEventListener('blur', () => setTimeout(commit, 160));
-  box.mailAdd = (t) => { inp.value = ''; set([...toks(), t]); };
+  inp.addEventListener('input', () => { if (/[,;]/.test(inp.value)) commit(); else fit(); });
+  inp.addEventListener('blur', () => { clearTimeout(blurT); blurT = setTimeout(() => { if (ed && document.activeElement === inp) return; commit(); }, 160); });
+  box.mailAdd = (t) => { if (ed) { inp.value = t; commit(); return; } inp.value = ''; set([...toks(), t]); };
   box.mailCommit = commit;
   box.mailToks = toks; box.mailSet = set;
   draw();
@@ -1655,7 +1696,7 @@ function mailDrawCompose() {
   const title = { new: '메일 쓰기', reply: '답장', replyAll: '전체 답장', forward: '전달', draft: '임시 저장한 메일' }[c.mode];
   const book = (key) => `<button type="button" class="mail-book" data-book="${key}" aria-label="주소록">${mi('plusc', 'bk-m')}${ico('plus', 'bk-d')}</button>`;
   const tokField = (key, label, pre = '', cls = '') => `<div class="mail-field mail-addrf ${cls}" id="mail-f-${key}"><span class="mail-flbl">${label}${pre}</span>
-    <div class="mail-ac mail-tok"><input type="hidden" name="${key}" value="${esc(c[key])}"><span class="mail-chips"></span><input class="mail-tok-in" type="text" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${label}" enterkeyhint="next"><ul class="mail-sug" hidden></ul></div>${book(key)}</div>`;
+    <div class="mail-ac mail-tok"><input type="hidden" name="${key}" value="${esc(c[key])}"><span class="mail-chips"></span><input class="mail-tok-in" type="text" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${label}" enterkeyhint="next"><span class="mail-chips mail-chips2"></span><ul class="mail-sug" hidden></ul></div>${book(key)}</div>`;
   const files = [...c.existing.map((a) => ({ att: a, name: a.name, size: a.size })), ...c.files.map((f) => ({ file: f, name: f.name, size: f.size }))];
   const ccOpen = c.ccOpen || !!(c.cc.trim() || c.bcc.trim());
   const bccOpen = c.bccOpen || !!c.bcc.trim();
