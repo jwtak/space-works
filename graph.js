@@ -386,24 +386,37 @@ const STORE = {
   },
   /* 딜 노트(2026-11-19 사용자 요청): 파이프라인 딜 폴더(팀 파일함 pipeline.json folder)의 '02. 작성자료' 맨 위 글 파일(.txt·.md).
      딜 폴더 표준(_지도 schema.md)에서 우리가 쓴 자료 자리라 검토 노트, 자료와 한 폴더에 모인다. 이름 = '딜/<딜 폴더>/<파일>'.
-     딜 폴더가 여럿이라 $batch 한 번(20개씩)으로 목록을 읽는다 */
+     딜 폴더가 여럿이라 $batch 한 번(20개씩)으로 목록을 읽는다.
+     2026-12-07 작성자료를 하위 폴더(01～06)로 나눠 그 안 글 파일도 한 단계 더 읽는다(md·이전 버전 같은 보관 폴더는 뺌).
+     하위 폴더 목록도 $batch 20개씩 한 번에. 이름 = '딜/<딜 폴더>/02. 작성자료/<하위 폴더>/<파일>'. 새 딜 노트는 지금처럼 맨 위 */
   DEAL_NOTES: '02. 작성자료',
+  DEAL_SUB: /^0[1-9]\. /,
   async listDealNotes(folders, prev = []) {
-    const list = [...new Set(folders.filter(Boolean))], out = [];
-    for (let i = 0; i < list.length; i += 20) {
-      const part = list.slice(i, i + 20);
-      const j = await G.post('/$batch', { requests: part.map((f, k) => ({ id: String(k), method: 'GET',
-        url: `/drives/${CFG.teamDrive}/root:/${[...f.split('/'), STORE.DEAL_NOTES].map(encodeURIComponent).join('/')}:/children?$select=id,name,eTag,lastModifiedDateTime,size,folder&$top=200` })) });
-      await Promise.all((j.responses || []).map(async (r) => {
-        const f = part[Number(r.id)], pre = `딜/${f}/`;
-        if (r.status === 404) return; // 02. 작성자료가 아직 없다
-        if (r.status !== 200) { out.push(...prev.filter((n) => n.deal === f)); return; } // 잠깐 못 읽으면 지난 목록 그대로
-        out.push(...(await STORE.notesFrom(r.body?.value || [], `/drives/${CFG.teamDrive}`, pre, prev)).map((n) => ({ ...n, team: true, deal: f })));
-      }));
-    }
+    const list = [...new Set(folders.filter(Boolean))], out = [], subs = [], drive = `/drives/${CFG.teamDrive}`;
+    const sel = '$select=id,name,eTag,lastModifiedDateTime,size,folder&$top=200';
+    const batch = async (reqs, each) => {
+      for (let i = 0; i < reqs.length; i += 20) {
+        const part = reqs.slice(i, i + 20);
+        const j = await G.post('/$batch', { requests: part.map((q, k) => ({ id: String(k), method: 'GET', url: q.url })) });
+        await Promise.all((j.responses || []).map((r) => each(part[Number(r.id)], r)));
+      }
+    };
+    const add = async (f, kids, pre) => out.push(...(await STORE.notesFrom(kids, drive, pre, prev)).map((n) => ({ ...n, team: true, deal: f })));
+    await batch(list.map((f) => ({ f, url: `${drive}/root:/${[...f.split('/'), STORE.DEAL_NOTES].map(encodeURIComponent).join('/')}:/children?${sel}` })), async ({ f }, r) => {
+      if (r.status === 404) return; // 02. 작성자료가 아직 없다
+      if (r.status !== 200) { out.push(...prev.filter((n) => n.deal === f)); return; } // 잠깐 못 읽으면 지난 목록 그대로
+      const kids = r.body?.value || [];
+      kids.filter((k) => k.folder && STORE.DEAL_SUB.test(k.name)).forEach((k) => subs.push({ f, pre: `딜/${f}/${STORE.DEAL_NOTES}/${k.name}/`, url: `${drive}/items/${k.id}/children?${sel}` }));
+      await add(f, kids, `딜/${f}/`);
+    });
+    await batch(subs, async ({ f, pre }, r) => {
+      if (r.status !== 200) { out.push(...prev.filter((n) => n.name.startsWith(pre))); return; }
+      await add(f, r.body?.value || [], pre);
+    });
     return out;
   },
-  dealRel: (name) => { const s = name.slice(2), k = s.lastIndexOf('/'); return `팀/${s.slice(0, k)}/${STORE.DEAL_NOTES}/${s.slice(k + 1)}`; },
+  // 하위 폴더 노트는 이름에 '02. 작성자료/'가 들어 있어 그대로 팀 파일함 경로
+  dealRel: (name) => { const s = name.slice(2); if (s.includes(`/${STORE.DEAL_NOTES}/`)) return `팀/${s}`; const k = s.lastIndexOf('/'); return `팀/${s.slice(0, k)}/${STORE.DEAL_NOTES}/${s.slice(k + 1)}`; },
   // Claude 세션이 LF로 쓴 .md는 LF 그대로 저장(lf), 그 밖은 업무일지처럼 CRLF
   async readDealNote(name) {
     const r = await STORE.readText(STORE.dealRel(name));
