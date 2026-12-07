@@ -170,6 +170,11 @@ body.fs-solo-on .page { max-width: 1184px; margin: 0 auto; padding-top: 40px; pa
 .fs-toc button { height: 36px; padding: 0 12px; border: 0; border-radius: var(--r); background: none; text-align: left; font: inherit; font-size: var(--fs-md); color: var(--text2); cursor: pointer; }
 .fs-toc button:hover { background: var(--fill); color: var(--ink); }
 .fs-toc button.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+/* PC 목차도 흰 카드(12/07 사용자 "옆에 개요, 사업, 제품 있는 것도 흰색 박스로"): 높이는 항목만큼, 위쪽은 첫 본문 카드와 맞춤(섹션 제목 줄 높이 + 아래 여백), 고른 칸 모서리 = 카드 모서리 - 안쪽 여백 */
+@media (min-width: 1024px) {
+  .fs-toc { margin-top: calc(var(--lh-2xl) + var(--sp-4)); padding: var(--sp-2); border: 1px solid var(--line-card); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow-card); }
+  .fs-toc button { border-radius: calc(var(--r-lg) - var(--sp-2)); }
+}
 .fs-secs { min-width: 0; }
 .fs-sec { scroll-margin-top: 24px; }
 .fs-sec + .fs-sec { margin-top: 48px; }
