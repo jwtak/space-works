@@ -58,7 +58,7 @@ const CFG = {
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 매물 › 펀드 만기 › PE 앵글(2026-11-25)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
     },
-    folders: { 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */ }, // 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
+    folders: { 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */, 'data/ipoval/': '012DPUXZXD2ZOLT3OKVND3GJFBPVUFFB5A' /* 평가 결과 › 상장 밸류: index.json과 사례별 파일(2026-12-07) */ }, // 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
     writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json', 'data/peer_sets.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다
   },
   teamDrive: 'b!j-FPAIUPjU6AnBcIJNprMgAfPOR1jCVOvR6mVssjMWkyr34wYSj7Rp-_wJU9Subr', // 팀 '스페이스인베스트먼트' 파일함(공용 폴더) — 팀원이면 누구나 읽고 쓴다
