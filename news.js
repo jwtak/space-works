@@ -142,7 +142,7 @@ function nwRow(x, pick) { // 아침 메일과 같은 모양: 점수, 제목, 출
 }
 
 // ---------- 상장사 메자닌 ----------
-const nwMzAmt = (v) => (v == null || v === '' ? '' : `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
+const nwMzAmt = (v) => { if (v == null || v === '') return ''; const n = Number(v); return n >= 10000 ? `${(n / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}조` : `${n.toLocaleString('ko-KR', { maximumFractionDigits: n >= 100 ? 0 : 1 })}억`; }; // 1만억 이상은 조, 100억 이상은 소수 없이
 const nwMzMd = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
 function nwMzParty(x) { // 주관 이름들, 인수는 운용사·GP를 같은 이름끼리 묶어 배정액 큰 순 3곳 + 외 n(개인은 이름 없이 수만)
   const lead = [...new Set((x.lead || []).map((l) => l.name).filter(Boolean))];
@@ -182,12 +182,28 @@ function nwMzRank(list, label) { // 상위 5곳: 이름 | 건수 | 금액
   if (!list?.length) return '';
   return `<div class="nw-mz-rk"><table class="tbl nw-mz-rt"><thead><tr><th>${label}</th><th>건수</th><th>금액</th></tr></thead><tbody>${list.slice(0, 5).map((r) => `<tr title="${esc(r.deals.map((d) => `${d.corp} ${d.type} ${nwMzMd(d.filed)}`).join('\n'))}"><td class="name">${esc(r.name)}</td><td class="num">${r.n}건</td><td class="num">${nwMzAmt(Math.round(r.amt * 10) / 10)}</td></tr>`).join('')}</tbody></table></div>`;
 }
+/* 투자 기회(12/08 밤 사용자 "우리 Pre-IPO랑 비슷하게 우리의 투자 대상이 될 수 있는 애들을 봐야"): mezz.opps = 아직 투자자가 필요한 상장사(점수순, 최근 30일 신호).
+   줄은 기사 줄(.nw-row)과 같은 모양: 점수, 회사(시장)와 신호 칩, 왜 기회인지, 규모, 근거 링크. 기간 고르기는 적용하지 않음(수집기가 30일 안에서 골라 둠) */
+const NW_MZ_SIG = { pre: '발행 추진', exit: '투자자 이탈', refi: '리파이낸싱', secondary: '세컨더리', control: '경영권 수반' };
+const nwMzHasOpps = () => Array.isArray(nwS.data?.mezz?.opps); // 기회 칸이 아직 없는 옛 news.json이면 발행 사례만 펼쳐 보임
+const nwMzOpps = (q) => (nwS.data?.mezz?.opps || []).filter((x) => x && x.corp && (!q || [x.corp, x.why, x.fin, x.signal_ko, ...(x.signals || []).map((k) => NW_MZ_SIG[k]), ...(x.src || []).map((y) => y.title)].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.score || 0) - (a.score || 0));
+function nwMzOppRow(x) {
+  const sig = [...new Set((x.signals || []).map((k) => NW_MZ_SIG[k]).filter(Boolean))];
+  if (!sig.length && x.signal_ko) sig.push(x.signal_ko);
+  const size = [x.mcap != null ? `시총 ${nwMzAmt(x.mcap)}` : '', x.rev != null ? `매출 ${nwMzAmt(x.rev)}` : '', x.op != null ? `영업이익 ${nwMzAmt(x.op)}` : ''].filter(Boolean).join(', ') || (x.fin && !x.fin.includes('…') ? x.fin : '');
+  const links = (x.src || []).filter((y) => /^https?:\/\//i.test(y.url || '')).map((y) => `<a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer" title="${esc(y.title || '')}">${esc(y.kind || '자료')} ${nwMzMd(y.dt)}</a>`).join('');
+  const works = (x.works || []).length ? `<span class="chip nw-cat" title="웍스에 이미 있는 회사">${esc(x.works.join(', '))}</span>` : '';
+  return `<li class="nw-row nw-opp"><span class="nw-score">${x.score ?? ''}</span>
+    <div class="nw-main"><div class="nw-opp-h"><b>${esc(x.corp)}</b>${x.market ? `<span class="nw-mz-mk">${esc(x.market)}</span>` : ''}${sig.map((l, i) => `<span class="chip${i ? '' : ' blue'}">${esc(l)}</span>`).join('')}${works}</div>
+      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}
+      <div class="nw-meta">${size ? `<span class="nw-opp-sz">${esc(size)}</span>` : ''}${(x.flags || []).length ? `<span class="nw-opp-fl">${esc(x.flags.join(', '))}</span>` : ''}${links ? `<span class="nw-opp-lk">${links}</span>` : ''}</div></div></li>`;
+}
 function nwMzDraw(body, q) {
   const m = nwS.data?.mezz;
   if (!m) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 딜 뉴스와 함께 모읍니다.</div>'; return; }
-  const rows = nwMzRows(q), span = m.days === 30 ? '최근 1개월' : `최근 ${m.days}일`;
+  const rows = nwMzRows(q), opps = nwMzOpps(q), span = m.days === 30 ? '최근 1개월' : `최근 ${m.days}일`;
   const rk = nwMzInvRank(m.rows);
-  const rank = q ? '' : `<section class="nw-pick nw-mz-top"><div class="nw-pick-h"><b>인수 상위</b><span class="n">${span}</span></div><div class="nw-mz-rks">${NW_MZ_GRP.map(([k, l]) => nwMzRank(rk[k], l)).join('')}</div></section>`;
+  const rank = q ? '' : `<section class="nw-pick nw-mz-top"><div class="nw-pick-h nw-sub-h"><b>인수 상위</b><span class="n">${span}</span></div><div class="nw-mz-rks">${NW_MZ_GRP.map(([k, l]) => nwMzRank(rk[k], l)).join('')}</div></section>`;
   const tr = (x) => {
     const p = nwMzParty(x), art = (x.arts || [])[0];
     const kind = `${esc(x.type || '')}${x.method === '공모' ? ' 공모' : ''}`, ex = x.type === 'EB' && x.ex_target ? `교환대상 ${x.ex_target === 'self' ? '자사주' : x.ex_target}` : '';
@@ -197,8 +213,13 @@ function nwMzDraw(body, q) {
       <td class="c-p">${p.lead.length ? `<div><span class="nw-mz-l">주관</span>${esc(p.lead.join(', '))}</div>` : ''}${p.inv ? `<div><span class="nw-mz-l">인수</span>${esc(p.inv)}</div>` : ''}</td>
       <td class="c-lk">${x.dart ? `<a href="${esc(x.dart)}" target="_blank" rel="noopener noreferrer">공시</a>` : ''}${art && /^https?:\/\//i.test(art.url || '') ? `<a href="${esc(art.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${art.src || ''} ${art.title || ''}`.trim())}">기사</a>` : ''}</td></tr>`;
   };
-  body.innerHTML = rank + `<section class="nw-pick nw-mz-list"><div class="nw-pick-h"><b>발행 공시</b><span class="n">${rows.length}건</span></div>${rows.length ? `<table class="tbl nw-mz"><colgroup><col class="w-v"><col class="w-co"><col class="w-v"><col class="w-v"><col><col><col class="w-v"></colgroup>
+  const past = rank + `<section class="nw-pick nw-mz-list"><div class="nw-pick-h nw-sub-h"><b>발행 공시</b><span class="n">${rows.length}건</span></div>${rows.length ? `<table class="tbl nw-mz"><colgroup><col class="w-v"><col class="w-co"><col class="w-v"><col class="w-v"><col><col><col class="w-v"></colgroup>
     <thead><tr><th>접수일</th><th>회사</th><th>종류</th><th>금액</th><th>조건</th><th>주관·인수</th><th>자료</th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table>` : `<div class="empty">${q ? '검색 결과가 없습니다.' : '이 기간에 새 발행 공시가 없습니다.'}</div>`}</section>`;
+  if (!nwMzHasOpps()) { body.innerHTML = past; return; }
+  const rule = (m.opp_rule || []).join('\n'), open = q || viewGet('nwMzPast', false);
+  body.innerHTML = `<section class="nw-pick nw-opps"><div class="nw-pick-h"><b>투자 기회</b><span class="n"${rule ? ` title="${esc(rule)}"` : ''}>${opps.length}건</span></div>${opps.length ? `<ul class="nw-list">${moreList('nwOpps', opps, nwMzOppRow, { n: 20, sig: q })}</ul>` : `<div class="empty">${q ? '검색 결과가 없습니다.' : `${span} 투자 기회 신호가 없습니다.`}</div>`}</section>
+    <details class="nw-fold"${open ? ' open' : ''}><summary><b>최근 발행 사례</b><span class="n">${rows.length}건</span></summary>${past}</details>`;
+  body.querySelector('.nw-fold').addEventListener('toggle', (e) => { if (!q) viewSet('nwMzPast', e.target.open); });
 }
 
 function nwTabsMore() { // 오른쪽에 가려진 탭이 있으면 끝을 흐리게(news.css .nw-tabs.more)
@@ -208,13 +229,13 @@ function nwDraw() {
   const body = $('#nw-body'); if (!body) return;
   const d = nwS.data, star = nwS.cat === 'star', mz = nwS.cat === 'mezz';
   if (!d && !star) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 7시 45분에 모읍니다.</div>'; return; }
-  const all = d?.items || [], td = today(), q = nwS.q.trim(), list = mz ? nwMzRows(q.toLowerCase()) : nwList();
+  const all = d?.items || [], td = today(), q = nwS.q.trim(), list = mz ? (nwMzHasOpps() ? nwMzOpps(q.toLowerCase()) : nwMzRows(q.toLowerCase())) : nwList();
   const g = new Date(mz ? d?.mezz?.generated || d?.generated : d?.generated);
   $('#nw-sum').innerHTML = `${isNaN(g) ? '' : `<span>${ymd(g) === td ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집</span>`}<span>${list.length}건</span>`;
   $('#nw-period').disabled = star;
   const from = nwFrom();
   document.querySelectorAll('[data-nw-cat]').forEach((b) => {
-    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : k === 'mezz' ? nwMzRows('').length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
+    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : k === 'mezz' ? (nwMzHasOpps() ? nwMzOpps('') : nwMzRows('')).length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
     b.classList.toggle('on', nwS.cat === k); b.setAttribute('aria-selected', nwS.cat === k); b.querySelector('.n').textContent = n;
   });
   const tabs = document.querySelector('.nw-tabs'), on = tabs?.querySelector('.on'); // 폰에서 탭 줄이 넘치면 고른 탭이 보이게 가로로 밀어 줌

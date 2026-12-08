@@ -156,3 +156,25 @@
   .nw-mz .c-cond, .nw-mz .c-p, .nw-mz .c-lk { order: 5; flex: 1 1 100%; }
   .nw-mz .c-lk a { min-height: 32px; line-height: 32px; }
 }
+
+/* 투자 기회(12/08 밤, news.js nwMzOppRow): 기사 줄(.nw-row)과 같은 틀, 별 단추 없음. 아래 '최근 발행 사례'는 접는 칸(.nw-fold) */
+.nw-opp-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--ink); }
+.nw-opp-h b { font-weight: 700; }
+.nw-opp-h .nw-mz-mk { display: inline; margin: 0; }
+.nw-opp-h .chip { height: 24px; }
+.nw-opp-fl { color: var(--text3); }
+.nw-opp-lk a { margin-right: var(--sp-3); color: var(--primary); text-decoration: none; }
+.nw-opp-lk a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nw-opps > .empty { padding: 32px 0; }
+.nw-fold { margin: 16px 24px 24px; }
+.nw-fold > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--h-lg); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-xl); color: var(--ink); cursor: pointer; list-style: none; }
+.nw-fold > summary::-webkit-details-marker { display: none; }
+.nw-fold > summary b { font-weight: 700; }
+.nw-fold > summary .n { margin-left: auto; font-size: var(--fs-md); color: var(--text3); }
+.nw-fold > summary::after { content: ''; width: 8px; height: 8px; margin: -4px 4px 0 var(--sp-3); border-right: 2px solid var(--text3); border-bottom: 2px solid var(--text3); transform: rotate(45deg); }
+.nw-fold[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.nw-fold .nw-pick { margin: 0; }
+.nw-fold .nw-sub-h { padding-top: var(--sp-5); border-bottom-width: 1px; font-size: var(--fs-lg); }
+@media (max-width: 760px) {
+  .nw-fold { margin: 12px 16px 16px; }
+}
