@@ -186,7 +186,13 @@ function nwMzRank(list, label) { // 상위 5곳: 이름 | 건수 | 금액
    줄은 기사 줄(.nw-row)과 같은 모양: 점수, 회사(시장)와 신호 칩, 왜 기회인지, 규모, 근거 링크. 기간 고르기는 적용하지 않음(수집기가 30일 안에서 골라 둠) */
 const NW_MZ_SIG = { pre: '발행 추진', exit: '투자자 이탈', refi: '리파이낸싱', secondary: '세컨더리', control: '경영권 수반' };
 const nwMzHasOpps = () => Array.isArray(nwS.data?.mezz?.opps); // 기회 칸이 아직 없는 옛 news.json이면 발행 사례만 펼쳐 보임
-const nwMzOpps = (q) => (nwS.data?.mezz?.opps || []).filter((x) => x && x.corp && (!q || [x.corp, x.why, x.fin, x.signal_ko, ...(x.signals || []).map((k) => NW_MZ_SIG[k]), ...(x.src || []).map((y) => y.title)].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.score || 0) - (a.score || 0));
+const nwMzOpps = (q) => (nwS.data?.mezz?.opps || []).filter((x) => x && x.corp && (!q || [x.corp, x.why, x.fin, x.signal_ko, ...(x.signals || []).map((k) => NW_MZ_SIG[k]), ...(x.src || []).map((y) => y.title), ...(x.ib || []).map((y) => y?.name)].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.score || 0) - (a.score || 0));
+/* IB 창구(12/08 사용자 정정: 사모 CB도 증권사가 인수해 기관에 나눠 파는 건이 많아, 주관·인수 증권사가 텀싯 받을 창구). 이름만 한 줄, 역할과 출처는 title */
+function nwMzIb(ib) {
+  const l = (Array.isArray(ib) ? ib : []).filter((y) => y && y.name).slice(0, 4);
+  if (!l.length) return '';
+  return `<div class="nw-opp-ib" title="${esc(l.map((y) => `${y.name} ${[y.role, y.from].filter(Boolean).join(', ')}`.trim()).join('\n'))}"><span class="nw-mz-l">IB 창구</span>${esc(l.map((y) => y.name).join(', '))}</div>`;
+}
 function nwMzOppRow(x) {
   const sig = [...new Set((x.signals || []).map((k) => NW_MZ_SIG[k]).filter(Boolean))];
   if (!sig.length && x.signal_ko) sig.push(x.signal_ko);
@@ -195,7 +201,7 @@ function nwMzOppRow(x) {
   const works = (x.works || []).length ? `<span class="chip nw-cat" title="웍스에 이미 있는 회사">${esc(x.works.join(', '))}</span>` : '';
   return `<li class="nw-row nw-opp"><span class="nw-score">${x.score ?? ''}</span>
     <div class="nw-main"><div class="nw-opp-h"><b>${esc(x.corp)}</b>${x.market ? `<span class="nw-mz-mk">${esc(x.market)}</span>` : ''}${sig.map((l, i) => `<span class="chip${i ? '' : ' blue'}">${esc(l)}</span>`).join('')}${works}</div>
-      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}
+      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}${nwMzIb(x.ib)}
       <div class="nw-meta">${size ? `<span class="nw-opp-sz">${esc(size)}</span>` : ''}${(x.flags || []).length ? `<span class="nw-opp-fl">${esc(x.flags.join(', '))}</span>` : ''}${links ? `<span class="nw-opp-lk">${links}</span>` : ''}</div></div></li>`;
 }
 function nwMzDraw(body, q) {

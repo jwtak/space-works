@@ -163,6 +163,7 @@
 .nw-opp-h .nw-mz-mk { display: inline; margin: 0; }
 .nw-opp-h .chip { height: 24px; }
 .nw-opp-fl { color: var(--text3); }
+.nw-opp-ib { margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); overflow-wrap: anywhere; }
 .nw-opp-lk a { margin-right: var(--sp-3); color: var(--primary); text-decoration: none; }
 .nw-opp-lk a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .nw-opps > .empty { padding: 32px 0; }
