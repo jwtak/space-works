@@ -151,7 +151,8 @@
 /* 점 여섯 개(주관사 선정부터): 칸 사이가 좁아 값과 표본을 두 줄로, 합계는 흐름 아래 한 줄. 위 괄호 두 줄은 줄마다 grid-row(JS) */
 .mk-fl .fx { font-size: var(--fs-md); font-weight: 500; white-space: nowrap; }
 .mk-fl.six { --mk-fl-nd: 84px; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
-.mk-fl.six .mk-fl-h .gv { flex-direction: column; align-items: center; gap: 0; }
+.mk-fl.six .mk-fl-h .gv { flex-direction: column; align-items: center; gap: 0; justify-self: center; width: max-content; }
+@media (max-width: 980px) { .mk-fl.six .mk-fl-h { display: none; } .mk-fl.six .mk-fl-v { display: block; } }
 .mk-fl.six .mk-fl-h .gv .fv + small { margin-left: 0; }
 .mk-fl.six .mk-fl-h .br + .br { margin-top: var(--sp-1); }
 .mk-fl.six .mk-fl-sum { flex-direction: row; gap: var(--sp-8); padding: var(--sp-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
