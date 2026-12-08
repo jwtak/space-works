@@ -119,6 +119,9 @@
 .mk-tl-mr.tot .l b { font-weight: 700; }
 .mk-tl-mr small { display: block; margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
 .mk-tl-mr .v small.mk-kvs { display: flex; justify-content: flex-end; }
+#mk-host .mz-subrow.mk-tl-yr { margin: 0 0 var(--sp-4); }
+.mk-tl-yr .mk-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+#mk-host .mk-tl-yr .mk-seg button { padding: 0 var(--sp-2); } /* 상장까지 걸리는 기간 연도 고르기(2026-12-08): 카드 머리 바로 아래 */
 .mk-tl-mr .v { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .mk-tl-mr .v b { font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
 @media (max-width: 760px) { .mk-tl-t { display: none; } .mk-tl-m { display: block; } }
