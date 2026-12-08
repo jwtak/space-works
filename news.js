@@ -1,11 +1,13 @@
 /* 딜 뉴스: 매일 아침 수집기(00. 대시보드\news)가 OneDrive data/news.json에 올린다.
    cat 'deal' = 사모펀드·M&A·Pre-IPO·출자 등, 'space' = 우주·항공·방산(모회사 분야, 따로 모아 본다).
+   Pre-IPO 탭(2026-12-08)은 cat이 아니라 preipo: true 기사(비상장사 시리즈B 이상 라운드·상장 준비, 딜 기사의 일부). works = 딜소싱에 이미 있는 화면 이름.
    화면은 딜소싱 > 뉴스 탭(renderNews: 맨 위 시사점 + 주요 기사 1~5위, 아래 날짜별 점수순), 대시보드 요약 카드(newsHomeBlock).
    시사점 줄에 나온 기사는 그 줄에 점수·매체·시각·☆를 달고 아래 줄과 날짜별 목록에서는 뺀다(2026-12-04 중복 정리). 검색·중요 탭에서는 시사점을 숨기고 전부 목록에 보인다.
    주요 기사·시사점은 수집기가 정한다(news.json picks·brief, 점수 자체는 화면에 안 보임).
    중요(☆) 체크는 data/news_marks.json — 세 분이 같이 쓰고(편집 공유), 기사 내용을 함께 저장해 2주 보관이 지나도 '중요'에 남는다. */
 const NW_TTL = 300000;
-const NW_CATS = [['all', '전체'], ['deal', '딜'], ['space', '우주·항공·방산'], ['star', '중요']];
+const NW_CATS = [['all', '전체'], ['deal', '딜'], ['space', '우주·항공·방산'], ['preipo', 'Pre-IPO'], ['star', '중요']];
+const nwIn = (x, k) => k === 'all' || (k === 'preipo' ? !!x.preipo : x.cat === k);
 const NW_PERIODS = [['1', '오늘'], ['3', '최근 3일'], ['7', '최근 7일'], ['14', '최근 2주']];
 const NW_PICK = 5;
 const NW_STAR = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.6 5.1.8-3.7 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.7-3.6 5.1-.8z"/></svg>';
@@ -46,7 +48,7 @@ function nwToggleMark(id) {
   if (!nwM.ok) return toast('중요 체크 파일을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.');
   const on = nwMarked(id);
   const x = nwS.data?.items.find((y) => y.id === id) || nwM.items.find((m) => m.id === id); if (!x) return;
-  const snap = on ? null : { id, title: x.title, url: x.url, source: x.source, published: x.published, cat: x.cat, tags: x.tags || [], companies: x.companies || [], why: x.why || '', score: x.score || 0, by: nwMe(), at: today() };
+  const snap = on ? null : { id, title: x.title, url: x.url, source: x.source, published: x.published, cat: x.cat, ...(x.preipo ? { preipo: true } : {}), tags: x.tags || [], companies: x.companies || [], why: x.why || '', score: x.score || 0, by: nwMe(), at: today() };
   nwM.items = nwApplyMark(nwM.items, id, snap);
   nwM.dirty.set(id, snap);
   nwDraw();
@@ -88,7 +90,7 @@ function nwList() {
     return nwM.items.map((m) => ({ ...m, ...(live.get(m.id) || {}) })).filter((x) => nwHit(x, q));
   }
   const from = nwFrom();
-  return (nwS.data?.items || []).filter((x) => (nwS.cat === 'all' || x.cat === nwS.cat) && nwDay(x.published) >= from && nwHit(x, q));
+  return (nwS.data?.items || []).filter((x) => nwIn(x, nwS.cat) && nwDay(x.published) >= from && nwHit(x, q));
 }
 
 // 주요 기사 1~5위: 수집기가 정한 순서(picks), 없으면 최근 이틀 점수순. 검색 중에는 숨긴다
@@ -96,7 +98,7 @@ function nwPicksOf(cat) {
   const d = nwS.data, by = new Map((d?.items || []).map((x) => [x.id, x]));
   if (Array.isArray(d?.picks?.[cat])) return d.picks[cat].map((i) => by.get(i)).filter(Boolean).slice(0, NW_PICK);
   const from = ymd(addDays(new Date(), -1));
-  return (d?.items || []).filter((x) => (cat === 'all' || x.cat === cat) && nwDay(x.published) >= from)
+  return (d?.items || []).filter((x) => nwIn(x, cat) && nwDay(x.published) >= from)
     .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, NW_PICK);
 }
 // 시사점(so what) 2~3줄: 분류별로 그 분류의 1~5위를 근거로 쓴 줄
@@ -105,7 +107,7 @@ function nwBriefOf(cat) {
   const lines = cat === 'all' ? b.lines : b[cat];
   if (Array.isArray(lines)) return lines.filter((l) => l && l.text);
   const by = new Map((nwS.data.items || []).map((x) => [x.id, x])); // 예전 형식(전체 한 묶음)
-  return (Array.isArray(b.lines) ? b.lines : []).filter((l) => l && l.text && (l.ids || []).some((i) => by.get(i)?.cat === cat));
+  return (Array.isArray(b.lines) ? b.lines : []).filter((l) => l && l.text && (l.ids || []).some((i) => by.get(i) && nwIn(by.get(i), cat)));
 }
 const nwBriefItem = (l) => (l.ids || []).map((i) => nwS.data.items.find((y) => y.id === i)).find(Boolean); // 시사점 줄의 근거 기사(아래 목록에서는 뺀다)
 function nwBriefLine(l, star) { // "주체: 상황 — 액션"을 주체 칸, 상황, 액션 줄로 나눠 그림. 누르면 근거 기사, 맨 아래 점수·매체·시각
@@ -119,12 +121,13 @@ function nwBriefLine(l, star) { // "주체: 상황 — 액션"을 주체 칸, �
   return `<li${btn ? ' class="nb-li"' : ''}>${x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${inner}</a>` : inner}${btn}</li>`;
 }
 
-// 출처 칸('매체 유료 외 n곳') + 시간 칸, 우주·항공·방산 기사는 전체·중요 탭에서만 칩 하나
+// 출처 칸('매체 유료 외 n곳') + 시간 칸, 우주·항공·방산 기사는 전체·중요 탭에서만 칩 하나, Pre-IPO 기사는 Pre-IPO 탭 밖에서 칩,
+// 딜소싱에 이미 있는 회사는 그 화면 이름 칩(수집기 news.json works)
 function nwMeta(x, pick) {
   const also = (x.also || []).length, tm = `${pick && nwDay(x.published) !== today() ? '어제 ' : ''}${nwTime(x.published)}`;
   const paid = x.paid ? '<span class="nw-paid" title="유료회원 전용">유료</span>' : ''; // 더벨·딜사이트 유료 기사(수집기 news.json paid)
   const src = x.source ? `<span class="nw-src"${also ? ` title="${esc(x.also.join(', '))}"` : ''}>${esc(x.source)}${paid}${also ? ` 외 ${also}곳` : ''}</span>` : '';
-  return `${src}${tm.trim() ? `<span class="nw-tm">${tm}</span>` : ''}${nwS.cat !== 'space' && x.cat === 'space' ? '<span class="chip nw-cat">우주·항공·방산</span>' : ''}`;
+  return `${src}${tm.trim() ? `<span class="nw-tm">${tm}</span>` : ''}${nwS.cat !== 'space' && x.cat === 'space' ? '<span class="chip nw-cat">우주·항공·방산</span>' : ''}${nwS.cat !== 'preipo' && x.preipo ? '<span class="chip nw-cat">Pre-IPO</span>' : ''}${(x.works || []).length ? `<span class="chip nw-cat" title="딜소싱 화면에 이미 있는 회사">딜소싱 ${esc(x.works.join(', '))}</span>` : ''}`;
 }
 function nwRow(x, pick) { // 아침 메일과 같은 모양: 점수, 제목, 출처, 요약
   const on = nwMarked(x.id), mk = on ? nwM.items.find((m) => m.id === x.id) : null;
@@ -145,7 +148,7 @@ function nwDraw() {
   $('#nw-period').disabled = star;
   const from = nwFrom();
   document.querySelectorAll('[data-nw-cat]').forEach((b) => {
-    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : all.filter((x) => (k === 'all' || x.cat === k) && nwDay(x.published) >= from).length;
+    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
     b.classList.toggle('on', nwS.cat === k); b.querySelector('.n').textContent = n;
   });
   if (!list.length) { body.innerHTML = `<div class="empty">${q ? '검색 결과가 없습니다.' : star ? '중요 체크한 기사가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`; return; }
