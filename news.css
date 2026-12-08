@@ -84,6 +84,7 @@
 @media (max-width: 760px) {
   .nw-filter { padding: 12px 16px 0; }
   .nw-tabs button { font-size: var(--fs-lg); }
+  .nw-tabs.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); } /* 오른쪽에 탭이 더 있음(news.js nwTabsMore) */
   .nb { grid-template-columns: minmax(0, 1fr); }
   .nb-s { grid-row: auto; }
   .nb-a, .nb-m { grid-column: 1; }

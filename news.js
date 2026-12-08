@@ -6,8 +6,9 @@
    주요 기사·시사점은 수집기가 정한다(news.json picks·brief, 점수 자체는 화면에 안 보임).
    중요(☆) 체크는 data/news_marks.json — 세 분이 같이 쓰고(편집 공유), 기사 내용을 함께 저장해 2주 보관이 지나도 '중요'에 남는다. */
 const NW_TTL = 300000;
-const NW_CATS = [['all', '전체'], ['deal', '딜'], ['space', '우주·항공·방산'], ['preipo', 'Pre-IPO'], ['star', '중요']];
-const nwIn = (x, k) => k === 'all' || (k === 'preipo' ? !!x.preipo : x.cat === k);
+// [키, 탭 이름, 고르는 함수]. 고르는 함수가 없으면 x.cat === 키. 딜 기사의 일부를 따로 보는 분류는 함수로 더한다(Pre-IPO = preipo 키)
+const NW_CATS = [['all', '전체', () => true], ['deal', '딜'], ['space', '우주·항공·방산'], ['preipo', 'Pre-IPO', (x) => !!x.preipo], ['star', '중요']];
+const nwIn = (x, k) => { const c = NW_CATS.find(([key]) => key === k); return c?.[2] ? c[2](x) : x.cat === k; };
 const NW_PERIODS = [['1', '오늘'], ['3', '최근 3일'], ['7', '최근 7일'], ['14', '최근 2주']];
 const NW_PICK = 5;
 const NW_STAR = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.6 5.1.8-3.7 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.7-3.6 5.1-.8z"/></svg>';
@@ -138,6 +139,9 @@ function nwRow(x, pick) { // 아침 메일과 같은 모양: 점수, 제목, 출
     <button type="button" class="nw-star${on ? ' on' : ''}" data-nw-star="${esc(x.id)}" aria-pressed="${on}" aria-label="중요" title="${on && mk?.by ? esc(`${mk.by} 체크`) : '중요'}">${NW_STAR}</button></li>`;
 }
 
+function nwTabsMore() { // 오른쪽에 가려진 탭이 있으면 끝을 흐리게(news.css .nw-tabs.more)
+  const t = document.querySelector('.nw-tabs'); if (t) t.classList.toggle('more', t.scrollLeft + t.clientWidth < t.scrollWidth - 2);
+}
 function nwDraw() {
   const body = $('#nw-body'); if (!body) return;
   const d = nwS.data, star = nwS.cat === 'star';
@@ -151,6 +155,9 @@ function nwDraw() {
     const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
     b.classList.toggle('on', nwS.cat === k); b.querySelector('.n').textContent = n;
   });
+  const tabs = document.querySelector('.nw-tabs'), on = tabs?.querySelector('.on'); // 폰에서 탭 줄이 넘치면 고른 탭이 보이게 가로로 밀어 줌
+  if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += on.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - on.offsetWidth) / 2;
+  nwTabsMore();
   if (!list.length) { body.innerHTML = `<div class="empty">${q ? '검색 결과가 없습니다.' : star ? '중요 체크한 기사가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`; return; }
   const picks = star || q ? [] : nwPicksOf(nwS.cat), brief = star || q ? [] : nwBriefOf(nwS.cat);
   const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).map((x) => x.id)); // 시사점 줄에 나온 기사는 아래 줄로 다시 쓰지 않는다
@@ -176,6 +183,7 @@ async function renderNews(host, lock) {
       </div>
       <div class="nw-body" id="nw-body"><div class="empty">불러오는 중…</div></div></section>`;
   host.querySelectorAll('[data-nw-cat]').forEach((b) => b.addEventListener('click', () => { nwS.cat = b.dataset.nwCat; nwSave(); nwDraw(); }));
+  host.querySelector('.nw-tabs')?.addEventListener('scroll', nwTabsMore, { passive: true });
   let qt = 0; const qGo = () => { clearTimeout(qt); qt = setTimeout(nwDraw, 150); }; // 검색: 150ms 모아서, 한글 조합 중엔 compositionend 때
   $('#nw-q').addEventListener('input', (e) => { nwS.q = e.target.value; viewSet('nwQ', nwS.q); if (!e.isComposing) qGo(); });
   $('#nw-q').addEventListener('compositionend', qGo);
