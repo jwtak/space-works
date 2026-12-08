@@ -188,6 +188,8 @@
 .pp-cp-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 .pp-cp-act .btn.primary:disabled { background: #BED6F8; border-color: #BED6F8; color: #fff; cursor: default; }
 .pp-cp-hint { margin: 8px 0 0; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+/* 12/08 메일 자동 점검에 걸린 초안 */
+.pp-cp-chk { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-md); line-height: 20px; }
 .pp-cp-calls { margin: 0; padding: 0; list-style: none; font-size: var(--fs-base); line-height: 22px; }
 .pp-cp-calls li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--row); }
 .pp-cp-tl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }

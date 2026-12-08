@@ -712,6 +712,8 @@ function ppCo(c, x) {
     pitch: ppStr(c.pitch), timing: ppStr(c.timing), cautions: ppStr(c.cautions), avoid: ppStrs(c.avoid), sources: ppStrs(c.sources),
     mail: { to: ppStr(m.to), subject: ppStr(m.subject), greet: ppStr(m.greet), hook: ppStr(m.hook), us: ppStr(m.us), ask: ppStr(m.ask) },
     calls: ppObjs(c.calls).map((k) => ({ when: ppStr(k.when), tel: ppStr(k.tel), ask: ppStr(k.ask), note: ppStr(k.note) })),
+    // 12/08 cp_req.py 메일 자동 점검(회사명 불일치, GP 등록 전 표현). ok가 false일 때만 표시
+    chk: c.chk && typeof c.chk === 'object' && c.chk.ok === false ? ppStrs(c.chk.why) : null,
   };
 }
 
@@ -780,7 +782,8 @@ function ppCpInner(x) {
 function ppCpCompany(x, c) {
   const key = ppCpKey(x.id, c.co), mine = !!x.owner && ppMe() === x.owner, busy = ppS.cpBusy.has(key), link = ppS.cpDraft[key];
   const hint = mine ? '' : x.owner ? `담당(${esc(x.owner)})이 열면 초안을 만들 수 있습니다` : '담당을 정하면 초안을 만들 수 있습니다';
-  const mail = ppBox('메일', `${ppKv('받는 사람', c.mail.to ? esc(c.mail.to) : '<span class="muted">공식 메일 확인 불가</span>')}${ppKv('제목', esc(ppSubject(c)))}
+  const chk = c.chk ? `<p class="pp-cp-chk">점검 필요: ${esc(c.chk.join(', ') || '사유 없음')}</p>` : '';
+  const mail = ppBox('메일', `${chk}${ppKv('받는 사람', c.mail.to ? esc(c.mail.to) : '<span class="muted">공식 메일 확인 불가</span>')}${ppKv('제목', esc(ppSubject(c)))}
       <div class="pp-cp-mail">${esc(ppMailText(x, c))}</div>
       <div class="pp-cp-act"><button type="button" class="btn sm primary" data-cp-draft${mine && !busy ? '' : ' disabled'}>${busy ? '만드는 중…' : 'Outlook 초안 만들기'}</button>
         <button type="button" class="btn sm" data-cp-copy>본문 복사</button>${link ? `<a class="ipo-a" href="${esc(link)}" target="_blank" rel="noopener">임시 보관함에서 열기${ico('ext', 'sm')}</a>` : ''}</div>
