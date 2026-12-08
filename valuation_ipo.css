@@ -9,6 +9,11 @@
 .ivl-kv { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .ivl-kv .k dd { font-size: var(--fs-3xl); line-height: var(--lh-3xl); color: var(--primary); }
 .ivl-kv + .mk-scroll { margin-top: var(--sp-5); }
+.ivl-kv .k dd small.ivl-ps { display: block; margin: var(--sp-1) 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 500; color: var(--text2); } /* 평가 시가총액 아래 주당 평가가액 */
+.ivl-rt { display: inline-flex; align-items: center; gap: var(--sp-3); }
+/* 유사기업 상장 후 주가: 이름 열만 넓게, 값 9칸은 같은 폭. 좁으면 표 안 가로 스크롤 */
+.va .mk-tbl.ivl-at { min-width: 1040px; }
+.ivl-t.ivl-res td { white-space: normal; word-break: keep-all; text-overflow: clip; } /* 밴드는 ～ 뒤에서만 꺾임(<wbr>) */
 .ivl-fs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); }
 .ivl-f { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ivl-f span { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
@@ -36,5 +41,8 @@
   .ivl-t .ck { width: 48px; }
   .ivl-t td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-overflow: clip; }
   .ivl-t.w { min-width: 520px; }
+  .va .mk-tbl.ivl-at { min-width: 900px; }
+  .ivl-t.ivl-res { min-width: 640px; } /* 기준과 보수: 밴드 숫자가 중간에서 꺾이지 않게 한 줄로 두고 표 안에서 넘김(.ivl-t.w와 같은 방식) */
+  .ivl-t.ivl-res td { white-space: nowrap; }
   .ivl-dl dd { max-width: 60%; }
 }

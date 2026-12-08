@@ -3,7 +3,9 @@
    만드는 곳: 05. 딜소싱\_자동화\가치평가\ipoval(run.py로 사례 계산, publish.py로 올림). 폴더째 대표님 두 분 읽기 공유(graph.js CFG.shared.folders).
    계산: 처음 값은 파이썬 result.json 그대로, 바꿔 보기(할인율, 피어 사용, 현가 할인율, haircut)는 valuation_ipo_engine.js(IPOV.value, calc.py와 같은 식)로 다시 계산.
    기본값은 그 사례 result.json에서 다시 꺼냄(IPOV.dfltFromResult). 대조: ipoval\tests\js_parity.mjs.
-   app.js 전역($, esc, ico, toast, viewGet, viewSet), graph.js STORE, valuation.js vaSec·vaNum·vaWon·vaNumIn·vaFocKey·vaFocBack을 쓴다. */
+   맨 위 숫자는 평가 시가총액(주당 평가가액 × 상장 후 주식수, 2026-12-08 사용자 「주당 평가가액은 시총으로 먼저」). '상세'는 valuation_ipodoc.js ipoDocOpen이 있을 때만.
+   유사기업 상장 후 주가(2026-12-08): data/ipoval/ipo_after.json(market\ipo_after.py, 공모주 통계 예약 끝에서 매일)과 주가 추이 Peer 목록(valuation_px.js pxS.sets).
+   app.js 전역($, esc, ico, toast, viewGet, viewSet), graph.js STORE, valuation.js vaSec·vaNum·vaWon·vaNumIn·vaFocKey·vaFocBack·vaUp·vaQuant, market.js mkChart·mkChartHover를 쓴다. */
 const IPO_IDX = 'data/ipoval/index.json';
 const IPO_TRACK = { kosdaq_general: '코스닥 일반', kosdaq_tech: '코스닥 기술특례', kosdaq_tech_foreign: '코스닥 외국기업 기술특례', kospi: '유가증권' };
 const IPO_KIND = { actual: '실적', forecast: '추정' };
@@ -79,19 +81,84 @@ function ipHead(g, it, doc, r) {
     <div class="va-ttl ivl-ttl">${pick}${sc}</div>
     <dl class="va-kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
 }
+// 평가 시가총액 = 주당 평가가액 × 상장 후 주식수(기존 + 신주 + 주관사 인수, 희석 제외). 공모 시가총액(calc.py mcap = 밴드 × post_basic, 엔진 mcap)과 같은 주식수
+const ipVm = (psv, r) => (psv == null || r.shares_post_basic == null ? null : psv * r.shares_post_basic);
+const ipEokV = (v) => ipEok(v, v != null && Math.abs(v) < 1e10 ? 1 : 0); // 100억 아래는 소수 한 자리
+const ipMcBand = (lo, hi) => `${ipEokV(lo)}～<wbr>${ipEokV(hi)}`; // 칸이 좁으면 ～ 뒤에서만 줄을 바꿈
+const ipBandW = (b) => `${vaNum(b.lo)}～<wbr>${vaNum(b.hi)}원`;
 function ipResult(r, js) {
-  const hc = r.ref?.haircut, mc = r.mcap;
-  const kv = [['주당 평가가액', vaWon(r.per_share_value)], ['밴드', ipBand(r.band)], ['할인율', `${ipPct(r.disc.lo)}～${ipPct(r.disc.hi)}`], ['공모 시가총액', `${ipEok(mc.lo.post_basic)}～${ipEok(mc.hi.post_basic)}`]];
+  const hc = r.ref?.haircut, mc = r.mcap, vm = ipVm(r.per_share_value, r);
+  const kv = [['평가 시가총액', `${ipEokV(vm)}<small class="ivl-ps">주당 ${vaWon(r.per_share_value)}</small>`], ['할인율', `${ipPct(r.disc.lo)}～${ipPct(r.disc.hi)}`], ['공모 시가총액 밴드', ipMcBand(mc.lo.post_basic, mc.hi.post_basic)], ['주당 밴드', ipBand(r.band)]]; // KPI는 한 줄(ipBand)
   let rows = '';
   if (hc?.band) { // 추정 이익이거나 실적이 당사 추정(metric.is_estimate)일 때만 엔진이 냄
     const post = r.shares_post_basic;
-    rows = ipTbl(['구분', '주당 평가가액', '밴드', '공모 시가총액'], [
-      ipTr([r.metric?.kind === 'forecast' ? '회사 계획' : '기준', vaWon(r.per_share_value), ipBand(r.band), `${ipEok(mc.lo.post_basic)}～${ipEok(mc.hi.post_basic)}`]),
-      ipTr([`보수(haircut ${ipPct(hc.haircut, 0)})`, vaWon(hc.per_share_value), ipBand(hc.band), `${ipEok(hc.band.lo * post)}～${ipEok(hc.band.hi * post)}`]),
+    rows = ipTbl(['구분', '평가 시가총액', '공모 시가총액 밴드', '주당 평가가액', '주당 밴드'], [
+      ipTr([r.metric?.kind === 'forecast' ? '회사 계획' : '기준', ipEokV(vm), ipMcBand(mc.lo.post_basic, mc.hi.post_basic), vaWon(r.per_share_value), ipBandW(r.band)]),
+      ipTr([`보수(haircut ${ipPct(hc.haircut, 0)})`, ipEokV(ipVm(hc.per_share_value, r)), ipMcBand(hc.band.lo * post, hc.band.hi * post), vaWon(hc.per_share_value), ipBandW(hc.band)]),
     ], 'ivl-res');
   }
-  const kvs = rows ? kv.filter((_, i) => i === 0 || i === 2) : kv; // 기준과 보수 표가 있으면 밴드와 시가총액은 표에만
-  return vaSec('상장 밸류', js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : '', `<dl class="va-kv ivl-kv">${kvs.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
+  const kvs = rows ? kv.slice(0, 2) : kv; // 기준과 보수 표가 있으면 밴드는 표에만
+  const right = `${js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : ''}${typeof window.ipoDocOpen === 'function' ? '<button type="button" class="btn sm" data-ip-doc>상세</button>' : ''}`;
+  return vaSec('상장 밸류', right ? `<span class="ivl-rt">${right}</span>` : '', `<dl class="va-kv ivl-kv">${kvs.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
+}
+
+// ---------- 유사기업 상장 후 주가(data/ipoval/ipo_after.json, market\ipo_after.py). 유선열 대표님 「PreIPO_유사기업_상장후90일_주가분석」(2026-12-03)의 공모가 대비 수익률을 1～2년으로
+// 대상: 상대가치평가 › 주가 추이에 같은 이름으로 저장한 Peer 목록, 이 사례의 비교회사 가운데 최근 3년 상장사. 합쳐 6곳이 안 되면 같은 트랙, 같은 업종(KIND)의 최근 3년 상장사를 최근 순으로 10곳까지
+const IPO_AFTER = 'data/ipoval/ipo_after.json';
+const IPA_M = [['m1', '1개월', 1], ['m3', '3개월', 3], ['m6', '6개월', 6], ['m12', '12개월', 12], ['m24', '24개월', 24]];
+const IPA_COL = ['#1442BE', '#FA5D32', '#25A37E', '#842373', '#9C72DE', '#385F04']; // valuation_px.js PX_COL과 같음. 일곱째부터 같은 색 점선
+Object.assign(ipS, { af: null, afErr: '', afAt: 0, hl: null });
+function ipLoadAfter() {
+  if (ipS.afAt && Date.now() - ipS.afAt < 600000) return Promise.resolve();
+  return STORE.readText(IPO_AFTER)
+    .then((r) => { const d = r.text ? JSON.parse(r.text) : null; if (d) d.by = Object.fromEntries(d.items.map((x) => [x.code, x])); ipS.af = d; ipS.afErr = d ? '' : '주가 파일이 아직 없습니다.'; ipS.afAt = Date.now(); })
+    .catch((e) => { ipS.afErr = e instanceof SyntaxError ? '주가 파일을 읽지 못했습니다.' : e.message; });
+}
+const ipNorm = (s) => String(s || '').replace(/\([^)]*\)/g, '').replace(/에이아이/g, 'ai').replace(/㈜|주식회사|\s/g, '').toLowerCase();
+const ipAddM = (iso, m) => { const [y, mo, d] = iso.split('-').map(Number), last = new Date(Date.UTC(y, mo - 1 + m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, mo - 1 + m, Math.min(d, last))).toISOString().slice(0, 10); };
+function ipAfPick(g, r) {
+  const d = ipS.af, me = ipNorm(g.name), seen = new Set(), xs = [];
+  const set = (typeof pxS === 'object' ? pxS.sets || [] : []).find((s) => ipNorm(s.name) === me);
+  const add = (c) => { const x = d.by[c]; if (x && !seen.has(c) && ipNorm(x.name) !== me) { seen.add(c); xs.push(x); } };
+  (set?.peers || []).forEach((p) => add(p.code));
+  (r.peers || []).forEach((p) => add(p.code));
+  const n0 = xs.length;
+  if (n0 < 6) {
+    const tr = r.track === 'kospi' ? (x) => x.mk === 'KOSPI' : String(r.track).startsWith('kosdaq_tech') ? (x) => x.mk === 'KOSDAQ' && x.track === '기술특례' : (x) => x.mk === 'KOSDAQ' && x.track === '일반';
+    const ind = new Set([...xs.map((x) => x.ind), ...(r.peers || []).map((p) => d.pind?.[p.code])].filter((v) => v && v !== '기타 금융업')); // pind: 사례 비교회사의 KIND 업종(ipo_after.py). 지주회사 업종(기타 금융업)은 사업과 무관해 뺌
+    d.items.filter((x) => ind.has(x.ind) && tr(x) && !seen.has(x.code) && ipNorm(x.name) !== me).sort((a, b) => b.listed.localeCompare(a.listed)).slice(0, 10 - n0).forEach((x) => add(x.code));
+  }
+  return { set, xs, add: xs.length - n0 };
+}
+function ipAfter(g, r) {
+  const T = '유사기업 상장 후 주가', d = ipS.af;
+  if (!d) return vaSec(T, '', `<div class="empty">${esc(ipS.afErr || '불러오는 중…')}</div>`, 'ivl-af');
+  const { set, xs, add } = ipAfPick(g, r);
+  if (!xs.length) return vaSec(T, '', '<div class="empty">최근 3년 안에 상장한 유사기업이 없습니다.</div>', 'ivl-af');
+  xs.sort((a, b) => a.listed.localeCompare(b.listed));
+  const NP = '<span class="mk-dim">미도래</span>', med = (v) => { const a = v.filter((y) => typeof y === 'number'); return a.length ? vaQuant(a, 0.5) : null; };
+  const cell = (x, k, m) => { const v = x.r[k]; return v != null ? vaUp(v) : m && ipAddM(x.listed, m) > d.asof ? NP : x.dl ? '<span class="mk-dim">상장폐지</span>' : '-'; };
+  const K = [['o', '시초가', 0], ...IPA_M, ['now', '지금', 0]];
+  const rows = xs.map((x) => `<tr><td class="st"><b>${esc(x.name)}</b><small>${esc(x.code)}</small></td><td title="${esc(x.listed)}">${esc(x.listed.slice(2).replace(/-/g, '.'))}</td><td>${vaNum(x.offer)}원</td>${K.map(([k, , m]) => `<td>${cell(x, k, m)}</td>`).join('')}</tr>`);
+  const st = `<tr class="va-stat"><td class="st"><b>중앙값</b><small>${xs.length}곳</small></td><td></td><td></td>${K.map(([k]) => { const v = xs.map((x) => x.r[k]), n = v.filter((y) => y != null).length, m = med(v); return `<td${n && n < xs.length ? ` title="${n}곳 기준"` : ''}>${m == null ? NP : vaUp(m)}</td>`; }).join('')}</tr>`;
+  const tbl = `<div class="mk-scroll"><table class="mk-tbl va-mt ivl-at"><thead><tr><th class="st">회사</th><th>상장일</th><th>공모가</th>${K.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${rows.join('')}${st}</tbody></table></div>`;
+  // 선: 5거래일마다 공모가 대비 %, 중앙값은 3곳 이상 값이 있는 점까지
+  const L = xs.map((x, i) => ({ name: x.name, color: IPA_COL[i % 6], dash: i >= 6 ? '6 3' : '', freq: 'D', val: cell(x, 'now', 0), data: x.w.map((v, k) => ({ t: k * d.step, v })).filter((q) => q.v != null) })).filter((l) => l.data.length);
+  const need = Math.min(3, xs.length), mline = [];
+  for (let k = 0; k < Math.max(...xs.map((x) => x.w.length)); k++) { const v = xs.map((x) => x.w[k]).filter((y) => typeof y === 'number'); if (v.length >= need) mline.push({ t: k * d.step, v: vaQuant(v, 0.5) }); }
+  const ML = { name: '중앙값', color: '#111827', w: 2.6, freq: 'D', val: vaUp(med(xs.map((x) => x.r.now))), data: mline };
+  const all = [...L, ...(mline.length ? [ML] : [])], mx = Math.max(...all.map((l) => l.data[l.data.length - 1].t));
+  const tk = [[0, '상장'], [60, '3개월'], [120, '6개월'], [250, '12개월'], [370, '18개월'], [500, '24개월']].filter(([t]) => t <= mx).map(([t, l]) => ({ t, l }));
+  const ch = mkChart(all, { h: 320, fmt: (v) => `${v > 0 ? '+' : ''}${vaNum(v, Math.abs(v) >= 100 || Number.isInteger(v) ? 0 : 1)}%`, title: '공모가 대비 수익률', ticks: tk, xfmt: (t) => `상장 후 ${Math.round(t)}거래일`, near: 3, ref: 0 });
+  const leg = `<div class="mk-legend px-leg">${all.map((x, i) => `<button type="button" data-ip-hl="${i}" aria-pressed="false"><svg width="18" height="8" aria-hidden="true"><line x1="0" x2="18" y1="4" y2="4" stroke="${x.color}" stroke-width="3" stroke-dasharray="${x.dash || ''}"/></svg>${esc(x.name)} <span>${x.val}</span></button>`).join('')}</div>`;
+  const src = [set ? '주가 추이 Peer' : '', add ? `같은 업종 ${add}곳` : ''].filter(Boolean).join(', ');
+  return vaSec(T, `<span class="meta">공모가 대비, ${esc(d.asof)} 종가${src ? `, ${src}` : ''}</span>`, ch + leg + tbl, 'ivl-af px-ch');
+}
+function ipHl(host) { // 범례를 누르면 그 선만 진하게
+  const ch = host.querySelector('.ivl-af'); if (!ch) return;
+  const dim = (l, i) => l.classList.toggle('dim', ipS.hl != null && ipS.hl !== i);
+  ch.querySelectorAll('polyline').forEach(dim); ch.querySelectorAll('.mk-chart .dot').forEach(dim);
+  ch.querySelectorAll('[data-ip-hl]').forEach((b, i) => { b.classList.toggle('on', ipS.hl === i); b.setAttribute('aria-pressed', ipS.hl === i); });
 }
 function ipTry(doc, r, o) {
   const fc = r.metric?.kind === 'forecast', est = fc || !!r.metric?.is_estimate || !!r.ref?.haircut;
@@ -161,19 +228,22 @@ async function ipDraw(host) {
   const o = ipS.ov[it.id] || {}, { r, js, err } = ipCalc(doc, o), f = vaFocKey(host);
   host.innerHTML = ipHead(g, it, doc, r) + `<div class="ivl-top">${ipResult(r, js)}${ipTry(doc, r, o)}</div>`
     + (err ? `<div class="card"><div class="empty">${esc(err)}</div></div>` : '')
-    + ipPeers(r) + ipMetric(r) + ipShares(r) + ipSteps(r) + ipBandT(r) + ipRef(doc, r);
+    + ipPeers(r) + ipAfter(g, r) + ipMetric(r) + ipShares(r) + ipSteps(r) + ipBandT(r) + ipRef(doc, r);
   vaFocBack(host, f);
+  if (host.querySelector('.ivl-af .mk-chart')) { mkChartHover(host); ipHl(host); }
   ipSave();
 }
 function ipBind(host) {
   host.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ip-id]'); if (b) { ipS.id = b.dataset.ipId; ipDraw(host); return; }
+    const b = e.target.closest('[data-ip-id]'); if (b) { ipS.id = b.dataset.ipId; ipS.hl = null; ipDraw(host); return; }
+    const h = e.target.closest('[data-ip-hl]'); if (h) { const i = +h.dataset.ipHl; ipS.hl = ipS.hl === i ? null : i; ipHl(host); return; }
+    if (e.target.closest('[data-ip-doc]')) { if (window.ipoDocOpen) ipoDocOpen(ipS.id, ipS.ov[ipS.id]); return; } // 증권신고서 형식 상세(valuation_ipodoc.js). ipS, ipGroups, ipScSort, ipScName, ipCoName, ipDoc, ipCalc, ipInput은 그쪽이 부르니 이름과 인자를 바꾸지 않음
     if (e.target.closest('[data-ip-reset]')) { delete ipS.ov[ipS.id]; ipDraw(host); return; }
     if (e.target.closest('[data-ip-fold]')) { ipS.fold = !e.target.closest('details').open; ipSave(); }
   });
   host.addEventListener('change', (e) => {
     const t = e.target, o = (ipS.ov[ipS.id] ||= {});
-    if (t.matches('[data-ip-co]')) { const g = ipGroups().find((x) => x.key === t.value); if (g) { const xs = ipScSort(g.items); ipS.id = (xs.find((x) => ipScName(x) === '기준') || xs[0]).id; ipDraw(host); } return; }
+    if (t.matches('[data-ip-co]')) { const g = ipGroups().find((x) => x.key === t.value); if (g) { const xs = ipScSort(g.items); ipS.id = (xs.find((x) => ipScName(x) === '기준') || xs[0]).id; ipS.hl = null; ipDraw(host); } return; }
     if (t.matches('[data-ip-peer]')) { const pu = { ...(o.pu || {}), [t.dataset.ipPeer]: t.checked }, ps = ipInput(ipS.docs[ipS.id]).peers || []; if (!ps.some((p, i) => (i in pu ? pu[i] : p.use ?? true) && typeof p.mult === 'number')) { toast('비교회사가 한 곳은 있어야 합니다.'); ipDraw(host); return; } o.pu = pu; ipDraw(host); return; }
     if (t.matches('[data-ip-ov]')) {
       const k = t.dataset.ipOv, v = vaNumIn(t.value, '%');
@@ -188,6 +258,7 @@ async function renderIpoVal(host) { // valuation.js vaIpo가 새 칸(vaFresh)을
   host.innerHTML = '<div class="card"><div class="empty">불러오는 중…</div></div>';
   await ipLoad();
   ipDraw(host);
+  Promise.all([ipLoadAfter(), typeof pxLoadSets === 'function' ? pxLoadSets() : null]).then(() => { if (host.isConnected) ipDraw(host); }); // 상장 후 주가와 주가 추이 Peer 목록은 늦게 와도 됨
   const el = $('#va-upd'), u = new Date(ipS.idx?.generated || NaN);
   if (el && !isNaN(u)) el.textContent = `${u.getMonth() + 1}/${u.getDate()} ${pad(u.getHours())}:${pad(u.getMinutes())} 업데이트`;
 }
