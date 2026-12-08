@@ -250,6 +250,7 @@ function meChrome() {
   if (n) { b.removeAttribute('aria-label'); b.setAttribute('aria-haspopup', 'dialog'); } // 이름은 보이는 글자 그대로(전엔 '메뉴'가 덮음)
   if (!G.isOwner) CALS[0].sub = '팀 공유';
   document.querySelectorAll('.nav [data-r="cash"]').forEach((a) => { a.hidden = !(typeof csAllowed === 'function' && csAllowed()); }); // 자금 메뉴는 허락한 계정만
+  document.querySelectorAll('.nav [data-r="seal"]').forEach((a) => { a.hidden = !(typeof slAllowed === 'function' && slAllowed()); }); // 전자서명도 세 분 계정만
 }
 
 /* 저장은 파일마다 한 줄로: 앞 저장이 끝나기 전에 또 바꾸면 끝난 뒤 최신 내용으로 한 번 더 저장한다
@@ -537,7 +538,7 @@ function infoOpen(k) {
 }
 const infoBtn = (k) => (TAB_INFO[k] ? `<button class="btn ghost info-btn" type="button" data-info="${esc(k)}" aria-label="화면 설명">${ico('info', 'sm')}<span class="info-txt">화면 설명</span></button>` : '');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) infoOpen(b.dataset.info); });
-const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', spacetech: '스페이스테크', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', corp: '법인 설립', fss: '금감원 면담', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
+const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', spacetech: '스페이스테크', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', corp: '법인 설립', fss: '금감원 면담', seal: '전자서명', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   if (typeof spView !== 'undefined') spView = ''; // 스페이스테크 › 상장·딜의 우주 거르기는 그 화면에서만(space.js)
@@ -555,6 +556,8 @@ function render() {
   if (r.startsWith('market/')) r = 'market'; // 시장동향 > Pre-IPO·PE 동향
   if (r.startsWith('cash/')) r = 'cash'; // 자금 > 계좌·수입·지출·자금계획
   if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 지금은 탁지원만(cash.js CS_USERS)
+  if (r.startsWith('seal/')) r = 'seal'; // 전자서명 > 결재함·날인 대장·내 도장, #seal/<요청 번호>는 그 요청을 연다(seal.js)
+  if (r === 'seal' && !(typeof slAllowed === 'function' && slAllowed())) r = 'home'; // 세 분 계정만(seal.js SL_USERS)
   for (const k of ['files', 'weekly']) if (r === k || r.startsWith(`${k}/`)) { try { ui.filesPath = decodeURIComponent(r.slice(k.length + 1)); } catch { ui.filesPath = ''; } r = k; } // #files/00. 전체 공유/01. 명함 → 공용 폴더의 그 폴더
   r = CRUMB[r] ? r : 'home';
   document.querySelectorAll('[data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === r));
@@ -562,9 +565,10 @@ function render() {
   if (r !== 'notes') { document.body.classList.remove('note-open'); if (cur?.dirty) flushNote(); } // 업무일지를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[r];
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
-  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, spacetech: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
+  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, spacetech: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), seal: () => renderSeal(PAGE), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
+  if (typeof slBadge === 'function') slBadge(); // 전자서명 내 차례 숫자(5분 넘었으면 다시 읽음)
 }
 window.addEventListener('hashchange', () => { if (!updReload()) render(); }); // 새 버전이 받아져 있으면 메뉴를 옮길 때 새로 고침
 // '메일' 메뉴: 다른 메뉴에서 오면 받은편지함부터(mailInboxReset). 메일 화면에서 다시 누르면 주소가 같아 hashchange가 안 오니 직접 받은편지함으로
@@ -738,6 +742,7 @@ function renderHomeMobile() {
     ['#files', 'folder', '공용 폴더', ''],
     ['#corp', 'home', '법인 설립', ''],
     ['#fss', 'flag', '금감원 면담', ''],
+    ...(typeof slAllowed === 'function' && slAllowed() ? [['#seal', 'pen', '전자서명', '<i class="mh-n" id="mh-seal" hidden></i>']] : []),
     ...(typeof csAllowed === 'function' && csAllowed() ? [['#cash', 'wallet', '자금', '']] : []),
     ['#programs', 'box', '프로그램', prog ? `<i class="mh-n grey">${prog}</i>` : ''],
     ['', 'spark', 'AI 브리핑', ''],

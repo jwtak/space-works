@@ -81,11 +81,14 @@ const MS = new msal.PublicClientApplication({
 const G = {
   account: null,
   wrongAccount: null,
+  lastAuth: null,
 
   async init() {
     await MS.initialize();
     const res = await MS.handleRedirectPromise();
     if (res?.account && res.account.tenantId !== CFG.tenantId) { G.wrongAccount = res.account.username; return false; } // 회사 밖 계정으로 방금 로그인
+    // 방금 로그인 화면을 거쳐 왔으면 그 시각과 2단계 인증 여부(전자서명 승인 전 다시 로그인, seal.js slReauthOk)
+    if (res?.accessToken) { let amr = []; try { amr = JSON.parse(atob(res.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).amr || []; } catch { /* 못 읽으면 모름 */ } G.lastAuth = { at: Date.now(), mfa: amr.includes('mfa') }; }
     const act = MS.getActiveAccount();
     const acc = res?.account || (act?.tenantId === CFG.tenantId ? act : null) || MS.getAllAccounts().find((a) => a.tenantId === CFG.tenantId) || null;
     if (acc) MS.setActiveAccount(acc); // 한 브라우저에 여러 계정이 있어도 마지막에 고른 계정으로 연다

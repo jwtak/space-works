@@ -1,0 +1,919 @@
+/* 전자서명(#seal, 2026-12-08): 배청준 대표 12/8 주간회의 말씀 3번 「서류상 날인은 전자서명, 실물 도장은 대장 기록 뒤 금고 보관」.
+   하이웍스 결재처럼 기안(PDF 올리기, 날인 자리 지정) → 검토(있으면) → 날인. 날인은 각자 OneDrive에 등록한 자기 도장·서명 이미지로만.
+   기준(compliance 규정 노트 5-3절): 최종 날인은 등기 대표이사 한 명(SL_SIGNER) 고정, 위임 전결 없음. 의사록은 공동 서명(서명자 전원).
+     등기, 금감원 GP 등록, 은행·카드·관공서 서류, 대외 자료는 웍스 날인 대상이 아님(실물 안내만). 모회사와의 거래는 이사회 승인 기록 첨부 필수.
+     승인과 날인 직전 다시 로그인(prompt=login, 리디렉트). 서버(works-api seal-log)는 처리한 계정을 Graph로 확인해 해시와 함께 더하기만 하는 표에 남김.
+   저장(공개 저장소에는 아무것도 두지 않음):
+     팀 파일함 '_웍스/날인/날인.json' = { v, reqs[], book[] }  (공용 폴더 목록에서는 _웍스가 숨겨짐)
+       reqs[] { id, title, kind, party, purpose, memo, parent, mode: 'seq'|'joint', by, at,
+                file { name, size, pages, orig(SHA-256), path }, atts[{ name, size, sha, path }],
+                marks[{ id, p(0부터), t: 'stamp'|'sign', who, box[x1,y1,x2,y2] PDF 좌표 }],
+                line[{ role: 'draft'|'review'|'cosign'|'sign', who, st: 'done'|'wait'|'rej', at, note, srv, mfa }],
+                work { path, sha, n } 공동 서명 중간본, signed { path, sha, size, at, by, no }, cancel { at, by } }
+       book[] { no 'YYYY-NNN'(실물과 전자 한 번호 체계), kind 'e'|'p', date, title, party, seal, reqBy, appBy, sealBy, req?, sha?, ret?{ st, by, at }, memo, wby, wat }
+     팀 파일함 '_웍스/날인/<요청 번호>/' 원본.pdf, 첨부, 단계본-n.pdf, 날인본.pdf
+     각자 OneDrive 'SPACE WORKS/seal/stamp.png'(사용인감), 'sign.png'(서명). 공유하지 않음(화면에서 공유 여부 확인)
+   저장은 준비서류(prep.js)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용 */
+const SL_DIR = '_웍스/날인';
+const SL_JSON = `${SL_DIR}/날인.json`;
+const SL_SIGNER = 'chungjun.bae@universeinvest.co.kr'; // 최종 날인: 등기 대표이사 배청준 한 명(compliance 5-3절). 바꾸려면 사용자 확인
+const SL_USERS = () => Object.values(PEOPLE_MAIL); // 전자서명을 쓸 수 있는 계정(지금은 세 분만. 모회사 계정 등은 메뉴도 안 보임)
+const slAllowed = () => SL_USERS().some((m) => mailId(m) === mailId(G.account?.username));
+const SL_MAX = 30 * 1024 * 1024;
+// 문서 종류와 안내(compliance 규정 노트 5-3절 「웍스 화면 문서 종류별 안내」 12/8 초안 그대로). block: 'phys' 실물 인감 대상, 'none' 날인 없음 → 요청을 올리지 않음
+const SL_COMMON = '사내 전자서명(인증서 미사용). 상대방이나 제출처가 정한 서명 방식이 있으면 그 방식 우선';
+const SL_KINDS = [
+  { k: 'internal', n: '사내 품의, 내부 확인서', note: '웍스 날인 사용' },
+  { k: 'contract', n: '계약서, NDA(투자대상기업)', note: '상대방이 전자서명에 동의한 경우 웍스 날인 사용. 인감 날인이나 인감증명서 요구 시 실물 날인' },
+  { k: 'public', n: '공공기관 NDA, 협약서', note: '기관 양식과 서명 방식 먼저 확인' },
+  { k: 'minutes', n: '주총, 이사회 의사록(사내 보관용)', note: '출석 이사와 감사 전원 서명 필요, 대표이사 단독 날인으로 처리 불가', joint: true },
+  { k: 'parent', n: '모회사 보고, 품의', note: '모회사 전자결재 기준. 모회사와의 거래는 당사 이사회 승인 기록 첨부' },
+  { k: 'etc', n: '그 밖의 문서', note: '' },
+  { k: 'deck', n: '회사소개서 등 대외 자료', note: '날인 없이 PDF 발송', block: 'none' },
+  { k: 'reg', n: '등기 서류, 등기에 붙이는 의사록', note: '실물 인감 날인과 공증, 법무사 처리', block: 'phys' },
+  { k: 'fss', n: '금감원 GP 등록 서류', note: '개인, 법인 실물 인감 날인과 인감증명서 원본', block: 'phys' },
+  { k: 'bank', n: '은행, 카드, 관공서 서류', note: '실물 법인인감 날인, 인감대장 기록 뒤 사용', block: 'phys' },
+];
+const slKind = (k) => SL_KINDS.find((x) => x.k === k) || SL_KINDS.find((x) => x.k === 'etc');
+const SL_SEALS = ['법인인감', '사용인감', '대표이사 개인 인감']; // 실물 도장 고르기(목록에 없으면 직접 입력)
+const SL_TABS = [['box', '결재함', 'inbox'], ['book', '날인 대장', 'file'], ['mine', '내 도장', 'pen']];
+const SL_ST = { wait: ['대기', 'amber'], prog: ['진행', 'blue'], done: ['완료', 'green'], rej: ['반려', 'red'], cancel: ['취소', ''] };
+const SL_ROLE = { draft: '기안', review: '검토', cosign: '공동 서명', sign: '최종 날인' };
+const SL_MK = { stamp: '도장', sign: '서명' };
+const SL_IMG = { stamp: 'stamp.png', sign: 'sign.png' };
+
+const SL = { d: null, etag: null, loaded: false, at: 0, gen: 0, busy: 0, q: Promise.resolve(), err: '', loading: null, img: {}, imgAt: 0 };
+const slUrl = (rel) => `/drives/${CFG.teamDrive}/root:/${rel.split('/').map(encodeURIComponent).join('/')}:`;
+const slMeUrl = (f) => `/me/drive/root:/${encodeURIComponent(CFG.root)}/seal/${f}:`;
+const slOn = () => route() === 'seal' || route().startsWith('seal/');
+const slStamp = () => ({ by: (S?.me?.mail || G.account?.username || '').toLowerCase().replace(/@spaceinve\.com$/, '@universeinvest.co.kr'), at: new Date().toISOString() });
+const slMe = () => slStamp().by;
+const slName = (m) => personName(m);
+const slWhen = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${yymd(ymd(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const slKst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)} KST`; };
+async function slSha(buf) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf instanceof ArrayBuffer ? buf : await new Response(buf).arrayBuffer())); return [...h].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+const slStage = (s, i, line) => (s.role === 'draft' ? 0 : s.role === 'review' ? 1 + line.filter((x, j) => x.role === 'review' && j < i).length : s.role === 'cosign' ? 100 : 200);
+
+// ---------- 상태 ----------
+function slStatus(r) {
+  if (r.cancel) return 'cancel';
+  if (r.line.some((s) => s.st === 'rej')) return 'rej';
+  if (r.signed) return 'done';
+  return r.line.some((s) => s.role !== 'draft' && s.st === 'done') ? 'prog' : 'wait';
+}
+// 지금 처리할 수 있는 단계들(검토는 차례대로, 공동 서명은 검토가 끝나면 같이, 최종 날인은 나머지가 다 끝난 뒤)
+function slOpenSteps(r) {
+  if (['rej', 'done', 'cancel'].includes(slStatus(r))) return [];
+  return r.line.map((s, i) => [s, i]).filter(([s, i]) => s.st === 'wait' && r.line.every((t, j) => t.st === 'done' || slStage(t, j, r.line) >= slStage(s, i, r.line))).map(([s, i]) => ({ s, i }));
+}
+const slMyStep = (r) => slOpenSteps(r).find(({ s }) => isMe(s.who));
+const slMine = () => (SL.d?.reqs || []).filter((r) => slMyStep(r));
+const slStepTxt = (r) => { const st = slStatus(r); if (st === 'done') return '완료'; if (st === 'rej') { const s = r.line.find((x) => x.st === 'rej'); return `${slName(s.who)} 반려`; } if (st === 'cancel') return '기안자 취소'; return slOpenSteps(r).map(({ s }) => `${slName(s.who)} ${SL_ROLE[s.role]}`).join(', '); };
+
+// ---------- 읽기와 저장 ----------
+async function slLoad(inSave) {
+  const g = SL.gen;
+  let d = null, etag = null;
+  try {
+    const meta = await G.get(`${slUrl(SL_JSON)}?$select=eTag`);
+    d = JSON.parse((await G.get(`${slUrl(SL_JSON)}/content`, { type: 'text' })) || '{}'); etag = meta.eTag;
+  } catch (e) { if (e.status !== 404) { SL.err = errShow(e.message); throw e; } }
+  if (inSave !== true && (g !== SL.gen || SL.busy)) return false;
+  SL.d = d && typeof d === 'object' ? d : {}; SL.d.v ||= 1; SL.d.reqs ||= []; SL.d.book ||= [];
+  SL.etag = etag; SL.loaded = true; SL.at = Date.now(); SL.err = '';
+  return true;
+}
+async function slSave(fn) {
+  SL.gen++; SL.busy++;
+  try {
+    if (!SL.loaded) await slLoad(true);
+    for (let i = 0; i < 5; i++) {
+      if (i) await slLoad(true);
+      const out = fn(SL.d);
+      try {
+        const r = await G.put(`${slUrl(SL_JSON)}/content${SL.etag ? '' : '?@microsoft.graph.conflictBehavior=fail'}`, JSON.stringify(SL.d, null, 1),
+          { headers: { 'Content-Type': 'application/json', ...(SL.etag ? { 'If-Match': SL.etag } : {}) } });
+        SL.etag = r?.eTag || null; SL.at = Date.now();
+        return out;
+      } catch (e) { if (![409, 412].includes(e.status)) throw e; }
+    }
+    throw new Error('다른 분이 동시에 고치고 있습니다. 잠시 후 다시 해 주세요');
+  } catch (e) { SL.loaded = false; await slLoad(true).catch(() => {}); throw e; } finally { SL.busy--; SL.gen++; slBadge(true); }
+}
+const slFind = (id) => (SL.d?.reqs || []).find((r) => r.id === id);
+// 대장 번호: 올해 안에서 실물과 전자를 한 줄로
+const slNextNo = (d, date) => { const y = (date || today()).slice(0, 4); const n = Math.max(0, ...d.book.filter((b) => (b.no || '').startsWith(`${y}-`)).map((b) => Number(b.no.slice(5)) || 0)); return `${y}-${String(n + 1).padStart(3, '0')}`; };
+
+async function slGetBytes(rel) { return new Uint8Array(await (await G.get(`${slUrl(rel)}/content`, { type: 'blob' })).arrayBuffer()); }
+// 4MB 넘으면 업로드 세션(files.js와 같은 방식). fail: 같은 이름이 있으면 실패
+async function slPut(rel, blob, type = 'application/pdf') {
+  if (blob.size <= 4 * 1024 * 1024) return G.put(`${slUrl(rel)}/content?@microsoft.graph.conflictBehavior=fail`, blob, { headers: { 'Content-Type': type } });
+  const s = await G.post(`${slUrl(rel)}/createUploadSession`, { item: { '@microsoft.graph.conflictBehavior': 'fail' } });
+  const CH = 327680 * 16; let res = null;
+  try {
+    for (let at = 0; at < blob.size; at += CH) {
+      const end = Math.min(at + CH, blob.size);
+      for (let k = 0; k < 3; k++) {
+        if (k) await new Promise((w) => setTimeout(w, 1500 * 2 ** (k - 1)));
+        try { res = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${at}-${end - 1}/${blob.size}` }, body: blob.slice(at, end) }); } catch { res = null; continue; }
+        if (res.ok || (res.status < 500 && res.status !== 429)) break;
+      }
+      if (!res?.ok) throw new Error(res ? `올리기 실패 (${res.status})` : '올리기 실패 (네트워크)');
+    }
+    return res.json().catch(() => ({}));
+  } catch (e) { fetch(s.uploadUrl, { method: 'DELETE' }).catch(() => {}); throw e; }
+}
+const slDelFolder = (id) => G.del(slUrl(`${SL_DIR}/${id}`)).catch(() => {});
+
+// 서버 기록(works-api seal-log). 서버가 없거나 응답이 없으면 화면 기록만 남기고 알림
+async function slLog(req, step, orig, signed) {
+  if (typeof worksApi !== 'function' || !WORKS_API) return null;
+  try { return await worksApi('seal-log', { req, step, orig, signed }); } catch (e) { toast(`서버 기록 실패: ${e.message}`); return null; }
+}
+
+// ---------- 알림: 메일(보내는 사람 계정, 받는 쪽 폰 푸시도 같이 감) 또는 웍스 서버 폰 알림 ----------
+async function slNotify(to, subject, lines, r, mail) {
+  const list = [...new Set(to.filter((m) => m && !isMe(m)))];
+  if (!list.length) return;
+  const link = `${APP_URL}#seal/${r.id}`;
+  try {
+    if (mail) {
+      const html = `<div style="font-family:'맑은 고딕',sans-serif;font-size:14px;line-height:22px">${lines.map((l) => `<p style="margin:0 0 8px">${l}</p>`).join('')}<p style="margin:0"><a href="${esc(link)}">웍스에서 보기</a></p></div>`;
+      await G.post('/me/sendMail', { message: { subject, body: { contentType: 'HTML', content: html }, toRecipients: list.map((a) => ({ emailAddress: { address: a } })) }, saveToSentItems: true });
+    } else if (typeof worksApi === 'function' && WORKS_API) {
+      await Promise.all(list.map((m) => worksApi('seal-push', { to: m, req: r.id, title: '전자서명', body: subject }).catch(() => {})));
+    }
+  } catch (e) { toast(`알림을 보내지 못했습니다: ${errShow(e.message)}`); }
+}
+const slDocLines = (r) => [`문서: ${esc(r.title)}`, `종류: ${esc(slKind(r.kind).n)}${r.party ? `<br>상대방: ${esc(r.party)}` : ''}${r.purpose ? `<br>용도: ${esc(r.purpose)}` : ''}`, `기안: ${esc(slName(r.by))}`];
+
+// ---------- 다시 로그인(승인과 날인 직전) ----------
+// MSAL 리디렉트로 로그인 화면을 한 번 거친다(prompt=login). 돌아오면 graph.js G.lastAuth에 시각과 2단계 인증 여부가 남고,
+// 그 뒤 10분 안에 같은 요청을 처리하면 통과. 팝업은 폰 앱에서 잘 막혀 쓰지 않음
+const SL_REAUTH_MS = 10 * 60 * 1000;
+function slReauthOk(id) {
+  try {
+    const p = JSON.parse(sessionStorage.getItem('sl:reauth') || 'null');
+    return !!(p && p.id === id && G.lastAuth && G.lastAuth.at > p.asked && Date.now() - G.lastAuth.at < SL_REAUTH_MS);
+  } catch { return false; }
+}
+function slReauthStart(id) {
+  try { sessionStorage.setItem('sl:reauth', JSON.stringify({ id, asked: Date.now() })); sessionStorage.setItem('worksNext', `#seal/${id}`); } catch { /* 기억 못 하면 돌아와서 다시 */ }
+  const u = S?.me?.mail || (G.account?.username || '').replace(/@spaceinve\.com$/i, '@universeinvest.co.kr');
+  return MS.acquireTokenRedirect({ scopes: CFG.scopes, prompt: 'login', loginHint: u });
+}
+
+// ---------- 외부 도구(필요할 때만 불러옴) ----------
+let SL_PDFJS = null, SL_LIB = null;
+async function slPdfjs() {
+  if (SL_PDFJS) return SL_PDFJS;
+  const base = new URL('vendor/pdfjs/', location.href).href;
+  const m = await import(`${base}pdf.min.mjs`);
+  m.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+  SL_PDFJS = { m, opt: { cMapUrl: `${base}cmaps/`, cMapPacked: true, standardFontDataUrl: `${base}standard_fonts/`, wasmUrl: `${base}wasm/`, enableScripting: false, isEvalSupported: false } };
+  return SL_PDFJS;
+}
+async function slPdfLib() {
+  if (SL_LIB || window.PDFLib) return (SL_LIB = window.PDFLib);
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/pdf-lib.min.js'; s.onload = res; s.onerror = () => rej(new Error('PDF 도구를 불러오지 못했습니다')); document.head.appendChild(s); });
+  return (SL_LIB = window.PDFLib);
+}
+
+// ---------- PDF 보기와 날인 자리 ----------
+/* host 안에 쪽을 세로로 그린다. edit면 자리를 끌어 옮기고 모서리로 크기를 바꾸고 x로 지운다. 다른 쪽으로 끌어 놓으면 그 쪽으로 옮겨진다.
+   자리는 PDF 좌표(box)로 저장해 쪽 회전과 확대에 상관없이 같은 곳. o = { marks, edit, onChange, label(m) } */
+async function slViewer(host, bytes, o) {
+  const { m: pdfjs, opt } = await slPdfjs();
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), ...opt }).promise;
+  host.innerHTML = '';
+  host.classList.add('sl-view');
+  const W = Math.max(240, Math.min(host.clientWidth - 2, 900));
+  const pages = [];
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) draw(e.target._pg); }), { root: host.closest('.sl-vscroll') || null, rootMargin: '400px' });
+  for (let i = 0; i < doc.numPages; i++) {
+    const page = await doc.getPage(i + 1);
+    const vp = page.getViewport({ scale: W / page.getViewport({ scale: 1 }).width });
+    const el = document.createElement('div'); el.className = 'sl-pg'; el.style.width = `${vp.width}px`; el.style.height = `${vp.height}px`;
+    el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="sl-ov" data-p="${i}"></div><span class="sl-pno">${i + 1} / ${doc.numPages}</span>`;
+    host.appendChild(el);
+    const pg = { i, page, vp, el, ov: el.querySelector('.sl-ov'), drawn: false, rot: page.rotate || 0 };
+    el._pg = pg; pages.push(pg); io.observe(el);
+  }
+  async function draw(pg) {
+    if (pg.drawn) return; pg.drawn = true;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), cv = pg.el.querySelector('canvas');
+    cv.width = Math.floor(pg.vp.width * dpr); cv.height = Math.floor(pg.vp.height * dpr); cv.style.width = `${pg.vp.width}px`; cv.style.height = `${pg.vp.height}px`;
+    try { await pg.page.render({ canvasContext: cv.getContext('2d'), viewport: pg.vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null, canvas: cv }).promise; } catch { pg.drawn = false; }
+  }
+  const toPx = (pg, box) => { const [a, b] = pg.vp.convertToViewportPoint(box[0], box[1]), [c, d] = pg.vp.convertToViewportPoint(box[2], box[3]); return { l: Math.min(a, c), t: Math.min(b, d), w: Math.abs(c - a), h: Math.abs(d - b) }; };
+  const toBox = (pg, l, t, w, h) => { const [x1, y1] = pg.vp.convertToPdfPoint(l, t), [x2, y2] = pg.vp.convertToPdfPoint(l + w, t + h); return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)].map((v) => Math.round(v * 100) / 100); };
+  const marks = o.marks;
+  function paint() {
+    pages.forEach((pg) => { pg.ov.innerHTML = ''; });
+    for (const m of marks) {
+      const pg = pages[m.p]; if (!pg) continue;
+      const r = toPx(pg, m.box), d = document.createElement('div');
+      d.className = `sl-mk ${m.t}${o.edit ? ' edit' : ''}`; d.dataset.id = m.id;
+      Object.assign(d.style, { left: `${r.l}px`, top: `${r.t}px`, width: `${r.w}px`, height: `${r.h}px` });
+      d.innerHTML = `<span class="sl-mk-t">${esc(o.label ? o.label(m) : SL_MK[m.t])}</span>${o.edit ? `<button type="button" class="sl-mk-x" aria-label="자리 지우기">×</button><span class="sl-mk-rs" aria-hidden="true"></span>` : ''}`;
+      if (o.img?.[m.id]) d.insertAdjacentHTML('afterbegin', `<img src="${o.img[m.id]}" alt="">`);
+      pg.ov.appendChild(d);
+    }
+  }
+  paint();
+  let placing = null;
+  const api = {
+    pages, doc, paint,
+    place(t, who) { placing = { t, who }; host.classList.add('placing'); },
+    cancelPlace() { placing = null; host.classList.remove('placing'); },
+    goPage(i) { pages[i]?.el.scrollIntoView({ block: 'start' }); },
+    destroy() { io.disconnect(); doc.destroy?.(); },
+  };
+  if (!o.edit) return api;
+  // 자리 놓기: 고른 뒤 쪽을 누른 곳이 가운데
+  host.addEventListener('pointerdown', (e) => {
+    if (!placing) return;
+    const ov = e.target.closest('.sl-ov'); if (!ov) return;
+    e.preventDefault();
+    const pg = pages[+ov.dataset.p], rc = ov.getBoundingClientRect(), s = pg.vp.scale;
+    const [w, h] = placing.t === 'stamp' ? [56 * s, 56 * s] : [120 * s, 48 * s];
+    const l = Math.max(0, Math.min(e.clientX - rc.left - w / 2, pg.vp.width - w)), t = Math.max(0, Math.min(e.clientY - rc.top - h / 2, pg.vp.height - h));
+    marks.push({ id: uid(), p: pg.i, t: placing.t, who: placing.who, r: pg.rot, box: toBox(pg, l, t, w, h) });
+    api.cancelPlace(); paint(); o.onChange?.();
+  });
+  // 끌어 옮기기·크기 바꾸기(마우스와 손가락 같이)
+  host.addEventListener('pointerdown', (e) => {
+    if (placing) return;
+    const d = e.target.closest('.sl-mk.edit'); if (!d) return;
+    const m = marks.find((x) => x.id === d.dataset.id); if (!m) return;
+    if (e.target.closest('.sl-mk-x')) { marks.splice(marks.indexOf(m), 1); paint(); o.onChange?.(); return; }
+    e.preventDefault();
+    const rs = !!e.target.closest('.sl-mk-rs'), sx = e.clientX, sy = e.clientY, w0 = d.offsetWidth, h0 = d.offsetHeight, l0 = d.offsetLeft, t0 = d.offsetTop;
+    const dr = d.getBoundingClientRect(), ox = e.clientX - dr.left, oy = e.clientY - dr.top; // 누른 곳이 상자 안 어디인지
+    let pg = pages[m.p];
+    d.setPointerCapture?.(e.pointerId); d.classList.add('drag');
+    const move = (ev) => {
+      if (rs) { const k = Math.max(0.3, Math.min(4, Math.max((w0 + ev.clientX - sx) / w0, (h0 + ev.clientY - sy) / h0))); d.style.width = `${Math.min(w0 * k, pg.vp.width - l0)}px`; d.style.height = `${Math.min(h0 * k, pg.vp.height - t0)}px`; return; }
+      const hit = pages.find((p) => { const r = p.el.getBoundingClientRect(); return ev.clientY >= r.top && ev.clientY <= r.bottom; }) || pg;
+      if (hit !== pg) { pg = hit; pg.ov.appendChild(d); }
+      const r0 = pg.ov.getBoundingClientRect();
+      d.style.left = `${Math.max(0, Math.min(ev.clientX - r0.left - ox, pg.vp.width - w0))}px`;
+      d.style.top = `${Math.max(0, Math.min(ev.clientY - r0.top - oy, pg.vp.height - h0))}px`;
+    };
+    const up = () => {
+      d.removeEventListener('pointermove', move); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up);
+      m.p = pg.i; m.r = pg.rot; m.box = toBox(pg, d.offsetLeft, d.offsetTop, d.offsetWidth, d.offsetHeight);
+      paint(); o.onChange?.();
+    };
+    d.addEventListener('pointermove', move); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+  });
+  return api;
+}
+
+// ---------- 날인본 만들기 ----------
+// 쪽 회전(/Rotate)이 있어도 화면에서 바로 서 보이게: 이미지를 회전만큼 반시계로 돌려 같은 상자에 넣는다
+function slDrawMark(PL, page, img, m) {
+  const [x1, y1, x2, y2] = m.box, rot = ((page.getRotation().angle % 360) + 360) % 360;
+  const bw = rot % 180 ? y2 - y1 : x2 - x1, bh = rot % 180 ? x2 - x1 : y2 - y1; // 화면 기준 상자 폭과 높이
+  const k = Math.min(bw / img.width, bh / img.height), w = img.width * k, h = img.height * k;
+  const ox = (bw - w) / 2, oy = (bh - h) / 2; // 상자 안 가운데
+  let x, y;
+  if (rot === 0) { x = x1 + ox; y = y1 + oy; }
+  else if (rot === 90) { x = x2 - oy; y = y1 + ox; }
+  else if (rot === 180) { x = x2 - ox; y = y2 - oy; }
+  else { x = x1 + oy; y = y2 - ox; }
+  page.drawImage(img, { x, y, width: w, height: h, rotate: PL.degrees(rot) });
+}
+// 감사 기록 한 쪽(A4). 한글 글꼴을 PDF에 넣지 않으려고 웍스 글꼴로 캔버스에 그려 이미지로 붙인다
+async function slAuditPng(r, me) {
+  const K = 2.5, W = 595.28, H = 841.89, L = 56, R = W - 56;
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+  const g = cv.getContext('2d'); g.scale(K, K); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const F = (w, s, mono) => `${w} ${s}px ${mono ? 'Consolas, "Courier New", monospace' : '"Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif'}`;
+  const all = JSON.stringify(r) + '전자서명감사기록문서결재이력날인단계이름계정처리시각서버기록다시로그인예아니오2단계인증확인됨제목종류상대방용도원본파일쪽수첨부모회사거래생성대표이사기안검토공동서명최종승인반려취소곳';
+  try { await Promise.all([document.fonts.load(F(400, 10), all), document.fonts.load(F(700, 10), all)]); } catch { /* 글꼴을 못 받아도 기본 글꼴로 */ }
+  let y = 64;
+  const text = (s, x, yy, f, c = '#111827') => { g.font = f; g.fillStyle = c; g.fillText(s, x, yy); };
+  const wrap = (s, x, maxW, f, lh, c) => { g.font = f; let line = ''; for (const ch of String(s)) { if (g.measureText(line + ch).width > maxW && line) { text(line, x, y, f, c); y += lh; line = ch; } else line += ch; } if (line) { text(line, x, y, f, c); y += lh; } };
+  const rule = () => { g.strokeStyle = '#D1D5DB'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(L, y); g.lineTo(R, y); g.stroke(); };
+  text('전자서명 감사 기록', L, y, F(700, 20)); y += 22;
+  text(`UNIVERSE WORKS  날인 요청 ${r.id}`, L, y, F(400, 10), '#5B6470'); y += 18; rule(); y += 24;
+  const kv = (k, v, mono) => { text(k, L, y, F(600, 10), '#374151'); const y0 = y; wrap(v || '', L + 96, R - L - 96, F(400, mono ? 9 : 10, mono), 15, '#111827'); if (y === y0) y += 15; y += 4; };
+  text('문서', L, y, F(700, 12)); y += 18;
+  kv('제목', r.title); kv('문서 종류', slKind(r.kind).n); kv('상대방', r.party); kv('용도', r.purpose);
+  kv('원본 파일', `${r.file.name} (${r.file.pages}쪽)`); kv('원본 SHA-256', r.file.orig, true);
+  kv('모회사 거래', r.parent ? '예' : '아니오');
+  if (r.atts?.length) kv('첨부', r.atts.map((a) => `${a.name}  ${a.sha.slice(0, 16)}`).join('  /  '));
+  y += 8; rule(); y += 24;
+  text('결재 이력', L, y, F(700, 12)); y += 18;
+  const cols = [L, L + 52, L + 112, L + 296, L + 340];
+  ['단계', '이름', '계정', '처리', '서버 기록 시각'].forEach((h, i) => text(h, cols[i], y, F(600, 9.5), '#5B6470')); y += 14;
+  for (const s of r.line) {
+    const isMine = s === me.step;
+    const st = isMine ? '날인' : s.st === 'done' ? (s.role === 'draft' ? '기안' : s.role === 'review' ? '승인' : '날인') : s.st === 'rej' ? '반려' : '대기';
+    const at = isMine ? me.at : s.at;
+    [SL_ROLE[s.role], slName(s.who), s.who, st, at ? slKst(at) : ''].forEach((v, i) => text(v, cols[i], y, F(400, i === 2 ? 8.5 : 9.5, i === 2), '#111827'));
+    y += 13;
+    const mfa = isMine ? me.mfa : s.mfa;
+    if (s.role !== 'draft' && (isMine || s.st === 'done')) { text(`다시 로그인 확인${mfa ? ', 2단계 인증 확인됨' : ''}${(isMine ? me.srv : s.srv) ? `, 서버 기록 ${isMine ? me.srv : s.srv}` : ''}`, cols[1], y, F(400, 8.5), '#5B6470'); y += 13; }
+    y += 3;
+  }
+  y += 8; rule(); y += 24;
+  text('날인', L, y, F(700, 12)); y += 18;
+  const signers = [...new Set(r.marks.map((m) => m.who))];
+  for (const w of signers) { const ms = r.marks.filter((m) => m.who === w); kv(slName(w), ['stamp', 'sign'].map((t) => { const n = ms.filter((m) => m.t === t).length; return n ? `${SL_MK[t]} ${n}곳` : ''; }).filter(Boolean).join(', ') + `  (${[...new Set(ms.map((m) => m.p + 1))].join(', ')}쪽)`); }
+  if (r.work?.n) kv('중간본 SHA-256', r.work.sha, true);
+  text(`생성 ${slKst(me.at)}`, L, H - 48, F(400, 9), '#5B6470');
+  text('날인본 SHA-256은 웍스 날인 대장과 서버 기록에 있음', L, H - 34, F(400, 9), '#5B6470');
+  return new Uint8Array(await (await new Promise((res) => cv.toBlob(res, 'image/png'))).arrayBuffer());
+}
+async function slImgBytes(t) { return new Uint8Array(await (await G.get(`${slMeUrl(SL_IMG[t])}/content`, { type: 'blob' })).arrayBuffer()); }
+// base: 지금까지 반영된 PDF, my: 내 자리, final: 최종 날인이면 감사 기록 쪽을 붙인다
+async function slStampPdf(r, base, my, step, final, meta) {
+  const PL = await slPdfLib();
+  let doc;
+  try { doc = await PL.PDFDocument.load(base, { updateMetadata: false }); } catch (e) { throw new Error(/encrypt/i.test(e.message) ? '암호가 걸린 PDF는 날인할 수 없습니다' : 'PDF를 읽지 못했습니다'); }
+  const imgs = {};
+  for (const t of [...new Set(my.map((m) => m.t))]) {
+    let b; try { b = await slImgBytes(t); } catch (e) { throw new Error(e.status === 404 ? `내 도장 탭에서 ${SL_MK[t]} 이미지를 먼저 등록해 주세요` : e.message); }
+    imgs[t] = await doc.embedPng(b);
+  }
+  for (const m of my) { const pg = doc.getPage(m.p); slDrawMark(PL, pg, imgs[m.t], m); }
+  if (final) {
+    const png = await doc.embedPng(await slAuditPng(r, { step, ...meta }));
+    const pg = doc.addPage([595.28, 841.89]); pg.drawImage(png, { x: 0, y: 0, width: 595.28, height: 841.89 });
+    doc.setTitle(r.title); doc.setSubject(`UNIVERSE WORKS 전자서명 ${r.id}`); doc.setKeywords([`orig-sha256:${r.file.orig}`, `req:${r.id}`]);
+  }
+  doc.setProducer('UNIVERSE WORKS'); doc.setModificationDate(new Date());
+  return doc.save({ useObjectStreams: false });
+}
+
+// ---------- 화면 ----------
+const slTab = () => { const t = (route().split('/')[1] || ''); return SL_TABS.some(([k]) => k === t) ? t : viewGet('seal.tab', 'box'); };
+function renderSeal(host) {
+  if (!slAllowed()) { location.hash = '#home'; return; }
+  const sub = route().split('/')[1] || '';
+  if (sub && !SL_TABS.some(([k]) => k === sub)) { history.replaceState(history.state, '', '#seal'); SL.openId = sub; } // #seal/<요청 번호>: 알림·메일 링크
+  const t = slTab(); viewSet('seal.tab', t);
+  host.innerHTML = `<div id="sl-root"><div class="page-head"><h1>전자서명</h1><div class="tools">${infoBtn('seal')}</div></div>
+    <div class="deal-seg sl-tabs" role="tablist">${SL_TABS.map(([k, n, i]) => `<button type="button" role="tab" data-slt="${k}" aria-selected="${t === k}" class="${t === k ? 'on' : ''}">${ico(i)}${n}${k === 'box' ? `<span class="sl-tn" data-cnt="seal"></span>` : ''}</button>`).join('')}</div>
+    <div id="sl-body"><section class="card"><div class="card-body"><div class="empty">불러오는 중…</div></div></section></div></div>`;
+  host.querySelector('.sl-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-slt]'); if (!b) return; viewSet('seal.tab', b.dataset.slt); history.replaceState(history.state, '', '#seal'); renderSeal(host); });
+  if (SL.loaded) slDraw();
+  const reopen = SL.openId || (() => { try { const p = JSON.parse(sessionStorage.getItem('sl:reauth') || 'null'); return p && G.lastAuth && G.lastAuth.at > p.asked ? p.id : viewGet('seal.open', ''); } catch { return ''; } })();
+  SL.openId = '';
+  (SL.loaded && Date.now() - SL.at < 20000 ? Promise.resolve() : slLoad()).then(() => { if (!slOn()) return; slDraw(); if (reopen && slFind(reopen)) slOpen(reopen); }).catch(() => { if (slOn()) slDraw(); });
+  slBadge();
+}
+function slDraw() {
+  const b = $('#sl-body'); if (!b) return;
+  if (!SL.loaded) { b.innerHTML = `<section class="card"><div class="card-body"><div class="empty">${esc(SL.err || '불러오는 중…')}</div></div></section>`; return; }
+  const t = slTab();
+  if (t === 'book') b.innerHTML = slBookHTML(); else if (t === 'mine') { b.innerHTML = slMineHTML(); slMineLoad(); } else b.innerHTML = slBoxHTML();
+  slBind(b);
+  slBadge(true);
+}
+// 사이드바와 폰 메뉴 숫자 = 내 차례 건수. 자료는 5분 넘으면 다시 읽는다
+let SL_BADGE_AT = 0;
+function slBadge(now) {
+  if (!S || !slAllowed()) return;
+  const paint = () => { const n = slMine().length; document.querySelectorAll('[data-cnt=seal]').forEach((el) => { el.textContent = n || ''; }); const m = $('#mh-seal'); if (m) { m.textContent = n; m.hidden = !n; } };
+  if (now === true || (SL.loaded && Date.now() - SL.at < 300000)) { paint(); return; }
+  if (Date.now() - SL_BADGE_AT < 60000) return;
+  SL_BADGE_AT = Date.now();
+  slLoad().then(paint).catch(() => {});
+}
+
+/* 1. 결재함 */
+const SL_FLT = [['me', '내 차례'], ['open', '진행 중'], ['done', '완료'], ['rej', '반려'], ['all', '전체']];
+function slBoxHTML() {
+  const f = viewGet('seal.f', 'me'), q = viewGet('seal.q', '').trim().toLowerCase();
+  const all = [...SL.d.reqs].sort((a, b) => b.at.localeCompare(a.at));
+  const pick = { me: (r) => slMyStep(r), open: (r) => ['wait', 'prog'].includes(slStatus(r)), done: (r) => slStatus(r) === 'done', rej: (r) => ['rej', 'cancel'].includes(slStatus(r)), all: () => true };
+  const n = Object.fromEntries(SL_FLT.map(([k]) => [k, all.filter(pick[k]).length]));
+  const xs = all.filter(pick[f]).filter((r) => !q || `${r.title} ${r.party} ${r.purpose} ${slName(r.by)} ${r.id}`.toLowerCase().includes(q));
+  const row = (r) => { const st = slStatus(r), [sl, sc] = SL_ST[st]; return `<tr class="row" data-slo="${esc(r.id)}">
+    <td data-h="상태"><span class="chip ${sc}">${sl}</span></td>
+    <td data-h="제목"><div class="name">${esc(r.title)}</div></td>
+    <td data-h="문서 종류">${esc(slKind(r.kind).n)}</td>
+    <td data-h="상대방">${esc(r.party || '')}</td>
+    <td data-h="기안">${esc(slName(r.by))}</td>
+    <td data-h="지금 단계">${esc(slStepTxt(r))}</td>
+    <td data-h="올린 날"><span class="sl-n">${slWhen(r.at)}</span></td></tr>`; };
+  return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="보기">${SL_FLT.map(([k, l]) => `<button type="button" data-slf="${k}" class="${f === k ? 'on' : ''}">${l}${n[k] ? `<span class="sl-fn">${n[k]}</span>` : ''}</button>`).join('')}</div>
+      <input class="input sl-q" type="search" placeholder="제목, 상대방, 기안자" value="${esc(viewGet('seal.q', ''))}" aria-label="검색">
+      <div class="act"><button type="button" class="btn primary sm" data-sl-new>${ico('plus', 'sm')}날인 요청</button></div></div>
+    ${xs.length ? `<table class="tbl sl-tbl"><thead><tr><th>상태</th><th>제목</th><th>문서 종류</th><th>상대방</th><th>기안</th><th>지금 단계</th><th>올린 날</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`
+      : `<div class="card-body"><div class="empty">${f === 'me' ? '내 차례인 요청 없음' : '요청 없음'}</div></div>`}</section>`;
+}
+
+/* 2. 날인 대장: 실물과 전자를 한 번호 체계로(compliance 5-3절) */
+const SL_BF = [['all', '전체'], ['e', '전자'], ['p', '실물']];
+function slBookHTML() {
+  const f = viewGet('seal.bf', 'all'), q = viewGet('seal.bq', '').trim().toLowerCase();
+  const xs = [...SL.d.book].sort((a, b) => (b.no || '').localeCompare(a.no || '')).filter((b) => f === 'all' || b.kind === f)
+    .filter((b) => !q || `${b.no} ${b.title} ${b.party} ${b.seal} ${slName(b.reqBy)} ${b.sealBy}`.toLowerCase().includes(q));
+  const ret = (b) => (b.kind === 'p' ? (b.ret?.st ? `<span class="chip green">반납</span><span class="sl-sub">${slWhen(b.ret.at)}</span>` : '<span class="chip amber">미반납</span>') : '');
+  const row = (b) => `<tr class="row" data-slb="${esc(b.no)}">
+    <td data-h="번호"><span class="sl-n">${esc(b.no)}</span></td>
+    <td data-h="날짜"><span class="sl-n">${b.date ? yymd(b.date) : ''}</span></td>
+    <td data-h="구분">${b.kind === 'e' ? '전자' : '실물'}</td>
+    <td data-h="문서"><div class="name">${esc(b.title)}</div></td>
+    <td data-h="제출처">${esc(b.party || '')}</td>
+    <td data-h="날인">${esc(b.seal || '')}</td>
+    <td data-h="요청">${esc(b.reqBy ? slName(b.reqBy) : '')}</td>
+    <td data-h="승인">${esc(b.appBy ? slName(b.appBy) : '')}</td>
+    <td data-h="해시">${b.sha ? `<span class="sl-n sl-hash" title="${esc(b.sha)}">${b.sha.slice(0, 10)}</span>` : ''}</td>
+    <td data-h="금고 반납">${ret(b)}</td></tr>`;
+  return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="구분">${SL_BF.map(([k, l]) => `<button type="button" data-slbf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <input class="input sl-q" type="search" data-bq placeholder="번호, 문서, 제출처" value="${esc(viewGet('seal.bq', ''))}" aria-label="검색">
+      <div class="act"><label class="btn sm">${ico('search', 'sm')}파일로 확인<input type="file" accept="application/pdf,.pdf" data-sl-chk hidden></label><button type="button" class="btn primary sm" data-sl-phys>${ico('plus', 'sm')}실물 날인 기록</button></div></div>
+    ${xs.length ? `<table class="tbl sl-tbl sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>제출처</th><th>날인</th><th>요청</th><th>승인</th><th>해시</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`
+      : '<div class="card-body"><div class="empty">기록 없음</div></div>'}</section>`;
+}
+function slPhysEdit(no, pre = {}) {
+  const b = no ? SL.d.book.find((x) => x.no === no) : null;
+  const x = b || { date: today(), title: pre.title || '', party: pre.party || '', seal: '사용인감', reqBy: slMe(), appBy: SL_SIGNER, sealBy: '', memo: pre.memo || '', ret: { st: false } };
+  const mineOk = !b || isMe(b.wby);
+  openSheet(`<h3>${b ? `실물 날인 ${esc(b.no)}` : '실물 날인 기록'}</h3><form class="sl-form" id="sl-pf">
+    <div class="sl-pair"><div class="field"><label>날짜</label><input class="input" type="date" name="date" value="${esc(x.date)}" required ${mineOk ? '' : 'disabled'}></div>
+      <div class="field"><label>사용 도장</label><input class="input" name="seal" list="sl-seals" value="${esc(x.seal)}" maxlength="30" required ${mineOk ? '' : 'disabled'}><datalist id="sl-seals">${SL_SEALS.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></div></div>
+    <div class="field"><label>문서</label><input class="input" name="title" value="${esc(x.title)}" maxlength="120" required autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
+    <div class="field"><label>제출처</label><input class="input" name="party" value="${esc(x.party)}" maxlength="80" autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
+    <div class="sl-pair"><div class="field"><label>요청</label><select class="select" name="reqBy" ${mineOk ? '' : 'disabled'}>${SL_USERS().map((m) => `<option value="${esc(m)}" ${mailId(m) === mailId(x.reqBy) ? 'selected' : ''}>${esc(slName(m))}</option>`).join('')}</select></div>
+      <div class="field"><label>승인</label><select class="select" name="appBy" ${mineOk ? '' : 'disabled'}>${SL_USERS().map((m) => `<option value="${esc(m)}" ${mailId(m) === mailId(x.appBy) ? 'selected' : ''}>${esc(slName(m))}</option>`).join('')}</select></div></div>
+    <div class="field"><label>날인자</label><input class="input" name="sealBy" value="${esc(x.sealBy)}" maxlength="30" autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
+    <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
+    <label class="sl-chk"><input type="checkbox" name="ret" ${x.ret?.st ? 'checked' : ''}>금고 반납${x.ret?.st && x.ret.at ? `<span class="sl-sub">${esc(slName(x.ret.by))} ${slWhen(x.ret.at)}</span>` : ''}</label>
+    ${b ? `<div class="sl-meta">${esc(slName(b.wby))} ${slWhen(b.wat)} 기록</div>` : ''}
+    <div class="sl-foot">${b && mineOk ? '<button type="button" class="btn ghost sl-del" data-del>삭제</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
+    el.querySelector('[data-close]').onclick = () => close();
+    el.querySelector('[data-del]')?.addEventListener('click', async () => {
+      if (!confirm(`${b.no} 기록을 지울까요?`)) return;
+      try { await slSave((d) => { d.book = d.book.filter((y) => !(y.no === b.no && y.kind === 'p' && isMe(y.wby))); }); close(); slDraw(); toast('지웠습니다'); } catch (e) { toast(errShow(e.message)); }
+    });
+    el.querySelector('#sl-pf').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target), st = slStamp(), retOn = !!f.get('ret');
+      const v = { date: fixYmd(f.get('date')), seal: String(f.get('seal') || '').trim(), title: String(f.get('title') || '').trim(), party: String(f.get('party') || '').trim(), reqBy: f.get('reqBy'), appBy: f.get('appBy'), sealBy: String(f.get('sealBy') || '').trim(), memo: String(f.get('memo') || '').trim() };
+      const sub = e.target.querySelector('[type=submit]'); sub.disabled = true;
+      try {
+        const no = await slSave((d) => {
+          let y = b ? d.book.find((z) => z.no === b.no && z.kind === 'p') : null;
+          if (b && !y) throw new Error('이미 지워진 기록입니다');
+          if (!y) { y = { no: slNextNo(d, v.date), kind: 'p', wby: st.by, wat: st.at, ret: { st: false } }; d.book.push(y); }
+          if (!b || isMe(y.wby)) Object.assign(y, v);
+          if (!!y.ret?.st !== retOn) y.ret = retOn ? { st: true, by: st.by, at: st.at } : { st: false, by: st.by, at: st.at };
+          return y.no;
+        });
+        close(); viewSet('seal.tab', 'book'); slDraw(); toast(`${no} 저장했습니다`);
+      } catch (er) { sub.disabled = false; toast(errShow(er.message)); }
+    };
+  });
+}
+// 파일로 확인: 받은 PDF의 SHA-256을 대장·요청 기록과 서버 기록에 대어 봄
+async function slCheckFile(file) {
+  const h = await slSha(file);
+  const loc = [];
+  for (const r of SL.d.reqs) {
+    if (r.file.orig === h) loc.push(['원본', r]);
+    if (r.signed?.sha === h) loc.push(['날인본', r]);
+    if (r.work?.sha === h && !r.signed) loc.push(['중간본', r]);
+  }
+  let srv = null; try { srv = typeof worksApi === 'function' && WORKS_API ? (await worksApi('seal-find', { hash: h })).rows : null; } catch { srv = null; }
+  openSheet(`<h3>파일 확인</h3><div class="sl-kv"><span>파일</span><b>${esc(file.name)}</b><span>SHA-256</span><code class="sl-code">${h}</code></div>
+    ${loc.length ? loc.map(([k, r]) => `<div class="sl-ok"><span class="chip green">${k}과 같음</span><button type="button" class="btn sm" data-slo="${esc(r.id)}">${esc(r.title)}</button>${r.signed && k === '날인본' ? `<span class="sl-sub">${esc(r.signed.no || '')} ${slWhen(r.signed.at)} ${esc(slName(r.signed.by))}</span>` : ''}</div>`).join('')
+      : '<div class="sl-ok"><span class="chip red">일치하는 기록 없음</span></div>'}
+    <h4 class="sl-h4">서버 기록</h4>${srv == null ? '<div class="empty">서버에 묻지 못함</div>' : srv.length ? `<ul class="sl-srv">${srv.map((x) => `<li><span>${esc({ submit: '기안', approve: '승인', reject: '반려', sign: '날인', cancel: '취소' }[x.step] || x.step)}</span><span>${esc(slName(x.owner))}</span><span class="sl-n">${slWhen(x.at)}</span><span class="sl-n">${esc(x.req)}</span></li>`).join('')}</ul>` : '<div class="empty">서버 기록 없음</div>'}`,
+  (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-slo]'); if (b) { close(); slOpen(b.dataset.slo); } }));
+}
+
+/* 3. 내 도장: 각자 OneDrive SPACE WORKS/seal에 사용인감과 서명 이미지. 본인만 등록하고 본인 것만 날인에 쓰임 */
+function slMineHTML() {
+  const box = (t, h) => `<section class="card sl-imgcard" data-img="${t}"><div class="card-head"><h2>${h}</h2><span class="sl-perm" data-perm="${t}"></span></div>
+    <div class="card-body"><div class="sl-imgbox" data-imgbox="${t}"><div class="empty">불러오는 중…</div></div>
+    <div class="sl-imgact"><label class="btn sm">${ico('upload', 'sm')}이미지 올리기<input type="file" accept="image/png,image/jpeg" data-imgup="${t}" hidden></label>${t === 'sign' ? `<button type="button" class="btn sm" data-imgdraw>${ico('pen', 'sm')}직접 그리기</button>` : ''}<button type="button" class="btn sm ghost" data-imgdel="${t}" hidden>지우기</button></div></div></section>`;
+  return `<div class="sl-note">사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음</div><div class="sl-imgs">${box('stamp', '사용인감')}${box('sign', '서명')}</div>`;
+}
+async function slMineLoad() {
+  for (const t of ['stamp', 'sign']) {
+    const box = $(`[data-imgbox="${t}"]`), perm = $(`[data-perm="${t}"]`), del = $(`[data-imgdel="${t}"]`);
+    try {
+      const meta = await G.get(`${slMeUrl(SL_IMG[t])}?$select=id,lastModifiedDateTime,size`);
+      const blob = await G.get(`${slMeUrl(SL_IMG[t])}/content`, { type: 'blob' });
+      if (!box?.isConnected) return;
+      box.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="${SL_MK[t]} 이미지"><span class="sl-sub">${slWhen(meta.lastModifiedDateTime)} 등록</span>`;
+      if (del) del.hidden = false;
+      const ps = await G.get(`${slMeUrl(SL_IMG[t])}/permissions`).catch(() => null);
+      const others = (ps?.value || []).filter((p) => !(p.roles || []).includes('owner'));
+      if (perm) perm.innerHTML = ps == null ? '' : others.length ? `<span class="chip red" title="${esc(others.map((p) => p.grantedToV2?.user?.displayName || p.grantedTo?.user?.displayName || p.link?.scope || '').join(', '))}">공유됨 ${others.length}</span>` : '<span class="chip green">나만 보기</span>';
+    } catch (e) {
+      if (!box?.isConnected) return;
+      box.innerHTML = `<div class="empty">${e.status === 404 ? '등록한 이미지 없음' : esc(errShow(e.message))}</div>`;
+    }
+  }
+}
+// 올린 그림을 PNG로: 흰 바탕을 비우고 둘레 빈칸을 잘라 긴 변 800px 안으로
+async function slImgClean(src, clearWhite) {
+  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('이미지를 읽지 못했습니다')); i.src = src; });
+  const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, cv.width, cv.height);
+  const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data;
+  let x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+    const i = (y * cv.width + x) * 4;
+    if (clearWhite) { const lum = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; if (lum > 235) p[i + 3] = 0; else if (lum > 200) p[i + 3] = Math.min(p[i + 3], Math.round(((235 - lum) / 35) * 255)); }
+    if (p[i + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) throw new Error('이미지에 남는 부분이 없습니다');
+  g.putImageData(d, 0, 0);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, s = Math.min(1, 800 / Math.max(w, h));
+  const out = document.createElement('canvas'); out.width = Math.round(w * s); out.height = Math.round(h * s);
+  out.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, out.width, out.height);
+  return new Promise((res) => out.toBlob(res, 'image/png'));
+}
+function slImgSave(t, srcUrl, drawn) {
+  openSheet(`<h3>${t === 'stamp' ? '사용인감' : '서명'} 이미지</h3>${t === 'stamp' ? '<div class="sl-note">사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음</div>' : ''}
+    <div class="sl-imgbox big" id="sl-prev"><div class="empty">만드는 중…</div></div>
+    ${drawn ? '' : '<label class="sl-chk"><input type="checkbox" id="sl-white" checked>흰 바탕 지우기</label>'}
+    <div class="sl-foot"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn primary" data-save disabled>저장</button></div>`, (el, close) => {
+    let blob = null;
+    const make = async () => {
+      try { blob = await slImgClean(srcUrl, drawn ? false : el.querySelector('#sl-white').checked); el.querySelector('#sl-prev').innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="미리보기">`; el.querySelector('[data-save]').disabled = false; }
+      catch (e) { el.querySelector('#sl-prev').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    };
+    make();
+    el.querySelector('#sl-white')?.addEventListener('change', make);
+    el.querySelector('[data-close]').onclick = () => close();
+    el.querySelector('[data-save]').onclick = async (e) => {
+      e.target.disabled = true;
+      try { await G.put(`${slMeUrl(SL_IMG[t])}/content`, blob, { headers: { 'Content-Type': 'image/png' } }); close(); toast('저장했습니다'); if (slOn()) slDraw(); }
+      catch (er) { e.target.disabled = false; toast(errShow(er.message)); }
+    };
+  });
+}
+function slDrawPad() {
+  openSheet(`<h3>서명 그리기</h3><canvas class="sl-pad" width="800" height="320" aria-label="서명 칸"></canvas>
+    <div class="sl-foot"><button type="button" class="btn ghost" data-clear>지우기</button><button type="button" class="btn" data-close>취소</button><button type="button" class="btn primary" data-ok>다음</button></div>`, (el, close) => {
+    const cv = el.querySelector('canvas'), g = cv.getContext('2d');
+    g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111827';
+    let on = false, any = false;
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)]; };
+    cv.addEventListener('pointerdown', (e) => { on = true; any = true; cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); });
+    cv.addEventListener('pointermove', (e) => { if (!on) return; g.lineTo(...pt(e)); g.stroke(); });
+    const end = () => { on = false; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    el.querySelector('[data-clear]').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); any = false; };
+    el.querySelector('[data-close]').onclick = () => close();
+    el.querySelector('[data-ok]').onclick = () => { if (!any) return toast('서명을 그려 주세요'); const u = cv.toDataURL('image/png'); close(); setTimeout(() => slImgSave('sign', u, true), 150); };
+  });
+}
+
+// ---------- 날인 요청 쓰기 ----------
+function slNew(pre) {
+  const me = slMe();
+  const F = { title: '', kind: 'internal', party: '', purpose: '', memo: '', parent: false, mode: 'seq', reviewer: '', cos: [], mail: true, ...(pre || {}) };
+  let bytes = pre?.bytes || null, fileMeta = pre?.file ? { ...pre.file } : null, viewer = null, atts = [];
+  const marks = (pre?.marks || []).map((m) => ({ ...m, id: uid() }));
+  const close = openSheet(`<div class="sl-new"><div class="sl-new-l">
+      <h3>날인 요청</h3>
+      <form id="sl-nf" class="sl-form" autocomplete="off">
+        <div class="field"><label>PDF</label><label class="sl-file"><input type="file" accept="application/pdf,.pdf" data-pdf><span data-fname>${fileMeta ? esc(fileMeta.name) : 'PDF 고르기'}</span></label></div>
+        <div class="field"><label>제목</label><input class="input" name="title" maxlength="120" required value="${esc(F.title)}"></div>
+        <div class="field"><label>문서 종류</label><select class="select" name="kind">${SL_KINDS.map((k) => `<option value="${k.k}" ${k.k === F.kind ? 'selected' : ''}>${esc(k.n)}${k.block ? ' (웍스 날인 대상 아님)' : ''}</option>`).join('')}</select>
+          <div class="sl-knote" data-knote></div></div>
+        <div class="sl-pair"><div class="field"><label>상대방</label><input class="input" name="party" maxlength="80" value="${esc(F.party)}"></div>
+          <div class="field"><label>용도</label><input class="input" name="purpose" maxlength="80" value="${esc(F.purpose)}"></div></div>
+        <label class="sl-chk"><input type="checkbox" name="parent" ${F.parent ? 'checked' : ''}>모회사와의 거래</label>
+        <div class="field" data-attf hidden><label>이사회 승인 기록</label><label class="sl-file"><input type="file" data-att multiple><span data-attn>파일 고르기</span></label></div>
+        <div class="field"><label>결재 방식</label><div class="seg sl-mode" role="group" aria-label="결재 방식"><button type="button" data-mode="seq">순차 결재</button><button type="button" data-mode="joint">공동 서명</button></div></div>
+        <div class="sl-line" data-line></div>
+        <div class="field"><label>메모</label><input class="input" name="memo" maxlength="300" value="${esc(F.memo)}"></div>
+        <label class="sl-chk"><input type="checkbox" name="mail" ${F.mail ? 'checked' : ''}>결재자에게 메일 알림</label>
+        <div class="sl-foot"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary" data-submit>요청 올리기</button></div>
+      </form></div>
+    <div class="sl-new-r"><div class="sl-vbar" data-vbar></div><div class="sl-vscroll"><div class="sl-vhost" data-vhost><div class="empty">PDF를 고르면 여기에 쪽이 보임</div></div></div></div></div>`, (el, cl) => {
+    const $e = (s) => el.querySelector(s), form = $e('#sl-nf');
+    const signers = () => (F.mode === 'joint' ? [...F.cos.filter((m) => mailId(m) !== mailId(SL_SIGNER)), SL_SIGNER] : [SL_SIGNER]);
+    const drawLine = () => {
+      const kind = slKind(F.kind);
+      if (kind.joint) F.mode = 'joint';
+      el.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === F.mode); b.disabled = !!kind.joint && b.dataset.mode === 'seq'; });
+      const opts = SL_USERS().filter((m) => !isMe(m) && mailId(m) !== mailId(SL_SIGNER));
+      $e('[data-line]').innerHTML = `<div class="sl-ln"><span class="sl-ln-r">기안</span><span>${esc(slName(me))}</span></div>
+        <div class="sl-ln"><span class="sl-ln-r">검토</span><select class="select sm" data-rev aria-label="검토자"><option value="">없음</option>${opts.map((m) => `<option value="${esc(m)}" ${F.reviewer === m ? 'selected' : ''}>${esc(slName(m))}</option>`).join('')}</select></div>
+        ${F.mode === 'joint' ? `<div class="sl-ln"><span class="sl-ln-r">공동 서명</span><span class="sl-cos">${SL_USERS().filter((m) => mailId(m) !== mailId(SL_SIGNER)).map((m) => `<label><input type="checkbox" data-co value="${esc(m)}" ${F.cos.includes(m) ? 'checked' : ''}>${esc(slName(m))}</label>`).join('')}</span></div>` : ''}
+        <div class="sl-ln"><span class="sl-ln-r">최종 날인</span><span><b>${esc(slName(SL_SIGNER))}</b> 대표이사</span></div>`;
+      // 자리 추가 단추: 서명자마다 도장·서명
+      const bar = $e('[data-vbar]');
+      bar.innerHTML = bytes ? `${signers().map((w) => `<span class="sl-vb-who">${esc(slName(w))}</span><button type="button" class="btn sm" data-add="stamp" data-who="${esc(w)}">${ico('plus', 'sm')}도장 자리</button><button type="button" class="btn sm" data-add="sign" data-who="${esc(w)}">${ico('plus', 'sm')}서명 자리</button>`).join('<span class="sl-vb-sep"></span>')}<span class="sl-vb-n" data-mkn></span>` : '';
+      for (let i = marks.length - 1; i >= 0; i--) if (!signers().some((w) => mailId(w) === mailId(marks[i].who))) marks.splice(i, 1);
+      viewer?.paint(); mkCount(); kindNote();
+    };
+    const mkCount = () => { const n = $e('[data-mkn]'); if (n) n.textContent = marks.length ? `자리 ${marks.length}곳` : ''; };
+    const kindNote = () => {
+      const k = slKind(F.kind), box = $e('[data-knote]');
+      box.innerHTML = `${k.note ? `<div class="${k.block ? 'sl-kn-block' : ''}">${esc(k.note)}</div>` : ''}<div class="sl-kn-c">${esc(SL_COMMON)}</div>${k.block === 'phys' ? '<button type="button" class="btn sm" data-tophys>실물 날인 기록</button>' : ''}`;
+      $e('[data-submit]').disabled = !!k.block;
+      $e('[data-attf]').hidden = !F.parent;
+    };
+    const lbl = (m) => (F.mode === 'joint' ? `${slName(m.who)} ${SL_MK[m.t]}` : SL_MK[m.t]);
+    const loadPdf = async () => {
+      $e('[data-vhost]').innerHTML = '<div class="empty">쪽 그리는 중…</div>';
+      try {
+        viewer?.destroy(); viewer = await slViewer($e('[data-vhost]'), bytes, { marks, edit: true, label: lbl, onChange: mkCount });
+        fileMeta.pages = viewer.doc.numPages; drawLine();
+      } catch (e) { $e('[data-vhost]').innerHTML = `<div class="empty">${esc(/password|encrypt/i.test(e.message || e.name) ? '암호가 걸린 PDF는 올릴 수 없습니다' : 'PDF를 열지 못했습니다')}</div>`; bytes = null; fileMeta = null; drawLine(); }
+    };
+    $e('[data-pdf]').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return toast('PDF만 올릴 수 있습니다');
+      if (f.size > SL_MAX) return toast('30MB 넘는 PDF는 올릴 수 없습니다');
+      bytes = new Uint8Array(await f.arrayBuffer()); fileMeta = { name: f.name, size: f.size };
+      marks.length = 0;
+      $e('[data-fname]').textContent = f.name;
+      if (!form.elements.title.value.trim()) form.elements.title.value = f.name.replace(/\.pdf$/i, '');
+      loadPdf();
+    });
+    $e('[data-att]').addEventListener('change', (e) => { atts = [...e.target.files].filter((f) => f.size <= SL_MAX); $e('[data-attn]').textContent = atts.length ? atts.map((f) => f.name).join(', ') : '파일 고르기'; });
+    form.elements.kind.addEventListener('change', () => { F.kind = form.elements.kind.value; if (slKind(F.kind).joint) F.mode = 'joint'; drawLine(); });
+    form.elements.parent.addEventListener('change', () => { F.parent = form.elements.parent.checked; kindNote(); });
+    el.addEventListener('click', (e) => {
+      const m = e.target.closest('[data-mode]'); if (m && !m.disabled) { F.mode = m.dataset.mode; drawLine(); return; }
+      const a = e.target.closest('[data-add]'); if (a && viewer) { viewer.place(a.dataset.add, a.dataset.who); el.querySelectorAll('[data-add]').forEach((b) => b.classList.toggle('on', b === a)); return; }
+      if (e.target.closest('[data-tophys]')) { const v = { title: form.elements.title.value.trim(), party: form.elements.party.value.trim(), memo: slKind(F.kind).n }; cl(); setTimeout(() => slPhysEdit('', v), 150); }
+    });
+    el.addEventListener('pointerup', () => { if (!el.querySelector('.sl-view.placing')) el.querySelectorAll('[data-add].on').forEach((b) => b.classList.remove('on')); });
+    el.addEventListener('change', (e) => {
+      if (e.target.matches('[data-rev]')) F.reviewer = e.target.value;
+      if (e.target.matches('[data-co]')) { F.cos = [...el.querySelectorAll('[data-co]:checked')].map((x) => x.value); drawLine(); }
+    });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el.querySelector('.sl-view.placing')) { e.stopPropagation(); viewer.cancelPlace(); } }, true);
+    $e('[data-close]').onclick = () => cl();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const k = slKind(F.kind);
+      if (k.block) return;
+      if (!bytes) return toast('PDF를 골라 주세요');
+      const who = signers();
+      const miss = who.filter((w) => !marks.some((m) => mailId(m.who) === mailId(w)));
+      if (miss.length) return toast(`${miss.map(slName).join(', ')} 날인 자리를 정해 주세요`);
+      if (F.parent && !atts.length && !(pre?.atts || []).length) return toast('모회사와의 거래는 이사회 승인 기록을 붙여 주세요');
+      const sub = $e('[data-submit]'); sub.disabled = true; sub.textContent = '올리는 중…';
+      const id = `S${ymd(new Date()).slice(2).replace(/-/g, '')}-${uid().slice(0, 6)}`, st = slStamp();
+      try {
+        const orig = await slSha(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+        const dir = `${SL_DIR}/${id}`;
+        await slPut(`${dir}/원본.pdf`, new Blob([bytes], { type: 'application/pdf' }));
+        const aOut = [];
+        for (const a of pre?.atts || []) aOut.push(a); // 다시 올리기: 앞 요청 첨부를 그대로 가리킴
+        for (const f of atts) { const name = f.name.replace(/[\\/:*?"<>|#%]/g, '_'); const path = `${dir}/첨부/${name}`; await slPut(path, f, f.type || 'application/octet-stream'); aOut.push({ name: f.name, size: f.size, sha: await slSha(f), path }); }
+        const line = [{ role: 'draft', who: me, st: 'done', at: st.at }];
+        if (F.reviewer) line.push({ role: 'review', who: F.reviewer, st: 'wait' });
+        if (F.mode === 'joint') who.filter((w) => mailId(w) !== mailId(SL_SIGNER)).forEach((w) => line.push({ role: 'cosign', who: w, st: 'wait' }));
+        line.push({ role: 'sign', who: SL_SIGNER, st: 'wait' });
+        const r = { id, title: form.elements.title.value.trim(), kind: F.kind, party: form.elements.party.value.trim(), purpose: form.elements.purpose.value.trim(), memo: form.elements.memo.value.trim(), parent: F.parent, mode: F.mode,
+          by: me, at: st.at, file: { name: fileMeta.name, size: fileMeta.size, pages: fileMeta.pages, orig, path: `${dir}/원본.pdf` }, atts: aOut,
+          marks: marks.map(({ id: mid, p, t, who: w, r: rot, box }) => ({ id: mid, p, t, who: w, r: rot || 0, box })), line, ...(pre?.from ? { from: pre.from } : {}) };
+        const srv = await slLog(id, 'submit', orig);
+        if (srv) line[0].srv = srv.id;
+        try { await slSave((d) => { if (!d.reqs.some((x) => x.id === id)) d.reqs.push(r); }); } catch (er) { await slDelFolder(id); throw er; }
+        cl(); viewSet('seal.tab', 'box'); viewSet('seal.f', 'open'); if (slOn()) slDraw();
+        toast('날인 요청을 올렸습니다');
+        const next = slOpenSteps(r).map(({ s }) => s.who);
+        slNotify(next, `[전자서명] ${r.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(r)], r, form.elements.mail.checked);
+      } catch (er) { sub.disabled = false; sub.textContent = '요청 올리기'; toast(errShow(er.message)); }
+    };
+    drawLine();
+    if (bytes) loadPdf();
+    const obs = new MutationObserver(() => { if (!el.isConnected) { viewer?.destroy(); obs.disconnect(); } });
+    obs.observe(document.body, { childList: true });
+  }, 'sl-wide');
+  return close;
+}
+
+// ---------- 요청 보기와 처리 ----------
+function slOpen(id) {
+  const r = slFind(id); if (!r) return toast('요청을 찾지 못했습니다');
+  if (document.querySelector('.sl-det')) SL.detShut?.(); // 이미 열린 요청 창은 닫고 새로(F5 복원과 겹치지 않게)
+  viewSet('seal.open', id);
+  const st = slStatus(r), my = slMyStep(r), [sl, sc] = SL_ST[st], k = slKind(r.kind);
+  const lineHTML = r.line.map((s, i) => { const open = slOpenSteps(r).some((x) => x.i === i); return `<li class="${s.st}${open ? ' now' : ''}"><span class="sl-ln-r">${SL_ROLE[s.role]}</span><span>${esc(slName(s.who))}</span><span class="sl-lst">${s.st === 'done' ? (s.role === 'draft' ? '올림' : s.role === 'review' ? '승인' : '날인') : s.st === 'rej' ? '반려' : open ? '차례' : '대기'}</span><span class="sl-n">${slWhen(s.at)}</span>${s.note ? `<div class="sl-lnote">${esc(s.note)}</div>` : ''}</li>`; }).join('');
+  const canCancel = isMe(r.by) && ['wait', 'prog'].includes(st) && !r.work;
+  const reauth = my && slReauthOk(id);
+  const acts = [
+    r.signed ? `<button type="button" class="btn primary" data-dl="signed">${ico('upload', 'sm')}날인본 받기</button>` : '',
+    `<button type="button" class="btn" data-dl="orig">원본 받기</button>`,
+    r.signed ? '<button type="button" class="btn" data-view="signed">날인본 보기</button>' : '',
+    canCancel ? '<button type="button" class="btn ghost sl-del" data-cancel>요청 취소</button>' : '',
+    isMe(r.by) && ['rej', 'cancel'].includes(st) ? '<button type="button" class="btn" data-again>다시 요청</button>' : '',
+  ].join('');
+  openSheet(`<div class="sl-new sl-det"><div class="sl-new-l">
+      <div class="sl-dh"><span class="chip ${sc}">${sl}</span><span class="sl-n sl-sub">${esc(r.id)}</span></div>
+      <h3>${esc(r.title)}</h3>
+      <div class="sl-kv"><span>문서 종류</span><b>${esc(k.n)}</b>${r.party ? `<span>상대방</span><b>${esc(r.party)}</b>` : ''}${r.purpose ? `<span>용도</span><b>${esc(r.purpose)}</b>` : ''}
+        <span>결재 방식</span><b>${r.mode === 'joint' ? '공동 서명' : '순차 결재'}</b>${r.parent ? '<span>모회사 거래</span><b>예</b>' : ''}${r.memo ? `<span>메모</span><b>${esc(r.memo)}</b>` : ''}
+        <span>원본</span><b>${esc(r.file.name)} <span class="sl-sub">${r.file.pages}쪽</span></b><span>원본 SHA-256</span><code class="sl-code">${r.file.orig}</code>
+        ${r.signed ? `<span>날인본 SHA-256</span><code class="sl-code">${r.signed.sha}</code><span>대장 번호</span><b>${esc(r.signed.no || '')}</b>` : ''}</div>
+      ${r.atts?.length ? `<div class="sl-atts">${r.atts.map((a, i) => `<button type="button" class="btn sm" data-att="${i}">${fileIcon(a.name, 'sm')}${esc(a.name)}</button>`).join('')}</div>` : ''}
+      ${k.note || k.block ? `<div class="sl-knote"><div>${esc(k.note)}</div><div class="sl-kn-c">${esc(SL_COMMON)}</div></div>` : ''}
+      <h4 class="sl-h4">결재선</h4><ol class="sl-steps">${lineHTML}</ol>
+      ${my ? `<div class="sl-mybox">${my.s.role === 'review' ? '' : `<div class="sl-sub" data-imgchk></div>`}
+          <label class="sl-chk"><input type="checkbox" data-mail checked>${my.s.role === 'sign' ? '기안자에게 메일 알림' : '다음 결재자에게 메일 알림'}</label>
+          ${reauth ? '<div class="sl-ok"><span class="chip green">다시 로그인 확인됨</span></div>' : ''}
+          <div class="sl-foot"><button type="button" class="btn ghost sl-del" data-rej>반려</button><button type="button" class="btn primary" data-ok>${reauth ? '' : ico('user', 'sm')}${reauth ? (my.s.role === 'review' ? '승인' : '날인') : `다시 로그인 후 ${my.s.role === 'review' ? '승인' : '날인'}`}</button></div></div>` : ''}
+      <div class="sl-foot sl-dacts">${acts}<button type="button" class="btn" data-close>닫기</button></div>
+    </div><div class="sl-new-r"><div class="sl-vscroll"><div class="sl-vhost" data-vhost><div class="empty">쪽 그리는 중…</div></div></div></div></div>`, (el, close) => {
+    const $e = (s) => el.querySelector(s);
+    let viewer = null;
+    const pdfRel = r.signed?.path || r.work?.path || r.file.path;
+    slGetBytes(pdfRel).then(async (b) => { if (!el.isConnected) return; viewer = await slViewer($e('[data-vhost]'), b, { marks: r.signed ? [] : r.marks, edit: false, label: (m) => `${slName(m.who)} ${SL_MK[m.t]}` }); })
+      .catch((e) => { if (el.isConnected) $e('[data-vhost]').innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; });
+    // 날인 차례면 내 이미지가 있는지 먼저
+    const ic = $e('[data-imgchk]');
+    if (ic && my) {
+      const need = [...new Set(r.marks.filter((m) => isMe(m.who)).map((m) => m.t))];
+      Promise.all(need.map((t) => G.get(`${slMeUrl(SL_IMG[t])}?$select=id`).then(() => null, (e) => (e.status === 404 ? t : null)))).then((x) => {
+        const miss = x.filter(Boolean); if (!miss.length || !ic.isConnected) return;
+        ic.innerHTML = `<span class="chip red">${miss.map((t) => (t === 'stamp' ? '사용인감' : '서명')).join(', ')} 이미지 없음</span> <a href="#seal/mine" data-gomine>내 도장에서 등록</a>`;
+      });
+    }
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-close]')) { close(); return; }
+      if (e.target.closest('[data-gomine]')) { e.preventDefault(); close(); viewSet('seal.tab', 'mine'); history.replaceState(history.state, '', '#seal'); slDraw(); return; }
+      const dl = e.target.closest('[data-dl]'), vw = e.target.closest('[data-view]'), at = e.target.closest('[data-att]');
+      if (dl || vw || at) {
+        const a = at ? r.atts[+at.dataset.att] : null;
+        const rel = a ? a.path : (dl || vw).dataset[dl ? 'dl' : 'view'] === 'signed' ? r.signed.path : r.file.path;
+        const name = a ? a.name : (dl || vw).dataset[dl ? 'dl' : 'view'] === 'signed' ? `${r.title}_날인본.pdf` : r.file.name;
+        try {
+          const blob = await G.get(`${slUrl(rel)}/content`, { type: 'blob' }), url = URL.createObjectURL(new Blob([blob], { type: a ? blob.type : 'application/pdf' }));
+          if (vw) window.open(url, '_blank', 'noopener'); else { const x = document.createElement('a'); x.href = url; x.download = name; document.body.appendChild(x); x.click(); x.remove(); }
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (er) { toast(errShow(er.message)); }
+        return;
+      }
+      if (e.target.closest('[data-cancel]')) {
+        if (!confirm('요청을 취소할까요? 기록은 남습니다')) return;
+        try { const s0 = slStamp(); await slSave((d) => { const x = d.reqs.find((y) => y.id === id); if (!x || x.work || x.signed) throw new Error('이미 날인이 시작된 요청입니다'); x.cancel = { at: s0.at, by: s0.by }; }); slLog(id, 'cancel', r.file.orig); close(); slDraw(); toast('요청을 취소했습니다'); } catch (er) { toast(errShow(er.message)); }
+        return;
+      }
+      if (e.target.closest('[data-again]')) {
+        try {
+          const b = await slGetBytes(r.file.path); close();
+          setTimeout(() => slNew({ title: r.title, kind: r.kind, party: r.party, purpose: r.purpose, memo: r.memo, parent: r.parent, mode: r.mode, reviewer: r.line.find((s) => s.role === 'review')?.who || '', cos: r.line.filter((s) => s.role === 'cosign').map((s) => s.who), bytes: b, file: { name: r.file.name, size: r.file.size }, marks: r.marks, atts: r.atts, from: r.id }), 150);
+        } catch (er) { toast(errShow(er.message)); }
+        return;
+      }
+      if (e.target.closest('[data-rej]')) { slReject(r, my, $e('[data-mail]')?.checked, close); return; }
+      const ok = e.target.closest('[data-ok]');
+      if (ok) {
+        if (!slReauthOk(id)) { if (confirm('본인 확인을 위해 로그인 화면을 한 번 거칩니다. 돌아오면 이 요청이 다시 열립니다')) slReauthStart(id); return; }
+        ok.disabled = true; ok.textContent = my.s.role === 'review' ? '확인 중…' : '날인본 만드는 중…';
+        try {
+          if (my.s.role === 'review') await slApprove(r, my, $e('[data-mail]').checked);
+          else { const done = await slSign(r, my, $e('[data-mail]').checked); if (!done) { ok.disabled = false; ok.textContent = '날인'; return; } }
+          try { sessionStorage.removeItem('sl:reauth'); } catch { /* 없음 */ }
+          close(); slDraw();
+        } catch (er) { ok.disabled = false; ok.textContent = my.s.role === 'review' ? '승인' : '날인'; toast(errShow(er.message)); }
+      }
+    });
+    SL.detClose = () => viewer?.destroy(); SL.detShut = close;
+  }, 'sl-wide');
+  // 닫히면 F5 때 다시 열지 않고 PDF 보기 정리
+  const det = [...document.querySelectorAll('.sl-det')].pop(), myClose = SL.detClose;
+  const obs = new MutationObserver(() => { if (det?.isConnected) return; if (!document.querySelector('.sl-det')) viewSet('seal.open', ''); myClose?.(); if (SL.detClose === myClose) { SL.detClose = null; SL.detShut = null; } obs.disconnect(); });
+  obs.observe(document.body, { childList: true });
+}
+// 받은 원본이 올린 때와 같은지(바뀌었으면 처리하지 않음)
+async function slVerify(rel, sha) {
+  const b = await slGetBytes(rel), h = await slSha(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  if (h !== sha) throw new Error('파일이 올린 때와 다릅니다. 처리하지 않았습니다');
+  return b;
+}
+async function slApprove(r, my, mail) {
+  await slVerify(r.file.path, r.file.orig);
+  const srv = await slLog(r.id, 'approve', r.file.orig), st = slStamp();
+  const x2 = await slSave((d) => {
+    const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i];
+    if (!x || !s || !isMe(s.who) || s.st !== 'wait' || slStatus(x) === 'rej') throw new Error('이미 처리된 요청입니다');
+    Object.assign(s, { st: 'done', at: srv?.at || st.at, srv: srv?.id || null, mfa: srv?.mfa ?? (G.lastAuth?.mfa ?? null) });
+    return x;
+  });
+  toast('승인했습니다');
+  slNotify(slOpenSteps(x2).map(({ s }) => s.who), `[전자서명] ${r.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(r)], r, mail);
+}
+function slReject(r, my, mail, closeDet) {
+  openSheet(`<h3>반려</h3><div class="field"><label>사유</label><textarea class="area" rows="3" maxlength="300" data-why></textarea></div>
+    <div class="sl-foot"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn primary" data-go>반려</button></div>`, (el, close) => {
+    el.querySelector('[data-close]').onclick = () => close();
+    el.querySelector('[data-go]').onclick = async (e) => {
+      const why = el.querySelector('[data-why]').value.trim(); if (!why) return toast('사유를 적어 주세요');
+      e.target.disabled = true;
+      try {
+        const srv = await slLog(r.id, 'reject', r.file.orig), st = slStamp();
+        await slSave((d) => { const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i]; if (!x || !s || !isMe(s.who) || s.st !== 'wait') throw new Error('이미 처리된 요청입니다'); Object.assign(s, { st: 'rej', at: srv?.at || st.at, note: why, srv: srv?.id || null }); });
+        close(); closeDet(); slDraw(); toast('반려했습니다');
+        slNotify([r.by], `[전자서명] ${r.title} 반려`, ['전자서명 요청이 반려되었습니다.', `사유: ${esc(why)}`, ...slDocLines(r)], r, mail);
+      } catch (er) { e.target.disabled = false; toast(errShow(er.message)); }
+    };
+  });
+}
+// 날인: 지금까지 반영본(없으면 원본)에 내 자리만 얹는다. 최종 날인이면 감사 기록 쪽까지 붙여 날인본. 그사이 다른 공동 서명이 먼저 끝났으면 새 반영본으로 다시
+async function slSign(r0, my0, mail) {
+  for (let tries = 0; tries < 3; tries++) {
+    if (tries) await slLoad(true);
+    const r = slFind(r0.id), my = r && slMyStep(r);
+    if (!r || !my || my.s.role === 'review') throw new Error('이미 처리된 요청입니다');
+    const final = my.s.role === 'sign';
+    const base = r.work ? { path: r.work.path, sha: r.work.sha } : { path: r.file.path, sha: r.file.orig };
+    if (r.work) await slVerify(r.file.path, r.file.orig); // 원본도 그대로인지
+    const baseBytes = await slVerify(base.path, base.sha);
+    const mine = r.marks.filter((m) => isMe(m.who));
+    const was = new Set(slOpenSteps(r).map(({ s }) => s.who)); // 공동 서명은 이미 차례였던 분께 다시 알리지 않는다
+    const at = new Date().toISOString(), meta = { at, mfa: G.lastAuth?.mfa ?? null, srv: null };
+    const out = await slStampPdf(r, baseBytes, mine, my.s, final, meta);
+    const sha = await slSha(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
+    if (final && !(await slPreview(out, r))) return false;
+    const n = (r.work?.n || 0) + 1, rel = final ? `${SL_DIR}/${r.id}/날인본.pdf` : `${SL_DIR}/${r.id}/단계본-${n}.pdf`;
+    try { await slPut(rel, new Blob([out], { type: 'application/pdf' })); } catch (e) { if (e.status === 409 && !final) continue; throw e; }
+    const srv = await slLog(r.id, 'sign', r.file.orig, sha);
+    const RACE = '__race';
+    try {
+      const x2 = await slSave((d) => {
+        const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i];
+        if (!x || !s || !isMe(s.who) || s.st !== 'wait' || ['rej', 'cancel'].includes(slStatus(x))) throw new Error('이미 처리된 요청입니다');
+        if ((x.work?.sha || x.file.orig) !== base.sha) throw new Error(RACE);
+        Object.assign(s, { st: 'done', at: srv?.at || at, srv: srv?.id || null, mfa: srv?.mfa ?? meta.mfa });
+        x.work = { path: rel, sha, n };
+        if (final) {
+          let b = d.book.find((y) => y.req === x.id);
+          if (!b) { b = { no: slNextNo(d, today()), kind: 'e', req: x.id, wby: s.who, wat: at }; d.book.push(b); }
+          const kinds = [...new Set(x.marks.map((m) => m.t))].map((t) => `전자 ${SL_MK[t]}`).join(', ');
+          Object.assign(b, { date: today(), title: x.title, party: x.party, seal: kinds, reqBy: x.by, appBy: s.who, sealBy: [...new Set(x.marks.map((m) => slName(m.who)))].join(', '), sha });
+          x.signed = { path: rel, sha, size: out.byteLength, at, by: s.who, no: b.no };
+        }
+        return x;
+      });
+      toast(final ? `날인본을 만들었습니다 (${x2.signed.no})` : '서명했습니다');
+      if (final) slNotify([x2.by, ...x2.line.filter((s) => s.role !== 'draft').map((s) => s.who)], `[전자서명] ${x2.title} 날인 완료`, ['날인본이 만들어졌습니다.', ...slDocLines(x2), `대장 번호: ${esc(x2.signed.no)}`], x2, mail);
+      else slNotify(slOpenSteps(x2).map(({ s }) => s.who).filter((w) => !was.has(w)), `[전자서명] ${x2.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(x2)], x2, mail);
+      return true;
+    } catch (e) {
+      if (e.message !== RACE) { G.del(slUrl(rel)).catch(() => {}); throw e; }
+      G.del(slUrl(rel)).catch(() => {});
+    }
+  }
+  throw new Error('다른 분이 동시에 서명하고 있습니다. 잠시 후 다시 해 주세요');
+}
+// 최종 날인 전 날인본 미리보기(확정해야 올라감)
+function slPreview(bytes, r) {
+  return new Promise((res) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    let done = false;
+    const close = openSheet(`<h3>날인본 확인</h3><div class="sl-kv"><span>문서</span><b>${esc(r.title)}</b><span>쪽수</span><b>${r.file.pages + 1}쪽</b></div>
+      <iframe class="sl-pv" src="${url}" title="날인본 미리보기"></iframe>
+      <div class="sl-foot"><button type="button" class="btn" data-no>취소</button><button type="button" class="btn primary" data-yes>확정</button></div>`, (el, cl) => {
+      el.querySelector('[data-no]').onclick = () => { done = true; cl(); res(false); };
+      el.querySelector('[data-yes]').onclick = () => { done = true; cl(); res(true); };
+    }, 'sl-wide');
+    const obs = new MutationObserver(() => { if (!document.querySelector('.sl-pv')) { obs.disconnect(); URL.revokeObjectURL(url); if (!done) res(false); } });
+    obs.observe(document.body, { childList: true });
+    void close;
+  });
+}
+
+// ---------- 묶기 ----------
+function slBind(b) {
+  const host = PAGE;
+  b.querySelectorAll('[data-slf]').forEach((x) => x.addEventListener('click', () => { viewSet('seal.f', x.dataset.slf); slDraw(); }));
+  b.querySelectorAll('[data-slbf]').forEach((x) => x.addEventListener('click', () => { viewSet('seal.bf', x.dataset.slbf); slDraw(); }));
+  let qt = 0;
+  b.querySelectorAll('.sl-q').forEach((inp) => inp.addEventListener('input', () => { if (inp.dataset.composing) return; clearTimeout(qt); qt = setTimeout(() => { viewSet(inp.matches('[data-bq]') ? 'seal.bq' : 'seal.q', inp.value); const pos = inp.selectionStart; slDraw(); const n = b.querySelector(inp.matches('[data-bq]') ? '.sl-q[data-bq]' : '.sl-q'); n?.focus(); n?.setSelectionRange(pos, pos); }, 150); }));
+  b.querySelector('[data-sl-new]')?.addEventListener('click', () => slNew());
+  b.querySelector('[data-sl-phys]')?.addEventListener('click', () => slPhysEdit(''));
+  b.querySelector('[data-sl-chk]')?.addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) slCheckFile(f).catch((er) => toast(errShow(er.message))); });
+  b.querySelectorAll('[data-slo]').forEach((tr) => tr.addEventListener('click', () => slOpen(tr.dataset.slo)));
+  b.querySelectorAll('[data-slb]').forEach((tr) => tr.addEventListener('click', () => { const x = SL.d.book.find((y) => y.no === tr.dataset.slb); if (!x) return; if (x.kind === 'e' && x.req && slFind(x.req)) slOpen(x.req); else slPhysEdit(x.no); }));
+  b.querySelectorAll('[data-imgup]').forEach((inp) => inp.addEventListener('change', () => { const f = inp.files[0]; inp.value = ''; if (!f) return; if (f.size > 10 * 1024 * 1024) return toast('10MB 넘는 이미지는 올릴 수 없습니다'); const rd = new FileReader(); rd.onload = () => slImgSave(inp.dataset.imgup, rd.result, false); rd.readAsDataURL(f); }));
+  b.querySelector('[data-imgdraw]')?.addEventListener('click', slDrawPad);
+  b.querySelectorAll('[data-imgdel]').forEach((x) => x.addEventListener('click', async () => {
+    if (!confirm('이미지를 지울까요?')) return;
+    try { await G.del(slMeUrl(SL_IMG[x.dataset.imgdel])); slDraw(); toast('지웠습니다'); } catch (e) { toast(errShow(e.message)); }
+  }));
+  void host;
+}
+// 폰 알림을 누르면 sw.js가 보내는 이동
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'go' && typeof e.data.hash === 'string' && /^#seal(\/[A-Za-z0-9-]+)?$/.test(e.data.hash)) location.hash = e.data.hash; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && slAllowed()) slBadge(); });
+
+TAB_INFO.seal = {
+  title: '전자서명',
+  rows: [
+    ['결재함', ['날인 요청: PDF, 제목, 문서 종류, 상대방, 용도, 결재선, 날인 자리', '결재 방식: 순차 결재(검토 뒤 최종 날인), 공동 서명(서명자 전원 뒤 최종 날인)', '최종 날인: 등기 대표이사 배청준 대표 한 명', '상태: 대기, 진행, 완료, 반려, 취소', '승인과 날인 직전 다시 로그인']],
+    ['날인본', ['날인 자리에 최종 날인자 본인이 등록한 이미지', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
+    ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
+    ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
+    ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
+  ],
+};

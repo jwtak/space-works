@@ -1,6 +1,6 @@
 /* SPACE WORKS 서비스워커: 앱 화면 파일만 캐시(오프라인에서도 열리게). 메일·일정·파일 같은 데이터는 캐시하지 않는다. */
-const VERSION = 'works-1796634574';
-const SHELL = ['./', 'index.html', 'style.css', 'mail.css', 'graph.js', 'app.js', 'mail.js', 'push.js', 'events.js', 'events.css', 'ipo.js', 'ipo.css', 'radar.js', 'radar.css', 'fsq.js', 'pipeline.js', 'pipeline.css', 'facts.js', 'facts.css', 'delist.js', 'delist.css', 'pe.js', 'pe.css', 'kmx.js', 'kmx.css', 'sector.js', 'sector.css', 'tgt.js', 'tgt.css', 'files.js', 'files.css', 'prep.js', 'prep.css', 'news.js', 'news.css', 'market.js', 'market.css', 'ma.js', 'ma.css', 'vc.js', 'vc.css', 'policy.js', 'policy.css', 'valuation.js', 'valuation.css', 'valuation_sf.js', 'valuation_px.js', 'valuation_sf.css', 'valuation_fin.js', 'valuation_fin.css', 'valuation_dcf.js', 'valuation_dcf.css', 'valuation_v3_engine.js', 'valuation_v3.js', 'valuation_v3.css', 'valuation_ipo_engine.js', 'valuation_ipo.js', 'valuation_ipo.css', 'feedback.js', 'feedback.css', 'guide.js', 'guide.css', 'mobile.css', 'round.js', 'round.css', 'si.js', 'si.css', 'fav.js', 'fav.css', 'filt.js', 'filt.css', 'space.js', 'space.css', 'fund.js', 'fund.css', 'sfund.js', 'sfund.css', 'spr.js', 'spr.css', 'cash.js', 'cash.css', 'heal.js', 'vendor/msal-browser.min.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+const VERSION = 'works-1796713313';
+const SHELL = ['./', 'index.html', 'style.css', 'mail.css', 'graph.js', 'app.js', 'mail.js', 'push.js', 'events.js', 'events.css', 'ipo.js', 'ipo.css', 'radar.js', 'radar.css', 'fsq.js', 'pipeline.js', 'pipeline.css', 'facts.js', 'facts.css', 'delist.js', 'delist.css', 'pe.js', 'pe.css', 'kmx.js', 'kmx.css', 'sector.js', 'sector.css', 'tgt.js', 'tgt.css', 'files.js', 'files.css', 'prep.js', 'prep.css', 'news.js', 'news.css', 'market.js', 'market.css', 'ma.js', 'ma.css', 'vc.js', 'vc.css', 'policy.js', 'policy.css', 'valuation.js', 'valuation.css', 'valuation_sf.js', 'valuation_px.js', 'valuation_sf.css', 'valuation_fin.js', 'valuation_fin.css', 'valuation_dcf.js', 'valuation_dcf.css', 'valuation_v3_engine.js', 'valuation_v3.js', 'valuation_v3.css', 'valuation_ipo_engine.js', 'valuation_ipo.js', 'valuation_ipo.css', 'feedback.js', 'feedback.css', 'guide.js', 'guide.css', 'mobile.css', 'round.js', 'round.css', 'si.js', 'si.css', 'fav.js', 'fav.css', 'filt.js', 'filt.css', 'space.js', 'space.css', 'fund.js', 'fund.css', 'sfund.js', 'sfund.css', 'spr.js', 'spr.css', 'cash.js', 'cash.css', 'seal.js', 'seal.css', 'heal.js', 'vendor/msal-browser.min.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 // index.html은 css·js를 '?v=<VERSION>'으로 부른다(배포 때 sw.js·index.html의 works-숫자를 같이 바꾼다). 캐시 열쇠도 같은 주소로
 const vUrl = (u) => (/\.(css|js)$/.test(u) ? `${u}?v=${VERSION}` : u);
@@ -85,23 +85,24 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'UNIVERSE WORKS', {
-    body: [d.body, d.preview].filter(Boolean).join(' • '), tag: d.id || d.t || 'works', icon: 'icons/icon-192.png', data: { id: d.id || '' },
+    body: [d.body, d.preview].filter(Boolean).join(' • '), tag: d.id || d.t || 'works', icon: 'icons/icon-192.png', data: { id: d.id || '', go: typeof d.go === 'string' && /^#seal(\/[A-Za-z0-9-]+)?$/.test(d.go) ? d.go : '' },
   }));
 });
 // 알림을 누르면: 열린 웍스 창이 있으면 그 창에서 메일을 열고, 없으면 새로 연다(로그인을 거쳐도 push.js가 이어서 연다)
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const id = e.notification.data?.id || '';
+  const id = e.notification.data?.id || '', go = e.notification.data?.go || ''; // go: 전자서명 알림(#seal/<요청 번호>)
   e.waitUntil((async () => {
     const wins = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
       .filter((c) => c.frameType !== 'nested' && !new URL(c.url).pathname.startsWith(hpPath()));
     const w = wins.find((c) => c.focused) || wins[0];
     if (w) {
       await w.focus().catch(() => {});
-      if (id) w.postMessage({ type: 'open-mail', id });
+      if (go) w.postMessage({ type: 'go', hash: go });
+      else if (id) w.postMessage({ type: 'open-mail', id });
       return;
     }
-    await self.clients.openWindow(new URL(id ? `./?mail=${encodeURIComponent(id)}#mail` : './', self.registration.scope).href);
+    await self.clients.openWindow(new URL(go ? `./${go}` : id ? `./?mail=${encodeURIComponent(id)}#mail` : './', self.registration.scope).href);
   })());
 });
 
