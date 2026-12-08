@@ -1,8 +1,11 @@
 /* 딜 뉴스: 아침 메일과 같은 모양(점수, 파란 제목, 출처, 요약 / 묶음 제목은 굵은 검은 줄) 2026-11-14 */
 .nw-filter { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-4) var(--pad-card) 0; }
-.nw-tabs button { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-base); white-space: nowrap; }
-.nw-tabs button .n { margin-left: 2px; }
-.nw-tabs [data-nw-cat="star"] svg { color: #FDC036; fill: currentColor; }
+/* 분류 탭(12/08): 공통 .deal-seg(회색 띠 + 흰 알약). 아이콘이 없어 PC의 4칸 격자 대신 한 줄 flex, 건수는 이름 옆 배지 */
+.deal-seg.nw-tabs button { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-4); white-space: nowrap; }
+.nw-tabs button .n { min-width: 24px; height: 22px; padding: 0 6px; border-radius: var(--r-full); background: var(--card); color: var(--text2); font-size: var(--fs-md); line-height: 22px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.nw-tabs button.on .n { background: var(--primary-soft); color: var(--primary); }
+.nw-tabs button .n:empty { display: none; }
+.deal-seg.nw-tabs [data-nw-cat="star"] svg { width: 16px; height: 16px; margin-right: -4px; color: #FDC036; fill: currentColor; }
 .nw-search { position: relative; flex: 1 1 200px; max-width: 280px; min-width: 160px; }
 .nw-search .input { width: 100%; padding-left: 34px; }
 .nw-sic { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text3); display: flex; }
@@ -83,8 +86,12 @@
 @container (max-width: 760px) { .nw-sum { margin-left: 0; width: 100%; order: 9; } }
 @media (max-width: 760px) {
   .nw-filter { padding: 12px 16px 0; }
-  .nw-tabs button { font-size: var(--fs-lg); }
-  .nw-tabs.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); } /* 오른쪽에 탭이 더 있음(news.js nwTabsMore) */
+  /* 폰: 탭이 다섯 개를 넘어도 공통 밑줄 탭으로 바꾸지 않고 회색 띠 그대로 옆으로 밀기(12/08 분류가 잘 보이게) */
+  .deal-seg.nw-tabs { display: flex; gap: var(--sp-1); margin: 4px 16px 12px; padding: var(--sp-1); background: var(--fill2); border-radius: var(--r-lg); box-shadow: none; overflow-x: auto; scrollbar-width: none; -webkit-mask: none; mask: none; }
+  .deal-seg.nw-tabs button { flex: none; height: var(--h-lg); padding: 0 var(--sp-3); border-radius: var(--r); background: none; color: var(--text2); font-size: var(--fs-lg); font-weight: 500; }
+  .deal-seg.nw-tabs button.on { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, .12), 0 1px 1px rgba(15, 23, 42, .04); }
+  .deal-seg.nw-tabs button[data-nw-cat="star"] svg.i { display: inline-block; }
+  .deal-seg.nw-tabs.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); } /* 오른쪽에 탭이 더 있음(news.js nwTabsMore) */
   .nb { grid-template-columns: minmax(0, 1fr); }
   .nb-s { grid-row: auto; }
   .nb-a, .nb-m { grid-column: 1; }
@@ -104,3 +111,48 @@
 .home-brief .nb { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
 .home-brief .nb-s { grid-row: auto; }
 .home-brief .nb-a, .home-brief .nb-m { grid-column: 1; }
+
+/* 상장사 메자닌(12/08, news.js nwMzDraw): 위 인수 상위 세 표(증권사, 운용사, 조합), 아래 발행 공시 표. 전부 왼쪽 정렬, 값 열(접수일, 종류, 금액, 자료)은 같은 폭 */
+.nw-mz-rks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); padding-top: var(--sp-2); }
+.nw-mz-rt th:first-child, .nw-mz-rt td:first-child, .nw-mz th:first-child, .nw-mz td:first-child { padding-left: 0; }
+.nw-mz-rt th:not(:first-child) { width: 84px; }
+.nw-mz-rt th:first-child { width: auto; }
+.nw-mz-rt td { padding: 10px 12px; }
+.nw-mz-rt tbody tr { cursor: default; }
+.nw-mz-rt .num, .nw-mz .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nw-mz .w-v { width: 88px; }
+.nw-mz .w-co { width: 184px; }
+.nw-mz td { overflow-wrap: break-word; }
+.nw-mz .c-co .name { display: block; }
+.nw-mz-mk { display: block; margin-top: 2px; font-size: var(--fs-md); color: var(--text3); }
+.nw-mz .c-co .chip { margin-top: var(--sp-1); height: 22px; padding: 0 8px; white-space: normal; }
+.nw-mz .c-t { font-weight: 600; }
+.nw-mz .c-cond { color: var(--text2); }
+.nw-mz-note { margin-top: 2px; color: var(--ink); }
+.nw-mz .c-p div + div { margin-top: 2px; }
+.nw-mz-l { margin-right: var(--sp-2); font-size: var(--fs-md); color: var(--text3); }
+.nw-mz .c-lk a { display: inline-block; margin-right: var(--sp-3); color: var(--primary); text-decoration: none; }
+.nw-mz .c-lk a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nw-mz-list { padding-bottom: var(--sp-6); }
+.nw-mz-list > .empty { padding: 48px 0; }
+@media (max-width: 760px) {
+  .nw-mz-rks { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+  /* 공통 .tbl 폰 규칙(style.css)이 3, 4번째 열을 숨기므로 이 두 표는 되살림 */
+  table.nw-mz-rt.tbl th, table.nw-mz-rt.tbl td { display: table-cell; }
+  table.nw-mz-rt.tbl { table-layout: auto; }
+  .nw-mz-rt th:not(:first-child), .nw-mz-rt td:not(:first-child) { width: 1%; white-space: nowrap; padding-right: 0; }
+  .nw-mz colgroup, .nw-mz thead { display: none; }
+  .nw-mz, .nw-mz tbody { display: block; }
+  table.nw-mz.tbl tbody td { display: block; }
+  .nw-mz tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-3); row-gap: var(--sp-1); padding: var(--sp-4) 0; border-bottom: 1px solid var(--line); }
+  .nw-mz tbody td { display: block; padding: 0; border: 0; }
+  .nw-mz .c-co { order: 1; flex: 1 1 100%; }
+  .nw-mz .c-co .name { display: inline; font-size: var(--fs-lg); }
+  .nw-mz-mk { display: inline; margin: 0 0 0 var(--sp-2); }
+  .nw-mz .c-co .chip { display: flex; width: fit-content; }
+  .nw-mz .c-t { order: 2; }
+  .nw-mz .c-a { order: 3; }
+  .nw-mz .c-d { order: 4; color: var(--text3); }
+  .nw-mz .c-cond, .nw-mz .c-p, .nw-mz .c-lk { order: 5; flex: 1 1 100%; }
+  .nw-mz .c-lk a { min-height: 32px; line-height: 32px; }
+}

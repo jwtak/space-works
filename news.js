@@ -1,5 +1,6 @@
 /* 딜 뉴스: 매일 아침 수집기(00. 대시보드\news)가 OneDrive data/news.json에 올린다.
    cat 'deal' = 사모펀드·M&A·Pre-IPO·출자 등, 'space' = 우주·항공·방산(모회사 분야, 따로 모아 본다).
+   상장사 메자닌 탭(2026-12-08)은 기사 대신 news.json mezz(CB·EB·BW 발행 공시와 주관·인수 상위, nwMzDraw).
    Pre-IPO 탭(2026-12-08)은 cat이 아니라 preipo: true 기사(비상장사 시리즈B 이상 라운드·상장 준비, 딜 기사의 일부). works = 딜소싱에 이미 있는 화면 이름.
    화면은 딜소싱 > 뉴스 탭(renderNews: 맨 위 시사점 + 주요 기사 1~5위, 아래 날짜별 점수순), 대시보드 요약 카드(newsHomeBlock).
    시사점 줄에 나온 기사는 그 줄에 점수·매체·시각·☆를 달고 아래 줄과 날짜별 목록에서는 뺀다(2026-12-04 중복 정리). 검색·중요 탭에서는 시사점을 숨기고 전부 목록에 보인다.
@@ -7,7 +8,8 @@
    중요(☆) 체크는 data/news_marks.json — 세 분이 같이 쓰고(편집 공유), 기사 내용을 함께 저장해 2주 보관이 지나도 '중요'에 남는다. */
 const NW_TTL = 300000;
 // [키, 탭 이름, 고르는 함수]. 고르는 함수가 없으면 x.cat === 키. 딜 기사의 일부를 따로 보는 분류는 함수로 더한다(Pre-IPO = preipo 키)
-const NW_CATS = [['all', '전체', () => true], ['deal', '딜'], ['space', '우주·항공·방산'], ['preipo', 'Pre-IPO', (x) => !!x.preipo], ['star', '중요']];
+// 상장사 메자닌(12/08)은 기사가 아니라 news.json mezz(DART CB·EB·BW 발행 공시, 수집기 news\mezz_news.py, 형식 mezz_news.schema.md)를 따로 그린다(nwMzDraw)
+const NW_CATS = [['all', '전체', () => true], ['deal', '딜'], ['space', '우주·항공·방산'], ['preipo', 'Pre-IPO', (x) => !!x.preipo], ['mezz', '상장사 메자닌', () => false], ['star', '중요']];
 const nwIn = (x, k) => { const c = NW_CATS.find(([key]) => key === k); return c?.[2] ? c[2](x) : x.cat === k; };
 const NW_PERIODS = [['1', '오늘'], ['3', '최근 3일'], ['7', '최근 7일'], ['14', '최근 2주']];
 const NW_PICK = 5;
@@ -139,25 +141,86 @@ function nwRow(x, pick) { // 아침 메일과 같은 모양: 점수, 제목, 출
     <button type="button" class="nw-star${on ? ' on' : ''}" data-nw-star="${esc(x.id)}" aria-pressed="${on}" aria-label="중요" title="${on && mk?.by ? esc(`${mk.by} 체크`) : '중요'}">${NW_STAR}</button></li>`;
 }
 
+// ---------- 상장사 메자닌 ----------
+const nwMzAmt = (v) => (v == null || v === '' ? '' : `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
+const nwMzMd = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+function nwMzParty(x) { // 주관 이름들, 인수는 운용사·GP를 같은 이름끼리 묶어 배정액 큰 순 3곳 + 외 n(개인은 이름 없이 수만)
+  const lead = [...new Set((x.lead || []).map((l) => l.name).filter(Boolean))];
+  const by = new Map(); let ppl = 0;
+  for (const v of x.inv || []) { if (v.kind === '개인') { ppl++; continue; } const k = v.house || v.name; if (k) by.set(k, (by.get(k) || 0) + (Number(v.amt) || 0)); }
+  for (const n of x.inv_art || []) if (n && !by.has(n)) by.set(n, 0);
+  const inv = [...by].sort((a, b) => b[1] - a[1]).map(([k]) => k), rest = Math.max(inv.length - 3, 0) + ppl;
+  const invTxt = inv.length || ppl ? `${inv.slice(0, 3).join(', ')}${rest ? `${inv.length ? ' ' : ''}외 ${rest}` : ''}${x.inv_more ? ' 등' : ''}` : '';
+  return { lead, inv: invTxt };
+}
+const nwMzRows = (q) => { const from = nwFrom(); return (nwS.data?.mezz?.rows || []).filter((x) => (x.filed || '') >= from && (!q || [x.corp, x.type, x.method, x.cond, x.note, ...(x.lead || []).map((l) => l.name), ...(x.inv || []).flatMap((v) => [v.house, v.name]), ...(x.inv_art || [])].join(' ').toLowerCase().includes(q))); };
+/* 인수 상위(12/08 코디네이터: 사모 CB는 주관 칸이 거의 비어 있어 인수인 기준으로): mezz.rows(최근 1개월) 인수인을 증권사, 운용사, 조합으로 나눠
+   건수(관여한 공시 수)와 금액(배정액 합) 순. 운용사 = 자산운용, PEF, 신기사·VC(조합은 GP 이름으로), 조합 = GP를 못 찾은 조합·펀드. 증권사가 GP인 조합은 증권사. 개인, 일반 법인, '(신탁)' 줄은 뺌 */
+const NW_MZ_GRP = [['sec', '증권사'], ['am', '운용사'], ['fund', '조합·펀드']];
+const nwMzGrp = (v, nm) => { // 이름 기준이라 한 곳은 한 묶음에만. 증권사가 GP인 조합은 증권사로
+  if (v.kind === '개인') return '';
+  if (/증권/.test(nm)) return 'sec';
+  const fund = /조합|펀드|합자회사|사모투자/.test(nm);
+  if (['자산운용', 'PEF', '신기사·VC'].includes(v.kind) && !fund) return 'am';
+  return fund ? 'fund' : '';
+};
+function nwMzInvRank(rows) {
+  const g = { sec: new Map(), am: new Map(), fund: new Map() };
+  for (const x of rows || []) {
+    const seen = new Set();
+    for (const v of x.inv || []) {
+      const nm = v.house || v.name || ''; if (!nm || /\(신탁\)$/.test(nm)) continue;
+      const k = nwMzGrp(v, nm); if (!k) continue;
+      const r = g[k].get(nm) || { name: nm, n: 0, amt: 0, deals: [] }; g[k].set(nm, r);
+      r.amt += Number(v.amt) || 0;
+      if (!seen.has(`${k}|${nm}`)) { seen.add(`${k}|${nm}`); r.n++; r.deals.push(x); }
+    }
+  }
+  return Object.fromEntries(Object.entries(g).map(([k, m]) => [k, [...m.values()].sort((a, b) => b.n - a.n || b.amt - a.amt)]));
+}
+function nwMzRank(list, label) { // 상위 5곳: 이름 | 건수 | 금액
+  if (!list?.length) return '';
+  return `<div class="nw-mz-rk"><table class="tbl nw-mz-rt"><thead><tr><th>${label}</th><th>건수</th><th>금액</th></tr></thead><tbody>${list.slice(0, 5).map((r) => `<tr title="${esc(r.deals.map((d) => `${d.corp} ${d.type} ${nwMzMd(d.filed)}`).join('\n'))}"><td class="name">${esc(r.name)}</td><td class="num">${r.n}건</td><td class="num">${nwMzAmt(Math.round(r.amt * 10) / 10)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function nwMzDraw(body, q) {
+  const m = nwS.data?.mezz;
+  if (!m) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 딜 뉴스와 함께 모읍니다.</div>'; return; }
+  const rows = nwMzRows(q), span = m.days === 30 ? '최근 1개월' : `최근 ${m.days}일`;
+  const rk = nwMzInvRank(m.rows);
+  const rank = q ? '' : `<section class="nw-pick nw-mz-top"><div class="nw-pick-h"><b>인수 상위</b><span class="n">${span}</span></div><div class="nw-mz-rks">${NW_MZ_GRP.map(([k, l]) => nwMzRank(rk[k], l)).join('')}</div></section>`;
+  const tr = (x) => {
+    const p = nwMzParty(x), art = (x.arts || [])[0];
+    const kind = `${esc(x.type || '')}${x.method === '공모' ? ' 공모' : ''}`, ex = x.type === 'EB' && x.ex_target ? `교환대상 ${x.ex_target === 'self' ? '자사주' : x.ex_target}` : '';
+    const works = (x.works || []).length ? `<span class="chip nw-cat" title="웍스에 이미 있는 회사">${esc(x.works.join(', '))}</span>` : '';
+    return `<tr><td class="c-d num">${nwMzMd(x.filed)}</td><td class="c-co"><span class="name">${esc(x.corp)}</span>${x.market ? `<span class="nw-mz-mk">${esc(x.market)}</span>` : ''}${works}</td><td class="c-t">${kind}</td><td class="c-a num">${nwMzAmt(x.amount)}</td>
+      <td class="c-cond">${esc([x.cond, ex].filter(Boolean).join(', '))}${x.note ? `<div class="nw-mz-note">${esc(x.note)}</div>` : ''}</td>
+      <td class="c-p">${p.lead.length ? `<div><span class="nw-mz-l">주관</span>${esc(p.lead.join(', '))}</div>` : ''}${p.inv ? `<div><span class="nw-mz-l">인수</span>${esc(p.inv)}</div>` : ''}</td>
+      <td class="c-lk">${x.dart ? `<a href="${esc(x.dart)}" target="_blank" rel="noopener noreferrer">공시</a>` : ''}${art && /^https?:\/\//i.test(art.url || '') ? `<a href="${esc(art.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${art.src || ''} ${art.title || ''}`.trim())}">기사</a>` : ''}</td></tr>`;
+  };
+  body.innerHTML = rank + `<section class="nw-pick nw-mz-list"><div class="nw-pick-h"><b>발행 공시</b><span class="n">${rows.length}건</span></div>${rows.length ? `<table class="tbl nw-mz"><colgroup><col class="w-v"><col class="w-co"><col class="w-v"><col class="w-v"><col><col><col class="w-v"></colgroup>
+    <thead><tr><th>접수일</th><th>회사</th><th>종류</th><th>금액</th><th>조건</th><th>주관·인수</th><th>자료</th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table>` : `<div class="empty">${q ? '검색 결과가 없습니다.' : '이 기간에 새 발행 공시가 없습니다.'}</div>`}</section>`;
+}
+
 function nwTabsMore() { // 오른쪽에 가려진 탭이 있으면 끝을 흐리게(news.css .nw-tabs.more)
   const t = document.querySelector('.nw-tabs'); if (t) t.classList.toggle('more', t.scrollLeft + t.clientWidth < t.scrollWidth - 2);
 }
 function nwDraw() {
   const body = $('#nw-body'); if (!body) return;
-  const d = nwS.data, star = nwS.cat === 'star';
+  const d = nwS.data, star = nwS.cat === 'star', mz = nwS.cat === 'mezz';
   if (!d && !star) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 7시 45분에 모읍니다.</div>'; return; }
-  const all = d?.items || [], list = nwList(), td = today(), q = nwS.q.trim();
-  const g = new Date(d?.generated);
+  const all = d?.items || [], td = today(), q = nwS.q.trim(), list = mz ? nwMzRows(q.toLowerCase()) : nwList();
+  const g = new Date(mz ? d?.mezz?.generated || d?.generated : d?.generated);
   $('#nw-sum').innerHTML = `${isNaN(g) ? '' : `<span>${ymd(g) === td ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집</span>`}<span>${list.length}건</span>`;
   $('#nw-period').disabled = star;
   const from = nwFrom();
   document.querySelectorAll('[data-nw-cat]').forEach((b) => {
-    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
-    b.classList.toggle('on', nwS.cat === k); b.querySelector('.n').textContent = n;
+    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : k === 'mezz' ? nwMzRows('').length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
+    b.classList.toggle('on', nwS.cat === k); b.setAttribute('aria-selected', nwS.cat === k); b.querySelector('.n').textContent = n;
   });
   const tabs = document.querySelector('.nw-tabs'), on = tabs?.querySelector('.on'); // 폰에서 탭 줄이 넘치면 고른 탭이 보이게 가로로 밀어 줌
   if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += on.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - on.offsetWidth) / 2;
   nwTabsMore();
+  if (mz) { nwMzDraw(body, q.toLowerCase()); return; }
   if (!list.length) { body.innerHTML = `<div class="empty">${q ? '검색 결과가 없습니다.' : star ? '중요 체크한 기사가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`; return; }
   const picks = star || q ? [] : nwPicksOf(nwS.cat), brief = star || q ? [] : nwBriefOf(nwS.cat);
   const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).map((x) => x.id)); // 시사점 줄에 나온 기사는 아래 줄로 다시 쓰지 않는다
@@ -173,8 +236,8 @@ function nwDraw() {
 
 async function renderNews(host, lock) {
   if (lock) { nwS.lock = lock; nwS.cat = lock; } else if (nwS.lock) { nwS.lock = ''; nwS.cat = NW_CATS.some(([k]) => k === nwSaved().cat) ? nwSaved().cat : 'all'; } // 우주 뉴스에서 딜 뉴스로 오면 딜 뉴스에서 고른 분류로
-  host.innerHTML = `<section class="card nw-card" id="nw-root">
-      ${lock ? '' : `<div class="tabs nw-tabs">${NW_CATS.map(([k, l]) => `<button type="button" data-nw-cat="${k}" class="${nwS.cat === k ? 'on' : ''}">${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>`}
+  // 분류 탭(12/08 "분류 너무 안 보여"): 카드 밖 제목 바로 아래, 공통 큰 세그먼트(.deal-seg, 가치평가 위 탭과 같음). 건수는 이름 옆 배지
+  host.innerHTML = `${lock ? '' : `<div class="deal-seg nw-tabs" role="tablist" aria-label="분류">${NW_CATS.map(([k, l]) => `<button type="button" role="tab" data-nw-cat="${k}" aria-selected="${nwS.cat === k}" class="${nwS.cat === k ? 'on' : ''}">${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>`}<section class="card nw-card" id="nw-root">
       <div class="nw-filter">
         <div class="nw-search"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="nw-q" type="search" placeholder="기사·매체·회사 검색" value="${esc(nwS.q)}"></div>
         <select class="select" id="nw-period" aria-label="기간">${NW_PERIODS.map(([k, l]) => `<option value="${k}"${nwS.period === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
