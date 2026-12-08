@@ -434,7 +434,7 @@ function fcHistBody() {
    머리줄을 누르면 접힘(내 화면에만 기억) */
 const FC_CG_TAGS = ['우주', '방산', '딥테크'];
 const FC_CG_N = 10;
-const fcCgHit = (x) => x.tags.some((t) => FC_CG_TAGS.includes(t));
+const fcCgHit = (x) => (x.tags.some((t) => t === '우주' || t === '방산') ? 2 : x.tags.some((t) => FC_CG_TAGS.includes(t)) ? 1 : 0); // 12/08 우주·방산, 딥테크, 나머지 순
 function fcCgDrops(c) {
   let since = c.since;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) { const d = new Date(); d.setFullYear(d.getFullYear() - 1); since = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
