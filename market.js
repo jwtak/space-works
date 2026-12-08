@@ -657,7 +657,7 @@ function mkExitHTML() {
   const x = t.fi_exit, md = (s) => { const d = String(s || '').split('-'); return d.length === 3 ? `${+d[1]}/${+d[2]}` : ''; };
   const side = `${x?.median != null ? mkTile('청구 → FI 락업 해제 실측 중앙값', mkNum(x.median, 1), '개월', mkKv([x.p25 != null && ['보통', `${mkNum(x.p25, 1)}～${mkNum(x.p75, 1)}개월`], ['표본', `${x.n}곳`], ['락업 중앙값', x.lock_median == null ? '' : `${mkNum(x.lock_median, 1)}개월`], ['락업 기준일', md(x.lock_asof)]])) : ''}${t.withdraw?.rate != null ? mkWdTile(t.withdraw) : ''}`;
   const real = side ? `<div class="mk-tiles">${side}</div>` : '';
-  return mkSec('회수 시간표', `<span class="mk-dim mk-hd">단위 개월, ${esc(t.asof || '')} 기준</span>`, `<div class="mk-ex2${real ? '' : ' one'}">${lkTbl(['들어가는 시점', '상장<wbr>까지', '락업 1개월', '락업 3개월', '락업 6개월', '표본'], body).replace('mk-tbl"', 'mk-tbl mk-ex"')}${real}</div>`);
+  return mkSec('회수 시간표', `<span class="mk-dim mk-hd">단위 개월, ${esc(t.asof || '')} 기준</span>`, `<div class="mk-ex2">${lkTbl(['들어가는 시점', '상장<wbr>까지', '락업 1개월', '락업 3개월', '락업 6개월', '표본'], body).replace('mk-tbl"', 'mk-tbl mk-ex"')}${real}</div>`);
 }
 /* 상장까지 걸리는 기간 — data/yesim.json timeline(딜레이더가 매일 09:10 계산, 형식은 딜레이더\CONTRACT.md).
    stages: [{key,label,n,median,p25,p75,mean}], pending: {n,over4m,median}, mandateCases: [{name,selected,filed,months}]. 표본 4곳 미만이면 범위는 '표본 부족' */
@@ -909,13 +909,19 @@ function mkTblW(root) {
   root.querySelectorAll('.mk-tbl').forEach((t) => {
     const n = t.tHead.rows[0].cells.length - 1, own = ['mz-mkt', 'mk-ex', 'mk-tl', 'mk-ref'].some((c) => t.classList.contains(c));
     t.style.minWidth = t.classList.contains('mz-mkt') || t.classList.contains('mk-ex') ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`; // 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
-    if (mob || own || !t.offsetParent) return;
+    const ex = t.classList.contains('mk-ex');
+    if (mob || (own && !ex) || !t.offsetParent) return;
     // PC(2026-12-08 사용자 '숫자 열 사이가 너무 벌어져'): 첫 열은 이름 길이에 맞춰 120～280, 값 칸은 176까지만 넓혀 칸이 적은 표도 숫자가 붙어 보이게
     let w = 0; const g = document.createRange();
     t.querySelectorAll('td.st').forEach((c) => { const it = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for (let x = it.nextNode(); x; x = it.nextNode()) { g.selectNodeContents(x); w = Math.max(w, g.getBoundingClientRect().width); } });
     const fw = Math.min(280, Math.max(120, Math.ceil(w) + 32));
     t.tHead.rows[0].cells[0].style.width = `${fw}px`;
-    t.style.minWidth = `${fw + n * 104}px`; t.style.maxWidth = `${fw + n * 176}px`;
+    let vm = 104;
+    if (ex) { // 회수 시간표(12/08 1024 폭에서 숫자 잘림): 값 칸 최소는 가장 긴 머리글 + 좌우 여백, 표 칸이 그 아래로 줄면 실측 칸을 아래로(market.css .mk-ex2)
+      vm = Math.max(...[...t.tHead.rows[0].cells].slice(1).map((c) => { g.selectNodeContents(c); return Math.ceil(g.getBoundingClientRect().width) + 26; }));
+      t.parentElement.style.flexBasis = `${fw + n * vm}px`;
+    }
+    t.style.minWidth = `${fw + n * vm}px`; t.style.maxWidth = `${fw + n * 176}px`;
     if ([...t.querySelectorAll('td:not(.st)')].some((c) => c.scrollWidth > c.clientWidth + 1)) t.style.maxWidth = ''; // 글자 칸(매각자, 투자자)이 잘리면 줄이지 않음
   });
 }

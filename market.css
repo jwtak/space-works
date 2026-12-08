@@ -94,11 +94,12 @@
 .mk-more.in { display: block; margin: 12px auto 0; }
 .mk-foot { margin: 0; font-size: var(--fs-sm); color: var(--text3); }
 .mk-scroll + .mk-foot { margin-top: 8px; } /* 표 바로 아래 건수 메모(FI 락업 기간) */
-/* Pre-IPO 회수 시간표: 표 + 오른쪽 실측 칸, 폰은 표 전체가 한 화면에 들어오게 좁게 */
-.mk-ex2 { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
-.mk-ex2.one { grid-template-columns: minmax(0, 1fr); }
-.mk-ex2 .mk-tiles { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 760px) { .mk-ex2 { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+/* Pre-IPO 회수 시간표: 표 + 오른쪽 실측 칸. 표 칸은 '이름 열 + 값 칸 최소 × 5'(market.js mkTblW가 flex-basis로 넣음) 아래로 줄지 않고,
+   자리가 모자라면 실측 칸이 아래로 내려감. 그래도 좁으면 표 안 가로 스크롤. 폰은 표 전체가 한 화면에 들어오게 좁게 */
+.mk-ex2 { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.mk-ex2 > .mk-scroll { flex: 999 1 640px; min-width: 0; }
+.mk-ex2 > .mk-tiles { flex: 1 1 280px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+@media (max-width: 760px) { .mk-ex2 { gap: 16px; } .mk-ex2 > .mk-scroll, .mk-ex2 > .mk-tiles { flex-basis: 100%; } }
 /* 상장까지 걸리는 기간(2026-12-08 다시 짬): 맨 위 경로 흐름 + 묶음 탭 표. 구간 이름은 한 줄, 숫자 칸은 붙여 두고 남는 폭은 보통 범위 막대에 */
 .mk-tl .st { width: 240px; }
 .mk-tl th:nth-child(2) { width: 120px; }
