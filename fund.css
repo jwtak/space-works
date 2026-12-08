@@ -52,6 +52,13 @@
 .fc-par > span { font-size: var(--fs-md); color: var(--text3); }
 .fc-parb { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; text-align: left; }
 .rd-fs-tag.rd-sp.fc-part { background: var(--fill); color: var(--text2); }
+/* 사업별·연도별 묶음 안의 회차 줄(12/08): 회차 이름 굵게 + 발표일, 선정 GP 수. 운용사별 줄의 Co-GP 표시, 단계 결과 칩(최종이 아니면 회색) */
+.fc-rnd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 24px 4px; border-top: 1px solid var(--line); font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; }
+.fc-hbody > .ipo-head + .fc-rnd { border-top: 0; }
+.fc-rnd > b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
+.rd-fs-tag.fc-co { background: var(--fill); color: var(--text2); }
+.rd-fs-tag.fc-stg { background: var(--primary-soft); color: var(--primary); }
+.rd-fs-tag.fc-stg.fc-stg-x { background: var(--fill); color: var(--text2); }
 .fc-org-h { padding: 20px 24px 4px; font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
 .fc-hl { display: inline-flex; align-items: center; height: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--primary); font-size: var(--fs-md); font-weight: 500; cursor: pointer; vertical-align: 1px; }
 .fc-sel { margin: 16px 24px; font-size: var(--fs-md); }
@@ -85,6 +92,7 @@
   .fc-hrow.fc-sub > .fc-acts { padding-left: 40px; }
   .fc-page .ipo-cols.fc-hist { grid-template-columns: minmax(0, 1fr); }
   .fc-par { padding: 12px 16px 4px; flex-wrap: wrap; }
+  .fc-rnd { padding: 16px 16px 4px; }
   .fc-hbar, .fc-hgrp { padding-left: 16px; padding-right: 16px; }
   .fc-org-h { padding: 20px 16px 4px; }
   .fc-sel { margin: 16px; }

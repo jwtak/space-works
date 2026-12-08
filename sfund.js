@@ -73,7 +73,7 @@ function ufLoad(force) {
 }
 
 /* ---------- 조건에 맞는 조합, 투자 건, 회사별 조합 수 ---------- */
-const ufFundOk = (f, focus = ufS.focus) => (focus ? f.focus === focus : f.focus !== 'excluded');
+const ufFundOk = (f, focus = ufS.focus) => (focus === 'all' || (focus ? f.focus === focus : f.focus !== 'excluded')); // 'all' = 엑셀(이름만 겹침까지)
 const ufGradeOk = (d, g = ufS.grade) => !g || (g === 'AB' ? d.grade === 'A' || d.grade === 'B' : d.grade === g);
 const ufAB = (d) => d.grade === 'A' || d.grade === 'B';
 // 회사 하나: 지금 구분, 등급에 맞는 투자 건과 조합(같은 조합의 후속 투자는 한 조합)
@@ -293,6 +293,7 @@ function ufBind(root) {
     if (fd) { ufGo('fund', fd.dataset.ufFund); return; }
     const sp = t.closest('[data-uf-space]');
     if (sp) { location.hash = typeof spaceFocus === 'function' ? spaceFocus(sp.dataset.ufSpace) : '#deals/space'; return; }
+    const xb = t.closest('#uf-xlsx'); if (xb) { xoRun(xb, ufXlsx); return; }
     if (t.closest('#uf-ref')) { ufLoad(true).then(() => ufDraw(true)).catch((e) => toast(e.message)); return; }
     if (t.closest('a, input, select, button:not(.ipo-ttl), .ipo-detail')) return;
     const row = t.closest('.ipo-row'); if (!row) return;
@@ -316,11 +317,40 @@ function ufBind(root) {
   root.addEventListener('compositionend', (ev) => { if (ev.target.id === 'uf-q') qGo(); });
 }
 
+/* 엑셀(fund.js xoSave 공용): 화면 필터와 상관없이 전체. 이름만 겹치는 조합도 넣고 '구분' 열로 거름. 시트는 조합, 투자기업(투자 건 한 줄), 출자자 */
+const ufMark = (f) => (f.gpOnly ? '조합 미확인' : f.unlisted ? '목록 밖' : f.formal ? '' : '통칭');
+async function ufXlsx() {
+  await ufLoad();
+  const d = ufS.data; if (!d) throw new Error('아직 올라온 우주 펀드 자료가 없습니다');
+  const all = d.items.map((x) => ufCoOf(x, 'all', '')), focusL = (f) => ({ core: '우주 주목적', ...UF_FOCUS_L })[f.focus] || '';
+  const byFund = new Map();
+  all.forEach((c) => c.ds.forEach((dd) => { if (!byFund.has(dd.f)) byFund.set(dd.f, new Map()); byFund.get(dd.f).set(c.id, c); }));
+  const funds = d.funds.slice().sort((a, b) => UF_FORD[a.focus] - UF_FORD[b.focus] || (b.formed || '0').localeCompare(a.formed || '0') || a.name.localeCompare(b.name, 'ko'));
+  const fn = Math.max(0, ...funds.map((f) => f.sources.length));
+  const cos = all.filter((c) => c.ds.length).sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.x.name.localeCompare(b.x.name, 'ko'));
+  const deals = cos.flatMap((c) => c.ds.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((dd) => ({ c, dd })));
+  const dn = Math.max(0, ...deals.map((e) => e.dd.sources.length));
+  await xoSave('우주 펀드', [
+    { name: '조합', cols: [{ h: '조합명', w: 40 }, { h: '표시', w: 10 }, { h: '통칭·다른 이름', w: 28 }, { h: '운용사', w: 26 }, { h: '유형', w: 14 }, { h: '출자사업', w: 30 }, { h: '구분', w: 12 }, { h: '결성일', w: 11, t: 'd' },
+      { h: '결성액(억)', w: 11, t: 'n' }, { h: '결성액 원문', w: 24 }, { h: '만기', w: 11, t: 'd' }, { h: '만기 원문', w: 20 }, { h: '출자자 수', w: 9, t: 'n' }, { h: '주요 출자자', w: 48 }, { h: '투자기업 수', w: 10, t: 'n' }, { h: 'A, B 등급 투자기업 수', w: 12, t: 'n' }, { h: '투자기업', w: 40 }, { h: '비고', w: 48 }, ...xoSrcCols(fn)],
+      rows: funds.map((f) => { const cs = [...(byFund.get(f.id) || new Map()).values()];
+        return [f.name, ufMark(f), f.aka.join(', '), f.gp.join(', '), f.type, f.program, focusL(f), f.formed, f.size, f.sizeTxt, f.maturity, f.maturityTxt, f.lps.length || null, f.lps.map((l) => `${l.name}${l.amt != null ? ` ${ufEok(l.amt)}` : ''}`).join(', '),
+          cs.length || null, cs.filter((c) => c.ds.some((dd) => dd.f === f.id && ufAB(dd))).length || null, cs.map((c) => c.x.name).join(', '), f.note, ...xoSrcVals(f.sources, fn)]; }) },
+    { name: '투자기업', cols: [{ h: '회사', w: 22 }, { h: '다른 이름', w: 16 }, { h: '회사 설명', w: 40 }, { h: '조합', w: 40 }, { h: '조합 구분', w: 12 }, { h: '운용사', w: 26 }, { h: '투자 시기', w: 11, t: 'd' }, { h: '라운드', w: 24 }, { h: '투자 금액(억)', w: 12, t: 'n' }, { h: '금액 원문', w: 18 },
+      { h: '라운드 총액(억)', w: 13, t: 'n' }, { h: '라운드 총액 원문', w: 18 }, { h: '등급', w: 6 }, { h: '등급 뜻', w: 22 }, { h: '공동 투자', w: 28 }, { h: '투자한 조합 수', w: 12, t: 'n' }, { h: '우리와 겹침', w: 20 }, { h: '비고', w: 48 }, ...xoSrcCols(dn)],
+      rows: deals.map(({ c, dd }) => [c.x.name, c.x.alt.join(', '), c.x.info, dd.fund.name, focusL(dd.fund), (dd.gp.length ? dd.gp : dd.fund.gp).join(', '), dd.date, dd.round, dd.amt, dd.amtTxt, dd.total, dd.totalTxt, dd.grade, UF_GRADE_T[dd.grade] || '', dd.co.join(', '),
+        c.n, ufOursTxt(c.x), dd.note, ...xoSrcVals(dd.sources, dn)]) },
+    { name: '출자자', cols: [{ h: '조합명', w: 40 }, { h: '운용사', w: 26 }, { h: '구분', w: 12 }, { h: '결성일', w: 11, t: 'd' }, { h: '출자자', w: 36 }, { h: '출자액(억)', w: 11, t: 'n' }],
+      rows: funds.flatMap((f) => f.lps.map((l) => [f.name, f.gp.join(', '), focusL(f), f.formed, l.name, l.amt])) },
+  ]);
+}
+
 async function renderSfund(host) {
   ufS.host = host; ufS.err = '';
   host.innerHTML = `<div class="ipo-page rd-page uf-page" id="uf-root">
     <div id="uf-view">${ufViewHtml()}</div>
     <div class="ipo-top"><div class="ipo-sumrow" id="uf-sum"></div>${infoBtn('deals/sfund')}
+      <button class="btn ghost" type="button" id="uf-xlsx">${ico('file', 'sm')}엑셀 다운로드</button>
       <button class="btn ghost" type="button" id="uf-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card"><div id="uf-filter">${ufFilterHtml()}</div><div class="ipo-body" id="uf-body"><div class="empty">불러오는 중…</div></div></section></div>`;
   ufBind(host.querySelector('#uf-root'));
@@ -345,6 +375,9 @@ TAB_INFO['deals/sfund'] = {
       '조합을 누르면 그 조합의 투자기업과 출자자, 출처가 펼쳐집니다. 투자기업을 누르면 조합별 투자 시기, 라운드, 금액, 출처가 펼쳐집니다.',
       '중복은 둘 이상 조합이 투자한 회사를 조합별 칸으로 놓은 표입니다. 칸의 글자는 등급이고 누르면 출처가 열립니다. A, B 등급 조합이 둘이 안 되는 회사는 흐리게 아래에 둡니다.',
       '우리와 겹침은 파이프라인, 관심 기업, 팩트시트, 딥테크, 우주·방산 후보에 이미 있는 회사입니다. 자료를 다시 만들 때 갱신됩니다.',
+    ]],
+    ['엑셀', [
+      '화면 필터와 상관없이 전체를 받습니다. 시트는 조합, 투자기업(투자 건마다 한 줄), 출자자입니다. 이름만 겹치는 조합도 들어 있어 구분 열로 거릅니다. 출처 열을 누르면 원문이 열립니다.',
     ]],
   ],
 };
