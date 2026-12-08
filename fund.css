@@ -120,3 +120,9 @@
   .fc-cg .fc-brief { margin: 0 16px 16px; }
   .fc-cg-more { padding: 8px 16px 16px; }
 }
+
+/* 12/08 폰: Co-GP 카드의 긴 사업 이름이 카드 밖으로 나가지 않게 줄바꿈 */
+@media (max-width: 600px) {
+  .fc-cg .rd-pair { flex-wrap: wrap; }
+  .fc-cg .rd-pair > span, .fc-cg .rd-pair a { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
