@@ -8,12 +8,14 @@
 .ff-tg .i { transform: rotate(90deg); transition: transform .15s; }
 .ff-tg.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .ff-tg.on .i { transform: rotate(-90deg); }
-.ff-tg .ff-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ff-tg .ff-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-md); line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 761px) {
   /* 한 줄에 한 묶음: 왼쪽 묶음 이름 고정 폭(가장 긴 '영업이익률'·'매출 성장'이 들어가는 80), 오른쪽 칩 */
   #page .ipo-filter.ff { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
   #page .ipo-filter.ff > .rd-fing { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 16px; }
   #page .ipo-filter.ff > .rd-fing > .seg { justify-self: start; flex-wrap: wrap; max-width: 100%; }
+  /* 묶음 이름은 칩(14 보통)과 구분되게 굵게, 폰 시트(mobile.css .mf-sec .rd-finl)와 같은 14·600 */
+  #page .ipo-filter.ff > .rd-fing > .rd-finl { font-size: var(--fs-md); font-weight: 600; color: var(--text2); }
   /* 묶음 안 단추는 붙은 세그먼트 대신 떨어진 칩(11/25 사용자 "필터들이 너무 다닥다닥"), 폰 시트(mobile.css)와 같은 모양 */
   #page .ipo-filter.ff > .rd-fing > .seg { gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; }
   #page .ipo-filter.ff > .rd-fing > .seg > button { height: 32px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--text2); font-size: var(--fs-md); white-space: nowrap; }

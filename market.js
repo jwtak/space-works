@@ -4,7 +4,7 @@
    국내 관행대로 상승은 빨강, 하락은 파랑. */
 const MK_TTL = 600000;
 const mkS = { market: null, ipo: null, yesim: null, bids: null, at: 0, loading: null, tab: 'market', dd: 10, rate: 3, stock: 'KOSPI', sector: 'us', more: false, ipoMk: 'ALL', ipoQ: '', ipoAll: false, ipoVal: null, valQ: '', valAll: false, preSub: 'time', mezz: null };
-const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'mzBar', 'mzType', 'mzAll', 'mzInv', 'tlYr']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
+const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'mzBar', 'mzType', 'mzAll', 'mzInv', 'tlYr', 'tlGrp']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
 Object.assign(mkS, viewGet('mk', {}));
 
 function mkLoad(force) {
@@ -372,7 +372,7 @@ function mkAfterHTML() { // 상장 후 주가
   return `${mkIpoBar()}
     ${tiles ? `<div class="mk-tiles mk-tiles4">${tiles}</div>` : ''}
     ${mkSec('연도별 공모가 대비 수익률', '', table)}
-    ${mkBucket('의무보유확약 비율별', d.summary?.by_lockup)}${mkBucket('수요예측 경쟁률별', d.summary?.by_comp)}
+    <div class="mk-pair">${mkBucket('의무보유확약 비율별', d.summary?.by_lockup)}${mkBucket('수요예측 경쟁률별', d.summary?.by_comp)}</div>
     ${mkLockupHTML()}${mkReleaseHTML()}
     ${mkSec('종목별', `<div class="nw-search mk-q"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="mk-q" type="search" placeholder="회사 검색" value="${esc(mkS.ipoQ)}"></div>`, `<div id="mk-ipo-list">${mkIpoList()}</div>`)}
     ${typeof MK_REF !== 'undefined' && MK_REF.length ? mkSec('참고 통계', MK_ALLMK, mkRefTbl(MK_REF)) : ''}`;
@@ -425,8 +425,8 @@ function mkLockupHTML() {
     <div class="mk-sub">해제일 전후 누적 초과수익률</div>${lkCurve(M.car || {}, hs)}
     <div class="mk-sub">시점별</div>${point}
     <div class="mk-sub">연도별 초과수익률</div>${cross('상장 연도', M.by_year || [], (r) => r.year)}
-    <div class="mk-sub">확약 비율별 초과수익률</div>${cross('확약 비율', (M.by_lockup || []).filter((r) => r.n), (r) => r.bucket)}
-    ${mkS.ipoMk === 'ALL' && L.by_market?.length ? `<div class="mk-sub">시장별 초과수익률</div>${cross('시장', L.by_market, (r) => mk[r.market] || r.market)}` : ''}`;
+    <div class="mk-pair in"><div><div class="mk-sub">확약 비율별 초과수익률</div>${cross('확약 비율', (M.by_lockup || []).filter((r) => r.n), (r) => r.bucket)}</div>
+    ${mkS.ipoMk === 'ALL' && L.by_market?.length ? `<div><div class="mk-sub">시장별 초과수익률</div>${cross('시장', L.by_market, (r) => mk[r.market] || r.market)}</div>` : ''}</div>`;
   return mkSec('보호예수 해제 전후 주가', '', body);
 }
 
@@ -470,9 +470,9 @@ function mkReleaseHTML() {
   const row = (label, s) => (s?.n ? `<tr><td class="st"><b>${esc(String(label))}</b></td><td>${s.n}곳</td><td>${mkFew(mkPct(s.median), s.n)}</td><td>${mkFew(mkPct(s.mean), s.n)}</td><td>${mkFew(lkShare(s.below), s.n)}</td></tr>` : '');
   const tbl = (first, rows) => lkTbl([first, '회사 수', '공모가 대비 중앙값', '공모가 대비 평균', '공모가 하회'], rows);
   const o = M.out || {}, out = [['no_fi', 'FI 자료 없음'], ['no_basis', '근거 미기재'], ['future', '해제일 전'], ['delisted', '해제 전 상장폐지'], ['no_price', '시세 없음']].filter(([k]) => o[k]).map(([k, l]) => `${l} ${o[k]}곳`).join(', ');
-  return mkSec('락업 풀릴 때 공모가 대비 주가', `<span class="mk-dim mk-hd">${esc(R.asof || '')} 종가까지</span>`, `<div class="mk-sub">상장 연도별</div>${tbl('상장 연도', [row('전체', M.total), ...(M.by_year || []).map((r) => row(r.year, r))])}
-    ${out ? `<p class="mk-dim mk-foot">${out} 제외</p>` : ''}
-    <div class="mk-sub">락업 기간별</div>${tbl('락업 기간', (M.by_lock || []).map((r) => row(r.label, r)))}
+  return mkSec('락업 풀릴 때 공모가 대비 주가', `<span class="mk-dim mk-hd">${esc(R.asof || '')} 종가까지</span>`, `<div class="mk-pair in"><div><div class="mk-sub">상장 연도별</div>${tbl('상장 연도', [row('전체', M.total), ...(M.by_year || []).map((r) => row(r.year, r))])}
+    ${out ? `<p class="mk-dim mk-foot">${out} 제외</p>` : ''}</div>
+    <div><div class="mk-sub">락업 기간별</div>${tbl('락업 기간', (M.by_lock || []).map((r) => row(r.label, r)))}</div></div>
     ${mkS.ipoMk === 'ALL' && R.by_market?.length ? `<div class="mk-sub">시장별</div>${tbl('시장', R.by_market.map((r) => row(r.market === 'KOSPI' ? '코스피' : '코스닥', r)))}` : ''}`);
 }
 
@@ -670,6 +670,26 @@ function mkTlStages(t, H, yr) {
   }
   return H.stages.map((s) => ({ ...s, ...(s.by?.[yr] || { n: 0 }) }));
 }
+/* 2026-12-08 사용자 '여기 UI 너무 가독/가시성 떨어져': 맨 위 경로 흐름(기평 신청 → 기평 결과 → 예심 청구 → 승인 → 상장, 칸 사이 중앙값, 오른쪽 합계),
+   아래 표는 묶음 탭(mkS.tlGrp)으로 한 번에 한 묶음. 보통 범위는 탭 안 같은 축 막대, 평균은 행 툴팁.
+   위 숫자 네 칸(청구 → 상장 등)은 흐름과 겹쳐 빼고, 흐름에 없는 '지금 심사 중'만 연도 줄 오른쪽에 남김 */
+const mkTlOk = (s) => s && s.median != null && (s.n ?? 0) > 0;
+function mkTlFlow(st, u, mo, tip) {
+  const tech = mkTlOk(st('result_filed')) || mkTlOk(st('apply_filed'));
+  const nodes = [...(tech ? ['기평 신청', '기평 결과'] : []), '예심 청구', '승인', '상장'], N = nodes.length;
+  const gaps = [...(tech ? [null, st('result_filed')] : []), st('filed_approved'), st('approved_listed')];
+  const br = tech && mkTlOk(st('apply_filed')) ? st('apply_filed') : null;
+  const val = (s) => (mkTlOk(s) ? `<span class="fv"><b>${mkFew(mo(s.median), s.n, tip(s))}</b><em>${esc(u)}</em></span><small>${s.n}곳</small>` : '');
+  if (!gaps.some(mkTlOk)) return '';
+  const h = `<div class="mk-fl-h" style="grid-template-columns: var(--mk-fl-nd) repeat(${N - 1}, minmax(0, 1fr) var(--mk-fl-nd))">
+    ${br ? `<div class="br" style="grid-column: 1 / 6"><span><i>신청 → 청구</i>${val(br)}</span></div>` : ''}
+    ${gaps.map((s, j) => `<div class="gv" style="grid-column: ${2 * j + 2}">${val(s)}</div>`).join('')}<div class="ln"></div>
+    ${nodes.map((n, i) => `<i class="dt${i === N - 1 ? ' end' : ''}" style="grid-column: ${2 * i + 1}"></i><span class="nm" style="grid-column: ${2 * i + 1}">${n}</span>`).join('')}</div>`;
+  const v = `<ol class="mk-fl-v">${nodes.map((n, i) => `<li class="nd${i === N - 1 ? ' end' : ''}"><i></i>${n}</li>${i < N - 1 ? `<li class="gp">${i === 0 && br ? `<i class="k">예심 청구까지</i>${val(br)}` : val(gaps[i])}</li>` : ''}`).join('')}</ol>`;
+  const sums = [[tech ? st('apply_listed') : null, '기평 신청 → 상장'], [st('filed_listed'), '예심 청구 → 상장']].filter(([s]) => mkTlOk(s));
+  const sum = sums.length ? `<div class="mk-fl-sum">${sums.map(([s, l]) => `<div><small>${l}</small><strong>${mkFew(mo(s.median), s.n, tip(s))}<em>${esc(u)}</em></strong><p>${s.n}곳</p></div>`).join('')}</div>` : '';
+  return `<div class="mk-fl${sum ? '' : ' one'}"><div class="mk-fl-p">${h}${v}</div>${sum}</div>`;
+}
 function mkTimelineHTML() {
   const t = mkS.yesim?.timeline, H = mkS.ipoVal?.tl_hist?.stages ? mkS.ipoVal.tl_hist : null;
   if (!(t?.stages?.length || H)) return '';
@@ -677,30 +697,32 @@ function mkTimelineHTML() {
   const stages = mkTlStages(t, H, yr).sort((a, b) => MK_TL_GROUPS.indexOf(a.group) - MK_TL_GROUPS.indexOf(b.group));
   const u = t?.unit || H?.unit || '개월', mo = (v) => (v == null ? '-' : mkNum(v, 1));
   const st = (k) => stages.find((s) => s.key === k);
-  const tile = (k, label) => { const s = st(k); return s ? mkTile(`${label} 중앙값`, mo(s.median), u, mkKv([['표본', `${s.n ?? 0}곳`]])) : ''; };
+  const tip = (s) => [`${s.n ?? 0}곳 기준`, s.p25 != null && s.p75 != null ? `보통 ${mo(s.p25)}～${mo(s.p75)}${u}` : '', s.mean != null ? `평균 ${mo(s.mean)}${u}` : ''].filter(Boolean).join(', ');
   const p = t?.pending || {};
-  const tiles = [tile('filed_listed', '청구 → 상장'), tile('filed_approved', '청구 → 승인'), tile('approved_listed', '승인 → 상장'),
-    yr === 'r18' && p.n != null ? mkTile('지금 심사 중', p.n, '곳', mkKv([['4개월 넘음', `${p.over4m ?? 0}곳`], ['중앙', p.median != null ? `${mo(p.median)}${esc(u)}째` : '']])) : tile('result_filed', '기평 결과 → 청구')].join('');
-  const range = (s) => ((s.n ?? 0) < 4 || s.p25 == null || s.p75 == null ? '<span class="mk-dim">표본 부족</span>' : `${mo(s.p25)}～${mo(s.p75)}${esc(u)}`);
-  // 묶음(group: 단계별 → 상장 방식별 → 기술성 평가 → 철회). sub = 이름 아래 회색 설명, total = 합계 줄(위 선 + 굵게). 사용자 11/9 '아래 줄이 무엇인지 모르겠다'
+  const pend = yr === 'r18' && p.n != null ? `<span class="mk-kvs mk-tl-pend">${mkKv([['지금 심사 중', `<b>${p.n}곳</b>`], ['4개월 넘음', `${p.over4m ?? 0}곳`], ['중앙', p.median != null ? `${mo(p.median)}${esc(u)}째` : '']])}</span>` : '';
+  // 묶음(group: 단계별 → 상장 방식별 → 기술성 평가 → 철회)마다 탭 하나. sub = 이름 아래 회색 설명, total = 합계 줄(위 선 + 굵게). 사용자 11/9 '아래 줄이 무엇인지 모르겠다'
   const groups = [];
   stages.forEach((s) => { const g = s.group || ''; let x = groups.find((y) => y.g === g); if (!x) groups.push(x = { g, rows: [] }); x.rows.push(s); });
+  const cur = groups.find((x) => x.g === mkS.tlGrp) || groups[0], rows = cur?.rows || [];
   const tc = H?.tech, gtip = (g) => (g === '기술성 평가' && H ? `${H.tech_basis || ''}${tc ? `\n기술특례 ${tc.target}곳 중 신청일 ${tc.apply}곳, 결과 통지일 ${tc.result}곳(일까지 ${tc.result_day}곳)` : ''}` : '');
-  const gname = (g) => (gtip(g) ? `<span class="mk-part" title="${esc(gtip(g))}">${esc(g)}</span>` : esc(g));
   const med = (s) => (s.median == null ? '-' : `${mo(s.median)}${esc(u)}`);
-  const table = `<div class="mk-scroll mk-tl-t"><table class="mk-tbl mk-tl"><thead><tr><th class="st">구간</th><th>중앙값</th><th>보통 범위(25～75%)</th><th>평균</th><th>표본</th></tr></thead><tbody>${groups.map(({ g, rows }) => `${g ? `<tr class="mk-tl-g"><td colspan="5">${gname(g)}</td></tr>` : ''}${rows.map((s) => `<tr${s.total ? ' class="mk-tl-tot"' : ''}>
-    <td class="st" title="${esc(s.label)}"><b>${esc(s.label)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</td><td class="strong">${med(s)}</td><td>${range(s)}</td>
-    <td>${s.mean == null ? '-' : `${mo(s.mean)}${esc(u)}`}</td><td>${s.n ?? 0}곳</td></tr>`).join('')}`).join('')}</tbody></table></div>
-    <div class="mk-tl-m">${groups.map(({ g, rows }) => `${g ? `<div class="mk-tl-mg">${gname(g)}</div>` : ''}${rows.map((s) => `<div class="mk-tl-mr${s.total ? ' tot' : ''}">
-      <div class="l"><b>${esc(s.label)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</div><div class="v"><b>${med(s)}</b><small class="mk-kvs">${range(s).includes('표본 부족') ? range(s) : mkKv([['보통', range(s)]])}${mkKv([['표본', `${s.n ?? 0}곳`]])}</small></div></div>`).join('')}`).join('')}</div>`;
-  const note = tc ? `<p class="mk-tl-note">기술성 평가는 기술특례 상장사 증권신고서 기재 기준, 결과 통지일이 월까지만 적힌 곳은 15일로 계산</p>` : '';
-  const mc = yr === 'r18' && Array.isArray(t?.mandateCases) ? t.mandateCases.filter((c) => c && c.name) : [];
+  const mx = Math.max(2, Math.ceil(Math.max(...rows.map((s) => Math.max(s.p75 ?? 0, s.median ?? 0))) / 2) * 2), pc = (v) => +(v / mx * 100).toFixed(1);
+  const rg = (s) => ((s.n ?? 0) < 4 || s.p25 == null || s.p75 == null ? '<span class="mk-dim">표본 부족</span>'
+    : `<span class="mk-rg"><span class="n">${mo(s.p25)}～${mo(s.p75)}</span><span class="bar"><i style="left: ${pc(s.p25)}%; width: ${+(pc(s.p75) - pc(s.p25)).toFixed(1)}%"></i>${s.median != null ? `<b style="left: ${pc(s.median)}%"></b>` : ''}</span></span>`);
+  const mtip = (s) => (s.mean == null ? '' : ` title="평균 ${mo(s.mean)}${esc(u)}"`);
+  const tabs = groups.length ? `<div class="mk-tl-tabs" role="tablist">${groups.map(({ g }) => `<button type="button" role="tab" data-mk-seg="tlGrp" data-v="${esc(g)}" aria-selected="${g === cur.g}" class="${g === cur.g ? 'on' : ''}"${gtip(g) ? ` title="${esc(gtip(g))}"` : ''}>${esc(g || '전체')}</button>`).join('')}${yr === 'r18' ? '' : `<span class="mk-unit">${esc(yr)}년 ${cur.g === '철회' ? '철회' : '상장'}</span>`}</div>` : '';
+  const table = `<div class="mk-scroll mk-tl-t"><table class="mk-tbl mk-tl"><thead><tr><th class="st">구간</th><th>중앙값</th><th>표본</th><th>보통 범위(25～75%)</th></tr></thead><tbody>${rows.map((s) => `<tr${s.total ? ' class="mk-tl-tot"' : ''}${mtip(s)}>
+    <td class="st"><b>${esc(s.label)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</td><td class="strong">${med(s)}</td><td>${s.n ?? 0}곳</td><td>${rg(s)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="mk-tl-m">${rows.map((s) => `<div class="mk-tl-mr${s.total ? ' tot' : ''}"${mtip(s)}><div class="r1"><div class="l"><b>${esc(s.label)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</div>
+      <div class="v"><b>${med(s)}</b><small>${s.n ?? 0}곳</small></div></div><div class="r2">${rg(s)}</div></div>`).join('')}</div>`;
+  const note = tc && cur?.g === '기술성 평가' ? `<p class="mk-tl-note">기술성 평가는 기술특례 상장사 증권신고서 기재 기준, 결과 통지일이 월까지만 적힌 곳은 15일로 계산</p>` : '';
+  const mc = yr === 'r18' && cur?.g === '단계별' && Array.isArray(t?.mandateCases) ? t.mandateCases.filter((c) => c && c.name) : [];
   const ym = (s) => esc(String(s || '').slice(2, 7).replace('-', '.')); // 해를 넘기는 사례가 많아 연·월로(24.11)
   const cases = mc.length ? `<div class="mk-sub">주관사 선정 → 청구 사례</div><ul class="mk-rank mk-inline">${mc.map((c) => `<li><span>${esc(c.name)} <span class="mk-dim">${ym(c.selected)} → ${ym(c.filed)}</span></span><b>${mo(c.months)}${esc(u)}</b></li>`).join('')}</ul>` : '';
   const seg = years.length ? mkSeg('tlYr', [['r18', '최근 18개월'], ...years.map((y) => [y, y])], yr) : '';
   const asof = yr === 'r18' ? t?.asof : H?.asof;
   return mkSec('상장까지 걸리는 기간', asof ? `<span class="mk-dim mk-hd">${esc(asof)} 기준</span>` : '', `
-    ${seg ? `<div class="mz-subrow mk-tl-yr">${seg}</div>` : ''}<div class="mk-tiles mk-tiles4">${tiles}</div><div class="mk-sub">구간별 기간${yr === 'r18' ? '' : ` <span class="mk-unit">${esc(yr)}년 상장</span>`}</div>${table}${note}${cases}`);
+    ${seg || pend ? `<div class="mz-subrow mk-tl-yr">${seg}${pend}</div>` : ''}${mkTlFlow(st, u, mo, tip)}${tabs}${table}${note}${cases}`);
 }
 function mkBidsHTML() {
   const d = mkS.bids; if (!d?.items) return '';
@@ -813,6 +835,7 @@ function mkPreInfo() {
       ['청구 → FI 락업 해제', ['상장한 회사마다 청구일부터 상장일까지 걸린 기간에 그 회사 FI 락업을 더한 실측값의 중앙값입니다. 보통은 25～75% 범위입니다.', '회사의 FI 락업은 FI마다 전부 풀리는 기간을 구한 뒤 그 가운데 중앙값을 씁니다. 근거 미기재와 상장주선인 투자분은 뺍니다. 더 길게 묶인 FI도 있어 모든 FI가 풀리는 때는 이보다 늦습니다.']],
       wdRow,
       ['상장까지 걸리는 기간', [wd?.median != null ? `예심 청구 뒤 ${mkNum(wd.median, 1)}${t.unit || '개월'} 안팎에 철회가 많습니다. 청구하고 4개월이 넘도록 결과가 없으면 철회 위험 신호로 봅니다.` : '', t?.note || '', t?.basis || '',
+        '맨 위 흐름은 구간마다 중앙값입니다. 구간 중앙값을 더한 값과 오른쪽 합계(회사마다 실제로 걸린 기간의 중앙값)는 다를 수 있습니다. 표의 평균은 줄에 마우스를 올리면 나옵니다.',
         th ? '연도를 고르면 그해 상장한 회사로 다시 셉니다. 철회는 철회한 해 기준이고, 주관사 선정 → 청구와 지금 심사 중은 최근 18개월에만 있습니다.' : '',
         th?.tech ? `기술성 평가는 기술특례 상장사 증권신고서에 적힌 기술평가(사업모델 평가 포함) 신청일과 결과 통지일로 계산합니다. 두 날짜는 따로 셉니다. 기술특례 ${th.tech.target}곳 가운데 신청일은 ${th.tech.apply}곳, 결과 통지일은 ${th.tech.result}곳에서 찾았고, 결과 통지일이 월까지만 적힌 곳은 15일로 봅니다. 나머지는 성장성 추천처럼 기술평가 없이 상장했거나 신고서에 날짜가 없는 회사입니다.` : ''].filter(Boolean)],
       ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
@@ -866,7 +889,18 @@ function mkDraw() {
 // 표 최소 폭: 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
 function mkTblW(root) {
   const mob = isMobile(); // 폰: 첫 열 104 + 나머지 92(market.css 폰 블록과 짝), 참고 통계 표는 세로로 쌓으니 폭 지정 없음
-  root.querySelectorAll('.mk-tbl').forEach((t) => { const n = t.tHead.rows[0].cells.length - 1; t.style.minWidth = t.classList.contains('mz-mkt') || t.classList.contains('mk-ex') ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`; }); // 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
+  root.querySelectorAll('.mk-tbl').forEach((t) => {
+    const n = t.tHead.rows[0].cells.length - 1, own = ['mz-mkt', 'mk-ex', 'mk-tl', 'mk-ref'].some((c) => t.classList.contains(c));
+    t.style.minWidth = t.classList.contains('mz-mkt') || t.classList.contains('mk-ex') ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`; // 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
+    if (mob || own || !t.offsetParent) return;
+    // PC(2026-12-08 사용자 '숫자 열 사이가 너무 벌어져'): 첫 열은 이름 길이에 맞춰 120～280, 값 칸은 176까지만 넓혀 칸이 적은 표도 숫자가 붙어 보이게
+    let w = 0; const g = document.createRange();
+    t.querySelectorAll('td.st').forEach((c) => { const it = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for (let x = it.nextNode(); x; x = it.nextNode()) { g.selectNodeContents(x); w = Math.max(w, g.getBoundingClientRect().width); } });
+    const fw = Math.min(280, Math.max(120, Math.ceil(w) + 32));
+    t.tHead.rows[0].cells[0].style.width = `${fw}px`;
+    t.style.minWidth = `${fw + n * 104}px`; t.style.maxWidth = `${fw + n * 176}px`;
+    if ([...t.querySelectorAll('td:not(.st)')].some((c) => c.scrollWidth > c.clientWidth + 1)) t.style.maxWidth = ''; // 글자 칸(매각자, 투자자)이 잘리면 줄이지 않음
+  });
 }
 async function renderMarket() {
   let r = route();

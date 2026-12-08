@@ -1,11 +1,13 @@
 /* 딜소싱 › 출자사업(fund.js). 목록·펼친 행은 ipo.css, 보기 전환은 pe.css(.pe-grp·.pe-gn), 필터 줄은 radar.css·filt.css.
    표는 열 간격 고르게, 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4·8·12·16. */
 .fc-page { container-type: inline-size; }
-/* 공고 목록: 출자기관 | 사업명 | 분야 | 규모 | 접수 시기 | PEF | Co-GP | 상태 | 펼침. 사업명 칸 안의 기관 줄과 둘째 줄은 좁을 때만 */
-.fc-page .ipo-cols { grid-template-columns: repeat(8, minmax(0, 1fr)) 16px; }
-.fc-page .ipo-cols.fc-plan { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.fc-page .ipo-cols.fc-scan { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 공고 목록: 출자기관 | 사업명 | 분야 | 규모 | 접수 시기 | PEF | Co-GP | 상태 | 펼침. 사업명 칸 안의 기관 줄과 둘째 줄은 좁을 때만.
+   글 칸(기관, 사업명, 분야, 규모)은 넓게, 짧은 값 네 칸(접수 시기, PEF, Co-GP, 상태)은 같은 좁은 폭(12/08 가독성 점검: 사업명이 세 줄로 꺾이고 '불가' 칸끼리 멀었음) */
+.fc-page .ipo-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) repeat(4, minmax(0, 0.75fr)) 16px; }
+.fc-page .ipo-cols.fc-plan { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+.fc-page .ipo-cols.fc-scan { grid-template-columns: 88px minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr); }
 .fc-page .fc-org, .fc-page .rd-pair { display: none; }
+.fc-page .ipo-head.ipo-cols:not(.fc-plan):not(.fc-scan):not(.fc-hist) > div:nth-child(8) { padding-left: var(--sp-2); } /* 상태 머리글을 칩 안 글자 시작선에(칩 좌우 8) */
 .fc-page .fc-gp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; color: var(--text2); } /* 완료된 공고는 선정 GP를 사업명 아래 한 줄로(12/1 사용자 "어디가 선정됐는지 보고 싶은데") */
 .fc-yn.on { color: var(--t-green-c); font-weight: 500; }
 .fc-yn.off { color: var(--text3); }
@@ -27,7 +29,7 @@
 
 /* 선정 이력: 한 회차 = 접히는 묶음(fc-hb). 머리줄(fc-hgrp)은 사업 이름(17) + 회차·출자기관·발표일·선정 GP 수·약정 합계, 누르면 표가 펼쳐짐(11/25 사용자).
    펼친 표: 선정 GP | Co-GP | 분야·리그 | 경로 | 출자 약정 | 결성 목표 | 운용사 유형(발표일은 머리줄에). 모펀드 경유는 상위 운용기관 줄(fc-par) 아래 들여쓴 자펀드 GP(fc-sub) */
-.fc-page .ipo-cols.fc-hist { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.fc-page .ipo-cols.fc-hist { grid-template-columns: minmax(0, 1.6fr) repeat(6, minmax(0, 1fr)); } /* 선정 GP 이름 칸만 넓게(12/08) */
 .fc-hbar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; font-size: var(--fs-md); color: var(--text3); }
 .fc-hbar b { color: var(--ink); font-weight: 600; }
 .fc-hbar .btn { margin-left: auto; }
@@ -51,7 +53,7 @@
 .fc-parb { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; text-align: left; }
 .rd-fs-tag.rd-sp.fc-part { background: var(--fill); color: var(--text2); }
 .fc-org-h { padding: 20px 24px 4px; font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
-.fc-hl { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--primary); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; vertical-align: 1px; }
+.fc-hl { display: inline-flex; align-items: center; height: 24px; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--primary); font-size: var(--fs-md); font-weight: 500; cursor: pointer; vertical-align: 1px; }
 .fc-sel { margin: 16px 24px; font-size: var(--fs-md); }
 .fc-sel > summary { cursor: pointer; color: var(--text2); font-weight: 500; }
 .fc-selr { display: grid; grid-template-columns: 72px minmax(0, 1fr) 200px; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -69,7 +71,7 @@
 .fc-fx { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); color: var(--text2); }
 .fc-fx .input { height: 36px; }
 .fc-fx .input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
-.fc-fx-err { color: var(--danger); font-size: var(--fs-sm); }
+.fc-fx-err { color: var(--danger); font-size: var(--fs-md); }
 .fc-man { margin: 16px 24px 8px; padding: 12px 16px; border-radius: var(--r); background: var(--t-amber); }
 .fc-man-h { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--t-amber-c); }
 .fc-man-h > .rd-fs-tag { margin-left: 0; }

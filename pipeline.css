@@ -38,13 +38,14 @@
   .pp-filter .pp-cls::-webkit-scrollbar { display: none; }
 }
 
-/* 목록: 다음 연락·펼침 표시만 고정, 나머지 5칸은 같은 폭. 펼친 행 머리 글자 시작선은 목록과 같게(12 + 1 + 11 = 24) */
-.pp-cols { display: grid; grid-template-columns: 88px repeat(6, minmax(0, 1fr)) 16px; gap: 16px; padding: 0 24px; }
+/* 목록: 다음 연락·펼침 표시만 고정. 글이 긴 출처·메모는 넓게, 담당은 좁게, 회사·단계·컨택은 같은 폭(12/08 가독성 점검: 출처가 말줄임되고 담당 칸이 비어 보였음).
+   펼친 행 머리 글자 시작선은 목록과 같게(12 + 1 + 11 = 24) */
+.pp-cols { display: grid; grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.4fr) 16px; gap: 16px; padding: 0 24px; }
 .ipo-head.pp-cols { display: grid; } /* ipo.css 폰 규칙(.ipo-head 숨김)보다 앞서게 — 숨기는 건 아래 카드 폭 규칙만 */
 .pp-line { align-items: start; padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
 .pp-line:hover { background: var(--hover); }
 .pp-line:hover .ipo-ttl { color: var(--primary); }
-.ipo-head .pp-c-st { padding-left: 10px; } /* 칩 안 글자 시작선(칩 좌우 10) */
+.ipo-head .pp-c-st, .ipo-head .pp-c-cl { padding-left: 10px; } /* 칩 안 글자 시작선(칩 좌우 10). 컨택 칩도 같게(12/08) */
 .pp-c-name { min-width: 0; }
 .pp-c-next { white-space: nowrap; }
 .pp-c-next.over .pp-d, .pp-c-next.today .pp-d { font-weight: 600; }
@@ -66,11 +67,11 @@
 .ipo-st.pp-drop { background: var(--card); color: var(--text3); box-shadow: inset 0 0 0 1px var(--line); }
 
 @container pp (max-width: 879.98px) {
-  .pp-cols { grid-template-columns: 88px repeat(5, minmax(0, 1fr)) 16px; }
+  .pp-cols { grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.4fr) 16px; }
   .pp-cols > .pp-c-src { display: none; }
 }
 @container pp (max-width: 699.98px) {
-  .pp-cols { grid-template-columns: 88px repeat(4, minmax(0, 1fr)) 16px; }
+  .pp-cols { grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 16px; }
   .pp-cols > .pp-c-own { display: none; }
 }
 /* 아주 좁으면(폰) 한 행 = 회사·단계 / 다음 연락 / 다음 할 일 */
@@ -265,7 +266,7 @@
   .pp-k-tel > div + div { margin-top: 8px; }
   .pp-k-sub { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .pp-k-sub > span { display: block; }
-  .pp-k-sub > .w { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+  .pp-k-sub > .w { font-size: var(--fs-md); line-height: 18px; color: var(--text3); }
   .pp-kcols > .pp-k-ask, .pp-kcols > .pp-k-when { display: none; }
   .pp-kcols > .pp-k-last { grid-area: last; display: flex; gap: 8px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .pp-k-last::before { content: '마지막 기록'; color: var(--text3); }
@@ -289,9 +290,9 @@
 .pp-dempty { padding: 24px 0 8px; color: var(--text2); font-size: var(--fs-base); }
 .pp-dempty p { margin: 0 0 12px; }
 .pp-dact { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.pp-dact .muted { font-size: var(--fs-sm); }
+.pp-dact .muted { font-size: var(--fs-md); }
 .pp-nhead { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 12px 0 8px; }
-.pp-nhead .muted { flex: 1; min-width: 0; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-nhead .muted { flex: 1; min-width: 0; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-nhead .ipo-a { flex: none; }
 .pp-nedit { display: block; width: 100%; height: 60vh; min-height: 320px; font: 14px/1.65 var(--font); resize: vertical; }
 .pp-md { max-width: 980px; font-size: var(--fs-base); line-height: 1.7; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
@@ -311,23 +312,23 @@
 .pp-md th { background: var(--row); font-weight: 600; white-space: nowrap; }
 /* 자료 묶음 위: 자동 첫 검토 상태(pp_review.py)와 팩트시트 출처 링크(12/04) */
 .ipo-st.pp-fail { background: var(--t-red); color: var(--t-red-c); }
-.pp-rv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; font-size: var(--fs-sm); }
+.pp-rv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; font-size: var(--fs-md); }
 .pp-rv-l { color: var(--text3); }
 .pp-rv-t { color: var(--text2); font-variant-numeric: tabular-nums; }
 .pp-rv-why { flex-basis: 100%; color: var(--t-red-c); }
 .pp-src { margin: 0 0 16px; }
 .pp-src h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.pp-src h3 .n { font-size: var(--fs-sm); font-weight: 500; color: var(--text3); }
+.pp-src h3 .n { font-size: var(--fs-md); font-weight: 500; color: var(--text3); }
 .pp-src ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 24px; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .pp-src li { display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 40px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .pp-src a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
 .pp-src a:hover { color: var(--primary); text-decoration-color: currentColor; }
-.pp-src .dm { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text3); }
+.pp-src .dm { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); color: var(--text3); }
 .pp-files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .pp-file { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
 .pp-file:hover { background: var(--hover); }
 .pp-file .nm { flex: 1; min-width: 0; font-size: var(--fs-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp-file .sz, .pp-file .dt { flex: none; font-size: var(--fs-sm); color: var(--text3); }
+.pp-file .sz, .pp-file .dt { flex: none; font-size: var(--fs-md); color: var(--text3); }
 .pp-file .sz { width: 72px; text-align: right; }
 .pp-file .dt { width: 96px; }
 @media (max-width: 760px) {
@@ -367,13 +368,14 @@
 .pp-sline h1 { margin: 0; font-size: var(--fs-4xl); line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
 .pp-sline > .pp-s-acts { grid-column: 4 / 6; align-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo) { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); font-size: var(--fs-base); line-height: 22px; color: var(--ink); white-space: normal; }
-.pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo)::before { display: block; margin-bottom: 8px; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo)::before { display: block; margin-bottom: 8px; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
 .pp-sline > .pp-c-st::before { content: '단계'; }
 .pp-sline > .pp-c-next::before { content: '다음 연락'; }
 .pp-sline > .pp-c-own::before { content: '담당'; }
 .pp-sline > .pp-c-cl::before { content: '컨택'; }
 .pp-sline > .pp-c-memo::before { content: '메모'; }
 .pp-sline > .pp-c-next .ipo-sub { margin-top: 2px; }
+.pp-solo .pp-srow > .pp-sline.pp-line .pp-memo-add { visibility: visible; } /* 단독 화면 메모 상자는 마우스를 올리지 않아도 '+ 메모 추가'가 보이게(빈 상자로 남았음, 12/08) */
 .pp-solo .fs-secs { container: pp / inline-size; } /* 컨택 플랜의 좁은 폭 규칙(@container pp)이 이 폭으로 */
 .pp-solo .fs-sec > h2 .n { margin-left: 8px; font-weight: 600; color: var(--text3); }
 .pp-solo .fs-sec > h2 .n:empty { display: none; }
@@ -387,12 +389,14 @@
 .pp-solo .pp-sbox > .pp-dempty p:last-child, .pp-solo .pp-sbox > .pp-dempty .pp-dact:last-child { margin-bottom: 0; }
 .pp-solo .pp-sbox .fq-bar > .fq-t { display: none; } /* 묶음 제목과 같은 말 */
 .pp-sline .pp-by { margin-left: 0; }
-/* 검토 노트 표: 열 너비 같게, 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음) */
+/* 검토 노트 표: 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음).
+   열 너비는 내용에 맞게(12/08 가독성 점검: 같은 폭이면 '순서 1', '무게 상' 같은 짧은 칸이 넓고 설명 칸이 여러 줄로 꺾였음) */
 .pp-solo .pp-md th, .pp-solo .pp-md td { padding: 8px 16px 8px 0; border: 0; border-bottom: 1px solid var(--row); }
 .pp-solo .pp-md th { background: none; border-bottom-color: var(--line); white-space: normal; }
 @media (min-width: 761px) {
-  .pp-solo .pp-md table { width: 100%; table-layout: fixed; }
-  .pp-solo .ipo-tbl th, .pp-solo .ipo-tbl th:nth-child(n) { width: auto; } /* 컨택 루트, 팩트시트 라운드 표도 열 너비 같게 */
+  .pp-solo .pp-md table { width: 100%; table-layout: auto; }
+  .pp-solo .pp-md th { min-width: 64px; }
+  /* 컨택 루트(순위 좁게, 활용 방법 넓게)와 팩트시트 라운드 표(투자자 넓게)는 원래 칸 폭 그대로(pipeline.css .pp-cp-routes, facts.css .fs-rounds) */
 }
 @media (max-width: 760px) {
   .pp-solo .pp-srow > .pp-sline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 16px 24px; }

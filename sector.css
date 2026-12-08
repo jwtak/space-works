@@ -26,7 +26,7 @@
 a.sec-own:hover { border-color: var(--primary); }
 a.sec-own:hover b { color: var(--primary); }
 .sec-own b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sec-own-s, .sec-own-x > span { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+.sec-own-s, .sec-own-x > span { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .sec-own-x { color: var(--text3); }
 .sec-own-x b { font-weight: 500; }
 
@@ -42,7 +42,7 @@ a.sec-own:hover b { color: var(--primary); }
 .sec-dt td > .ipo-sub { white-space: normal; }
 .sec-tgt { font-weight: 600; }
 .sec-tk { display: none; }
-.sec-why { margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text2); }
+.sec-why { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
 .sec-page .sec-dbox:not(.sec-all) tr.sec-more { display: none; }
 .sec-morebtn { margin-top: 12px; }
 
@@ -62,7 +62,7 @@ a.sec-own:hover b { color: var(--primary); }
   .sec-page .ipo-tbl.sec-dt tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--row); }
   .sec-page .ipo-tbl.sec-dt tr:first-child { padding-top: 0; }
   .sec-page .ipo-tbl.sec-dt tr:last-child { border-bottom: 0; padding-bottom: 0; }
-  .sec-page .ipo-tbl.sec-dt td { padding: 0; border: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+  .sec-page .ipo-tbl.sec-dt td { padding: 0; border: 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
   .sec-page .ipo-tbl.sec-dt td:nth-child(2) { flex: 1 1 100%; order: -2; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
   .sec-page .ipo-tbl.sec-dt td:nth-child(3) { flex: 1 1 100%; order: -1; margin: 2px 0 4px; font-size: var(--fs-md); color: var(--text2); }
   .sec-page .ipo-tbl.sec-dt td:nth-child(3) > .ipo-sub { display: inline; margin-left: 8px; }
@@ -82,7 +82,7 @@ a.sec-own:hover b { color: var(--primary); }
   .sec-page .ipo-line > .ipo-c-st { grid-column: 4; grid-row: 1; gap: 8px; }
   .sec-page .ipo-line > .sec-c { grid-row: 2; display: block; min-width: 0; }
   .sec-page .ipo-line > .sec-c-buy { display: none; }
-  .sec-page .sec-k { display: block; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
+  .sec-page .sec-k { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
   .sec-page .sec-v { display: block; margin-top: 2px; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); white-space: nowrap; }
   .sec-page .sec-v > .ipo-sub { display: none; }
   .sec-page .sec-v .ipo-chg { font-weight: 500; }

@@ -41,3 +41,13 @@
     .si-page .ipo-note { flex: 1 1 200px; width: auto; }
   }
 }
+
+/* 12/08 가독성 점검: 회사 칸이 고른 이유까지 다섯 줄로 꺾여, 회사 칸을 넓히고 매출·출처 칸을 줄임 */
+@media (min-width: 761px) {
+  @container (min-width: 1000px) {
+    .rd-page.si-page .ipo-cols { grid-template-columns: 80px minmax(0, 1.8fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .8fr) 100px; }
+  }
+  @container (min-width: 700px) and (max-width: 999px) {
+    .rd-page.si-page .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 100px; }
+  }
+}

@@ -276,7 +276,7 @@ function fcBody() {
 function fcSummary() {
   const d = fcS.data; if (!d) return '';
   const n = (st) => d.items.filter((x) => x.st === st).length, go = d.items.filter((x) => fcPathOf(x) === 'go' && x.st !== '완료').length;
-  return `${d.generated ? `<span>${yymd(d.generated)} 갱신</span>` : ''}<span>예정 <b>${n('예정')}</b></span><span>수시 <b>${n('수시')}</b></span><span>우리 길 있음 <b>${go}</b></span>${d.scanAt ? `<span>새 공고 ${esc(d.scanAt.slice(2, 10).replace(/-/g, '.'))} 확인</span>` : ''}${fcS.view === 'hist' && d.hist.length ? `<span>선정 <b>${d.hist.filter((h) => h.chk !== 'drop').length}</b></span><span>확인 전 <b>${d.hist.filter((h) => h.chk === 'wait').length}</b></span>${d.histAuto ? `<span>선정 결과 ${esc(d.histAuto.slice(2, 10).replace(/-/g, '.'))} 읽음</span>` : ''}` : ''}`;
+  return `${d.generated ? `<span>${yymd(d.generated)} 갱신</span>` : ''}<span>예정 <b>${n('예정')}</b></span><span>수시 <b>${n('수시')}</b></span><span>우리 길 있음 <b>${go}</b></span>${d.scanAt ? `<span>새 공고 ${esc(d.scanAt.slice(2, 10).replace(/-/g, '.'))} 확인</span>` : ''}${fcS.view === 'hist' && d.hist.length ? `<span>확인 전 <b>${d.hist.filter((h) => h.chk === 'wait').length}</b></span>${d.histAuto ? `<span>선정 결과 ${esc(d.histAuto.slice(2, 10).replace(/-/g, '.'))} 읽음</span>` : ''}` : ''}`;
 }
 const fcSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 function fcFilterHtml() {

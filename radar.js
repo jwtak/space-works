@@ -1492,6 +1492,7 @@ function rdDraw() {
     });
   }
   if (s.focus != null && rdIsSkip(tab, s.focus)) viewSet(`fv.sk.${tab}`, true); // 보기 링크로 온 회사가 관심 없음이면 맨 아래 묶음을 펼쳐 둔다
+  if (tab === 'sell') { const rt = host.querySelector('#rd-root'); if (rt) rt.dataset.ang = s.ang; } // 앵글마다 칸 폭이 달라서(radar.css .rd-sell[data-ang])
   rdDrawing = true;
   try {
     b.innerHTML = rdBody(tab);

@@ -10,6 +10,7 @@
 .v3-kpi span { font-size: var(--fs-md); color: var(--text2); }
 .v3-kpi b { font-size: var(--fs-2xl); line-height: 28px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
 .v3-kpi .tp b { font-size: var(--fs-4xl); line-height: 36px; font-weight: 700; }
+.v3-kpi small { font-size: var(--fs-md); } /* 12/08: 14px 글자 안 small이 smaller(11.7px)로 줄던 것 */
 .v3-kpi em { min-height: 20px; font-style: normal; font-size: var(--fs-md); line-height: 20px; color: var(--text3); font-variant-numeric: tabular-nums; }
 .v3-bad { margin-left: 8px; padding: 0 6px; border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-style: normal; font-weight: 600; }
 .v3-n { margin-left: 4px; color: var(--primary); font-weight: 600; }
@@ -31,9 +32,9 @@
 .v3-fc { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 76px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); font: inherit; text-align: left; cursor: pointer; }
 .v3-fc:hover, .v3-wacc:hover { background: var(--hover); }
 .v3-fc:focus-visible, .v3-wacc:focus-visible, .v3-map button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.v3-fc span { font-size: var(--fs-sm); color: var(--text3); white-space: nowrap; }
+.v3-fc span { font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
 .v3-fc b { font-size: var(--fs-lg); line-height: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.v3-fc small { font-size: var(--fs-sm); color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v3-fc small { font-size: var(--fs-md); color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v3-fc.fd, .v3-fc.tv { background: var(--hover); }
 .v3-fc.wn { position: relative; }
 .v3-fc.wn::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--v3-warn); }
@@ -72,9 +73,9 @@
 .v3-map { padding: 16px 12px 12px; }
 .v3-map-h { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8px 8px; }
 .v3-map-h h3 { margin: 0; font-size: var(--fs-lg); font-weight: 600; }
-.v3-map-h span { font-size: var(--fs-sm); color: var(--text3); font-variant-numeric: tabular-nums; }
+.v3-map-h span { font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; }
 .v3-mg + .v3-mg { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--row); }
-.v3-mg h4 { margin: 0; padding: 4px 8px; font-size: var(--fs-sm); font-weight: 500; color: var(--text3); }
+.v3-mg h4 { margin: 0; padding: 4px 8px; font-size: var(--fs-md); font-weight: 500; color: var(--text3); }
 .v3-mg ol { margin: 0; padding: 0; list-style: none; }
 .v3-map button { display: grid; grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: 'i b' 'i s'; column-gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 4px 8px; border: 0; border-radius: var(--r); background: none; font: inherit; text-align: left; cursor: pointer; }
 .v3-map button:hover { background: var(--hover); }
@@ -84,7 +85,7 @@
 .v3-map button.warn .i { background: var(--v3-warn); }
 .v3-map button b { grid-area: b; font-size: var(--fs-md); line-height: 20px; font-weight: 600; color: var(--ink); }
 .v3-map button.on b { color: var(--primary); }
-.v3-map button span { grid-area: s; font-size: var(--fs-sm); line-height: 18px; color: var(--text2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-map button span { grid-area: s; font-size: var(--fs-md); line-height: 18px; color: var(--text2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 입력 칸: 낱칸(.v3-iw)과 표 안 칸(.v3-ci). 바꾼 칸은 파란 바탕 */
 .v3-fs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px 16px; }
@@ -104,7 +105,7 @@
 .v3-iw input:disabled, .v3-ci input:disabled { background: var(--hover); color: var(--text2); }
 .v3-iw input::placeholder, .v3-ci input::placeholder { color: var(--text3); }
 .v3-iw input[aria-invalid="true"], .v3-ci input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
-.v3-inv { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--danger); text-align: left; }
+.v3-inv { display: block; margin-top: 4px; font-size: var(--fs-md); color: var(--danger); text-align: left; }
 .v3-ck { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: var(--fs-md); color: var(--ink); cursor: pointer; }
 .v3-ck input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); cursor: pointer; }
 .v3-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
@@ -137,10 +138,10 @@
 .va .v3-at tr.v3-atn td { padding: 0 0 8px; text-align: left; white-space: normal; }
 .v3-at tr.v3-atn td > div { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; max-width: 100%; padding: 0 12px; }
 .v3-at tr.v3-atn .v3-why { -webkit-line-clamp: 1; color: var(--text2); }
-/* 표 안 작은 글(단위, 차수, 보조 이름)은 13px. market.css 기본은 12px */
-.va .v3-t td small, .va .v3-t td.st small, .va .v3-t th small { font-size: var(--fs-sm); }
-#va-host[data-v3] .va-calc td small, #va-host[data-v3] .va-calc th small { font-size: var(--fs-sm); }
-.v3-why { margin: 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: pointer; white-space: normal; word-break: keep-all; }
+/* 표 안 작은 글(단위, 차수, 보조 이름)은 14px(12/08 13→14). 절대가치 연도 표(.v3r-*) 안 글자만 가로 넘침 때문에 13 그대로 */
+.va .v3-t td small, .va .v3-t td.st small, .va .v3-t th small { font-size: var(--fs-md); }
+#va-host[data-v3] .va-calc td small, #va-host[data-v3] .va-calc th small { font-size: var(--fs-md); }
+.v3-why { margin: 0; font-size: var(--fs-md); line-height: 20px; color: var(--text2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: pointer; white-space: normal; word-break: keep-all; }
 .v3-why.open { display: block; }
 .v3-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; }
 .v3-h3 { margin: 20px 0 8px; font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
@@ -260,6 +261,7 @@
 .v3c-donut .c1 { font-size: var(--fs-2xl); font-weight: 700; fill: var(--ink); }
 
 /* 풋볼필드, 토네이도 */
+.v3c-ff .rl, .v3c-ff .rn, .v3c-ff:not(.nar) .v { font-size: var(--fs-md); } /* 줄 이름과 범위 값은 14px(폰은 값만 12px). 폭 어림은 v3cFootball의 K */
 .v3c-ff .rg { fill: var(--cs, color-mix(in srgb, var(--c) 30%, var(--card))); }
 .v3c-ff .rg.s2 { fill: color-mix(in srgb, var(--primary) 18%, var(--card)); }
 .v3c-ff .md { fill: var(--ck, var(--c)); }
@@ -270,7 +272,7 @@
 .v3c-spark .av { stroke: var(--text3); stroke-width: 1; stroke-dasharray: 3 3; }
 
 /* 범례 */
-.v3c-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; font-size: var(--fs-sm); color: var(--text2); }
+.v3c-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; font-size: var(--fs-md); color: var(--text2); }
 .v3c-leg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .v3c-leg span::before { content: ''; flex: none; width: 12px; height: 10px; border-radius: var(--r-xs); background: var(--c); }
 .v3c-leg .k-fc::before { background: var(--cs, color-mix(in srgb, var(--c) 24%, var(--card))); box-shadow: inset 0 0 0 1.25px var(--cl, var(--c)); }
@@ -332,7 +334,7 @@
 .v3r-x p { flex: 1 1 240px; margin: 0 0 10px; font-size: var(--fs-sm); line-height: 20px; color: var(--text2); word-break: keep-all; }
 
 /* 생각할 거리: 누르는 것이 아니라 글로만 */
-.v3r-ask { margin: 0 0 12px; font-size: var(--fs-sm); line-height: 20px; color: var(--text2); word-break: keep-all; }
+.v3r-ask { margin: 0 0 12px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); word-break: keep-all; }
 .v3r-ask span { margin-right: 8px; color: var(--text3); }
 
 /* 방식 단추와 낱칸 */
@@ -360,6 +362,7 @@
 
 /* 본표 오른쪽 끝의 과거 CAGR, 추정 CAGR 두 열: 머리는 두 줄로 접어 폭을 줄임. 머리글과 연수가 다른 칸은 점선 밑줄 */
 .va .v3r-t th.cg { white-space: nowrap; line-height: 16px; vertical-align: bottom; cursor: help; }
+.va .v3r-t th.m2 { line-height: 16px; vertical-align: bottom; } /* '1～3분기'를 두 줄로: 한 줄이면 값 열이 모두 그 폭으로 넓어져 표가 가로로 넘침 */
 .va .v3r-t td.cg { font-size: var(--fs-sm); color: var(--text2); white-space: nowrap; }
 .va .v3r-t tr.key td.cg { color: inherit; }
 .v3r-t td.cg span[title] { cursor: help; }
@@ -379,7 +382,7 @@
 .v3r-t td.in.w7 .v3-ci { min-width: 56px; }
 /* 바꿀 수 없는 분류(운반비 묶음): 지금 값만 */
 .v3r-res { font-size: var(--fs-md); color: var(--ink); white-space: nowrap; cursor: help; }
-.v3r-ck { margin: 8px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text2); word-break: keep-all; }
+.v3r-ck { margin: 8px 0 0; font-size: var(--fs-md); line-height: 20px; color: var(--text2); word-break: keep-all; }
 
 @container (max-width: 620px) {
   .va .v3r-t .st { min-width: 104px; max-width: 128px; }
@@ -420,7 +423,7 @@
 .v3o-out { color: var(--v3-warn); font-weight: 600; }
 .v3o-ck { min-height: 28px; justify-content: flex-end; }
 .v3o-ck input:disabled { cursor: default; }
-.v3o-note { margin: 12px 0 0; font-size: var(--fs-sm); line-height: 20px; color: var(--text3); }
+.v3o-note { margin: 12px 0 0; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
 .v3o-note:empty { display: none; }
 .v3o-res[title] { cursor: help; }
 .v3o .v3-h3 + .v3-fs { margin-top: 0; }
@@ -462,7 +465,7 @@
 .v3o-note.wn { color: var(--v3-warn); }
 .v3o-note + .v3-h3 { margin-top: 20px; }
 /* 가정 표 머리의 이전 연도 펴기 */
-.v3o-hb { padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-sm); font-weight: 500; color: var(--primary); white-space: nowrap; cursor: pointer; }
+.v3o-hb { padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-md); font-weight: 500; color: var(--primary); white-space: nowrap; cursor: pointer; }
 .v3o-hb:hover { text-decoration: underline; }
 .v3o-hb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
 
@@ -550,7 +553,7 @@
 .v3w-fold > .btn[aria-expanded="true"]::after { margin: 3px 0 0; transform: rotate(-135deg); }
 .va .v3w-kr th.c, .v3w-kr td.c { color: var(--ink); font-weight: 600; }
 .va .v3w-kr th:not(.st), .va .v3w-kr td:not(.st) { min-width: 64px; }
-.v3w-cap2 { margin: 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+.v3w-cap2 { margin: 0; font-size: var(--fs-md); line-height: 18px; color: var(--text3); }
 @container (max-width: 620px) {
   .va .v3w-kr th, .va .v3w-kr td { padding-left: 3px; padding-right: 5px; }
   .va .v3w-kr th:not(.st), .va .v3w-kr td:not(.st) { min-width: 0; }
@@ -572,7 +575,7 @@
 .v3b-oi { width: 96px; }
 
 .v3b-calc th i { display: inline-block; width: 20px; font-style: normal; color: var(--text3); }
-.v3b-calc th small { margin-left: 8px; font-size: var(--fs-sm); color: var(--text3); }
+.v3b-calc th small { margin-left: 8px; font-size: var(--fs-md); color: var(--text3); }
 .v3b-calc tr.sum th, .v3b-calc tr.sum td { font-weight: 600; color: var(--ink); }
 .v3b-calc tr.off th, .v3b-calc tr.off td { color: var(--text3); }
 .v3b-calc tbody.res tr.k th i { color: var(--primary); }
@@ -609,7 +612,7 @@
 .v3b-rt.rm { grid-template-columns: minmax(0, 1fr); }
 .v3b-rt.rm > div { max-width: 560px; }
 .v3b-rt.rm > div:first-child { max-width: 720px; }
-.v3b-rel th small { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.v3b-rel th small { margin-left: 4px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 .v3b-as td.h { color: var(--text3); }
 .v3b-bw { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 16px 32px; align-items: end; max-width: 720px; }
 .v3b-bw-s { min-width: 0; }
@@ -647,7 +650,7 @@
 }
 
 /* 14 가정 표: 실적 참고는 가정 이름 아래 한 줄. 출처는 두 줄까지 */
-.v3b-as td.st .v3b-rf, .v3b-asn .v3b-rf { display: block; margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; font-weight: 400; color: var(--text3); white-space: normal; word-break: keep-all; }
+.v3b-as td.st .v3b-rf, .v3b-asn .v3b-rf { display: block; margin-top: 2px; font-size: var(--fs-md); line-height: 18px; font-weight: 400; color: var(--text3); white-space: normal; word-break: keep-all; }
 .v3b-as td.tx.bl { white-space: nowrap; }
 /* 좁은 폭: 가정 이름 줄 아래에 값 여섯 칸(가로 스크롤 없음) */
 .va .v3b-asn.v3-t { table-layout: fixed; width: 100%; }
@@ -656,7 +659,7 @@
 .v3b-asn tr.nm td { padding-top: 12px; padding-bottom: 0; border-bottom: 0; color: var(--ink); white-space: normal; word-break: keep-all; }
 .v3b-asn tr.nm b { font-weight: 600; }
 .v3b-asn tr.nm small { display: inline; margin-left: 6px; }
-.v3b-asn .v3b-sr { margin-left: 8px; font-size: var(--fs-sm); color: var(--text3); white-space: nowrap; }
+.v3b-asn .v3b-sr { margin-left: 8px; font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
 .v3b-asn tr.vl td { padding-top: 6px; padding-bottom: 12px; color: var(--ink); }
 /* 좁은 폭 항목 표: 근거는 그 줄 아래 */
 .v3b-itn tr.wy td { padding-top: 0; border-bottom: 1px solid var(--row); white-space: normal; }
@@ -698,7 +701,7 @@
 .v3b-so tr.grp td { text-align: left; }
 .v3b-so td.st small { margin-left: 8px; }
 .v3b-so .why { min-width: 240px; max-width: 340px; white-space: normal; }
-.v3b-so th small { margin-left: 6px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.v3b-so th small { margin-left: 6px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 .v3b-so th .v3-dot { display: inline-block; margin-right: 8px; vertical-align: 1px; }
 .v3b-sb { margin: 0; font-size: var(--fs-md); line-height: 20px; color: var(--text2); white-space: normal; word-break: keep-all; }
 .v3b-sb + .v3-why { margin-top: 2px; }
@@ -732,7 +735,7 @@
 .va .v3y-t thead th.st { z-index: 4; }
 .v3y-t thead .v3-dot { display: inline-block; margin: 0 8px 1px 0; }
 .va .v3y-t .st { width: auto; min-width: 0; padding-left: 24px; overflow: hidden; text-overflow: ellipsis; }
-.v3y-t td.st small { color: var(--text3); font-size: var(--fs-sm); }
+.v3y-t td.st small { color: var(--text3); font-size: var(--fs-md); }
 .v3y-t .cg { padding-right: 24px; color: var(--text3); }
 .v3y-t .cg.h { padding-right: 8px; }
 .v3y-t thead th.cg[title] { cursor: help; }
@@ -743,7 +746,7 @@
 .va .v3y-t tr.l1 td.st { padding-left: 36px; }
 .va .v3y-t tr.l2 td.st { padding-left: 48px; }
 .va .v3y-t tr.l3 td.st { padding-left: 60px; }
-.v3y-t tr.chk td { font-size: var(--fs-sm); color: var(--text3); }
+.v3y-t tr.chk td { font-size: var(--fs-md); color: var(--text3); }
 .va .v3y-t tr.chk td.st { color: var(--text2); }
 .v3y-t tr.chk td.bad { color: var(--danger); font-weight: 600; }
 /* 묶음 제목 줄 */
@@ -864,7 +867,7 @@
 .v3p-sc:focus-visible, .v3p-go:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .v3p-sc.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .v3p-sc span { font-size: var(--fs-md); font-weight: 600; color: var(--ink); white-space: nowrap; }
-.v3p-sc small { font-size: var(--fs-sm); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v3p-sc small { font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v3p-sc b { font-size: var(--fs-xl); line-height: 24px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v3p-sc em { font-style: normal; font-size: var(--fs-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v3p-rng { margin-top: 16px; }
@@ -897,7 +900,7 @@
 .v3p-step + .v3p-step { border-top: 1px solid var(--row); }
 .v3p-go { justify-self: start; display: inline-flex; align-items: baseline; gap: 8px; min-height: 24px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--primary); text-align: left; cursor: pointer; }
 .v3p-go:hover { text-decoration: underline; }
-.v3p-go span { min-width: 16px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); font-variant-numeric: tabular-nums; }
+.v3p-go span { min-width: 16px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); font-variant-numeric: tabular-nums; }
 .v3p-val { margin: 0; line-height: 24px; color: var(--ink); font-variant-numeric: tabular-nums; word-break: keep-all; }
 .v3p-wy { margin: 2px 0 0; line-height: 22px; color: var(--text2); word-break: keep-all; }
 .v3p-notes { display: flex; flex-direction: column; gap: 12px; max-width: 52em; margin: 12px 0 0; font-size: var(--fs-md); }
@@ -960,7 +963,7 @@
 .va .v3p-sot td.st { white-space: normal; word-break: keep-all; }
 .va .v3p-sot th:not(.st), .va .v3p-sot td:not(.st) { width: 18%; }
 .v3p-sot tr:has(+ tr.v3p-sb) td { padding-bottom: 2px; border-bottom: 0; }
-.va .v3p-sot tr.v3p-sb td { padding-top: 0; font-size: var(--fs-sm); line-height: 20px; font-weight: 400; color: var(--text3); box-shadow: none; }
+.va .v3p-sot tr.v3p-sb td { padding-top: 0; font-size: var(--fs-md); line-height: 20px; font-weight: 400; color: var(--text3); box-shadow: none; }
 .v3p-sokv { margin-top: 16px; }
 .v3p-sokv dd small { margin-left: 6px; font-size: var(--fs-md); font-weight: 400; }
 .v3p-bb { margin: 8px 0 0; font-size: var(--fs-md); line-height: 20px; color: var(--text2); word-break: keep-all; }
@@ -994,7 +997,7 @@
 
 /* 단일 변수 슬라이더 */
 .v3q-sv input[type=range] { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--primary); cursor: pointer; }
-.v3q-svax { display: flex; justify-content: space-between; margin: -4px 0 16px; font-size: var(--fs-sm); color: var(--text3); font-variant-numeric: tabular-nums; }
+.v3q-svax { display: flex; justify-content: space-between; margin: -4px 0 16px; font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; }
 
 /* 리버스: 결괏값 세 칸, 모델 리버스 머리 */
 .v3q-res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; margin-bottom: 16px; }
@@ -1037,7 +1040,7 @@
 }
 /* 리버스 가정값 옆 과거 막대 */
 .v3q-sp { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-.v3q-sp small { font-size: var(--fs-sm); color: var(--text3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v3q-sp small { font-size: var(--fs-md); color: var(--text3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* 툴팁이 달린 글자, 다른 모형 민감도 펴기, 풋볼필드 표 아래 한 줄 */
 .v3q-tip { border-bottom: 1px dashed var(--text4); cursor: help; }
@@ -1091,7 +1094,7 @@
 
 /* 계산표 */
 .v3t-calc th i { display: inline-block; width: 20px; font-style: normal; color: var(--text3); }
-.v3t-calc th small { margin-left: 8px; font-size: var(--fs-sm); color: var(--text3); }
+.v3t-calc th small { margin-left: 8px; font-size: var(--fs-md); color: var(--text3); }
 .v3t-calc td { white-space: nowrap; }
 .v3t-calc tr.sum th, .v3t-calc tr.sum td { font-weight: 600; color: var(--ink); }
 .v3t-calc tbody.res tr.k th i { color: var(--primary); }
@@ -1105,7 +1108,7 @@
 .v3t-yt + .v3t-sj, .v3-fs + .mk-scroll { margin-top: 16px; }
 .va .v3t-mt.v3-t { table-layout: fixed; min-width: 360px; }
 .va .v3t-mt .st { width: 44%; min-width: 0; }
-.v3t-mt td.st small, .v3t-st td.st small, .v3t-it td.st small { font-size: var(--fs-sm); color: var(--text3); }
+.v3t-mt td.st small, .v3t-st td.st small, .v3t-it td.st small { font-size: var(--fs-md); color: var(--text3); }
 .v3t-mt + .v3t-kv { margin-top: 16px; }
 .v3t-st td.in, .v3t-it td.in { width: 136px; }
 .v3t-st .v3-ci, .v3t-it .v3-ci { width: 120px; margin-left: auto; }
@@ -1120,7 +1123,7 @@
 .va .v3t-ch.v3-t { table-layout: fixed; width: 100%; min-width: 0; }
 .va .v3t-ch .st { width: 128px; min-width: 0; }
 .v3t-chw .mk-scroll + .mk-scroll { margin-top: 12px; }
-.v3t-yt td.st small, .v3t-sc td.st small, .v3t-gc td.st small { font-size: var(--fs-sm); color: var(--text3); }
+.v3t-yt td.st small, .v3t-sc td.st small, .v3t-gc td.st small { font-size: var(--fs-md); color: var(--text3); }
 /* 시나리오 세 칸 표, 성장률 후보 표, 혼합 가중치 표: 본문 폭 안에서 열을 고르게 */
 .va .v3t-sc.v3-t, .va .v3t-gc.v3-t { table-layout: fixed; width: 100%; min-width: 0; max-width: 720px; }
 .va .v3t-sc .st { width: 40%; min-width: 0; }
@@ -1132,7 +1135,7 @@
 .v3t-io > div > .v3-h3:first-child, .v3t-gap .v3-h3 { margin-top: 0; }
 .v3-opt + .v3t-chw, .v3-opt + .mk-scroll, .v3t-chw + .v3t-note, .mk-scroll + .v3t-note { margin-top: 16px; }
 .v3t-chw + .v3-h3, .mk-scroll + .v3-h3 { margin-top: 20px; }
-.v3t-ro small { margin-left: 8px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.v3t-ro small { margin-left: 8px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 
 /* 유형 점검 */
 .v3t-cl { margin: 0; padding: 0; list-style: none; }
@@ -1167,7 +1170,7 @@
   .va .v3t-st td { display: flex; flex-direction: column; gap: 4px; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; overflow: visible; }
   .va .v3t-st td.st { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0; box-shadow: none; background: none; font-weight: 600; }
   .v3t-st td:empty { display: none; }
-  .v3t-st td[data-l]::before { content: attr(data-l); font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+  .v3t-st td[data-l]::before { content: attr(data-l); font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
   .v3t-st td.in { width: auto; }
   .va .v3t-st .v3-ci { width: 100%; margin: 0; }
   .v3t-st .v3-ci input { height: 44px; }
@@ -1180,7 +1183,7 @@
 
 /* 시나리오 표에서 세 시나리오 값이 같은 줄(한 칸), 지주 자회사 표의 과열 기준 초과 표시 */
 .va .v3t-sc td.v3t-all { text-align: center; }
-.v3t-sc td.v3t-all small { display: inline; margin-left: 8px; font-size: var(--fs-sm); color: var(--text3); }
+.v3t-sc td.v3t-all small { display: inline; margin-left: 8px; font-size: var(--fs-md); color: var(--text3); }
 .va .v3t-st td.st small.v3t-hot { display: block; margin: 2px 0 0; color: var(--v3-warn); cursor: help; }
 @container (max-width: 620px) {
   .va .v3t-st td.st small.v3t-hot { margin: 0 0 0 6px; }
@@ -1202,7 +1205,7 @@
 
 /* 계산표: 연산 기호, 이름 옆 작은 글, 결과 줄 */
 .v3l-calc th i { display: inline-block; width: 20px; font-style: normal; color: var(--text3); }
-.v3l-calc th small { margin-left: 8px; font-size: var(--fs-sm); color: var(--text3); }
+.v3l-calc th small { margin-left: 8px; font-size: var(--fs-md); color: var(--text3); }
 .v3l-calc tr.sum th, .v3l-calc tr.sum td { font-weight: 600; color: var(--ink); }
 .v3l-calc + .v3-h3 { margin-top: 20px; }
 .v3l-calc td { white-space: nowrap; }
@@ -1323,7 +1326,7 @@
   .v3l-deal .v3-f .mk-seg button, .v3l-pf .mk-seg button, .v3l-po .mk-seg button { height: 44px; min-height: 44px; }
 }
 /* 비상장(2026-11-18): 상승여력 옆 「시리즈 C 대비」, 비상장 가치 표(이름 칸만 고정 폭, 나머지 같은 폭, 전부 왼쪽 정렬, 폰에서는 옆으로 밀어 봄) */
-.v3-ref { margin-left: 4px; font-size: var(--fs-sm); color: var(--text3); white-space: nowrap; }
+.v3-ref { margin-left: 4px; font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
 .v3u-t { min-width: 720px; }
 .v3u-t th:first-child { width: 200px; }
 .v3u-t th, .v3u-t td { text-align: left; }

@@ -27,7 +27,7 @@
 .rq-it { padding: var(--sp-5); border-bottom: 1px solid var(--row); }
 .rq-it.done > .rq-txt { color: var(--text3); }
 .rq-none { padding: 32px 20px; text-align: center; color: var(--text3); font-size: var(--fs-md); }
-.rq-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+.rq-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
 .rq-meta b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
 .rq-st { margin-left: auto; height: 22px; padding: 0 8px; }
 .rq-txt { margin: var(--sp-2) 0 0; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); white-space: pre-wrap; }
@@ -35,7 +35,7 @@
 .rq-re .rq-txt { margin-top: 4px; }
 .rq-rf { margin-top: 12px; }
 .rq-ef { margin-top: 6px; }
-.rq-redit { margin-left: auto; padding: 0; border: 0; background: none; font-size: var(--fs-sm); color: var(--text3); cursor: pointer; }
+.rq-redit { margin-left: auto; padding: 0; border: 0; background: none; font-size: var(--fs-md); color: var(--text3); cursor: pointer; }
 .rq-redit:hover { color: var(--primary); }
 .rq-tools { display: flex; gap: var(--sp-4); margin-top: var(--sp-3); }
 .rq-tools button { border: 0; background: none; padding: 0; font-size: var(--fs-md); font-weight: 500; color: var(--text2); cursor: pointer; }
@@ -43,7 +43,8 @@
 .rq-tools .rq-del:hover { color: var(--danger); }
 
 @media (max-width: 760px) {
-  .req { width: 100%; padding-top: env(safe-area-inset-top); }
+  /* PC에서 rqAlign이 넣은 위 여백이 폭을 줄였을 때 덮는 패널을 아래로 밀지 않게 */
+  .req { width: 100%; padding-top: env(safe-area-inset-top); margin: 0 !important; }
   .rq-hd { height: 56px; padding-left: 16px; }
   .rq-new, .rq-it { padding-left: 16px; padding-right: 16px; }
   .rq-new .area, .rq-rf .area, .rq-ef .area { font-size: var(--fs-xl); }
@@ -69,5 +70,5 @@
 .rq-open { gap: 6px; margin-right: 16px; }
 .rq-open.on { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
 .rq-open .rq-n:empty { display: none; }
-.rq-open .rq-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.rq-open .rq-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-md); font-weight: 700; line-height: 20px; text-align: center; }
 @media (max-width: 760px) { .rq-open { display: none; } }

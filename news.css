@@ -11,13 +11,13 @@
 
 .nw-grp { display: flex; align-items: baseline; gap: 8px; margin: 28px 24px 0; padding-bottom: 6px; border-bottom: 2px solid var(--ink); font-size: var(--fs-xl); }
 .nw-grp b { font-weight: 700; color: var(--ink); }
-.nw-grp span { font-size: var(--fs-sm); color: var(--primary); font-weight: 600; }
+.nw-grp span { font-size: var(--fs-md); color: var(--primary); font-weight: 600; }
 .nw-grp .n { margin-left: auto; color: var(--text3); font-weight: 500; }
 .nw-list { list-style: none; margin: 0; padding: 0; }
 .nw-pick { margin: 8px 24px 0; }
 .nw-pick .nw-row { margin: 0; }
 .nw-pick-h { display: flex; align-items: baseline; gap: 8px; padding: 20px 0 6px; border-bottom: 2px solid var(--ink); color: var(--ink); font-size: var(--fs-xl); }
-.nw-pick-h .n { margin-left: auto; font-size: var(--fs-sm); font-weight: 500; color: var(--text3); }
+.nw-pick-h .n { margin-left: auto; font-size: var(--fs-md); font-weight: 500; color: var(--text3); }
 .nw-pick-h b { font-weight: 700; }
 .nw-brief { list-style: none; margin: 6px 20px 10px; padding: 12px 16px; background: var(--card); border: 1px solid var(--t-blue-i); border-radius: var(--r); }
 .nw-pick .nw-brief { margin: 0; padding: 18px 0 20px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
@@ -55,11 +55,11 @@
 .nw-ttl { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 600; color: var(--primary); text-decoration: none; }
 .nw-ttl:hover { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 3px; }
 .nw-why { margin-top: var(--sp-1); font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
-.nw-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; margin-top: 4px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+.nw-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .nw-tm { font-variant-numeric: tabular-nums; }
-.nw-meta .chip { height: 18px; padding: 0 8px; font-size: var(--fs-xs); }
+.nw-meta .chip { height: 22px; padding: 0 8px; font-size: var(--fs-md); }
 .nw-src { white-space: nowrap; }
-.nw-paid { display: inline-block; margin: 1px 0 0 4px; padding: 0 4px; vertical-align: top; border: 1px solid var(--line2); border-radius: var(--r-xs); font-size: var(--fs-xs); line-height: 14px; color: var(--text3); }
+.nw-paid { display: inline-block; margin: 1px 0 0 4px; padding: 0 4px; vertical-align: top; border: 1px solid var(--line2); border-radius: var(--r-xs); font-size: var(--fs-md); line-height: var(--lh-xs); color: var(--text3); }
 .nw-body > .empty { padding: 48px 24px; }
 
 /* 대시보드 카드 */
@@ -67,7 +67,7 @@
 .nw-hl { display: flex; flex-direction: column; min-width: 0; flex: 1; text-decoration: none; color: inherit; }
 .nw-hl .ttl { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nw-hl:hover .ttl { color: var(--primary); }
-.nw-hl .meta { display: flex; gap: 12px; font-size: var(--fs-sm); color: var(--text3); }
+.nw-hl .meta { display: flex; gap: 12px; font-size: var(--fs-md); color: var(--text3); } /* 12/08: 13→14 */
 .nw-hl .meta span:last-child { font-variant-numeric: tabular-nums; }
 .home-brief { margin: 16px 0 6px; background: var(--t-blue); border-color: var(--t-blue-i); }
 .home-brief li:not(.brief-h) { padding-left: 0; }
@@ -99,3 +99,7 @@
   .nw-ttl { font-size: var(--fs-lg); }
   .nw-star { width: 40px; height: 40px; margin: -9px -10px 0 0; }
 }
+/* 홈 요약 카드(대시보드 '다가오는 행사', '신규상장 락업 해제' 맨 위 칸, 12/08 A조): 카드 폭이 좁아 120px 이름 열이 서너 줄로 꺾였음. 이름을 한 줄 위에, 일정과 할 일을 아래로 */
+.home-brief .nb { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+.home-brief .nb-s { grid-row: auto; }
+.home-brief .nb-a, .home-brief .nb-m { grid-column: 1; }

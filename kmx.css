@@ -5,8 +5,9 @@
 /* 칸 구성은 화면 폭이 아니라 실제 카드 폭으로 정한다(PC는 오른쪽 요청사항 칸만큼 본문이 좁다) */
 .kmx-page { container-type: inline-size; }
 
-/* 매수: 회사 | 인수 금액 | 찾는 대상 | 특징 | 펼침, 매도(kmx-3): 회사 | 규모 | 특징 | 펼침 */
-.kmx-page .ipo-cols { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.6fr) 16px; }
+/* 매수: 회사 | 인수 금액 | 찾는 대상 | 특징 | 펼침, 매도(kmx-3): 회사 | 규모 | 특징 | 펼침.
+   매수 폭은 내용대로(12/08 가독성 점검): 인수 금액은 짧은 금액이라 좁게, 긴 문장인 찾는 대상을 넓게 */
+.kmx-page .ipo-cols { grid-template-columns: minmax(0, 1.1fr) minmax(120px, .7fr) minmax(0, 1.7fr) minmax(0, 1.3fr) 16px; }
 .kmx-page .ipo-cols.kmx-3 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 2.6fr) 16px; }
 .kmx-meta { display: flex; gap: 8px; }
 .kmx-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,8 +1,8 @@
 /* 딜소싱 › 출자사업 › 스페이스 리포트(spr.js). 목록과 펼친 행은 ipo.css, 묶음 표시는 pe.css(.pe-gn).
    표는 열 너비 같게, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4, 8, 12, 16, 24. */
 .sr-page { container-type: inline-size; }
-/* 글 | 종류 | 기준일 | 검사 | 승인 | 펼침 */
-.sr-page .ipo-cols.sr-cols { grid-template-columns: repeat(5, minmax(0, 1fr)) 16px; }
+/* 글 | 종류 | 기준일 | 검사 | 승인 | 펼침. 제목 칸을 넓게, 짧은 값 네 칸은 같은 폭(12/08 가독성 점검: 제목이 세 줄로 꺾이고 짧은 칸끼리 멀었음) */
+.sr-page .ipo-cols.sr-cols { grid-template-columns: minmax(0, 3fr) repeat(4, minmax(0, 1fr)) 16px; }
 .sr-page .rd-pair { display: none; }
 .sr-page .ipo-c-name > .ipo-ttl { margin-right: 8px; }
 .sr-page .ipo-c-name > .rd-fs-tag { margin-left: 0; }

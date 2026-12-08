@@ -694,9 +694,9 @@ function v3cLanes(ms, w) {
   return Math.max(0, ...r.done.map((d) => d.lane + 1));
 }
 // 줄 이름(왼쪽 칸). 좁은 폭에서는 두 줄까지 나눠 씀
-function v3cRowLabel(s, cy, max, wrap, tip, cls = 'rl') {
+function v3cRowLabel(s, cy, max, wrap, tip, cls = 'rl', lh = 14) {
   const ls = wrap ? v3cWrap(s, max) : [v3cFit(s, max)];
-  return ls.map((t, j) => v3cText(1, cy + 4 + (j - (ls.length - 1) / 2) * 14, t, cls, '', tip)).join('');
+  return ls.map((t, j) => v3cText(1, cy + 4 + (j - (ls.length - 1) / 2) * lh, t, cls, '', tip)).join('');
 }
 // 세로 표시선과 라벨. top은 라벨 줄이 시작되는 y(그림 위 끝), bot은 선이 끝나는 y
 function v3cMarks(ms, top, bot) {
@@ -945,15 +945,16 @@ function v3cHist(o) {
 // 6. 풋볼필드(가로 범위 막대). mid는 굵은 눈금, marks는 세로선과 위쪽 라벨
 // o = {w, rows:[{label, lo, hi, mid, cls, note}], marks:[{x, label, cls, dash}], fmt}
 function v3cFootball(o) {
-  const w = o.w || 720, nar = w < 560, fmt = v3cFmt(o), RH = 36;
+  let RH = 36; const w = o.w || 720, nar = w < 560, fmt = v3cFmt(o), K = 14 / 12, tw = (s) => v3cTw(s) * K; // 줄 이름과 값은 14px(.v3c-ff .rl, .v, .rn)
   const rows = (o.rows || []).filter(Boolean).map((r) => { const ok = v3cOk(r.lo) && v3cOk(r.hi); return { ...r, ok, a: ok ? Math.min(r.lo, r.hi) : null, b: ok ? Math.max(r.lo, r.hi) : null }; });
   const ms = (o.marks || []).filter((m) => m && v3cOk(m.x)).map((m) => ({ ...m, v: m.x, text: String(m.label ?? fmt(m.x)) }));
   const all = [...rows.flatMap((r) => [r.a, r.b, r.mid]), ...ms.map((m) => m.v)].filter(v3cOk);
   let d0 = all.length ? Math.min(...all) : 0, d1 = all.length ? Math.max(...all) : 1;
   if (d0 === d1) { const p = Math.abs(d0) * 0.1 || 1; d0 -= p; d1 += p; }
   const two = !nar && rows.some((r) => r.note), okr = rows.filter((r) => r.ok);
-  const lc = Math.min(Math.max(0, ...rows.map((r) => Math.max(v3cTw(r.label), two ? v3cTw(r.note) : 0))) + 14, nar ? 96 : 190);
-  const el = Math.max(0, ...okr.map((r) => v3cTw(fmt(r.a)))) + 8, er = Math.max(0, ...okr.map((r) => v3cTw(fmt(r.b)))) + 8;
+  if (two) RH = 44; // 이름 아래 작은 줄(곳 수, Base 값)이 있으면 줄 사이를 넓혀 옆 줄과 붙지 않게
+  const lc = Math.min(Math.max(0, ...rows.map((r) => Math.max(tw(r.label), two ? tw(r.note) : 0))) + 14, nar ? 112 : 220);
+  const tv = nar ? v3cTw : tw, el = Math.max(0, ...okr.map((r) => tv(fmt(r.a)))) + 8, er = Math.max(0, ...okr.map((r) => tv(fmt(r.b)))) + 8; // 폰은 막대 자리를 남기려고 값 12px
   const x0 = lc + el, x1 = Math.max(x0 + 10, w - er - 2), X = (v) => x0 + (v - d0) / (d1 - d0) * (x1 - x0);
   ms.forEach((m) => { m.x = X(m.v); });
   const top = 6 + v3cLanes(ms, w) * 15, bot = top + rows.length * RH, h = bot + 26;
@@ -966,7 +967,7 @@ function v3cFootball(o) {
   rows.forEach((r, i) => {
     const cy = top + i * RH + RH / 2, cls = esc(r.cls || 's1'), lab = String(r.label ?? ''), note = r.note ? String(r.note) : '';
     const tip = `${lab}${r.ok ? ` ${fmt(r.a)}～${fmt(r.b)}` : ''}${v3cOk(r.mid) ? `, 중간 ${fmt(r.mid)}` : ''}${note ? `, ${note}` : ''}`;
-    texts += two && note ? v3cText(1, cy - 3, v3cFit(lab, lc - 8), 'rl', '', tip) + v3cText(1, cy + 12, v3cFit(note, lc - 8), 'rn') : v3cRowLabel(lab, cy, lc - 8, nar, tip);
+    texts += two && note ? v3cText(1, cy - 4, v3cFit(lab, (lc - 8) / K), 'rl', '', tip) + v3cText(1, cy + 13, v3cFit(note, (lc - 8) / K), 'rn') : v3cRowLabel(lab, cy, (lc - 8) / K, nar, tip, 'rl', 16);
     if (r.ok) {
       const xa = X(r.a), xb = Math.max(X(r.b), xa + 2);
       shapes += `<rect x="${v3cR(xa)}" y="${cy - 7}" width="${v3cR(xb - xa)}" height="14" rx="3" class="rg ${cls}"><title>${esc(tip)}</title></rect>`;
@@ -974,7 +975,7 @@ function v3cFootball(o) {
     }
     if (v3cOk(r.mid)) shapes += `<rect x="${v3cR(X(r.mid) - 1.5)}" y="${cy - 10}" width="3" height="20" rx="1.5" class="md ${cls}"><title>${esc(`${lab} 중간 ${fmt(r.mid)}`)}</title></rect>`;
   });
-  return v3cSvg('v3c-ff', w, h, o.title || '가치 범위 비교', grid + shapes + v3cMarks(ms, top, bot) + texts);
+  return v3cSvg(`v3c-ff${nar ? ' nar' : ''}`, w, h, o.title || '가치 범위 비교', grid + shapes + v3cMarks(ms, top, bot) + texts);
 }
 
 // 7. 토네이도. 폭이 큰 순으로 정렬, 기준보다 높은 쪽 up, 낮은 쪽 dn
@@ -1096,7 +1097,7 @@ function v3rT(x, { fit, mid = [], cg = '' } = {}) {
   const hs = x.tl.hist, fs = x.tl.fc, idx = fit?.hi || hs.map((_, i) => i);
   const tog = fit?.fold ? `<button type="button" class="v3r-hb" data-v3r-hall aria-pressed="${fit.hall}">${fit.hall ? '이전 연도 접기' : '이전 연도 펴기'}</button>` : '';
   const cgh = cg ? `<th class="cg bl" title="${esc(v3rCgTail(x, `${cg}.cagr_h`) || '과거 CAGR')}">과거<br>CAGR</th><th class="cg" title="${esc(v3rCgTail(x, `${cg}.cagr_f`) || '명시 기간 CAGR')}">추정<br>CAGR</th>` : '';
-  const head = `<thead><tr><th class="st">${tog}</th>${idx.map((i) => `<th>${hs[i]}</th>`).join('')}${mid.map((m, j) => `<th class="${j ? '' : 'bl'}" title="${esc(m.tip || '')}">${esc(m.label)}</th>`).join('')}${fs.map((y, i) => `<th class="${i === 0 && !mid.length && idx.length ? 'bl' : ''}">${y}E</th>`).join('')}${cgh}</tr></thead>`;
+  const head = `<thead><tr><th class="st">${tog}</th>${idx.map((i) => `<th>${hs[i]}</th>`).join('')}${mid.map((m, j) => `<th class="${j ? '' : 'bl'}${m.label.includes('～') ? ' m2' : ''}" title="${esc(m.tip || '')}">${esc(m.label).replace(/^([^분]+)(분기)/, (a, b, c) => (b.includes('～') ? `${b}<br>${c}` : a))}</th>`).join('')}${fs.map((y, i) => `<th class="${i === 0 && !mid.length && idx.length ? 'bl' : ''}">${y}E</th>`).join('')}${cgh}</tr></thead>`;
   return { hi: idx, mid, fs, H: hs.length, n: 1 + idx.length + mid.length + fs.length + (cg ? 2 : 0), head, cg: !!cg, cgh: cg ? [v3rCgTail(x, `${cg}.cagr_h`), v3rCgTail(x, `${cg}.cagr_f`)] : [] };
 }
 /* CAGR 두 칸: 엔진 행 <행>.cagr_h, <행>.cagr_f 값 그대로(행이 없으면 빈칸, 값이 없으면 -). 툴팁은 그 행 이름(연수 포함). 머리글과 연수가 다른 칸은 점선 밑줄 */

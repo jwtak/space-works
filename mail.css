@@ -10,7 +10,7 @@
 .mail-f { position: relative; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; border-radius: var(--r); background: none; color: var(--text2); font-weight: 500; cursor: pointer; text-align: left; }
 .mail-f:hover { background: var(--hover); color: var(--ink); }
 .mail-f.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-.mail-fc { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.mail-fc { margin-left: auto; font-size: var(--fs-md); font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
 
 /* 목록 */
 .mail-list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
@@ -388,7 +388,7 @@
   .mail-f:hover { background: color-mix(in srgb, var(--t-blue-i) 55%, var(--t-blue)); }
   .mail-f.on { background: var(--t-blue-i); color: var(--primary); font-weight: 600; }
   .mail-f.on svg.i { color: var(--primary); }
-  .mail-fc { margin-left: auto; min-width: 24px; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-sm); line-height: 22px; font-weight: 600; text-align: center; }
+  .mail-fc { margin-left: auto; min-width: 24px; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-md); line-height: 22px; font-weight: 600; text-align: center; }
   .mail-f[data-f="drafts"] .mail-fc, .mail-f[data-f="junkemail"] .mail-fc { background: var(--line); color: var(--text2); }
 
   /* 목록 머리: 큰 제목 + 개수 알약 + 검색 */
@@ -497,8 +497,8 @@
   .mail-compose { padding: 0 32px 24px; }
   .mail-chead { gap: 8px; min-height: 72px; margin-bottom: 6px; border-bottom: 0; }
   .mail-cbtns { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
-  .mail-cbtns .mail-send { height: 38px; min-width: 96px; margin-right: 12px; padding: 0 20px; border: 1px solid var(--primary); background: #fff; color: var(--primary); font-size: var(--fs-lg); font-weight: 600; }
-  .mail-cbtns .mail-send:hover { background: var(--primary-soft); }
+  .mail-cbtns .mail-send { height: 38px; min-width: 96px; margin-right: 12px; padding: 0 20px; border: 1px solid var(--primary); background: var(--primary); color: #fff; font-size: var(--fs-lg); font-weight: 600; }
+  .mail-cbtns .mail-send:hover { background: var(--primary-hover); border-color: var(--primary-hover); } /* 12/08 가독성 점검: 보내기를 꽉 찬 버튼으로, 옆 글자 버튼과 위계 구분 */
   .mail-chead h2 { display: none; }
   .mail-dcancel { margin-left: auto; color: var(--text3); }
   .mail-dcancel:hover { background: var(--hover); color: var(--ink); }

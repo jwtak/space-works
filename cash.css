@@ -4,7 +4,7 @@
 .cs-tiles { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); padding: 0; }
 .cs-tiles .tile .v { font-size: var(--fs-3xl); line-height: 30px; font-variant-numeric: tabular-nums; }
 .cs-n { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cs-sub { font-size: var(--fs-sm); color: var(--text3); }
+.cs-sub { font-size: var(--fs-md); color: var(--text3); }
 .cs-in { color: var(--primary); }
 .cs-neg { color: var(--danger); }
 .cs-warn { color: var(--t-amber-c); font-weight: 600; }
@@ -29,14 +29,14 @@
 .cs-grid td, .cs-grid th { white-space: nowrap; }
 .cs-grid .cs-totr td { font-weight: 600; border-top: 1px solid var(--line2); }
 /* 자금계획 맨 위 표: 첫 칸 고정, 칸 사이 세로선 */
-.cs-sheet th:first-child, .cs-sheet td:first-child { position: sticky; left: 0; z-index: 1; width: 224px; background: var(--card); overflow: hidden; text-overflow: ellipsis; }
+.cs-sheet th:first-child, .cs-sheet td:first-child { position: sticky; left: 0; z-index: 1; width: 272px; background: var(--card); overflow: hidden; text-overflow: ellipsis; }
 .cs-sheet th, .cs-sheet td { padding: 8px 12px; white-space: nowrap; border-right: 1px solid var(--row); }
 .cs-sheet th:last-child, .cs-sheet td:last-child { border-right: 0; }
 .cs-sheet td.cs-ind:first-child { padding-left: 40px; color: var(--text2); }
 .cs-sheet .cs-sumr td { background: var(--fill); font-weight: 600; }
 .cs-wc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 0 24px 20px; }
 .cs-wc > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: var(--r); background: var(--fill); }
-.cs-wc span { font-size: var(--fs-sm); color: var(--text2); }
+.cs-wc span { font-size: var(--fs-md); color: var(--text2); }
 .cs-wc b { font-size: var(--fs-xl); }
 /* 입력 창 */
 .cs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -73,7 +73,7 @@
   .cs-tbl, .cs-tbl tbody, .cs-tbl tr, .cs-tbl td { display: block; width: 100%; }
   .cs-tbl tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .cs-tbl td, .cs-tbl td:first-child { display: flex; gap: 12px; align-items: center; padding: 2px 0; border: 0; min-height: 24px; }
-  .cs-tbl td[data-h]::before { content: attr(data-h); flex: 0 0 72px; font-size: var(--fs-sm); color: var(--text3); }
+  .cs-tbl td[data-h]::before { content: attr(data-h); flex: 0 0 76px; font-size: var(--fs-md); color: var(--text3); }
   .cs-tbl td > * { min-width: 0; }
   .cs-tbl td:nth-child(n) { display: flex; } /* style.css 폰 규칙이 .tbl 3, 4번째 칸을 숨기는 것 되돌림 */
   .cs-tbl td:empty, .cs-tbl td:has(> span:empty:only-child) { display: none; }
@@ -89,17 +89,17 @@
   .cs-map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* 단위 표시, 운용 배분 설명 접기(2026-12-06) */
-.cs-unit { font-size: var(--fs-sm); color: var(--text3); align-self: center; margin-right: 4px; }
+.cs-unit { font-size: var(--fs-md); color: var(--text3); align-self: center; margin-right: 4px; }
 .cs-fold .cs-tog::after, .cs-alloc .cs-tog::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-right: 1.5px solid var(--text3); border-bottom: 1.5px solid var(--text3); transform: rotate(45deg); vertical-align: 3px; transition: transform .15s; }
 .cs-fold tr[aria-expanded="true"] .cs-tog::after, .cs-alloc tr[aria-expanded="true"] .cs-tog::after { transform: rotate(-135deg); vertical-align: -1px; }
 .cs-adet > td { background: var(--fill); }
 .cs-adet-in { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.cs-adet dl { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: var(--fs-sm); line-height: 1.6; }
+.cs-adet dl { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: var(--fs-md); line-height: var(--lh-md); }
 .cs-adet dt { color: var(--text3); }
 .cs-adet dd { margin: 0; color: var(--text2); }
-.cs-cnt { margin-left: 6px; font-size: var(--fs-sm); color: var(--text3); }
+.cs-alloc .cs-cnt { margin: 0 0 0 8px; font-size: var(--fs-md); color: var(--text3); }
 .cs-adet-list { margin-top: 8px; }
-.cs-adet-list > div { display: grid; grid-template-columns: 1.4fr 1fr .8fr .6fr 2fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text2); }
+.cs-adet-list > div { display: grid; grid-template-columns: 1.4fr 1fr .8fr .6fr 2fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-md); color: var(--text2); }
 @media (max-width: 720px) { .cs-adet-list > div { grid-template-columns: 1fr 1fr; } }
 .cs-adet-in .btn { flex: none; }
 .cs-alloc td, .cs-fold td { word-break: keep-all; }
@@ -107,5 +107,16 @@
 .cs-cardtog { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .cs-cardtog::after { content: ''; width: 7px; height: 7px; margin-left: 10px; border-right: 1.5px solid var(--text3); border-bottom: 1.5px solid var(--text3); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
 .cs-cardtog[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
-.cs-cardsum { margin-left: 12px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.cs-cardsum { margin-left: 12px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 .cs-savecard:has(.cs-savebody[hidden]) .card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+/* 가독성 점검(2026-12-08): 빈 상태 글자를 카드 안쪽 여백에 맞춤, 이름 열이 두 줄로 꺾이지 않게 열 폭 배분 */
+#cs-body .card > .empty, #cs-body .cs-savebody > .empty { padding-left: var(--pad-card); padding-right: var(--pad-card); }
+.cs-alloc th:nth-child(1) { width: 22%; } .cs-alloc th:nth-child(3) { width: 15%; } .cs-alloc th:nth-child(4) { width: 14%; }
+.cs-plan th:nth-child(1) { width: 26%; }
+.cs-wct th:nth-child(1) { width: 34%; }
+.cs-save th:nth-child(1) { width: 15%; } .cs-save th:nth-child(2) { width: 19%; } .cs-save th:nth-child(3) { width: 23%; } .cs-save th:nth-child(4) { width: 11%; } .cs-save th:nth-child(5) { width: 22%; } .cs-save th:nth-child(6) { width: 10%; }
+@media (max-width: 760px) {
+  #cs-body .card > .empty, #cs-body .cs-savebody > .empty { padding-left: 16px; padding-right: 16px; }
+  .cs-sheet th:first-child, .cs-sheet td:first-child { width: 168px; }
+  .cs-tbl tr[hidden] { display: none; } /* 행을 카드로 쌓는 규칙이 접힌 근거, 메모 줄까지 펼쳐 보이던 것 막음 */
+}

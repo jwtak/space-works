@@ -1222,7 +1222,7 @@ function mailDrawPane() {
       </div>
       <dl class="mail-meta" id="mail-meta">
         <dt>보낸 사람</dt><dd>${esc(mailAddr(x.from))}</dd>
-        <dt>받는 사람</dt><dd>${esc(mailAddrList(x.toRecipients))}</dd>
+        ${x.toRecipients?.length ? `<dt>받는 사람</dt><dd>${esc(mailAddrList(x.toRecipients))}</dd>` : ''}
         ${x.ccRecipients?.length ? `<dt>참조</dt><dd>${esc(mailAddrList(x.ccRecipients))}</dd>` : ''}
         ${x.bccRecipients?.length ? `<dt>숨은참조</dt><dd>${esc(mailAddrList(x.bccRecipients))}</dd>` : ''}
         <dt class="mail-meta-d">${sched ? '예약' : '날짜'}</dt><dd class="mail-meta-d">${mailFullTime(sched ? schedIso : x.receivedDateTime || x.sentDateTime)}</dd>

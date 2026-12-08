@@ -4,6 +4,8 @@
 
 /* 단계 칩 머리글 = 칩 안 글자 시작선(칩 좌우 8) */
 .tgt-page .ipo-head > .pe-h-chip { padding-left: 8px; }
+/* 단계 칩은 pe.css 13px을 이 화면에서만 14로(12/08 가독성) */
+.tgt-page .ipo-line .pe-ds { height: 22px; font-size: var(--fs-md); line-height: 22px; }
 /* 젊은 창업자 표시 */
 .tgt-yg { color: var(--primary); font-weight: 600; }
 /* 좁은 폭 수치 칸 안 보조 값(영업이익 아래 OPM). 옆에 두면 폰에서 'OPM …'으로 잘려 아랫줄로 */
@@ -15,19 +17,24 @@
 @media (min-width: 761px) {
   /* 소비재 여섯 칸(영업이익 | 회사 | 매출 | 매출 성장 | 최대주주 | 컨택 상태). 딥테크는 radar.css 일곱 칸 그대로 */
   .tgt-cons .ipo-cols { grid-template-columns: 80px repeat(4, minmax(0, 1fr)) 100px; }
+  /* 12/08 가독성: 같은 폭으로 나누면 회사 칸 설명이 잘리고 짧은 숫자·분야 칸만 넓었음. 회사 칸 넓게, 숫자·단계 칸 좁게 */
+  #tg-root.tgt-cons .ipo-cols { grid-template-columns: 88px minmax(0, 1.8fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.3fr) 100px; }
+  #tg-root.tgt-deep .ipo-cols { grid-template-columns: 80px minmax(0, 1.8fr) minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 100px; }
   /* 1000보다 좁으면 최대주주(딥테크는 분야·최근 라운드) 칸(rd-c2)을 접고 회사 칸 보조 줄로 */
   @container (max-width: 999px) {
     .tgt-cons .ipo-cols { grid-template-columns: 80px repeat(3, minmax(0, 1fr)) 100px; }
+    #tg-root.tgt-cons .ipo-cols { grid-template-columns: 88px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) 100px; }
+    #tg-root.tgt-deep .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, .7fr) minmax(0, 1.2fr) 100px; }
   }
   /* 700보다 좁으면 한 회사를 여러 줄로(이름·컨택 상태 / 분류·기술 한 줄 / 수치 칸) — radar.css와 같은 배치 */
   @container (max-width: 699px) {
-    .tgt-cons .ipo-cols { grid-template-columns: minmax(0, 1fr) auto; }
+    .tgt-cons .ipo-cols, #tg-root#tg-root .ipo-cols { grid-template-columns: minmax(0, 1fr) auto; }
     .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
     .tgt-page.rd-page .ipo-row .ipo-c-name > .ipo-sub.tgt-s { display: block; }
   }
   /* 300보다 좁으면 한 회사를 한 줄 폭으로 쌓고(컨택 상태는 맨 아래), 손익은 연도별 한 줄 목록으로 */
   @container (max-width: 299px) {
-    .tgt-cons .ipo-cols { grid-template-columns: minmax(0, 1fr); }
+    .tgt-cons .ipo-cols, #tg-root#tg-root .ipo-cols { grid-template-columns: minmax(0, 1fr); }
     .tgt-page .ipo-tbl.pe-fin { display: none; }
     .tgt-page .pe-finm { display: block; }
     .tgt-page .ipo-seg button:nth-child(odd) { border-left: 0; }

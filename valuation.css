@@ -8,7 +8,7 @@
 .va-case { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); font: inherit; font-size: var(--fs-md); color: var(--ink); }
 .va-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 16px; margin: 0; }
 .va-kv div { min-width: 0; }
-.va-kv dt { font-size: var(--fs-sm); color: var(--text3); }
+.va-kv dt { font-size: var(--fs-md); color: var(--text3); }
 .va-kv dd { margin: 2px 0 0; font-size: var(--fs-lg); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .va-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .va-ctrl > div { display: flex; align-items: center; gap: 10px; }
@@ -20,14 +20,14 @@
 .va-tile > span { display: block; font-size: var(--fs-md); color: var(--text2); }
 .va-tile strong { display: block; margin-top: 6px; font-size: var(--fs-4xl); line-height: 36px; font-weight: 700; color: var(--ink); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .va-tile p { margin: 4px 0 0; font-size: var(--fs-md); color: var(--text2); }
-.va-tile p.rng { color: var(--text3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.va-tile p.rng { color: var(--text3); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
 
 /* 결론 막대(풋볼필드) */
 .va-ff { display: flex; flex-direction: column; }
 .va-ff-r { display: grid; grid-template-columns: 170px 1fr 150px; align-items: center; gap: 12px; min-height: 40px; }
 .va-ff-r.sep { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 4px; }
 .va-ff-l b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.va-ff-l small { margin-left: 6px; font-size: var(--fs-sm); color: var(--text3); }
+.va-ff-l small { margin-left: 6px; font-size: var(--fs-md); color: var(--text3); }
 .va-ff-r:not(.p) .va-ff-l b { font-weight: 500; color: var(--text2); }
 .va-ff-b { position: relative; height: 22px; }
 .va-ff-b .bar { position: absolute; top: 4px; bottom: 4px; min-width: 2px; border-radius: var(--r-xs); background: #C7D7FB; }
@@ -38,9 +38,9 @@
 .va-ff-b .now-l { position: absolute; top: 0; transform: translateX(-50%); font-size: var(--fs-xs); font-weight: 600; color: var(--danger); white-space: nowrap; }
 .va-ff-v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .va-ff-v b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.va-ff-v span { margin-left: 6px; font-size: var(--fs-sm); }
+.va-ff-v span { margin-left: 6px; font-size: var(--fs-md); }
 
-.va-note { margin: 10px 0 0; font-size: var(--fs-sm); line-height: 19px; color: var(--text3); }
+.va-note { margin: 10px 0 0; font-size: var(--fs-md); line-height: 19px; color: var(--text3); }
 .va-note b { color: var(--text2); font-weight: 600; margin-right: 4px; }
 .va-memo { margin-top: 20px; padding: 14px 16px; border-radius: var(--r); background: var(--hover); }
 .va-memo b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
@@ -79,8 +79,8 @@
 .va-peers td:last-child, .va-peers th:last-child { width: 90px; }
 .va-peers td.wrap small { display: block; margin-top: 4px; }
 .va-sim { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 16px; margin: 10px 0 2px; padding: 10px 12px; border-radius: var(--r); background: var(--hover); }
-.va-sim dt { font-size: var(--fs-sm); color: var(--text3); }
-.va-sim dd { margin: 1px 0 0; font-size: var(--fs-sm); color: var(--text2); line-height: 19px; }
+.va-sim dt { font-size: var(--fs-md); color: var(--text3); }
+.va-sim dd { margin: 1px 0 0; font-size: var(--fs-md); color: var(--text2); line-height: 19px; }
 .va-fun td:nth-child(3), .va-fun th:nth-child(3) { width: 90px; }
 .va-exbtn { margin-top: 12px; }
 
@@ -112,7 +112,7 @@
 .va-sug button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
 .va-sug button:hover { background: var(--hover); }
 .va-sug b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.va-sug small { display: block; font-size: var(--fs-sm); color: var(--text3); }
+.va-sug small { display: block; font-size: var(--fs-md); color: var(--text3); }
 .va-sug .empty { padding: 12px; font-size: var(--fs-md); color: var(--text3); }
 .va-mkv { margin-bottom: 16px; }
 .va-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 4px; font-size: var(--fs-md); color: var(--text2); }
@@ -133,7 +133,7 @@
 .va-sc circle.tg { fill: var(--primary); stroke: #fff; stroke-width: 2; }
 .va-sc circle.pk { fill: #D97706; stroke: #fff; stroke-width: 2; }
 .va-sc .cv { fill: none; stroke: var(--text3); stroke-width: 2; }
-.va-sc .dl { font-size: var(--fs-sm); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.va-sc .dl { font-size: var(--fs-md); font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .va-cg { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-md); color: var(--text2); }
 .va-cg input { width: 88px; height: 32px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--r); font: inherit; font-size: var(--fs-md); text-align: right; }
 .va-pos { min-width: 600px; }
@@ -155,7 +155,7 @@
 .va-pb.cut em { color: var(--text3); }
 .va-x { width: 28px; height: 28px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text3); font-size: var(--fs-xl); cursor: pointer; }
 .va-x:hover { background: var(--hover); color: var(--ink); }
-.va-kv dd small { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.va-kv dd small { margin-left: 4px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 @media (max-width: 720px) {
   .va-pb { grid-template-columns: 88px 1fr 56px 28px; }
 }
@@ -168,20 +168,20 @@
 .va-fb { display: flex; flex-direction: column; gap: 6px; }
 .va-fb-r { display: grid; grid-template-columns: 228px 1fr; align-items: center; gap: 12px; min-height: 44px; }
 .va-fb-l { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
-.va-fb-l em { font-size: var(--fs-sm); font-style: normal; color: var(--text3); }
+.va-fb-l em { font-size: var(--fs-md); font-style: normal; color: var(--text3); }
 .va-fb-l b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.va-fb-l b small { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.va-fb-l b small { margin-left: 4px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 .va-fb-b { position: relative; height: 44px; }
 .va-fb-b i { position: absolute; top: 12px; height: 20px; min-width: 2px; border-radius: var(--r-xs); background: var(--primary); }
 .va-fb-r.mk .va-fb-b i { background: var(--line2); }
-.va-fb-b span.lo, .va-fb-b span.hi { position: absolute; z-index: 1; top: 12px; padding: 0 2px; background: var(--card); line-height: 20px; font-size: var(--fs-sm); color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.va-fb-b span.lo, .va-fb-b span.hi { position: absolute; z-index: 1; top: 12px; padding: 0 2px; background: var(--card); line-height: 20px; font-size: var(--fs-md); color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .va-fb-b span.lo { transform: translateX(calc(-100% - 6px)); }
 .va-fb-b span.hi { margin-left: 6px; }
 .va-fb-b u { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--text4); }
 .va-fb-b u.tp { border-left-color: var(--danger); }
 .va-fb-r.leg { min-height: 24px; }
 .va-fb-r.leg .va-fb-b { height: 24px; }
-.va-fb-r.leg span { position: absolute; top: 2px; transform: translateX(-50%); font-size: var(--fs-sm); white-space: nowrap; color: var(--text2); }
+.va-fb-r.leg span { position: absolute; top: 2px; transform: translateX(-50%); font-size: var(--fs-md); white-space: nowrap; color: var(--text2); }
 .va-fb-r.leg span.tp { color: var(--danger); font-weight: 600; }
 .va-tpbox { padding: 16px; border-radius: var(--r); background: var(--primary); color: #fff; }
 .va-tpbox div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -189,18 +189,18 @@
 .va-tpbox span { font-size: var(--fs-md); opacity: .85; }
 .va-tpbox b { font-size: var(--fs-3xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 .va-tpbox b .up, .va-tpbox b .dn { color: #fff; }
-.va-tpbox p { margin: 10px 0 0; font-size: var(--fs-sm); opacity: .85; }
+.va-tpbox p { margin: 10px 0 0; font-size: var(--fs-md); opacity: .85; }
 .va-asm { margin: 12px 0 0; }
 .va-asm div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--row); font-size: var(--fs-md); }
 .va-asm dt { color: var(--text2); }
 .va-asm dd { margin: 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .va-mcg { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
 .va-mcg .va-pb { grid-template-columns: 130px 1fr 64px; }
-.va-mcg .va-pb > span small { margin-left: 6px; font-size: var(--fs-sm); color: var(--text3); }
+.va-mcg .va-pb > span small { margin-left: 6px; font-size: var(--fs-md); color: var(--text3); }
 .va-calc { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
 .va-calc th { padding: 9px 12px; text-align: left; font-weight: 400; color: var(--text2); background: var(--hover); border-bottom: 2px solid #fff; }
 .va-calc td { padding: 9px 12px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; border-bottom: 2px solid #fff; background: var(--hover); }
-.va-calc td small { margin-left: 4px; font-size: var(--fs-sm); color: var(--text3); }
+.va-calc td small { margin-left: 4px; font-size: var(--fs-md); color: var(--text3); }
 .va-calc tbody.res tr { outline: 0; }
 .va-calc tbody.res th, .va-calc tbody.res td { background: var(--primary-soft); }
 .va-calc tbody.res tr.k th { color: var(--primary); font-weight: 600; }
@@ -225,7 +225,7 @@
 .va-sumtop { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: stretch; margin-bottom: 20px; }
 .va-sumtop .va-tpbox { display: flex; flex-direction: column; justify-content: center; }
 .va-sumtop .va-asm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin: 0; align-content: center; }
-.va-fb-leg { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 0 182px; font-size: var(--fs-sm); color: var(--text2); }
+.va-fb-leg { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 0 182px; font-size: var(--fs-md); color: var(--text2); }
 .va-fb-leg span::before { content: ''; display: inline-block; width: 0; height: 12px; margin-right: 6px; border-left: 2px dashed var(--text4); vertical-align: -2px; }
 .va-fb-leg span.tp { color: var(--danger); font-weight: 600; }
 .va-fb-leg span.tp::before { border-left-color: var(--danger); }
@@ -239,7 +239,7 @@
 @media (max-width: 720px) { .va-fb-b { margin: 0 56px 0 60px; } }
 .va-fb-r.ref .va-fb-b i { background: #C7D7FB; }
 .va-fb-r.ref .va-fb-l b { font-weight: 500; color: var(--text2); }
-.va-asm dd small { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.va-asm dd small { margin-left: 4px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 .va-thin { margin-top: 20px; }
 .va-split tr td.va-few { background: var(--t-amber); }
 .va-tr path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -290,7 +290,7 @@
 .va-ttl p:only-child { margin: 0; font-size: var(--fs-base); line-height: 22px; color: var(--text2); }
 /* 요약 탭 머리: 시장과 PER 종류 선택, 핵심 숫자 */
 .va-sumbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.va-sumbar .meta { margin-left: auto; font-size: var(--fs-sm); color: var(--text3); }
+.va-sumbar .meta { margin-left: auto; font-size: var(--fs-md); color: var(--text3); }
 /* 네 칸(넓으면 2×2, 좁으면 한 줄. 폭은 valuation.js VA_G2) */
 .va-g4 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .va-g4.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -350,18 +350,18 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 
 /* 시장동향 머리: 시장, PER 종류 선택(카드 없이)과 핵심 숫자 카드 */
 .va-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.va-fbar .meta { margin-left: auto; font-size: var(--fs-sm); color: var(--text3); }
+.va-fbar .meta { margin-left: auto; font-size: var(--fs-md); color: var(--text3); }
 .va-kpis { padding: 20px 24px; }
 .va-kpis dl { display: grid; gap: 16px 24px; margin: 0; }
 .va-kpis dl > div { min-width: 0; }
 .va-kpis dt { font-size: var(--fs-md); line-height: 20px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .va-kpis dd { margin: 4px 0 0; font-size: var(--fs-2xl); line-height: 28px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .va-kpis .k dd { font-size: var(--fs-4xl); line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
-.va-kpis dd small { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.va-kpis dd small { margin-left: 4px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 /* 차트 카드 위 작은 숫자 줄(중앙값, 평균, 25～75% 등) */
 .va-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px 16px; margin: 0 0 16px; }
 .va-mini > div { min-width: 0; }
-.va-mini dt { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-mini dt { font-size: var(--fs-md); line-height: 18px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .va-mini dd { margin: 2px 0 0; font-size: var(--fs-lg); line-height: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .va .card-head h2 .meta { margin-left: 8px; font-weight: 400; }
 .va .card-head > .mk-seg { margin-left: auto; }
@@ -381,6 +381,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-two .va-chips span { padding: 4px 10px; border-radius: var(--r-full); background: var(--fill); color: var(--text2); font-weight: 500; }
 .va-sct { table-layout: auto; }
 .va-sct td .v3p-dot, .va-sct td i { margin-right: 6px; }
+.va-sct th.st { text-indent: 14px; } /* 값 앞 점(8px + 6px)만큼 머리글도 들여 시작선 맞춤 */
 .va-link { display: inline-flex; align-items: center; gap: 2px; height: 32px; margin-left: auto; padding: 0 4px 0 8px; border: 0; border-radius: var(--r); background: none; font: inherit; font-size: var(--fs-md); color: var(--text2); cursor: pointer; }
 .va-link:hover { background: var(--fill); color: var(--ink); }
 .va-none { margin-bottom: 0; }
@@ -420,10 +421,10 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-gr .bar { grid-column: auto; height: 10px; }
 .va-gr em { text-align: right; }
 .va-gr em.mt { font-weight: 500; color: var(--text2); }
-.va-gr > small { font-size: var(--fs-sm); line-height: 20px; color: var(--text3); text-align: right; white-space: nowrap; }
-.va-grh { display: grid; margin: 0 -8px 4px; padding: 0 8px 6px; border-bottom: 1px solid var(--row); font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+.va-gr > small { font-size: var(--fs-md); line-height: 20px; color: var(--text3); text-align: right; white-space: nowrap; }
+.va-grh { display: grid; margin: 0 -8px 4px; padding: 0 8px 6px; border-bottom: 1px solid var(--row); font-size: var(--fs-md); line-height: 18px; color: var(--text3); }
 .va-grh span:nth-child(n+3) { text-align: right; }
-.va-gh { margin: 12px 0 2px; padding: 0 8px; font-size: var(--fs-sm); line-height: 20px; font-weight: 600; color: var(--ink); }
+.va-gh { margin: 12px 0 2px; padding: 0 8px; font-size: var(--fs-md); line-height: 20px; font-weight: 600; color: var(--ink); }
 .va-gh:first-child { margin-top: 4px; }
 .va-gcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; } /* 업종 안 분포와 업종 PER 추이 */
 .va-g4.two > .va-cmp + .va-gcol { position: sticky; top: 16px; align-self: start; } /* 업종 목록이 길어도 오른쪽 분포가 따라옴 */
@@ -458,9 +459,10 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 /* 막대 목록 위 중앙값 이름표 줄 */
 .va-pbs .va-pbh { min-height: 20px; }
 .va-pbh > div { height: 20px; }
-.va-pb.va-pbh b.lab { top: 0; bottom: auto; width: auto; margin: 0; background: none; font-size: var(--fs-sm); line-height: 20px; font-weight: 600; color: var(--text2); white-space: nowrap; }
+.va-pb.va-pbh b.lab { top: 0; bottom: auto; width: auto; margin: 0; background: none; font-size: var(--fs-md); line-height: 20px; font-weight: 600; color: var(--text2); white-space: nowrap; }
 .va-pbs + .va-leg { margin-top: 12px; }
-.va-mcg .va-pb { grid-template-columns: 132px 1fr 52px; }
+.va-mcg .va-pb { grid-template-columns: 176px 1fr 52px; } /* 해외 회사 긴 이름이 잘리지 않게(넘치면 두 줄) */
+.va-mcg .va-pb > span { white-space: normal; word-break: keep-all; line-height: var(--lh-sm); }
 /* 상대가치평가 결과: 목표주가는 카드 안 카드 대신 구분선 하나 */
 .va-sumtop .va-tpbox { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 24px 0 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; }
 .va-tpbox > span { font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
@@ -469,7 +471,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-tpbox > em span { font-weight: 600; }
 .va-tpbox > em .up { color: var(--danger); }
 .va-tpbox > em .dn { color: var(--primary); }
-.va-tpbox > p { margin: 4px 0 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+.va-tpbox > p { margin: 4px 0 0; font-size: var(--fs-md); line-height: 18px; color: var(--text3); }
 /* 확인할 것: 접는 화살표를 아래 접힌 구역과 같은 모양으로 */
 .va-det > summary { display: flex; align-items: center; gap: 4px; list-style: none; }
 .va-det > summary::-webkit-details-marker { display: none; }
@@ -479,7 +481,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-selc li { margin: 0; padding: 0 4px; border: 0; border-bottom: 1px solid var(--row); border-radius: 0; }
 .va-selc li:last-child { border-bottom: 0; }
 .va-chips { gap: 6px; }
-.va-chips span, .va-two .va-chips span { padding: 2px 8px; border-radius: var(--r-xs); background: var(--fill); font-size: var(--fs-sm); line-height: 20px; font-weight: 500; color: var(--text2); }
+.va-chips span, .va-two .va-chips span { padding: 2px 8px; border-radius: var(--r-xs); background: var(--fill); font-size: var(--fs-md); line-height: 20px; font-weight: 500; color: var(--text2); }
 /* 표 안 보조 글자는 공용 .mk-tbl 과 같은 14px(12/07) */
 .va-mt td small, .va-split td small, .va-ap td small, .va-pos td small, .va-loo td small, .va-peers td small, .va-sct td small, .va-plist td small { font-size: var(--fs-md); line-height: var(--lh-sm); }
 .va-mt tr.va-stat td { white-space: normal; }
@@ -521,6 +523,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .px-form .px-del { margin-left: auto; color: var(--danger); }
 .va .mk-tbl.px-peers { min-width: 720px; }
 .va .mk-tbl.px-peers .px-xc { width: 52px; }
+.va .mk-tbl.px-peers .px-dt { width: 128px; } /* 날짜 칸은 날짜 폭만, 남는 폭은 주요 사업과 유사성에 */
 .va .mk-tbl.px-peers td { vertical-align: top; }
 .px-xc .va-x { margin: -4px 0; }
 .px-memo textarea { display: block; width: calc(100% + 16px); min-height: 28px; margin: -4px -8px; padding: 3px 7px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--fs-md); line-height: 20px; color: var(--text2); resize: none; field-sizing: content; }
@@ -545,7 +548,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .px-of::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--text3); vertical-align: 4px; }
 .px-c3v { text-align: right; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
 .px-c3v b { display: block; font-size: var(--fs-base); color: var(--ink); }
-.px-c3v span { font-size: var(--fs-sm); line-height: 20px; }
+.px-c3v span { font-size: var(--fs-md); line-height: 20px; }
 @media (max-width: 760px) {
   .px-tg .card-head, .px-ch .card-head { flex-wrap: wrap; padding-top: 12px; padding-bottom: 8px; }
   #va-host > .va-tabs { margin: 12px 16px; }
@@ -555,6 +558,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
   .px-form > div { padding-left: 0; }
   .px-form input { height: 44px; font-size: var(--fs-lg); }
   .va .mk-tbl.px-a .st, .va .mk-tbl.px-b .st, .va .mk-tbl.px-n .st, .va .mk-tbl.px-peers .st { width: 112px; }
+  .va .mk-tbl.px-peers .px-dt { width: 112px; }
   .px-leg button { min-height: 44px; }
   .px-memo textarea { font-size: var(--fs-lg); line-height: 22px; }
   .px-xc .va-x { width: 44px; height: 44px; margin: -12px 0 -12px -12px; }
@@ -571,7 +575,8 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-gr > small { font-size: var(--fs-md); color: var(--text2); text-align: left; }
 .va-grh { padding-bottom: var(--sp-2); border-bottom-color: var(--line); font-size: var(--fs-th); line-height: var(--lh-md); font-weight: 600; color: var(--text3); }
 .va-grh span:nth-child(n+3) { text-align: left; }
-.va-gh { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 700; color: var(--text3); }
+.va-gh { margin: var(--sp-3) 0 var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 700; color: var(--ink); } /* 묶음 머리: 진한 글자와 위 선으로 업종 줄과 구분 */
+.va-gh:first-child { margin-top: var(--sp-1); padding-top: 0; border-top: 0; }
 /* 계산 표(PER 평가, EV/EBITDA 교차 확인): 회색 면 줄 대신 가는 선, 라벨과 값 두 칸 같은 폭에 모두 왼쪽 */
 .va-calc { table-layout: fixed; font-size: var(--fs-td); line-height: var(--lh-base); }
 .va-calc th, .va-calc td { padding: var(--sp-2) var(--sp-3); text-align: left; background: none; border-bottom: 1px solid var(--row); }
@@ -605,3 +610,4 @@ button.va-gr.me:hover { background: var(--primary-soft); }
   .va-grh .pc { display: none; }
   .va-grh .ph { display: inline; }
 }
+/* 12/08 가독성 점검: 이 파일의 13px(--fs-sm) 24곳을 14px로. .va-chips span(216, 484줄)도 같은 14 */

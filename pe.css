@@ -8,7 +8,7 @@
 .pe-grp .seg button.on .pe-gn { color: var(--primary); }
 
 /* 딜 상태 칩: 높이 20(팀 리스트 표시와 같은 크기), 칩 안 글자 시작선 = 머리글 시작선(좌우 8) */
-.pe-ds { display: inline-flex; align-items: center; height: 20px; max-width: 100%; padding: 0 8px; border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 500; line-height: 20px; background: var(--fill); color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: 1px; }
+.pe-ds { display: inline-flex; align-items: center; height: 22px; max-width: 100%; padding: 0 8px; border-radius: var(--r-full); font-size: var(--fs-md); font-weight: 500; line-height: 22px; background: var(--fill); color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: 1px; }
 .pe-ds.on { background: var(--primary-soft); color: var(--primary); }
 .pe-ds.off { color: var(--text3); }
 .ipo-row.open > .ipo-line .pe-ds { background: var(--card); } /* 펼친 행 머리(연파랑) 위에서도 칩이 보이게 */
@@ -19,7 +19,7 @@
 /* 목록 한 건의 수치 칸(매출·OPM, 모회사·지분율): 이름표 위·값 아래, 자리 고정. 넓은 표에서는 칸이 따로 있어 숨기고 좁은 폭·폰에서만 */
 .pe-mg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; font-variant-numeric: tabular-nums; }
 .pe-mg > div { min-width: 0; }
-.pe-mg dt { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
+.pe-mg dt { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
 .pe-mg dd { margin: 2px 0 0; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ipo-line .pe-mg, .pe-msig { display: none; }
 /* 신호 칸: 한 줄에 하나씩 두 줄까지 */
@@ -39,7 +39,7 @@
 .pe-finm li + li { margin-top: 8px; }
 .pe-finm b { display: block; margin-bottom: 4px; font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
 /* 재무 출처 한 줄(재무표 아래), 신호 표 '나머지 n건 보기' */
-.pe-finsrc { margin: 8px 0 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+.pe-finsrc { margin: 8px 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .pe-page .pe-sigbox:not(.pe-all) tr.pe-more { display: none; }
 .pe-morebtn { margin-top: 12px; }
 .ipo-tbl.pe-tbl-s th:nth-child(1) { width: 104px; }
@@ -67,7 +67,7 @@
     .pe-page .ipo-tbl.pe-tbl-s tr:last-child { border-bottom: 0; padding-bottom: 0; }
     .pe-page .ipo-tbl.pe-tbl-s td { padding: 0; border: 0; }
     .pe-page .ipo-tbl.pe-tbl-s td:nth-child(3) { flex: 1 1 100%; order: -1; }
-    .pe-page .ipo-tbl.pe-tbl-s td:nth-child(1), .pe-page .ipo-tbl.pe-tbl-s td:nth-child(2) { margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+    .pe-page .ipo-tbl.pe-tbl-s td:nth-child(1), .pe-page .ipo-tbl.pe-tbl-s td:nth-child(2) { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
   }
   /* 400보다 좁으면 묶음 전환은 한 줄을 반씩, 필터 이름표는 버튼 위로 */
   @container (max-width: 399px) {
@@ -102,7 +102,7 @@
   .ipo-tbl.pe-tbl-s tr:last-child { border-bottom: 0; padding-bottom: 0; }
   .ipo-tbl.pe-tbl-s td { padding: 0; border: 0; }
   .ipo-tbl.pe-tbl-s td:nth-child(3) { flex: 1 1 100%; order: -1; }
-  .ipo-tbl.pe-tbl-s td:nth-child(1), .ipo-tbl.pe-tbl-s td:nth-child(2) { margin-top: 2px; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+  .ipo-tbl.pe-tbl-s td:nth-child(1), .ipo-tbl.pe-tbl-s td:nth-child(2) { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
   /* 터치 높이 44: 필터·컨택 상태·메모·팩트시트 요청(tgt.css와 같게). 요약이 없는 펼친 행(중복상장)은 빈 첫 줄을 접는다 */
   .pe-page .ipo-filter .seg button { height: var(--h-lg); font-size: var(--fs-base); }
   .pe-page .ipo-seg button { height: var(--h-lg); font-size: var(--fs-base); }
@@ -111,3 +111,15 @@
   .pe-page .ipo-dhead > p:empty { display: none; }
 }
 
+
+/* 12/08 가독성 점검: 회사 칸이 좁아 이름과 업종 줄이 꺾이거나 잘리고 숫자 칸끼리 멀어, 회사 칸을 넓힘(오너기업 여덟 칸, 중복상장 일곱 칸) */
+@media (min-width: 761px) {
+  @container (min-width: 1000px) {
+    .rd-page.pe-heir .ipo-cols { grid-template-columns: 80px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1fr) 100px; }
+    .rd-page.pe-dup .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, .9fr) 100px; }
+  }
+  @container (min-width: 700px) and (max-width: 999px) {
+    .rd-page.pe-heir .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 100px; }
+    .rd-page.pe-dup .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)) 100px; }
+  }
+}

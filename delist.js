@@ -188,8 +188,8 @@ const DL_ARR = { n: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
 // 머리글 칸: 숫자 칸은 화살표를 글자 앞에 둬 글자 끝 = 값 끝(오른쪽 맞춤), 글 칸은 글자 뒤
 function dlTh(k, label, cls = '', attrs = '') {
   const on = dlS.sk === k, arr = `<span class="arr${on ? ' on' : ''}" aria-hidden="true">${on ? (dlS.asc ? DL_ARR.up : DL_ARR.dn) : DL_ARR.n}</span>`;
-  const num = /\bnum\b/.test(cls);
-  return `<th class="${cls}${on ? ' sorted' : ''}" data-k="${k}"${attrs} aria-sort="${on ? (dlS.asc ? 'ascending' : 'descending') : 'none'}"><button type="button" class="dl-sort" data-dl-sort="${k}">${num ? `${arr}${label}` : `${label}${arr}`}</button></th>`;
+  // 12/08: 숫자 칸도 왼쪽 정렬이라 화살표는 모든 머리글에서 글자 뒤(머리글 글자 시작선 = 값 시작선)
+  return `<th class="${cls}${on ? ' sorted' : ''}" data-k="${k}"${attrs} aria-sort="${on ? (dlS.asc ? 'ascending' : 'descending') : 'none'}"><button type="button" class="dl-sort" data-dl-sort="${k}">${label}${arr}</button></th>`;
 }
 function dlHead() {
   const ys = dlYears(), y = dlS.data?.year;

@@ -42,3 +42,13 @@
 }
 /* 홈 카드 '이번 주 새로 걸린 후보': 탭 이름 칩 */
 .pn-home .pn-tab { margin-left: 8px; height: 20px; vertical-align: 1px; }
+
+/* 12/08 가독성 점검: 회사 칸(이름, 칩, 업종 줄)이 세 줄로 꺾이고 숫자 칸끼리는 멀어, 회사 칸을 넓히고 라운드 칸을 줄임 */
+@media (min-width: 761px) {
+  @container (min-width: 1000px) {
+    .rd-page.rn-page .ipo-cols { grid-template-columns: 80px minmax(0, 1.7fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) 100px; }
+  }
+  @container (min-width: 700px) and (max-width: 999px) {
+    .rd-page.rn-page .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr) 100px; }
+  }
+}

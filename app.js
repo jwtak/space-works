@@ -1954,7 +1954,7 @@ async function renderCalendar(force) {
         </div>`).join('') : '<div class="m muted" style="padding:6px 0;font-size:var(--fs-md)">일정 없음</div>'}</div></div>`;
     }
     $('#cal-body').innerHTML = `${calStaleBar(r.stale)}<section class="card" style="overflow:hidden">${html}</section>
-      ${r.stale ? '' : `<div class="muted" style="font-size:var(--fs-xs);margin-top:8px">${r.fetched} 기준</div>`}`;
+      ${r.stale ? '' : `<div class="muted" style="font-size:var(--fs-md);margin-top:8px">${r.fetched} 기준</div>`}`;
   } catch (err) { const cb = $('#cal-body'); if (cb) cb.innerHTML = `<div class="empty">${esc(errShow(err.message))}</div>`; }
 }
 

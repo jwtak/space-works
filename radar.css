@@ -51,7 +51,7 @@
 .rd-quick { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 24px 0; }
 .rd-quick button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); font: inherit; font-size: var(--fs-base); color: var(--text2); cursor: pointer; white-space: nowrap; }
 .rd-quick button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-.rd-qn { font-size: var(--fs-sm); color: var(--text3); font-weight: 500; }
+.rd-qn { font-size: var(--fs-md); color: var(--text3); font-weight: 500; }
 .rd-quick button.on .rd-qn { color: var(--primary); }
 .rd-turn { color: var(--primary); font-weight: 600; }
 .rd-fs-tag.rd-big { background: var(--fill); color: var(--text2); } /* 대형(매출·기업가치 3,000억+) 표시만 */
@@ -59,9 +59,9 @@
 .rd-fs-tag.rd-art { background: var(--fill); color: var(--text3); }
 .rd-fs-tag.rd-est { background: var(--t-amber); color: var(--t-amber-c); cursor: help; }
 .ipo-kv .v > .rd-fs-tag:first-child { margin-left: 0; }
-.rd-grp { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 16px 24px 8px; border-top: 1px solid var(--line); } /* 묶음 설명 글이 붙으면(FI 회수) 폰에서 줄바꿈 */
-.rd-grp b { font-size: var(--fs-base); line-height: 22px; font-weight: 600; }
-.rd-grp span { font-size: var(--fs-sm); color: var(--text3); }
+.rd-grp { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 12px 24px; background: var(--fill); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } /* 12/08 묶음 머리가 행과 같아 보여 옅은 띠와 16 굵게 */ /* 묶음 설명 글이 붙으면(FI 회수) 폰에서 줄바꿈 */
+.rd-grp b { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; color: var(--ink); }
+.rd-grp span { font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; }
 .ipo-head + .rd-grp { border-top: 0; }
 .rd-grp + .ipo-row { border-top: 0; }
 
@@ -97,7 +97,7 @@
 .fq-wait { color: var(--primary); }
 .fq-bad { color: var(--danger); }
 /* 팩트시트가 있는 회사: 목록 회사명 옆 표시(신규상장 '직통' 표시와 같은 크기) */
-.rd-fs-tag { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 8px; border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 500; line-height: 20px; background: var(--primary-soft); color: var(--primary); vertical-align: 1px; white-space: nowrap; }
+.rd-fs-tag { display: inline-flex; align-items: center; height: 22px; margin-left: 6px; padding: 0 8px; border-radius: var(--r-full); font-size: var(--fs-md); font-weight: 500; line-height: 22px; background: var(--primary-soft); color: var(--primary); vertical-align: 1px; white-space: nowrap; }
 /* 펼친 칸 팩트시트 묶음: 묶음 제목(팩트시트 · 작성일 / 회사 정보), 포인트·리스크 소제목 */
 .rd-fsh { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-xl); line-height: 24px; font-weight: 600; color: var(--ink); }
 .rd-fsh .muted { font-size: var(--fs-md); font-weight: 400; }
@@ -120,6 +120,13 @@
   .rd-page .ipo-cols.rd-g6 { grid-template-columns: 80px repeat(5, minmax(0, 1fr)); }
   /* 예심청구 대표전화: 번호가 한 줄에 들어가게 112 아래로 줄이지 않는다(넓으면 다른 칸과 같은 폭) */
   .rd-yesim .ipo-cols { grid-template-columns: 80px repeat(4, minmax(0, 1fr)) minmax(112px, 1fr) 100px; }
+  /* 12/08 가독성: 칸을 같은 폭으로 나누면 회사 칸과 긴 글 칸은 꺾이고 짧은 숫자 칸만 넓었음. 내용 길이에 맞춰 나눔(이름 칸 넓게, 숫자·단계 칸 좁게) */
+  #rd-root.rd-yesim .ipo-cols { grid-template-columns: 104px minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, .8fr) minmax(112px, 1fr) 100px; } /* 날짜 칸 104: '기사 26.12.05' 보조 줄이 한 줄에 */
+  #rd-root.rd-sell .ipo-cols:not(.rd-g6):not(.rd-co) { grid-template-columns: 80px minmax(0, 1.2fr) minmax(0, 1.8fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, .7fr) 100px; }
+  #rd-root.rd-sell[data-ang="pe"] .ipo-cols:not(.rd-g6):not(.rd-co) { grid-template-columns: 80px minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr) 100px; }
+  #rd-root.rd-sell .ipo-cols.rd-co { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.6fr) repeat(4, minmax(0, .8fr)) 100px; }
+  #rd-root.rd-sell .ipo-cols.rd-g6 { grid-template-columns: 80px minmax(0, 1.8fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, .8fr); }
+  #rd-root.rd-bids .ipo-cols { grid-template-columns: 80px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) 100px; }
   /* 펀드 만기 › 공동 투자: 일곱 칸 같은 폭 + 컨택 상태 */
   .rd-page .ipo-cols.rd-co { grid-template-columns: repeat(7, minmax(0, 1fr)) 100px; }
   /* 필터 버튼이 카드보다 길면 옆으로 숨기지 않고 줄을 바꿔 모두 보이게(칸 사이 1px 선은 간격 + 묶음 바탕색으로 — 줄이 바뀌어도 선이 이어지고 줄마다 꽉 참) */
@@ -143,6 +150,11 @@
     /* 구주 매물: 매도 후보만 접고 매출·영업이익·성장률은 남긴다(2026-11-18) */
     .rd-sell .ipo-cols:not(.rd-g6) { grid-template-columns: 80px repeat(4, minmax(0, 1fr)) 100px; }
     .rd-sell .ipo-cols.rd-co { grid-template-columns: repeat(5, minmax(0, 1fr)) 100px; }
+    #rd-root.rd-yesim .ipo-cols { grid-template-columns: 104px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1fr) 100px; }
+    #rd-root.rd-sell .ipo-cols:not(.rd-g6):not(.rd-co), #rd-root.rd-sell[data-ang="pe"] .ipo-cols:not(.rd-g6):not(.rd-co) { grid-template-columns: 80px minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 100px; }
+    #rd-root.rd-sell .ipo-cols.rd-co { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.4fr) repeat(2, minmax(0, .8fr)) 100px; }
+    #rd-root.rd-sell .ipo-cols.rd-g6 { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, .8fr); }
+    #rd-root.rd-bids .ipo-cols { grid-template-columns: 80px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1fr) 100px; }
     .rd-page .rd-alt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
     .rd-page .rd-span3 { grid-column: span 2; }
   }
@@ -153,9 +165,9 @@
   /* 700보다 좁으면 다섯 칸으로는 회사 칸이 가장 긴 회사 이름(130px)보다 좁아지므로 폰처럼 한 건을 여러 줄로(날짜 / 이름·컨택 상태 / 한 줄 요약) — ipo.css와 같은 방식 */
   @container (max-width: 699px) {
     .rd-page .ipo-head { display: none; }
-    .rd-page .ipo-cols, .rd-page .ipo-cols.rd-g6, .rd-sell .ipo-cols.rd-co { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+    .rd-page .ipo-cols, .rd-page .ipo-cols.rd-g6, .rd-sell .ipo-cols.rd-co, #rd-root#rd-root .ipo-cols { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
     /* 날짜 줄: 날짜는 끊지 않고, 넘치면 보조 값이 다음 줄로 */
-    .rd-page .ipo-line > div:nth-child(1) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--fs-sm); color: var(--text3); white-space: nowrap; }
+    .rd-page .ipo-line > div:nth-child(1) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
     .rd-page .ipo-line > div:nth-child(1) .ipo-sub { margin-top: 0; min-width: 0; }
     .rd-page .ipo-c-st { grid-column: 2; grid-row: 2; }
     .rd-page .ipo-line > .rd-mh, .rd-page .rd-alt { display: none; }
@@ -174,7 +186,7 @@
     .rd-page .ipo-tbl.rd-tbl-n tr:last-child { border-bottom: 0; padding-bottom: 0; }
     .rd-page .ipo-tbl.rd-tbl-n td { padding: 0; border: 0; }
     .rd-page .ipo-tbl.rd-tbl-n td:nth-child(2) { flex: 1 1 100%; order: -1; }
-    .rd-page .ipo-tbl.rd-tbl-n td:nth-child(1), .rd-page .ipo-tbl.rd-tbl-n td:nth-child(3) { margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+    .rd-page .ipo-tbl.rd-tbl-n td:nth-child(1), .rd-page .ipo-tbl.rd-tbl-n td:nth-child(3) { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
     /* 주주 표는 이름 한 줄 + 지분율·구분 한 줄 목록으로(긴 FI 이름이 좁은 칸에서 꺾이지 않게) */
     .rd-page .ipo-tbl.rd-tbl-h, .rd-page .ipo-tbl.rd-tbl-h tbody { display: block; }
     .rd-page .ipo-tbl.rd-tbl-h thead { display: none; }
@@ -183,7 +195,7 @@
     .rd-page .ipo-tbl.rd-tbl-h tr:last-child { border-bottom: 0; padding-bottom: 0; }
     .rd-page .ipo-tbl.rd-tbl-h td { padding: 0; border: 0; }
     .rd-page .ipo-tbl.rd-tbl-h td:nth-child(1) { flex: 1 1 100%; }
-    .rd-page .ipo-tbl.rd-tbl-h td:nth-child(2), .rd-page .ipo-tbl.rd-tbl-h td:nth-child(3) { margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+    .rd-page .ipo-tbl.rd-tbl-h td:nth-child(2), .rd-page .ipo-tbl.rd-tbl-h td:nth-child(3) { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
     /* 투자 라운드 표도 시기·라운드·금액 한 줄 + 투자자 한 줄 목록으로 */
     .rd-page .ipo-tbl.rd-tbl-r, .rd-page .ipo-tbl.rd-tbl-r tbody { display: block; }
     .rd-page .ipo-tbl.rd-tbl-r thead { display: none; }
@@ -216,7 +228,7 @@
   }
   /* 300보다 좁으면 한 건을 한 줄 폭으로 쌓는다(컨택 상태는 맨 아래) */
   @container (max-width: 299px) {
-    .rd-page .ipo-cols, .rd-page .ipo-cols.rd-g6, .rd-sell .ipo-cols.rd-co { grid-template-columns: minmax(0, 1fr); }
+    .rd-page .ipo-cols, .rd-page .ipo-cols.rd-g6, .rd-sell .ipo-cols.rd-co, #rd-root#rd-root .ipo-cols { grid-template-columns: minmax(0, 1fr); }
     .rd-page .ipo-c-st { grid-column: 1; grid-row: auto; }
     /* 상태 버튼 넷은 두 줄로, 파이프라인 버튼 글자는 넘치면 줄바꿈 */
     .rd-page .ipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; }
@@ -257,7 +269,7 @@
   #rd-root .ipo-line > .ipo-c-st { grid-column: 2; grid-row: 1; align-self: start; }
   #rd-root .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); font-variant-numeric: tabular-nums; }
   .rd-page .rd-card2 { margin-top: 0; border-top: 8px solid var(--row); }
-  .rd-grp { padding: 16px 16px 8px; }
+  .rd-grp { padding: 12px 16px; }
   /* 빠른 보기 칩은 한 줄 옆으로 밀기(12/06: 세 줄로 쌓여 목록이 밀렸음) */
   .rd-quick { flex-wrap: nowrap; padding: 12px 16px 0; overflow-x: auto; scrollbar-width: none; }
   .rd-quick::-webkit-scrollbar { display: none; }
@@ -271,7 +283,7 @@
   .ipo-tbl.rd-tbl-n tr:last-child { border-bottom: 0; padding-bottom: 0; }
   .ipo-tbl.rd-tbl-n td { padding: 0; border: 0; }
   .ipo-tbl.rd-tbl-n td:nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
-  .ipo-tbl.rd-tbl-n td:nth-child(1), .ipo-tbl.rd-tbl-n td:nth-child(3) { grid-row: 2; margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
+  .ipo-tbl.rd-tbl-n td:nth-child(1), .ipo-tbl.rd-tbl-n td:nth-child(3) { grid-row: 2; margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
   /* 투자 라운드 표도 시기·라운드·금액 한 줄 + 투자자 한 줄 목록으로 */
   .rd-page .ipo-tbl.rd-tbl-r, .rd-page .ipo-tbl.rd-tbl-r tbody { display: block; }
   .rd-page .ipo-tbl.rd-tbl-r thead { display: none; }

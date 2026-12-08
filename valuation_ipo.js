@@ -90,7 +90,8 @@ function ipResult(r, js) {
       ipTr([`보수(haircut ${ipPct(hc.haircut, 0)})`, vaWon(hc.per_share_value), ipBand(hc.band), `${ipEok(hc.band.lo * post)}～${ipEok(hc.band.hi * post)}`]),
     ], 'ivl-res');
   }
-  return vaSec('상장 밸류', js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : '', `<dl class="va-kv ivl-kv">${kv.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
+  const kvs = rows ? kv.filter((_, i) => i === 0 || i === 2) : kv; // 기준과 보수 표가 있으면 밴드와 시가총액은 표에만
+  return vaSec('상장 밸류', js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : '', `<dl class="va-kv ivl-kv">${kvs.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
 }
 function ipTry(doc, r, o) {
   const fc = r.metric?.kind === 'forecast', est = fc || !!r.metric?.is_estimate || !!r.ref?.haircut;

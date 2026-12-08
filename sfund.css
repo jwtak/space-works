@@ -2,9 +2,10 @@
    표는 열 너비 같게, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4·8·12·16·24. */
 .uf-page { container-type: inline-size; }
 /* 조합: 조합 | 운용사 | 출자사업 | 결성일 | 결성액 | 만기 | 투자기업 | 펼침 */
-.uf-page .ipo-cols.uf-fund { grid-template-columns: repeat(7, minmax(0, 1fr)) 16px; }
+/* 12/08 가독성 점검: 조합 이름이 서너 줄로 꺾이고 날짜, 금액 칸은 절반 넘게 비어 이름 칸을 넓히고 짧은 값 네 칸은 같은 좁은 폭 */
+.uf-page .ipo-cols.uf-fund { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1.3fr) repeat(4, minmax(0, .8fr)) 16px; }
 /* 투자기업: 회사 | 업종 | 투자 조합 | 최근 투자 | 라운드 | 우리와 겹침 | 펼침 */
-.uf-page .ipo-cols.uf-co { grid-template-columns: repeat(6, minmax(0, 1fr)) 16px; }
+.uf-page .ipo-cols.uf-co { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.7fr) repeat(3, minmax(0, .8fr)) 16px; }
 .uf-page .rd-pair { display: none; }
 .uf-page .ipo-line { font-variant-numeric: tabular-nums; }
 .rd-fs-tag.uf-grey { background: var(--fill); color: var(--text2); }
@@ -25,7 +26,7 @@ span.uf-src { color: var(--text2); }
 .uf-srcs { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .uf-srcs.uf-row { flex-direction: row; flex-wrap: wrap; gap: 8px 24px; }
 .uf-srcs.uf-row > .uf-src { font-size: var(--fs-base); line-height: 22px; font-weight: 500; }
-.uf-sub { margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; font-weight: 400; color: var(--text3); overflow-wrap: anywhere; }
+.uf-sub { margin-top: 2px; font-size: var(--fs-md); line-height: 20px; font-weight: 400; color: var(--text3); overflow-wrap: anywhere; }
 .uf-alt { font-size: var(--fs-base); line-height: 22px; color: var(--text2); }
 
 /* 등급: A 파랑, B 초록, C 회색. 칩 없이 글자만(머리글과 시작선이 같게) */

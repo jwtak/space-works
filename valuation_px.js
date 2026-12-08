@@ -150,7 +150,7 @@ function pxTargetCard(s) {
     return `<tr>${pxName(p)}<td>${esc(x?.listed || w?.l || '-')}</td><td class="wrap">${esc(biz) || '-'}</td><td class="wrap px-memo"><textarea rows="1" data-px-memo="${esc(p.code)}" maxlength="200" aria-label="${esc(p.name)} 유사성" placeholder="비교 근거">${esc(p.memo || '')}</textarea></td><td class="px-xc"><button type="button" class="va-x" data-px-rm="${esc(p.code)}" aria-label="${esc(p.name)} 빼기">×</button></td></tr>`;
   }).join('');
   const body = !s ? (f ? '' : '<div class="empty">타깃을 추가해 주세요.</div>') : `<div class="va-mctl"><div class="va-srch"><input type="search" data-px-q value="${esc(pxS.q)}" placeholder="Peer 추가" aria-label="Peer 검색" autocomplete="off"><div class="va-sug" id="px-sug">${pxS.q ? vaSug(pxS.q, 'data-px-add') : ''}</div></div>${same ? '<button class="btn ghost sm" type="button" data-px-ind>같은 업종 시가총액 상위 5곳 넣기</button>' : ''}</div>
-    ${rows ? `<div class="mk-scroll"><table class="mk-tbl px-peers"><thead><tr><th class="st">회사</th><th>상장일</th><th>주요 사업</th><th>유사성</th><th class="px-xc" aria-label="빼기"></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Peer를 넣어 주세요.</div>'}`;
+    ${rows ? `<div class="mk-scroll"><table class="mk-tbl px-peers"><thead><tr><th class="st">회사</th><th class="px-dt">상장일</th><th>주요 사업</th><th>유사성</th><th class="px-xc" aria-label="빼기"></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Peer를 넣어 주세요.</div>'}`;
   return vaSec('타깃과 Peer', `<span class="px-right">${sel}${s && !f ? '<button type="button" class="btn ghost sm" data-px-edit>고치기</button>' : ''}${f ? '' : '<button type="button" class="btn ghost sm" data-px-new>타깃 추가</button>'}</span>`, `${form}${kv ? `<dl class="px-kv">${kv}</dl>` : ''}${body}`, 'px-tg');
 }
 

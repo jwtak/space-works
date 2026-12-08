@@ -1,13 +1,13 @@
 /* 가치평가 › 업종 실적(valuation_sf.js). 표는 market.css .mk-tbl(균등 폭, 전부 왼쪽 정렬, 머리글 띠 없음) 위에 이름 칸 폭과 펼침만 더함.
    이름 칸 글자 시작선: 머리글 '업종', 업종 이름(펼침 화살표 16 + 간격 4 뒤), 회사 이름, 작은 글씨 모두 칸 왼쪽에서 20px */
 .sf-tbl { min-width: 968px; }
-.sf-tbl .st { width: 200px; }
+.va .mk-tbl.sf-tbl .st { width: 28%; } /* 이름이 두세 줄로 꺾이지 않게 이름 칸에 폭을 더 주고 값 8칸은 같은 폭 */
 .sf-tbl th { padding-top: 4px; padding-bottom: 4px; vertical-align: bottom; }
 .sf-h0 { display: inline-flex; align-items: center; height: 36px; padding-left: 20px; }
 .sf-sort { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 36px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text2); cursor: pointer; white-space: nowrap; }
 .sf-sort.on, .sf-sort:hover { color: var(--ink); }
 .sf-dir { display: inline-block; width: 12px; color: var(--primary); }
-.sf-tbl td small, .sf-tbl td.st small { font-size: var(--fs-sm); }
+.sf-tbl td small, .sf-tbl td.st small { font-size: var(--fs-md); }
 .sf-tbl td.st small { padding-left: 20px; overflow: hidden; text-overflow: ellipsis; }
 .sf-tbl td.sf-na { color: var(--text3); }
 
@@ -56,7 +56,7 @@
 .sf-br.few .bar i { opacity: .2; }
 .sf-br.few .nm, .sf-br.few em { color: var(--text3); }
 .sf-br em { font-size: var(--fs-md); font-style: normal; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sf-br small { font-size: var(--fs-sm); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sf-br small { font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sf-bars .more-wrap { padding: 8px 8px 0; }
 
 .sf-sch { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: var(--fs-base); }
@@ -85,8 +85,8 @@
 .sf-tip b { font-weight: 600; }
 
 @media (max-width: 760px) {
-  .sf-tbl { min-width: 824px; }
-  .sf-tbl .st { width: 128px; }
+  .sf-tbl { min-width: 848px; }
+  .va .mk-tbl.sf-tbl .st { width: 152px; }
   .sf-sort, .sf-h0 { height: 44px; }
   .sf-sort { white-space: normal; text-align: left; }
   .sf-br { grid-template-columns: minmax(72px, 30%) minmax(0, 1fr) 52px 40px; gap: 8px; min-height: 40px; }

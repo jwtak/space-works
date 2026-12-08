@@ -99,32 +99,89 @@
 .mk-ex2.one { grid-template-columns: minmax(0, 1fr); }
 .mk-ex2 .mk-tiles { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) { .mk-ex2 { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
-/* 상장까지 걸리는 기간: 구간 이름이 길어(주관사 선정 → 예심 청구) 첫 칸은 두 줄까지, 아래 주의·출처 한 줄씩 */
-.mk-tl td.st { white-space: normal; line-height: 18px; }
-.mk-tl-note { margin: 8px 0 0; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
-.mk-tl-note + .mk-tl-note { margin-top: 2px; }
-/* 묶음 머리(단계별·상장 방식별·철회), 합계 줄(위 선 + 굵게), 철회 묶음 아래 해석 한 줄 */
-.mk-tl-g td { padding: 16px 12px 6px; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--line2); }
-.mk-tl tbody tr.mk-tl-g:first-child td { padding-top: 10px; }
+/* 상장까지 걸리는 기간(2026-12-08 다시 짬): 맨 위 경로 흐름 + 묶음 탭 표. 구간 이름은 한 줄, 숫자 칸은 붙여 두고 남는 폭은 보통 범위 막대에 */
+.mk-tl .st { width: 240px; }
+.mk-tl th:nth-child(2) { width: 120px; }
+.mk-tl th:nth-child(3) { width: 96px; }
+.mk-tl td.st small { margin-top: 2px; }
+.mk-tl-note { margin: var(--sp-3) 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .mk-tl-tot td { border-top: 1px solid var(--line2); }
 .mk-tl-tot td.st b, .mk-tl-tot td.strong { font-weight: 700; color: var(--ink); }
-.mk-tl-h td { padding: 6px 12px 4px; white-space: normal; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
-/* 폰: 표 대신 한 줄씩(이름·설명 / 중앙값 + 보통 범위·표본) — 가로 스크롤 없이 범위까지 보이게 */
+/* 보통 범위: 숫자(고정 폭) + 같은 축 막대(25～75%), 중앙값은 진한 눈금 */
+.mk-rg { display: flex; align-items: center; gap: var(--sp-3); }
+.mk-rg .n { flex: none; width: 88px; font-size: var(--fs-md); color: var(--text2); }
+.mk-rg .bar { position: relative; flex: 1 1 auto; max-width: 520px; height: 8px; border-radius: var(--r-full); background: var(--fill); }
+.mk-rg .bar i { position: absolute; top: 0; bottom: 0; border-radius: var(--r-full); background: color-mix(in srgb, var(--primary) 35%, var(--card)); }
+.mk-rg .bar b { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--primary); }
+/* 묶음 탭: 연도 고르기(세그먼트)와 구분되게 밑줄 탭 */
+.mk-tl-tabs { display: flex; align-items: center; gap: var(--sp-6); margin: var(--sp-8) 0 var(--sp-2); box-shadow: inset 0 -1px 0 var(--line); overflow-x: auto; scrollbar-width: none; }
+.mk-tl-tabs::-webkit-scrollbar { display: none; }
+.mk-tl-tabs button { flex: none; height: var(--h-lg); padding: 0 2px; border: 0; background: none; color: var(--text2); font-size: var(--fs-base); font-weight: 500; white-space: nowrap; cursor: pointer; box-shadow: inset 0 -2px 0 transparent; }
+.mk-tl-tabs button:hover:not(.on) { color: var(--ink); }
+.mk-tl-tabs button.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--primary); }
+.mk-tl-tabs .mk-unit { margin-left: auto; flex: none; font-size: var(--fs-md); }
+/* 연도 고르기: 보통 세그먼트 크기(글자 14, 높이 36), 고른 칸은 흰 면 + 파랑 테두리·글자 */
+#mk-host .mz-subrow.mk-tl-yr { margin: 0 0 var(--sp-2); }
+.mk-tl-yr .mk-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+#mk-host .mk-tl-yr .mk-seg button { height: var(--h-md); padding: 0 var(--sp-3); font-size: var(--fs-md); font-weight: 500; }
+#mk-host .mk-tl-yr .mk-seg button.on { font-weight: 600; box-shadow: inset 0 0 0 1px var(--primary); }
+.mk-tl-pend { font-size: var(--fs-md); }
+.mk-tl-pend b { font-weight: 700; color: var(--ink); }
+/* 경로 흐름(PC 가로): 점 칸 고정 폭, 칸 사이 값은 선 위, 단계 이름은 점 아래. 기평 신청 → 청구는 위 괄호 */
+.mk-fl { --mk-fl-nd: 88px; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: var(--sp-8); align-items: center; padding: var(--sp-4) 0 var(--sp-2); }
+.mk-fl.one { grid-template-columns: minmax(0, 1fr); }
+.mk-fl-h { display: grid; grid-template-rows: auto auto 12px auto; }
+.mk-fl-h .br { grid-row: 1; margin: 0 calc(var(--mk-fl-nd) / 2) var(--sp-3); padding-bottom: var(--sp-2); border: 1px solid var(--line2); border-bottom: 0; border-radius: var(--r-xs) var(--r-xs) 0 0; text-align: center; position: relative; top: 0; }
+.mk-fl-h .br > span { display: inline-flex; align-items: baseline; gap: var(--sp-1); position: relative; top: -12px; padding: 0 var(--sp-2); background: var(--card); }
+.mk-fl-h .br i { font-style: normal; font-size: var(--fs-md); color: var(--text3); margin-right: var(--sp-1); }
+.mk-fl-h .gv { grid-row: 2; display: flex; align-items: baseline; justify-content: center; gap: var(--sp-1); padding-bottom: var(--sp-2); white-space: nowrap; }
+.mk-fl .fv b { font-size: var(--fs-3xl); line-height: var(--lh-3xl); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mk-fl .fv em { margin-left: 2px; font-style: normal; font-size: var(--fs-md); color: var(--text3); }
+.mk-fl .fv + small { margin-left: var(--sp-1); font-size: var(--fs-md); color: var(--text3); }
+.mk-fl-h .ln { grid-row: 3; grid-column: 1 / -1; align-self: center; height: 2px; margin: 0 calc(var(--mk-fl-nd) / 2); background: var(--line2); }
+.mk-fl-h .dt { grid-row: 3; justify-self: center; align-self: center; position: relative; width: 12px; height: 12px; border: 2px solid var(--primary); border-radius: 50%; background: var(--card); box-sizing: border-box; }
+.mk-fl-h .dt.end, .mk-fl-v .nd.end i { background: var(--primary); }
+.mk-fl-h .nm { grid-row: 4; justify-self: center; margin-top: var(--sp-2); font-size: var(--fs-md); font-weight: 600; color: var(--text2); white-space: nowrap; }
+/* 합계(오른쪽): 기평 신청 → 상장, 예심 청구 → 상장 */
+.mk-fl-sum { display: flex; flex-direction: column; gap: var(--sp-4); padding-left: var(--sp-8); border-left: 1px solid var(--line); }
+.mk-fl-sum small { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 500; color: var(--text3); }
+.mk-fl-sum strong { display: block; margin-top: var(--sp-1); font-size: var(--fs-4xl); line-height: var(--lh-4xl); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mk-fl-sum strong em { margin-left: var(--sp-1); font-style: normal; font-size: var(--fs-base); font-weight: 500; color: var(--text3); }
+.mk-fl-sum p { margin: 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+/* 경로 흐름(폰 세로) */
+.mk-fl-v { display: none; margin: 0; padding: 0; list-style: none; }
+.mk-fl-v li { position: relative; padding-left: var(--sp-8); }
+.mk-fl-v li::before { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--line2); }
+.mk-fl-v li.nd:first-child::before { top: 50%; }
+.mk-fl-v li.nd.end::before { bottom: 50%; }
+.mk-fl-v .nd { display: flex; align-items: center; min-height: 28px; font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
+.mk-fl-v .nd i { position: absolute; left: 0; top: 50%; width: 12px; height: 12px; margin-top: -6px; border: 2px solid var(--primary); border-radius: 50%; background: var(--card); box-sizing: border-box; }
+.mk-fl-v .gp { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--sp-1); min-height: 20px; padding-top: var(--sp-1); padding-bottom: var(--sp-2); }
+.mk-fl-v .gp .k { flex: 1 1 100%; font-style: normal; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.mk-fl-v .fv b { font-size: var(--fs-2xl); line-height: var(--lh-2xl); }
+/* 폰: 표 대신 한 줄씩(이름·설명 / 중앙값·표본) + 아래 보통 범위 막대 */
 .mk-tl-m { display: none; }
-.mk-tl-mg { margin: 16px 0 2px; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
-.mk-tl-mr { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--row); }
+.mk-tl-mr { padding: var(--sp-3) 0; border-bottom: 1px solid var(--row); }
 .mk-tl-mr.tot { border-top: 1px solid var(--line2); }
+.mk-tl-mr .r1 { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.mk-tl-mr .r2 { margin-top: var(--sp-2); }
 .mk-tl-mr .l { min-width: 0; }
 .mk-tl-mr .l b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
 .mk-tl-mr.tot .l b { font-weight: 700; }
-.mk-tl-mr small { display: block; margin-top: 2px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); }
-.mk-tl-mr .v small.mk-kvs { display: flex; justify-content: flex-end; }
-#mk-host .mz-subrow.mk-tl-yr { margin: 0 0 var(--sp-4); }
-.mk-tl-yr .mk-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-#mk-host .mk-tl-yr .mk-seg button { padding: 0 var(--sp-2); } /* 상장까지 걸리는 기간 연도 고르기(2026-12-08): 카드 머리 바로 아래 */
+.mk-tl-mr small { display: block; margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .mk-tl-mr .v { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .mk-tl-mr .v b { font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
-@media (max-width: 760px) { .mk-tl-t { display: none; } .mk-tl-m { display: block; } }
+@media (max-width: 760px) {
+  .mk-tl-t { display: none; } .mk-tl-m { display: block; }
+  .mk-fl { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); padding-top: var(--sp-3); }
+  .mk-fl-h { display: none; } .mk-fl-v { display: block; }
+  .mk-fl-sum { flex-direction: row; gap: var(--sp-4); padding: var(--sp-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .mk-fl-sum > div { flex: 1 1 0; min-width: 0; }
+  .mk-fl-sum strong { font-size: var(--fs-3xl); line-height: var(--lh-3xl); }
+  .mk-tl-tabs { gap: var(--sp-5); margin-top: var(--sp-6); }
+  #mk-host .mz-subrow.mk-tl-yr { flex-direction: column; align-items: flex-start; }
+  #mk-host .mk-tl-yr .mk-seg button { padding: 0 var(--sp-2); }
+}
 .mk-ipo-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .mk-ipo-bar .mk-dim { font-size: var(--fs-md); }
 .mk-q { flex: 0 1 220px; }
@@ -223,7 +280,6 @@ a.mk-hd:hover { color: var(--primary); }
   .mk-tbl .st { width: 104px; padding-left: 0; }
   .mk-tbl td.st { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 20px; text-overflow: clip; }
   .mk-tbl td small, .mk-tbl td.st small { font-size: var(--fs-md); line-height: var(--lh-sm); }
-  .mk-tl-g td { padding-left: 0; }
   .mk-tbl.mk-ex th, .mk-tbl.mk-ex td { padding-left: 4px; padding-right: 4px; }
   .mk-tbl.mk-ex .st { width: 84px; padding-left: 0; }
 
@@ -286,7 +342,6 @@ a.mk-hd:hover { color: var(--primary); }
 #mk-host .mk-body > .mk-sub:first-child, #mk-host .mz-subrow .mk-sub { margin: 0; }
 #mk-host .mz-subrow { margin: var(--sp-8) 0 var(--sp-3); }
 #mk-host .mk-tbl .up, #mk-host .mk-tbl .dn { font-weight: 500; }
-#mk-host .mk-tl-g td { font-size: var(--fs-md); }
 #mk-host .mk-legend, #mk-host .mk-fx { margin-top: var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-md); }
 #mk-host .mk-chart .yl, #mk-host .mk-chart .xt span, #mk-host .lk-chart .yl, #mk-host .lk-chart .xt span, #mk-host .mk-mark span { font-size: var(--fs-xs); }
 #mk-host .mk-chart .xt, #mk-host .lk-chart .xt { height: 16px; }
@@ -305,3 +360,11 @@ a.mk-hd:hover { color: var(--primary); }
   #mk-host .mk-body > .mk-sub:first-child, #mk-host .mz-subrow .mk-sub { margin: 0; }
   #mk-host .mk-grid2, #mk-host .mk-grid3 { gap: var(--sp-6); }
 }
+/* 2026-12-08 전수 점검(사용자 '숫자 열이 너무 벌어져'): 짝 표(카드 둘, 카드 안 표 둘)는 넓은 화면에서 나란히, 좁으면 아래로 */
+.mk-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: var(--gap-card); align-items: start; }
+.mk-pair.in { gap: 0 var(--sp-8); }
+.mk-pair:empty { display: none; }
+@media (max-width: 760px) { .mk-pair { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); } .mk-pair.in { gap: 0; } }
+/* 14 아래 글자 정리: 카드 머리 보조, 표 아래 메모, 막대 라벨, 투자자 구분, 큰 숫자 라벨, 공모가 위치 연도, 메자닌 고르기 칩. 차트 축(12)만 예외 */
+#mk-host .mk-hd, #mk-host .mk-foot, #mk-host .mk-bars .l, #mk-host .mz-rank .nm small, #mk-host .mk-big small, #mk-host .lk-stack .r b { font-size: var(--fs-md); }
+#mk-host .mz-subrow .mk-seg button { height: var(--h-sm); padding: 0 var(--sp-3); font-size: var(--fs-md); }

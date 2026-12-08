@@ -84,7 +84,8 @@ function spOf(x, input) {
 }
 const spCoiTip = () => `${spS.data?.coiWith ? `${spS.data.coiWith}와 ` : ''}사업이 겹치는 회사. 컨택 전 이해상충 확인`;
 const SP_COI_B = () => `<span class="rd-fs-tag rd-coi" title="${esc(spCoiTip())}">이해상충 확인</span>`;
-const spBadge = (t) => `${t.sp ? `<span class="rd-fs-tag rd-sp" title="${esc(t.why)}">${SP_TAG}</span>` : ''}${t.coi ? SP_COI_B() : ''}`;
+// 스페이스테크 › 기업 › 상장·딜(spView)은 목록이 전부 우주 쪽이라 줄마다 같은 '우주·방산' 표시는 빼고 이해상충만(12/08 가독성 점검)
+const spBadge = (t) => `${t.sp && !spView ? `<span class="rd-fs-tag rd-sp" title="${esc(t.why)}">${SP_TAG}</span>` : ''}${t.coi ? SP_COI_B() : ''}`;
 /* 스페이스테크 › 기업 › 상장·딜(app.js spSubRender, 12/06): 원래 화면을 그대로 그리되 spView가 켜져 있으면 우주 쪽만 남긴다.
    deal = 테마 우주·방산(spTag)만, list = 우주 분류(yesim.json·ipo.json space_cls, CONTRACT.md 「우주 분류 칸」) 우주 전업·항공우주 겸업만.
    원래 화면의 필터 값은 건드리지 않고(테마 묶음만 숨김), 다른 화면으로 가면 app.js render가 끈다 */
@@ -163,6 +164,10 @@ const spBrName = (x) => x.br.replace(/^\d+\.\s*/, '').replace(/\(.*\)\s*$/, '').
 const SP_NA = '<span class="muted">–</span>';
 const spHead = () => `<div class="ipo-head ipo-cols"><div>회사</div><div>주력 제품</div><div>최근 매출</div><div>영업이익</div><div>${esc(spS.data?.coiWith || '이해상충')}</div><div></div></div>`;
 const spCell = (v) => (v ? esc(v) : SP_NA);
+// 금액 뒤 기준 연도 '(2025)'는 흐리게 해서 숫자가 먼저 보이게(12/08 가독성 점검). cls = 숫자에 붙일 색(적자 pe-dn)
+const spAmt = (v, cls = '') => { if (!v) return SP_NA; const m = /^(.*\S)\s*(\(\d{4}[^)]*\))$/.exec(v), a = esc(m ? m[1] : v); return `${cls ? `<span class="${cls}">${a}</span>` : a}${m ? `<span class="sp-y">${esc(m[2])}</span>` : ''}`; };
+// 이해상충 칸: 겹침은 호박색 굵게, 무관은 흐리게
+const spNara = (v) => (v === '겹침' ? `<span class="sp-ov">${esc(v)}</span>` : v === '무관' ? `<span class="muted">${esc(v)}</span>` : spCell(v));
 const spChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', 'sm')}</span>`;
 const spKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
 const spLinks = (s) => s.split(/\s*;\s*/).filter(Boolean).map((u) => (/^https?:\/\/\S+$/i.test(u) ? `<a class="rd-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</a>` : esc(u))).join('<br>');
@@ -172,11 +177,11 @@ function spRow(x) {
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name)}</button>${coi ? SP_COI_B() : ''}<div class="ipo-sub">${esc([spBrName(x), x.listed].filter(Boolean).join(', '))}</div>
-        <div class="rd-pair"><span class="sp-w1">${x.rev ? esc(x.rev) : SP_NA}</span><span class="rd-clamp">${spCell(x.product)}</span></div></div>
+        <div class="rd-pair"><span class="sp-w1">${spAmt(x.rev)}</span><span class="rd-clamp">${spCell(x.product)}</span></div></div>
       <div class="rd-mh"><span class="rd-clamp">${spCell(x.product)}</span></div>
-      <div class="rd-mh">${spCell(x.rev)}</div>
-      <div class="rd-mh">${x.opN != null && x.opN < 0 ? `<span class="pe-dn">${esc(x.op)}</span>` : spCell(x.op)}</div>
-      <div class="rd-mh">${spCell(x.nara)}</div>
+      <div class="rd-mh">${spAmt(x.rev)}</div>
+      <div class="rd-mh">${spAmt(x.op, x.opN != null && x.opN < 0 ? 'pe-dn' : '')}</div>
+      <div class="rd-mh">${spNara(x.nara)}</div>
       <div class="ipo-c-st">${spChev()}</div>
     </div>${open ? spDetail(x) : ''}</div>`;
 }

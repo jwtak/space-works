@@ -16,7 +16,7 @@
 
 /* 표: 머리글과 값 모두 왼쪽(숫자는 tabular-nums로 자릿수 맞춤, 2026-12-06), 묶음 이름 줄은 연한 띠 */
 .fin-t th:not(.st), .fin-t td:not(.st) { text-align: left; }
-.fin-t th small { display: block; margin-top: 1px; font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
+.fin-t th small { display: block; margin-top: 1px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
 .fin-t td.st { color: var(--ink); }
 .fin-t tr.core td.st { font-weight: 600; }
 .fin-t tr.grp td { padding-top: var(--sp-2); padding-bottom: var(--sp-2); text-align: left; font-size: var(--fs-md); font-weight: 600; color: var(--text3); background: var(--hover); }
@@ -27,7 +27,7 @@
 .fin-yt th.bl { width: 100px; }
 
 /* 범례(방사형, 추세 그림, 회사별 막대 공통) */
-.fin-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 12px; font-size: var(--fs-sm); line-height: 20px; color: var(--text2); }
+.fin-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 12px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
 .fin-leg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fin-leg b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .fin-leg i { flex: none; width: 10px; height: 10px; border-radius: var(--r-xs); }
@@ -55,9 +55,9 @@
 .fin-rd .sv.p { font-weight: 400; fill: var(--text2); }
 .fin-rd .fin-leg { justify-content: center; margin-top: 4px; }
 .fin-rd .fin-leg .yr[title] { cursor: help; }
-.fin-df { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 4px; color: var(--ink); white-space: nowrap; }
-.fin-df i { font-style: normal; font-size: var(--fs-xs); color: var(--text2); }
-.fin-df em { width: 28px; font-style: normal; font-size: var(--fs-xs); font-weight: 600; text-align: left; }
+.fin-df { display: inline-flex; align-items: baseline; justify-content: flex-start; gap: 4px; color: var(--ink); white-space: nowrap; }
+.fin-df i { font-style: normal; font-size: var(--fs-md); color: var(--text2); }
+.fin-df em { width: 28px; font-style: normal; font-size: var(--fs-md); font-weight: 600; text-align: left; }
 /* 화살표는 방향만(무채색), 좋고 나쁨은 우위와 열위 글자 색으로 */
 .fin-df.good em { color: var(--fin-good); }
 .fin-df.bad em { color: var(--fin-bad); }
@@ -72,7 +72,7 @@
 .fin-pg ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .fin-pg li { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: start; }
 .fin-pg p { margin: 0; font-size: var(--fs-md); line-height: 24px; color: var(--text2); }
-.fin-lv { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.fin-lv { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; border-radius: var(--r-full); font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
 .fin-lv svg.i.sm { width: 14px; height: 14px; stroke-width: 2; }
 .fin-lv.good { background: var(--t-green); color: var(--t-green-c); }
 .fin-lv.warn { background: var(--t-amber); color: var(--t-amber-c); }
@@ -83,7 +83,7 @@
 .fin-ch { margin: 0; min-width: 0; }
 .fin-ch figcaption { display: flex; align-items: baseline; gap: 6px; margin-bottom: 16px; }
 .fin-ch figcaption b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
-.fin-ch figcaption small { font-size: var(--fs-xs); color: var(--text3); }
+.fin-ch figcaption small { font-size: var(--fs-md); color: var(--text3); }
 .fin-ch .plot { position: relative; height: 168px; margin-left: 48px; }
 .fin-ch .gl { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line); }
 .fin-ch .gl.z { border-top-color: var(--text4); }
@@ -109,9 +109,9 @@
 
 /* 4. 비교기업과 나란히: 회사별 막대(0에서 시작, 실선 평균, 점선 중앙값) + 회사 × 핵심 지표 표 */
 .fin-pbs { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
-.fin-pb { display: grid; grid-template-columns: 140px minmax(0, 1fr) 72px; align-items: center; gap: 12px; min-height: 32px; }
+.fin-pb { display: grid; grid-template-columns: 200px minmax(0, 1fr) 72px; align-items: center; gap: 12px; min-height: 32px; } /* 해외 회사 긴 이름이 잘리지 않게 */
 .fin-pb > span { overflow: hidden; font-size: var(--fs-md); color: var(--text2); white-space: nowrap; text-overflow: ellipsis; }
-.fin-pb > span small { margin-left: 6px; font-size: var(--fs-xs); color: var(--text3); }
+.fin-pb > span small { margin-left: 6px; font-size: var(--fs-md); color: var(--text3); }
 .fin-pb > span sup { font-size: var(--fs-xs); line-height: 0; color: var(--text3); }
 .fin-pb > div { position: relative; height: 16px; }
 .fin-pb i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 0 var(--r-xs) var(--r-xs) 0; background: #C7D7FB; }
@@ -128,7 +128,7 @@
 .fin-pbh { min-height: 20px; }
 .fin-pbh > div { height: 20px; }
 .fin-pbh b { top: 6px; }
-.fin-pbh small { position: absolute; top: 0; padding: 0 6px; font-size: var(--fs-xs); line-height: 16px; color: var(--text2); white-space: nowrap; }
+.fin-pbh small { position: absolute; top: 0; padding: 0 6px; font-size: var(--fs-md); line-height: 16px; color: var(--text2); white-space: nowrap; }
 .fin-pbh small.l { transform: translateX(-100%); }
 .fin-pbh small[title] { cursor: help; }
 .fin-pbh small strong { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -137,9 +137,9 @@
 .fin-pb.cut em { color: var(--text3); }
 .fin-pleg { margin-left: 152px; }
 .va .fin-ct { table-layout: auto; }
-.va .fin-ct .st { width: auto; min-width: 150px; }
-.fin-ct th { min-width: 76px; vertical-align: bottom; word-break: keep-all; overflow-wrap: normal; }
-.fin-ct th.gh { padding-bottom: 2px; border-bottom: 0; font-size: var(--fs-sm); color: var(--text3); text-align: left; }
+.va .fin-ct .st { width: auto; min-width: 120px; }
+.fin-ct th { min-width: 72px; vertical-align: bottom; word-break: keep-all; overflow-wrap: normal; }
+.fin-ct th.gh { padding-bottom: 2px; border-bottom: 0; font-size: var(--fs-md); color: var(--text3); text-align: left; }
 .va .fin-ct td.st { word-break: keep-all; overflow-wrap: normal; }
 .fin-ct tr.tgt td { background: var(--primary-soft); color: var(--ink); font-weight: 600; }
 .fin-ct tr.stat td { background: var(--hover); color: var(--ink); }
@@ -163,7 +163,7 @@
   .fin-gl:not(.solo) .fin-g4 td { padding-top: 8px; padding-bottom: 8px; }
   .fin-gl:not(.solo) .fin-df em { line-height: 16px; }
   .fin-gl:not(.solo) .fin-df { flex-wrap: wrap; row-gap: 0; }
-  .fin-gl:not(.solo) .fin-df em { width: 100%; text-align: right; }
+  .fin-gl:not(.solo) .fin-df em { width: 100%; text-align: left; } /* 12/08: 값 시작선을 머리글에 맞춤 */
 }
 @container fin (max-width: 700px) {
   .fin-gl { grid-template-columns: minmax(0, 1fr); }
@@ -186,7 +186,7 @@
   .fin-gl .fin-g4 td { padding-top: 8px; padding-bottom: 8px; }
   .fin-gl .fin-df em { line-height: 16px; }
   .fin-gl .fin-df { flex-wrap: wrap; row-gap: 0; }
-  .fin-gl .fin-df em { width: 100%; text-align: right; }
+  .fin-gl .fin-df em { width: 100%; text-align: left; } /* 12/08: 값 시작선을 머리글에 맞춤 */
   .fin-gl .fin-fn span { display: block; margin-left: 0; }
   .fin-pg { grid-template-columns: minmax(0, 1fr); }
   .fin-ch .plot { height: 152px; }

@@ -33,7 +33,7 @@
 .fl-head .c-nm { padding-left: calc(28px + var(--sp-3)); } /* 이름 머리글을 파일 아이콘(28)과 간격만큼 들여 값 글자와 시작선 맞춤 */
 .fl-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .fl-sort:hover, .fl-sort.on { color: var(--ink); }
-.fl-sort .ar { font-size: var(--fs-sm); color: var(--primary); }
+.fl-sort .ar { font-size: var(--fs-md); color: var(--primary); }
 .fl-item { min-height: 56px; border-bottom: 1px solid var(--row); font-size: var(--fs-td); line-height: var(--lh-base); }
 .fl-item:last-child { border-bottom: 0; }
 .fl-item:hover { background: var(--hover); }
@@ -46,7 +46,7 @@
 .fl-ren { height: 34px; max-width: 520px; margin: -6px 0; font-size: var(--fs-lg); }
 .fl-name { display: block; max-width: 100%; border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-name:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
-.fl-where { font-size: var(--fs-sm); line-height: 18px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-where { font-size: var(--fs-md); line-height: 18px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-meta { display: none; }
 .fl-more { opacity: .7; }
 .fl-item:hover .fl-more, .fl-more:focus-visible { opacity: 1; }
@@ -91,7 +91,7 @@
 .fl-up-row.fail .pc { color: var(--danger); }
 .fl-up-row.fail .bar i { background: var(--danger); }
 .fl-up-row.fail { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
-.fl-up-row .er { grid-column: 1 / -1; color: var(--danger); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.fl-up-row .er { grid-column: 1 / -1; color: var(--danger); font-size: var(--fs-md); overflow-wrap: anywhere; }
 .fl-up-row .x { width: 24px; height: 24px; margin: -4px -4px -4px 0; }
 
 @media (max-width: 1100px) and (min-width: 761px) {
@@ -122,7 +122,7 @@
   .fl-item:active { background: var(--hover); }
   .fl-name { font-size: var(--fs-lg); line-height: 22px; pointer-events: none; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
   .fl-item { padding-top: 10px; padding-bottom: 10px; }
-  .fl-meta { display: flex; gap: 12px; font-size: var(--fs-sm); line-height: 18px; color: var(--text3); font-variant-numeric: tabular-nums; }
+  .fl-meta { display: flex; gap: 12px; font-size: var(--fs-md); line-height: 18px; color: var(--text3); font-variant-numeric: tabular-nums; }
   .fl-more { width: 44px; height: 44px; opacity: 1; }
   .fl-ic, .fl-ic.fold svg { width: 32px; height: 32px; }
   .fl-pv-wrap { padding: 0; }
