@@ -99,3 +99,24 @@
   .fc-selr { grid-template-columns: 72px minmax(0, 1fr); }
   .fc-selr > .muted { grid-column: 2; }
 }
+
+/* 선정 이력 단계 결과(12/08): 분야 칸 아래 경쟁 흐름(9→5→2), 툴팁에 풀어 쓴 값 */
+.fc-cnt { display: block; margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); font-variant-numeric: tabular-nums; cursor: help; }
+/* Co-GP 제안 대상(12/08): 출자사업 맨 위 카드. 머리줄(fc-hgrp 재사용)을 누르면 접힘. 묶음 머리는 radar.css .rd-grp
+   탈락 GP 표: GP | 사업 | 단계 | 경쟁 | 최근 2년 | 운용 조합 | 겹치는 분야. 신생 GP 표: GP | 사업 | 선정일 | 운용 조합 | 눈여겨볼 점. 이름 칸만 넓게, 값 칸은 같은 폭 */
+.fc-cg { margin-bottom: var(--sp-4); }
+.fc-page .ipo-cols.fc-cgd { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.8fr) repeat(5, minmax(0, 1fr)); }
+.fc-page .ipo-cols.fc-cgn { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.8fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr); }
+.fc-page .ipo-head.fc-cgd > div:nth-child(7) { padding-left: var(--sp-2); } /* 겹치는 분야 머리글을 칩 안 글자 시작선에(칩 좌우 8) */
+.fc-cg .fc-cgt { display: flex; flex-wrap: wrap; gap: 4px; }
+.fc-cg .fc-cgt > .rd-fs-tag { margin-left: 0; }
+.fc-cg .ipo-c-name > .ipo-sub, .fc-cg .rd-mh > .ipo-sub { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.fc-cg .fc-brief { margin: 0 24px 16px; }
+.fc-cg-more { padding: 8px 24px 16px; border-top: 1px solid var(--row); }
+.fc-cg .rd-grp + .ipo-head { border-top: 0; }
+
+@container (max-width: 760px) {
+  .fc-page .ipo-cols.fc-cgd, .fc-page .ipo-cols.fc-cgn { grid-template-columns: minmax(0, 1fr); }
+  .fc-cg .fc-brief { margin: 0 16px 16px; }
+  .fc-cg-more { padding: 8px 16px 16px; }
+}
