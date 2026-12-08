@@ -644,7 +644,9 @@ const mkWdTile = (w) => mkTile('철회율', w?.rate == null ? '-' : mkNum(w.rate
 const mkFew = (html, n, tip) => (n < MK_FEW ? `<span class="mk-part" title="${esc(tip || `${n}곳 기준`)}">${html}</span>` : html);
 function mkExitHTML() {
   const t = mkS.yesim?.timeline; if (!Array.isArray(t?.stages)) return '';
-  const st = (k) => t.stages.find((s) => s.key === k), M = st('mandate_filed'), F = st('filed_listed'), A = st('approved_listed');
+  // 주관사 선정 → 청구는 '상장까지 걸리는 기간'과 같은 값(증권신고서 대표주관계약 체결일, tl_hist r18). 없으면 기사 기준 yesim 값
+  const hm = mkS.ipoVal?.tl_hist?.stages?.find?.((s) => s.key === 'mandate_filed')?.by?.r18;
+  const st = (k) => t.stages.find((s) => s.key === k), M = hm?.median != null ? hm : st('mandate_filed'), F = st('filed_listed'), A = st('approved_listed');
   const rows = [['주관사 선정 직후', '', [['주관사 선정 → 청구', M], ['청구 → 상장', F]]], ['예심 청구 직전', '', [['청구 → 상장', F]]], ['승인 직후', '구주', [['승인 → 상장', A]]]]
     .filter(([, , p]) => p.every(([, s]) => s?.median != null));
   if (!rows.length) return '';
@@ -663,32 +665,46 @@ function mkExitHTML() {
    stages: [{key,group,label,sub,total,by:{r18|연도: {n,median,p25,p75,mean}}}], tech: 기평 날짜를 찾은 곳 수. 연도는 상장 연도(철회는 철회 연도).
    연도 고르기(mkS.tlYr): 표가 이미 다섯 칸이라 연도를 열로 늘리면 폰에서 못 읽어서, 카드 안에서 한 해씩 바꿔 보게 함(2026-12-08) */
 const MK_TL_GROUPS = ['단계별', '상장 방식별', '기술성 평가', '철회'];
+/* 2026-12-08 오후: 주관사 선정일을 증권신고서 대표주관계약 체결일로(tl_hist mandate_*). 기사로 잡은 yesim mandate_filed(11곳 안팎)는 표본이 적고
+   이미 청구한 회사만 잡혀 짧게 나와서, 최근 18개월도 주관사 선정·기평 구간은 tl_hist r18을 쓰고 나머지 단계(청구 → 승인 등)만 yesim 값 */
+const MK_TL_OWN = (s) => s.group === '기술성 평가' || /^(mandate_|apply_result)/.test(s.key);
 function mkTlStages(t, H, yr) {
-  if (yr === 'r18' || !H) {   // 최근 18개월: 기존 yesim timeline + 기술성 평가 구간만 tl_hist r18에서
-    const tech = H ? H.stages.filter((s) => s.group === '기술성 평가').map((s) => ({ ...s, ...(s.by?.r18 || { n: 0 }) })) : [];
-    return [...(t?.stages || []), ...tech];
+  if (!H) return t?.stages || [];
+  if (yr === 'r18') {
+    const y = (k) => (t?.stages || []).find((s) => s.key === k);
+    const own = H.stages.map((s) => (MK_TL_OWN(s) || !y(s.key) ? { ...s, ...(s.by?.r18 || { n: 0 }) } : { ...s, ...y(s.key) }));
+    return [...own, ...(t?.stages || []).filter((s) => !H.stages.some((h) => h.key === s.key))];
   }
   return H.stages.map((s) => ({ ...s, ...(s.by?.[yr] || { n: 0 }) }));
 }
 /* 2026-12-08 사용자 '여기 UI 너무 가독/가시성 떨어져': 맨 위 경로 흐름(기평 신청 → 기평 결과 → 예심 청구 → 승인 → 상장, 칸 사이 중앙값, 오른쪽 합계),
    아래 표는 묶음 탭(mkS.tlGrp)으로 한 번에 한 묶음. 보통 범위는 탭 안 같은 축 막대, 평균은 행 툴팁.
    위 숫자 네 칸(청구 → 상장 등)은 흐름과 겹쳐 빼고, 흐름에 없는 '지금 심사 중'만 연도 줄 오른쪽에 남김 */
+/* 같은 날 오후 사용자 '맨 왼쪽에 주관사 선정도, 기평 신청 → 기평 결과에도 n개월': 점 여섯 개(주관사 선정 → 기평 신청 → 기평 결과 → 예심 청구 → 승인 → 상장).
+   기평을 안 거친 회사가 많아 위 괄호 두 줄(높은 줄 주관사 선정 → 청구, 낮은 줄 기평 신청 → 청구), 합계는 흐름 아래 한 줄. 표본 3곳 미만은 숫자 대신 '표본 부족' */
 const mkTlOk = (s) => s && s.median != null && (s.n ?? 0) > 0;
+const MK_TL_MIN = 3;
+const MK_TL_GAP = { '주관사 선정>기평 신청': 'mandate_apply', '기평 신청>기평 결과': 'apply_result', '기평 결과>예심 청구': 'result_filed',
+  '주관사 선정>예심 청구': 'mandate_filed', '예심 청구>승인': 'filed_approved', '승인>상장': 'approved_listed' };
 function mkTlFlow(st, u, mo, tip) {
-  const tech = mkTlOk(st('result_filed')) || mkTlOk(st('apply_filed'));
-  const nodes = [...(tech ? ['기평 신청', '기평 결과'] : []), '예심 청구', '승인', '상장'], N = nodes.length;
-  const gaps = [...(tech ? [null, st('result_filed')] : []), st('filed_approved'), st('approved_listed')];
-  const br = tech && mkTlOk(st('apply_filed')) ? st('apply_filed') : null;
-  const val = (s) => (mkTlOk(s) ? `<span class="fv"><b>${mkFew(mo(s.median), s.n, tip(s))}</b><em>${esc(u)}</em></span><small>${s.n}곳</small>` : '');
+  const ok = (k) => mkTlOk(st(k)), tech = ok('result_filed') || ok('apply_filed'), man = ok('mandate_filed');
+  const nodes = [...(man ? ['주관사 선정'] : []), ...(tech ? ['기평 신청', '기평 결과'] : []), '예심 청구', '승인', '상장'], N = nodes.length;
+  const gaps = nodes.slice(1).map((n, i) => st(MK_TL_GAP[`${nodes[i]}>${n}`]));
   if (!gaps.some(mkTlOk)) return '';
-  const h = `<div class="mk-fl-h" style="grid-template-columns: var(--mk-fl-nd) repeat(${N - 1}, minmax(0, 1fr) var(--mk-fl-nd))">
-    ${br ? `<div class="br" style="grid-column: 1 / 6"><span><i>신청 → 청구</i>${val(br)}</span></div>` : ''}
-    ${gaps.map((s, j) => `<div class="gv" style="grid-column: ${2 * j + 2}">${val(s)}</div>`).join('')}<div class="ln"></div>
-    ${nodes.map((n, i) => `<i class="dt${i === N - 1 ? ' end' : ''}" style="grid-column: ${2 * i + 1}"></i><span class="nm" style="grid-column: ${2 * i + 1}">${n}</span>`).join('')}</div>`;
-  const v = `<ol class="mk-fl-v">${nodes.map((n, i) => `<li class="nd${i === N - 1 ? ' end' : ''}"><i></i>${n}</li>${i < N - 1 ? `<li class="gp">${i === 0 && br ? `<i class="k">예심 청구까지</i>${val(br)}` : val(gaps[i])}</li>` : ''}`).join('')}</ol>`;
-  const sums = [[tech ? st('apply_listed') : null, '기평 신청 → 상장'], [st('filed_listed'), '예심 청구 → 상장']].filter(([s]) => mkTlOk(s));
-  const sum = sums.length ? `<div class="mk-fl-sum">${sums.map(([s, l]) => `<div><small>${l}</small><strong>${mkFew(mo(s.median), s.n, tip(s))}<em>${esc(u)}</em></strong><p>${s.n}곳</p></div>`).join('')}</div>` : '';
-  return `<div class="mk-fl${sum ? '' : ' one'}"><div class="mk-fl-p">${h}${v}</div>${sum}</div>`;
+  const fi = nodes.indexOf('예심 청구');
+  const brs = [man && tech && [st('mandate_filed'), '주관사 선정 → 청구', 0], tech && ok('apply_filed') && [st('apply_filed'), '기평 신청 → 청구', nodes.indexOf('기평 신청')]].filter(Boolean);
+  const few = (s) => !mkTlOk(s) || s.n < MK_TL_MIN;
+  const val = (s) => (few(s) ? '<span class="mk-dim fx">표본 부족</span>' : `<span class="fv"><b>${mkFew(mo(s.median), s.n, tip(s))}</b><em>${esc(u)}</em></span><small>${s.n}곳</small>`);
+  const R = brs.length;   // 괄호 줄 수만큼 아래 줄을 내림
+  const h = `<div class="mk-fl-h" style="grid-template-columns: var(--mk-fl-nd) repeat(${N - 1}, minmax(0, 1fr) var(--mk-fl-nd)); grid-template-rows: ${'auto '.repeat(R)}auto 12px auto">
+    ${brs.map(([s, l, a], r) => `<div class="br" style="grid-row: ${r + 1}; grid-column: ${2 * a + 1} / ${2 * fi + 2}"><span><i>${l}</i>${val(s)}</span></div>`).join('')}
+    ${gaps.map((s, j) => `<div class="gv" style="grid-row: ${R + 1}; grid-column: ${2 * j + 2}">${val(s)}</div>`).join('')}<div class="ln" style="grid-row: ${R + 2}"></div>
+    ${nodes.map((n, i) => `<i class="dt${i === N - 1 ? ' end' : ''}" style="grid-row: ${R + 2}; grid-column: ${2 * i + 1}"></i><span class="nm" style="grid-row: ${R + 3}; grid-column: ${2 * i + 1}">${n}</span>`).join('')}</div>`;
+  const cum = brs.length ? `<span class="cum">${brs.map(([s, l]) => `<span><i>${esc(l.split(' → ')[0])}부터</i>${val(s)}</span>`).join('')}</span>` : '';
+  const v = `<ol class="mk-fl-v">${nodes.map((n, i) => `${i === fi && cum ? `<li class="gp cm"><i class="k">예심 청구까지</i>${cum}</li>` : ''}<li class="nd${i === N - 1 ? ' end' : ''}"><i></i>${n}</li>${i < N - 1 ? `<li class="gp">${val(gaps[i])}</li>` : ''}`).join('')}</ol>`;
+  const sums = [[man ? st('mandate_listed') : null, '주관사 선정 → 상장'], [tech ? st('apply_listed') : null, '기평 신청 → 상장'], [st('filed_listed'), '예심 청구 → 상장']].filter(([s]) => mkTlOk(s));
+  const sum = sums.length ? `<div class="mk-fl-sum">${sums.map(([s, l]) => `<div><small>${l}</small>${few(s) ? '<strong class="mk-dim fx">표본 부족</strong>' : `<strong>${mkFew(mo(s.median), s.n, tip(s))}<em>${esc(u)}</em></strong><p>${s.n}곳</p>`}</div>`).join('')}</div>` : '';
+  return `<div class="mk-fl${sum ? '' : ' one'}${N > 5 ? ' six' : ''}"><div class="mk-fl-p">${h}${v}</div>${sum}</div>`;
 }
 function mkTimelineHTML() {
   const t = mkS.yesim?.timeline, H = mkS.ipoVal?.tl_hist?.stages ? mkS.ipoVal.tl_hist : null;
@@ -705,7 +721,7 @@ function mkTimelineHTML() {
   stages.forEach((s) => { const g = s.group || ''; let x = groups.find((y) => y.g === g); if (!x) groups.push(x = { g, rows: [] }); x.rows.push(s); });
   const cur = groups.find((x) => x.g === mkS.tlGrp) || groups[0], rows = cur?.rows || [];
   const tc = H?.tech, gtip = (g) => (g === '기술성 평가' && H ? `${H.tech_basis || ''}${tc ? `\n기술특례 ${tc.target}곳 중 신청일 ${tc.apply}곳, 결과 통지일 ${tc.result}곳(일까지 ${tc.result_day}곳)` : ''}` : '');
-  const med = (s) => (s.median == null ? '-' : `${mo(s.median)}${esc(u)}`);
+  const med = (s) => (s.median == null ? '-' : (s.n ?? 0) < MK_TL_MIN ? '<span class="mk-dim">표본 부족</span>' : `${mo(s.median)}${esc(u)}`);
   const mx = Math.max(2, Math.ceil(Math.max(...rows.map((s) => Math.max(s.p75 ?? 0, s.median ?? 0))) / 2) * 2), pc = (v) => +(v / mx * 100).toFixed(1);
   const rg = (s) => ((s.n ?? 0) < 4 || s.p25 == null || s.p75 == null ? '<span class="mk-dim">표본 부족</span>'
     : `<span class="mk-rg"><span class="n">${mo(s.p25)}～${mo(s.p75)}</span><span class="bar"><i style="left: ${pc(s.p25)}%; width: ${+(pc(s.p75) - pc(s.p25)).toFixed(1)}%"></i>${s.median != null ? `<b style="left: ${pc(s.median)}%"></b>` : ''}</span></span>`);
@@ -718,7 +734,7 @@ function mkTimelineHTML() {
   const note = tc && cur?.g === '기술성 평가' ? `<p class="mk-tl-note">기술성 평가는 기술특례 상장사 증권신고서 기재 기준, 결과 통지일이 월까지만 적힌 곳은 15일로 계산</p>` : '';
   const mc = yr === 'r18' && cur?.g === '단계별' && Array.isArray(t?.mandateCases) ? t.mandateCases.filter((c) => c && c.name) : [];
   const ym = (s) => esc(String(s || '').slice(2, 7).replace('-', '.')); // 해를 넘기는 사례가 많아 연·월로(24.11)
-  const cases = mc.length ? `<div class="mk-sub">주관사 선정 → 청구 사례</div><ul class="mk-rank mk-inline">${mc.map((c) => `<li><span>${esc(c.name)} <span class="mk-dim">${ym(c.selected)} → ${ym(c.filed)}</span></span><b>${mo(c.months)}${esc(u)}</b></li>`).join('')}</ul>` : '';
+  const cases = mc.length ? `<div class="mk-sub">최근 기사로 본 주관사 선정 → 청구 사례</div><ul class="mk-rank mk-inline">${mc.map((c) => `<li><span>${esc(c.name)} <span class="mk-dim">${ym(c.selected)} → ${ym(c.filed)}</span></span><b>${mo(c.months)}${esc(u)}</b></li>`).join('')}</ul>` : '';
   const seg = years.length ? mkSeg('tlYr', [['r18', '최근 18개월'], ...years.map((y) => [y, y])], yr) : '';
   const asof = yr === 'r18' ? t?.asof : H?.asof;
   return mkSec('상장까지 걸리는 기간', asof ? `<span class="mk-dim mk-hd">${esc(asof)} 기준</span>` : '', `
@@ -831,12 +847,13 @@ function mkPreInfo() {
   const wdRow = ['철회율', [`철회 ÷ (승인 + 상장 + 철회)입니다. KIND에서 최근 18개월${w?.from ? `(${w.from}～${w.to})` : ''} 안에 청구한 신규상장 가운데 결과가 난 건만 셉니다. 스팩, 재상장, 이전상장은 뺍니다.`, `철회는 심사 철회와 승인 뒤 공모 철회를 합친 것입니다. 심사 중과 미승인${w?.rejected != null ? `(${w.rejected}건)` : ''}은 분자와 분모 모두에서 뺍니다. 같은 회사가 다시 청구하면 따로 셉니다.`]];
   const rows = {
     time: [
-      ['회수 시간표', ['구간별 중앙값을 더하고 락업 개월 수를 얹은 값입니다. 한 회사가 실제로 걸린 시간의 중앙값은 아닙니다.', '주관사 선정 직후는 주관사 선정 → 청구와 청구 → 상장, 예심 청구 직전은 청구 → 상장, 승인 직후는 승인 → 상장 중앙값으로 계산합니다. 승인 직후는 구주를 사는 경우입니다.', `표본은 더한 구간 가운데 적은 쪽이고, 마우스를 올리면 구간마다 나옵니다. ${few}`]],
+      ['회수 시간표', ['구간별 중앙값을 더하고 락업 개월 수를 얹은 값입니다. 한 회사가 실제로 걸린 시간의 중앙값은 아닙니다.', '주관사 선정 직후는 주관사 선정 → 청구와 청구 → 상장, 예심 청구 직전은 청구 → 상장, 승인 직후는 승인 → 상장 중앙값으로 계산합니다. 승인 직후는 구주를 사는 경우입니다.', '주관사 선정 → 청구는 상장까지 걸리는 기간 카드와 같은 값(증권신고서 대표주관계약 체결일 기준)입니다.', `표본은 더한 구간 가운데 적은 쪽이고, 마우스를 올리면 구간마다 나옵니다. ${few}`]],
       ['청구 → FI 락업 해제', ['상장한 회사마다 청구일부터 상장일까지 걸린 기간에 그 회사 FI 락업을 더한 실측값의 중앙값입니다. 보통은 25～75% 범위입니다.', '회사의 FI 락업은 FI마다 전부 풀리는 기간을 구한 뒤 그 가운데 중앙값을 씁니다. 근거 미기재와 상장주선인 투자분은 뺍니다. 더 길게 묶인 FI도 있어 모든 FI가 풀리는 때는 이보다 늦습니다.']],
       wdRow,
-      ['상장까지 걸리는 기간', [wd?.median != null ? `예심 청구 뒤 ${mkNum(wd.median, 1)}${t.unit || '개월'} 안팎에 철회가 많습니다. 청구하고 4개월이 넘도록 결과가 없으면 철회 위험 신호로 봅니다.` : '', t?.note || '', t?.basis || '',
-        '맨 위 흐름은 구간마다 중앙값입니다. 구간 중앙값을 더한 값과 오른쪽 합계(회사마다 실제로 걸린 기간의 중앙값)는 다를 수 있습니다. 표의 평균은 줄에 마우스를 올리면 나옵니다.',
-        th ? '연도를 고르면 그해 상장한 회사로 다시 셉니다. 철회는 철회한 해 기준이고, 주관사 선정 → 청구와 지금 심사 중은 최근 18개월에만 있습니다.' : '',
+      ['상장까지 걸리는 기간', [wd?.median != null ? `예심 청구 뒤 ${mkNum(wd.median, 1)}${t.unit || '개월'} 안팎에 철회가 많습니다. 청구하고 4개월이 넘도록 결과가 없으면 철회 위험 신호로 봅니다.` : '', th?.mandate ? String(t?.note || '').replace(/\.?\s*주관사 선정 → 청구는.*$/, '') : t?.note || '', t?.basis || '',
+        '맨 위 흐름은 구간마다 중앙값입니다. 구간마다 두 날짜가 다 있는 회사만 세므로 표본이 다르고, 구간 중앙값을 더한 값과 합계(회사마다 실제로 걸린 기간의 중앙값)는 다를 수 있습니다. 표본이 3곳보다 적으면 숫자 대신 표본 부족으로 둡니다. 표의 평균은 줄에 마우스를 올리면 나옵니다.',
+        th?.mandate ? `주관사 선정일은 증권신고서 평가 일정 표의 대표주관계약 체결일입니다. 계약을 여러 번 했으면 가장 이른 날을 쓰고, 청구 6년 전보다 이른 날은 뺍니다. 증권신고서 ${th.mandate.target}곳 가운데 ${th.mandate.found}곳에서 찾았습니다. 주관사 선정 → 기평 신청은 기술특례 회사 가운데 두 날짜가 다 있는 곳만 셉니다. 아래 사례는 기사로 본 최근 주관사 선정이라 날짜 기준이 다릅니다.` : '',
+        th ? '연도를 고르면 그해 상장한 회사로 다시 셉니다. 철회는 철회한 해 기준이고, 지금 심사 중과 기사로 본 사례는 최근 18개월에만 있습니다.' : '',
         th?.tech ? `기술성 평가는 기술특례 상장사 증권신고서에 적힌 기술평가(사업모델 평가 포함) 신청일과 결과 통지일로 계산합니다. 두 날짜는 따로 셉니다. 기술특례 ${th.tech.target}곳 가운데 신청일은 ${th.tech.apply}곳, 결과 통지일은 ${th.tech.result}곳에서 찾았고, 결과 통지일이 월까지만 적힌 곳은 15일로 봅니다. 나머지는 성장성 추천처럼 기술평가 없이 상장했거나 신고서에 날짜가 없는 회사입니다.` : ''].filter(Boolean)],
       ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
       ['시장 선택', '코스피, 코스닥 선택은 FI 락업 기간에만 적용됩니다.'],
