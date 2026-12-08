@@ -1,0 +1,89 @@
+/* 가치평가 › 상장 밸류 '상세'(valuation_ipodoc.js, 2026-12-08). 신고서처럼 읽히는 문서 보기, 전체 화면 겹 창.
+   문서 표는 가는 테두리, 전부 왼쪽 정렬, 머리글과 값 같은 왼쪽 여백(12px)이라 시작선이 맞음. 열 5개 이상 표는 폰에서 줄마다 머리:값으로 쌓음.
+   인쇄는 겹 창 문서만, 머리글(.ipd-run)은 thead라 쪽마다 반복 */
+.ipd-wrap { position: fixed; inset: 0; z-index: 65; display: grid; place-items: center; padding: var(--sp-6); background: rgba(17, 24, 39, .55); }
+.ipd { display: flex; flex-direction: column; width: min(1040px, 100%); height: min(92vh, 1200px); background: var(--card); border-radius: var(--r-xl); overflow: hidden; }
+.ipd-bar { display: flex; align-items: center; gap: var(--sp-2); min-height: 60px; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-6); border-bottom: 1px solid var(--line); }
+.ipd-bar h3 { margin: 0 var(--sp-2) 0 0; font-size: var(--fs-xl); line-height: var(--lh-base); font-weight: 700; }
+.ipd-sc { flex-wrap: wrap; }
+.ipd-sc:empty { display: none; }
+.ipd-bar .btn { margin-left: auto; }
+.ipd-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--page); padding: var(--sp-6); }
+.ipd-body:focus { outline: none; }
+.ipd-body > .empty { padding: var(--sp-10) var(--sp-6); }
+
+.ipd-pg { width: 100%; max-width: 880px; margin: 0 auto; border-collapse: collapse; background: var(--card); border: 1px solid var(--line-card); border-radius: var(--r-lg); }
+.ipd-pg > thead > tr > td, .ipd-pg > tbody > tr > td { padding: 0; }
+.ipd-run { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-3) var(--sp-10); border-bottom: 1px solid var(--line); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.ipd-run b { color: var(--danger); font-weight: 600; white-space: nowrap; }
+.ipd-doc { padding: var(--sp-8) var(--sp-10) var(--sp-10); font-size: var(--fs-base); line-height: 1.75; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.ipd-warn { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--danger); border-radius: var(--r); background: var(--danger-soft); }
+.ipd-warn b { color: var(--danger); font-size: var(--fs-lg); line-height: var(--lh-base); }
+.ipd-warn span { font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
+.ipd-kick { margin: var(--sp-8) 0 var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.ipd-doc h1 { margin: 0 0 var(--sp-4); font-size: var(--fs-4xl); line-height: var(--lh-4xl); font-weight: 700; }
+.ipd-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-2); padding: var(--sp-3) 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line2); }
+.ipd-meta div { min-width: 0; }
+.ipd-meta dt { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.ipd-meta dd { margin: 0; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; }
+.ipd-js { margin: var(--sp-2) 0 0; font-size: var(--fs-md); color: var(--primary); }
+.ipd-doc h2 { margin: var(--sp-10) 0 var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line2); font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 700; break-after: avoid; }
+.ipd-doc h3 { margin: var(--sp-6) 0 var(--sp-2); font-size: var(--fs-lg); line-height: var(--lh-base); font-weight: 700; break-after: avoid; }
+.ipd-doc p { margin: 0 0 var(--sp-3); }
+.ipd-lab { margin: var(--sp-3) 0 var(--sp-1) !important; font-weight: 600; }
+.ipd-list { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); }
+.ipd-list li + li { margin-top: var(--sp-1); }
+.ipd-end { margin-top: var(--sp-10) !important; padding-top: var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+
+.ipd-fig { margin: var(--sp-4) 0 var(--sp-6); break-inside: avoid; }
+.ipd-fig figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-sm); }
+.ipd-fig figcaption span { color: var(--text3); }
+.ipd-t { width: 100%; table-layout: fixed; border-collapse: collapse; border-top: 2px solid var(--ink); font-size: var(--fs-md); line-height: var(--lh-sm); font-variant-numeric: tabular-nums; }
+.ipd-t th, .ipd-t td { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line2); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.ipd-t th { font-weight: 600; color: var(--text2); background: var(--fill); }
+.ipd-t td.tx { color: var(--text2); }
+.ipd-t tr.sub td { background: var(--hover); color: var(--text2); }
+.ipd-t tr.k td { font-weight: 700; color: var(--ink); }
+.ipd-t tr.k td.tx { font-weight: 400; color: var(--text2); }
+.ipd-note { margin: var(--sp-2) 0 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+
+@media screen and (max-width: 760px) {
+  .ipd-wrap { padding: 0; }
+  .ipd { width: 100%; height: 100%; border-radius: 0; }
+  .ipd-bar { flex-wrap: wrap; padding: calc(var(--sp-2) + env(safe-area-inset-top)) var(--sp-2) var(--sp-2) var(--sp-4); }
+  .ipd-sc { order: 3; flex-basis: 100%; }
+  .ipd-sc button { height: var(--h-lg); }
+  .ipd-body { padding: 0; background: var(--card); }
+  .ipd-pg { border: 0; border-radius: 0; }
+  .ipd-run { flex-direction: column; gap: 0; padding: var(--sp-3) var(--sp-4); }
+  .ipd-doc { padding: var(--sp-5) var(--sp-4) var(--sp-8); }
+  .ipd-doc h1 { font-size: var(--fs-3xl); line-height: var(--lh-3xl); }
+  .ipd-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 열 5개 이상 표: 줄마다 머리:값 */
+  .ipd-t.st colgroup, .ipd-t.st thead { display: none; }
+  .ipd-t.st, .ipd-t.st tbody, .ipd-t.st tr, .ipd-t.st td { display: block; width: 100%; }
+  .ipd-t.st tr { border: 1px solid var(--line2); border-top: 0; padding: var(--sp-2) var(--sp-3); }
+  .ipd-t.st td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--sp-3); padding: 2px 0; border: 0; background: none; }
+  .ipd-t.st td::before { content: attr(data-h); color: var(--text3); font-weight: 400; }
+  .ipd-t.st td:empty { display: none; }
+  .ipd-t.st tr.sub { background: var(--hover); }
+  .ipd-t.st td:first-child { font-weight: 700; }
+}
+
+/* 인쇄: 겹 창 문서만, A4 */
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  body:has(.ipd-wrap) > *:not(.ipd-wrap) { display: none !important; }
+  body:has(.ipd-wrap) { background: #fff; }
+  .ipd-wrap { position: static; display: block; padding: 0; background: none; }
+  .ipd { display: block; width: auto; height: auto; border-radius: 0; overflow: visible; }
+  .ipd-bar { display: none; }
+  .ipd-body { overflow: visible; padding: 0; background: none; }
+  .ipd-pg { max-width: none; border: 0; border-radius: 0; }
+  .ipd-run { padding: 0 0 var(--sp-2); }
+  .ipd-doc { padding: var(--sp-4) 0 0; }
+  .ipd-warn, .ipd-t th, .ipd-t tr.sub td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ipd-t tr { break-inside: avoid; }
+  .ipd-fig { break-inside: auto; }
+  .ipd-fig figcaption { break-after: avoid; }
+}
