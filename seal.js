@@ -231,22 +231,24 @@ async function slLog(req, step, orig, signed) {
   try { return await worksApi('seal-log', { req, step, orig, signed }); } catch (e) { toast(`서버 기록 실패: ${e.message}`); return null; }
 }
 
-// ---------- 알림: 메일(보내는 사람 계정, 받는 쪽 폰 푸시도 같이 감) 또는 웍스 서버 폰 알림 ----------
-async function slNotify(to, subject, lines, r, mail, push = true) {
-  const list = [...new Set(to.filter((m) => m && !isMe(m)))];
-  if (!list.length) return;
-  const link = `${APP_URL}#seal/${r.id}`;
+// ---------- 알림(12/09 사용자 「누가 처리하든 기안자 계정으로 발송」): works-api seal-notify가 기안자 사서함에서 메일, 받는 사람 폰 알림 ----------
+// 화면은 무슨 일인지만 보내고(next 결재 요청, rej 반려, done 완료, cmt 의견, again 다시 보내기) 받는 사람과 내용은 서버가 요청 데이터로 정함.
+// 같은 알림은 서버 seal_notify.key로 한 번만. 실패하면 요청 데이터 notifyFail에 남기고 처리한 사람 화면에 닫을 때까지 남는 경고, 기안자 문서 보기에 '알림 다시 보내기'
+const SL_EV = { next: '결재 요청', again: '결재 요청', rej: '반려', done: '승인 완료', cmt: '의견' };
+async function slNotify(r, ev, o = {}) {
+  if (typeof worksApi !== 'function' || !WORKS_API) return slNotifyFail(r, ev, '웍스 서버가 연결되지 않았습니다');
   try {
-    if (mail) {
-      const html = `<div style="font-family:'맑은 고딕',sans-serif;font-size:14px;line-height:22px">${lines.map((l) => `<p style="margin:0 0 8px">${l}</p>`).join('')}<p style="margin:0"><a href="${esc(link)}">웍스에서 보기</a></p></div>`;
-      await G.post('/me/sendMail', { message: { subject, body: { contentType: 'HTML', content: html }, toRecipients: list.map((a) => ({ emailAddress: { address: a } })) }, saveToSentItems: true });
-    }
-    if (push && typeof worksApi === 'function' && WORKS_API) { // 12/09: 메일을 보내도 폰 알림은 같이(전엔 메일이면 폰 알림을 건너뜀)
-      await Promise.all(list.map((m) => worksApi('seal-push', { to: m, req: r.id, title: '전자서명', body: subject }).catch(() => {})));
-    }
-  } catch (e) { toast(`알림을 보내지 못했습니다: ${errShow(e.message)}`); }
+    const x = await worksApi('seal-notify', { req: r.id, ev, ...(o.cid ? { cid: o.cid } : {}), ...(o.mail === false ? { mail: false } : {}) });
+    if (x?.fail?.length) return slNotifyFail(r, ev, x.fail[0].err);
+    return x;
+  } catch (e) { return slNotifyFail(r, ev, errShow(e.message)); }
 }
-const slDocLines = (r) => [`문서: ${esc(r.title)}`, `종류: ${esc(slKind(r.kind).n)}${r.party ? `<br>상대방: ${esc(r.party)}` : ''}${r.purpose ? `<br>용도: ${esc(r.purpose)}` : ''}`, `기안: ${esc(slName(r.by))}`];
+async function slNotifyFail(r, ev, err) {
+  const f = { ev, at: new Date().toISOString(), by: slMe(), err: String(err || '알 수 없는 오류').slice(0, 120) };
+  try { await slSave((d) => { const x = d.reqs.find((y) => y.id === r.id); if (x) x.notifyFail = [...(x.notifyFail || []), f].slice(-10); }); } catch { /* 기록 못 해도 경고는 띄움 */ }
+  setTimeout(() => openSheet(`<h3>알림을 보내지 못했습니다</h3><div class="sl-kv"><span>문서</span><b>${esc(r.title)}</b><span>알림</span><b>${SL_EV[ev] || ev}</b><span>사유</span><b>${esc(f.err)}</b></div><div class="sl-foot"><button type="button" class="btn primary" data-close>확인</button></div>`, (el, close) => el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); })), 400);
+  return null;
+}
 
 // ---------- 다시 로그인(승인과 날인 직전) ----------
 // MSAL 리디렉트로 로그인 화면을 한 번 거친다(prompt=login). 돌아오면 graph.js G.lastAuth에 시각과 2단계 인증 여부가 남고,
@@ -950,8 +952,7 @@ function slWrite(host) {
       try { await slSave((d) => { if (!d.reqs.some((x) => x.id === id)) d.reqs.push(r); if (fromTmp) d.drafts = (d.drafts || []).filter((x) => x.id !== id); }); } catch (er) { if (!fromTmp) await slDelFolder(id); throw er; }
       dirty = false; tmpId = '';
       toast('결재 요청했습니다');
-      const next = slOpenSteps(r).map(({ s }) => s.who);
-      slNotify(next, `[전자서명] ${r.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(r)], r, form.elements.mail.checked);
+      await slNotify(r, 'next', { mail: form.elements.mail.checked });
       history.replaceState(history.state, '', `#seal/${slMyStep(r) ? 'wait' : slIsPre(r) ? 'pre' : 'prog'}`); if (slOn()) renderSeal(PAGE);
     } catch (er) { subs.forEach((b) => { b.disabled = false; }); sb.textContent = '결재 요청'; toast(errShow(er.message)); }
   };
@@ -1012,9 +1013,7 @@ const slNotes = (r) => [...r.line.filter((s) => s.note).map((s) => ({ who: s.who
 async function slCmtAdd(id, text) {
   const st = slStamp(), c = { id: uid().slice(0, 8), who: st.by, at: st.at, text: text.slice(0, SL_CMT_MAX) };
   const x = await slSave((d) => { const y = d.reqs.find((q) => q.id === id); if (!y || !slCanCmt(y)) throw new Error('의견을 달 수 없는 문서입니다'); (y.comments ||= []).push(c); return y; });
-  const to = [x.by, ...x.line.map((s) => s.who)], who = slName(st.by);
-  slNotify(to, `[전자서명] ${x.title} 의견`, [`${esc(who)}님 의견`, esc(c.text).replace(/\n/g, '<br>'), ...slDocLines(x)], x, true, false);
-  slNotify(to, `${who} 의견: ${c.text.replace(/\s+/g, ' ')}`, [], x, false); // 폰 알림(누르면 이 문서)
+  slNotify(x, 'cmt', { cid: c.id }); // 기다리지 않음(실패하면 경고와 notifyFail)
   return x;
 }
 async function slCmtDel(id, cid) {
@@ -1050,7 +1049,8 @@ function slDoc(host, id) {
   const nNote = slNotes(r).length, stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : '';
   // 하이웍스 문서 보기 순서(12/09): 글자 링크, 큰 제목, 머리 표와 결재란, 본문(제목, 메모, 날인된 PDF 미리보기), 별첨(추가 첨부와 날인본), 의견과 이력 탭
   host.innerHTML = `<article class="sl-doc sl-dv${pre ? ' sl-pre' : ''}">
-    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}</div>
+    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${isMe(r.by) && ['wait', 'prog'].includes(st) ? lk('data-renotify', '알림 다시 보내기') : ''}</div>
+    ${isMe(r.by) && r.notifyFail?.length ? (() => { const f = r.notifyFail[r.notifyFail.length - 1]; return `<div class="sl-ok sl-nfail"><span class="chip red">알림 실패${r.notifyFail.length > 1 ? ` ${r.notifyFail.length}` : ''}</span><span class="sl-sub0">${slWhen(f.at)} ${esc(SL_EV[f.ev] || f.ev)}, ${esc(f.err)}</span></div>`; })() : ''}
     <h2 class="sl-dtitle">${esc(k.n)}</h2>
     <table class="sl-ft sl-dhead"><tbody>
       <tr><th>문서 종류</th><td>${esc(k.n)}</td><th>문서 번호</th><td><span class="sl-n">${esc(r.id)}</span><span class="chip ${sc} sl-dchip">${sl}</span>${stp ? `<span class="sl-sub0 sl-dstp">${esc(stp)}</span>` : ''}</td></tr>
@@ -1092,6 +1092,19 @@ function slDoc(host, id) {
       return;
     }
     if (e.target.closest('[data-print]')) { window.print(); return; }
+    const rn = e.target.closest('[data-renotify]');
+    if (rn) {
+      const x = slFind(id) || r, to = slOpenSteps(x).map(({ s }) => slName(s.who));
+      if (!to.length || !confirm(`${to.join(', ')}님께 결재 요청 알림을 다시 보낼까요?`)) return;
+      rn.disabled = true;
+      const res = await slNotify(x, 'again');
+      if (res) {
+        toast(res.sent?.length ? '알림을 다시 보냈습니다' : '보낼 결재자가 없습니다');
+        if (x.notifyFail?.length) { try { await slSave((d) => { const y = d.reqs.find((q) => q.id === id); if (y) delete y.notifyFail; }); } catch { /* 다음에 다시 */ } }
+        if (slOn()) slDraw();
+      } else rn.disabled = false;
+      return;
+    }
     if (e.target.closest('[data-boxopen]')) { slBoxOpen(slBoxPath(r)); return; }
     if (e.target.closest('[data-apv]')) { slDecide(r, my); return; }
     const dl = e.target.closest('[data-dl]'), at = e.target.closest('[data-att]');
@@ -1197,13 +1210,13 @@ async function slApprove(r, my, mail, note) {
     return x;
   });
   toast('승인했습니다');
-  slNotify(slOpenSteps(x2).map(({ s }) => s.who), `[전자서명] ${r.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(r)], r, mail);
+  await slNotify(x2, 'next', { mail });
 }
 async function slRejectDo(r, my, why, mail) {
   const srv = await slLog(r.id, 'reject', r.file.orig), st = slStamp();
   await slSave((d) => { const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i]; if (!x || !s || !isMe(s.who) || s.st !== 'wait') throw new Error('이미 처리된 요청입니다'); Object.assign(s, { st: 'rej', at: srv?.at || st.at, note: why, srv: srv?.id || null }); });
   toast('반려했습니다');
-  slNotify([r.by], `[전자서명] ${r.title} 반려`, ['전자서명 요청이 반려되었습니다.', `사유: ${esc(why)}`, ...slDocLines(r)], r, mail);
+  await slNotify(r, 'rej', { mail });
 }
 // ---------- 새 방식(12/09): 공동 서명은 본인 이미지 사본만 붙이고, 최종 승인 때 한 번에 날인본 ----------
 async function slCosign2(r, my, mail, note) {
@@ -1216,7 +1229,6 @@ async function slCosign2(r, my, mail, note) {
     add.push({ who: me, t, path, sha: await slSha(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), by: me, at: at0 });
   }
   const srv = await slLog(r.id, 'approve', r.file.orig), st = slStamp();
-  const was = new Set(slOpenSteps(r).map(({ s }) => s.who));
   const x2 = await slSave((d) => {
     const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i];
     if (!x || !s || !isMe(s.who) || s.st !== 'wait' || ['rej', 'cancel', 'done'].includes(slStatus(x))) throw new Error('이미 처리된 요청입니다');
@@ -1225,7 +1237,7 @@ async function slCosign2(r, my, mail, note) {
     return x;
   });
   toast('서명했습니다');
-  slNotify(slOpenSteps(x2).map(({ s }) => s.who).filter((w) => !was.has(w)), `[전자서명] ${r.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(r)], r, mail);
+  await slNotify(x2, 'next', { mail }); // 이미 알린 결재자는 서버가 거름
 }
 // 최종 승인: 승인 기록(서버 시각, 2단계 인증) → 원본에 붙은 이미지를 얹고 감사 기록 쪽을 더한 날인본 → 저장, 대장 번호, 날인본 해시 기록 → 기안자에게 메일과 폰 알림
 async function slFinal2(r0, my0, mail, note) {
@@ -1271,10 +1283,7 @@ async function slFinal2(r0, my0, mail, note) {
     } catch (e) { toast(`문서함 복사 실패: ${errShow(e.message)}`); }
   }
   toast(`승인했습니다. 날인본 ${x2.signed.no}`);
-  const subj = `[전자서명] ${x2.title} 승인 완료, 날인본`;
-  const lines = ['최종 승인되어 날인본이 만들어졌습니다.', ...slDocLines(x2), `대장 번호: ${esc(x2.signed.no)}`];
-  if (mail) slNotify([x2.by], subj, lines, x2, true, false);
-  slNotify([x2.by], subj, lines, x2, false); // 폰 알림(누르면 이 문서)
+  await slNotify(x2, 'done', { mail });
 }
 async function slSign(r0, my0, mail, note) {
   for (let tries = 0; tries < 3; tries++) {
@@ -1286,7 +1295,6 @@ async function slSign(r0, my0, mail, note) {
     if (r.work) await slVerify(r.file.path, r.file.orig); // 원본도 그대로인지
     const baseBytes = await slVerify(base.path, base.sha);
     const mine = r.marks.filter((m) => isMe(m.who));
-    const was = new Set(slOpenSteps(r).map(({ s }) => s.who)); // 공동 서명은 이미 차례였던 분께 다시 알리지 않는다
     const at = new Date().toISOString(), meta = { at, mfa: G.lastAuth?.mfa ?? null, srv: null };
     const out = await slStampPdf(r, baseBytes, mine, my.s, final, meta);
     const sha = await slSha(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
@@ -1312,8 +1320,7 @@ async function slSign(r0, my0, mail, note) {
         return x;
       });
       toast(final ? `날인본을 만들었습니다 (${x2.signed.no})` : '서명했습니다');
-      if (final) slNotify([x2.by, ...x2.line.filter((s) => s.role !== 'draft').map((s) => s.who)], `[전자서명] ${x2.title} 날인 완료`, ['날인본이 만들어졌습니다.', ...slDocLines(x2), `대장 번호: ${esc(x2.signed.no)}`], x2, mail);
-      else slNotify(slOpenSteps(x2).map(({ s }) => s.who).filter((w) => !was.has(w)), `[전자서명] ${x2.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(x2)], x2, mail);
+      await slNotify(x2, final ? 'done' : 'next', { mail });
       return true;
     } catch (e) {
       if (e.message !== RACE) { G.del(slUrl(rel)).catch(() => {}); throw e; }
