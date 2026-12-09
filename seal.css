@@ -226,6 +226,7 @@
 .sl-mk.sign .sl-mk-t { color: var(--primary); }
 .sl-mk-x { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--ink); color: #fff; font-size: var(--fs-lg); line-height: 24px; cursor: pointer; }
 .sl-mk-rs { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: var(--r-xs); background: var(--ink); cursor: nwse-resize; }
+.sl-mk-w { position: absolute; left: -2px; top: calc(100% + var(--sp-1)); padding: 0 var(--sp-1); border-radius: var(--r-xs); background: var(--danger-soft); border: 1px solid var(--danger); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--danger); white-space: nowrap; pointer-events: none; }
 .sl-pv { flex: 1; width: 100%; min-height: 60vh; border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--sp-2); }
 
 /* 내 도장 */

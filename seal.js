@@ -282,6 +282,61 @@ async function slPdfLib() {
   return (SL_LIB = window.PDFLib);
 }
 
+// ---------- 사용인감 자리 자동 조정(12/09) ----------
+/* PDF를 올리면 '(인)', '(Seal)' 가운데에 사용인감을 두고, 도장 원 안에 다른 글자가 들어오면 2pt씩 오른쪽, 아래, 오른쪽 아래로 옮겨
+   가장 가깝고 덜 겹치는 자리를 고름(최대 12pt). 다 겹치면 지름을 44pt에서 36pt까지 줄여 다시 찾음. 손으로 옮긴 자리는 겹침 경고만 */
+const SL_AUTO = { d: 44, dMin: 36, step: 2, max: 12, tol: 1 };
+const SL_AUTO_MV = (() => { const a = []; for (let i = 0; i <= SL_AUTO.max; i += SL_AUTO.step) for (let j = 0; j <= SL_AUTO.max; j += SL_AUTO.step) { const mv = Math.hypot(i, j); if (mv <= SL_AUTO.max + 0.01) a.push([i, j, mv, j === 0 ? 0 : i === 0 ? 1 : 2]); } return a.sort((x, y) => x[2] - y[2] || x[3] - y[3]); })();
+// 쪽 글자를 한 글자씩 상자로(PDF 좌표). 글자 폭은 한글 1, 공백 0.3, 나머지 0.55 비율로 나눈 근사
+async function slGlyphs(page) {
+  const tc = await page.getTextContent(), gl = [], an = [];
+  for (const it of tc.items) {
+    const str = it.str || ''; if (!str.trim()) continue;
+    const [a, b, c, d, e, f] = it.transform, sx = Math.hypot(a, b) || 1, sz = Math.hypot(c, d) || it.height || 10;
+    const u = [a / sx, b / sx], v = [c / (Math.hypot(c, d) || 1), d / (Math.hypot(c, d) || 1)];
+    const ch = [...str], wt = ch.map((x) => (/\s/.test(x) ? 0.3 : /[ᄀ-ᇿ　-鿿가-힯豈-﫿＀-￯]/.test(x) ? 1 : 0.55));
+    const k = (it.width || sz * wt.reduce((s, w) => s + w, 0)) / wt.reduce((s, w) => s + w, 0);
+    let o = 0;
+    ch.forEach((x, n) => {
+      const w = wt[n] * k, o0 = o; o += w; if (/\s/.test(x)) return;
+      const pts = [[o0, -0.12], [o0 + w, -0.12], [o0, 0.82], [o0 + w, 0.82]].map(([p, q]) => [e + u[0] * p + v[0] * q * sz, f + u[1] * p + v[1] * q * sz]);
+      gl.push({ s: x, b: [Math.min(...pts.map((t) => t[0])), Math.min(...pts.map((t) => t[1])), Math.max(...pts.map((t) => t[0])), Math.max(...pts.map((t) => t[1]))] });
+    });
+  }
+  const txt = gl.map((g) => g.s).join('');
+  for (const mt of txt.matchAll(/\((인|印|seal)\)/gi)) {
+    const gs = gl.slice(mt.index, mt.index + mt[0].length), cy = gs.map((g) => (g.b[1] + g.b[3]) / 2);
+    if (Math.max(...cy) - Math.min(...cy) > (gs[0].b[3] - gs[0].b[1])) continue; // 한 줄 안에서만
+    gs.forEach((g) => { g.an = true; });
+    an.push([Math.min(...gs.map((g) => g.b[0])), Math.min(...gs.map((g) => g.b[1])), Math.max(...gs.map((g) => g.b[2])), Math.max(...gs.map((g) => g.b[3]))]);
+  }
+  return { gl, an };
+}
+// 도장 원(가운데 cx, cy, 반지름 r)과 '(인)' 말고 다른 글자 상자가 겹친 넓이(pt², 글자마다 6×6 점으로 셈)
+function slOverlap(gl, cx, cy, r) {
+  let s = 0;
+  for (const { b, an } of gl) {
+    if (an || b[2] < cx - r || b[0] > cx + r || b[3] < cy - r || b[1] > cy + r) continue;
+    const w = b[2] - b[0], h = b[3] - b[1]; let n = 0;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if (Math.hypot(b[0] + (i + 0.5) * w / 6 - cx, b[1] + (j + 0.5) * h / 6 - cy) <= r) n++;
+    s += (n / 36) * w * h;
+  }
+  return s;
+}
+// '(인)' 상자 an에서 시작해 화면 오른쪽(rx), 아래(dn) 방향 PDF 단위 벡터로 찾음. 반환 { cx, cy, d, ov, mv }
+function slSealSpot(gl, an, rx, dn) {
+  const cx0 = (an[0] + an[2]) / 2, cy0 = (an[1] + an[3]) / 2;
+  let best = null;
+  for (let d = SL_AUTO.d; d >= SL_AUTO.dMin; d -= SL_AUTO.step) {
+    for (const [i, j, mv] of SL_AUTO_MV) {
+      const cx = cx0 + rx[0] * i + dn[0] * j, cy = cy0 + rx[1] * i + dn[1] * j, ov = slOverlap(gl, cx, cy, d / 2);
+      if (ov <= SL_AUTO.tol) return { cx, cy, d, ov: 0, mv };
+      if (!best || ov < best.ov - SL_AUTO.tol) best = { cx, cy, d, ov, mv };
+    }
+  }
+  return best;
+}
+
 // ---------- PDF 보기와 날인 자리 ----------
 /* host 안에 쪽을 세로로 그린다. edit면 자리를 끌어 옮기고 모서리로 크기를 바꾸고 x로 지운다. 다른 쪽으로 끌어 놓으면 그 쪽으로 옮겨진다.
    자리는 PDF 좌표(box)로 저장해 쪽 회전과 확대에 상관없이 같은 곳. o = { marks, edit, onChange, label(m) } */
@@ -311,6 +366,9 @@ async function slViewer(host, bytes, o) {
   const toPx = (pg, box) => { const [a, b] = pg.vp.convertToViewportPoint(box[0], box[1]), [c, d] = pg.vp.convertToViewportPoint(box[2], box[3]); return { l: Math.min(a, c), t: Math.min(b, d), w: Math.abs(c - a), h: Math.abs(d - b) }; };
   const toBox = (pg, l, t, w, h) => { const [x1, y1] = pg.vp.convertToPdfPoint(l, t), [x2, y2] = pg.vp.convertToPdfPoint(l + w, t + h); return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)].map((v) => Math.round(v * 100) / 100); };
   const marks = o.marks;
+  let dead = false;
+  const glyphs = (pg) => (pg.glP ||= slGlyphs(pg.page).catch(() => ({ gl: [], an: [] })).then((g) => { pg.gx = g; return g; }));
+  const warn = (pg, m) => { const [x1, y1, x2, y2] = m.box; return slOverlap(pg.gx.gl, (x1 + x2) / 2, (y1 + y2) / 2, Math.min(x2 - x1, y2 - y1) / 2) > SL_AUTO.tol; };
   function paint() {
     pages.forEach((pg) => { pg.ov.innerHTML = ''; });
     for (const m of marks) {
@@ -321,6 +379,7 @@ async function slViewer(host, bytes, o) {
       d.innerHTML = `<span class="sl-mk-t">${esc(o.label ? o.label(m) : SL_MK[m.t])}</span>${o.edit ? `<button type="button" class="sl-mk-x" aria-label="자리 지우기">×</button><span class="sl-mk-rs" aria-hidden="true"></span>` : ''}`;
       const src = typeof o.img === 'function' ? o.img(m) : o.img?.[m.id];
       if (src) { d.classList.add('has-img'); if (o.clean) d.classList.add('clean'); d.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" draggable="false">`); }
+      if (o.edit && m.t === 'stamp') { if (!pg.glP) glyphs(pg).then(() => { if (!dead) paint(); }); else if (pg.gx && warn(pg, m)) d.insertAdjacentHTML('beforeend', '<span class="sl-mk-w">글자와 겹침</span>'); }
       pg.ov.appendChild(d);
     }
   }
@@ -332,7 +391,25 @@ async function slViewer(host, bytes, o) {
     place(t, who) { placing = { t, who }; host.classList.add('placing'); },
     cancelPlace() { placing = null; host.classList.remove('placing'); },
     goPage(i) { pages[i]?.el.scrollIntoView({ block: 'start' }); },
-    destroy() { io.disconnect(); doc.destroy?.(); },
+    destroy() { dead = true; io.disconnect(); doc.destroy?.(); },
+    // PDF를 올린 직후 사용인감 자리: 우리 회사명이나 대표 이름 근처 '(인)', 없으면 하나뿐인 '(인)'. 결과 { p, mv, d, ov } 또는 null
+    async autoSeal(who) {
+      const me = [slName(who), '유니버스인베', 'universeinvest', '스페이스인베', 'spaceinvest'].map((x) => String(x || '').replace(/\s/g, '').toLowerCase()).filter(Boolean);
+      const cand = [];
+      for (const pg of pages) { const g = await glyphs(pg); if (dead) return null; g.an.forEach((an) => cand.push({ pg, g, an })); }
+      const ours = cand.filter(({ pg, g, an }) => {
+        const A = toPx(pg, an), s = pg.vp.scale;
+        const t = g.gl.filter(({ b }) => { const r = toPx(pg, b), x = r.l + r.w / 2; return x >= A.l - 260 * s && x <= A.l + A.w + 60 * s && r.t >= A.t - 140 * s && r.t + r.h <= A.t + A.h + 4 * s; }).map((x) => x.s).join('').toLowerCase();
+        return me.some((k) => t.includes(k));
+      });
+      const c = ours.length ? ours[ours.length - 1] : cand.length === 1 ? cand[0] : null;
+      if (!c || marks.some((m) => m.t === 'stamp' && mailId(m.who) === mailId(who))) return null;
+      const { pg } = c, s = pg.vp.scale, [x0, y0] = pg.vp.convertToPdfPoint(0, 0), [x1, y1] = pg.vp.convertToPdfPoint(s, 0), [x2, y2] = pg.vp.convertToPdfPoint(0, s);
+      const sp = slSealSpot(c.g.gl, c.an, [x1 - x0, y1 - y0], [x2 - x0, y2 - y0]), h = sp.d / 2;
+      marks.push({ id: uid(), p: pg.i, t: 'stamp', who, r: pg.rot, box: [sp.cx - h, sp.cy - h, sp.cx + h, sp.cy + h].map((v) => Math.round(v * 100) / 100) });
+      paint(); o.onChange?.();
+      return (api.auto = { p: pg.i, mv: Math.round(sp.mv * 10) / 10, d: sp.d, ov: Math.round(sp.ov * 10) / 10 });
+    },
   };
   if (!o.edit) return api;
   // 자리 놓기: 고른 뒤 쪽을 누른 곳이 가운데
@@ -817,12 +894,13 @@ function slWrite(host) {
   // 자리 미리보기: 사용인감 자리와 내 자리에 내 이미지. 결재 요청 때 이 사용인감이 요청에 붙어 문서 모습이 됨
   const imgOf = (m) => (slIsSeal(m) || isMe(m.who) ? SL.img?.[m.t] || '' : '');
   slMyImgs().then(() => { if (host.isConnected) viewer?.paint(); }).catch(() => {});
-  const loadPdf = async () => {
+  const loadPdf = async (auto) => {
     $e('[data-place]').hidden = false;
     $e('[data-vhost]').innerHTML = '<div class="empty">쪽 그리는 중…</div>';
     try {
       viewer?.destroy(); viewer = await slViewer($e('[data-vhost]'), bytes, { marks, edit: true, label: lbl, img: imgOf, onChange: () => { dirty = true; mkCount(); } }); SL.view = viewer;
       fileMeta.pages = viewer.doc.numPages; drawLine();
+      if (auto && !slKind(F.kind).block) viewer.autoSeal(SL_SIGNER).catch(() => {}); // 12/09: '(인)' 자리에 사용인감, 글자와 겹치면 살짝 옮김
     } catch (e) { $e('[data-vhost]').innerHTML = `<div class="empty">${esc(/password|encrypt/i.test(e.message || e.name) ? '암호가 걸린 PDF는 올릴 수 없습니다' : 'PDF를 열지 못했습니다')}</div>`; bytes = null; fileMeta = null; drawLine(); }
   };
   const takePdf = async (f) => {
@@ -833,7 +911,7 @@ function slWrite(host) {
     marks.length = 0;
     $e('[data-fname]').textContent = f.name; $e('label[for=sl-pdf]').textContent = 'PDF 바꾸기';
     if (!form.elements.title.value.trim()) form.elements.title.value = f.name.replace(/\.pdf$/i, '');
-    loadPdf();
+    loadPdf(true);
   };
   $e('[data-pdf]').addEventListener('change', (e) => { takePdf(e.target.files[0]); e.target.value = ''; });
   const drop = $e('[data-drop]');
