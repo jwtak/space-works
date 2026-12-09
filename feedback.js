@@ -123,6 +123,25 @@ function rqDraw() {
     <ul class="rq-list">${list.length ? list.map(rqItemHTML).join('') : '<li class="rq-none">아직 요청이 없습니다</li>'}</ul>`;
 }
 
+// 알림(12/09 사용자 「달릴 때마다 메일 or 폰알림」): 새 요청과 의견만, 받는 사람은 works-api rq-notify가 정함.
+// 새 요청은 쓴 사람별(탁지원 글은 없음, 배청준은 탁지원과 유선열, 그 밖은 탁지원), 의견은 그 요청을 처음 쓴 사람에게만. 기다리지 않고, 실패하면 알림만
+function rqNotify(id, rid = '') {
+  if (typeof worksApi !== 'function' || !WORKS_API) return;
+  const x = rqS.items.find((i) => i.id === id);
+  worksApi('rq-notify', { id, ...(rid ? { rid } : {}), pn: CRUMB[x?.page] || x?.page || '' })
+    .then((r) => { if (r?.fail?.length) toast('알림 메일을 보내지 못했습니다'); })
+    .catch(() => toast('알림을 보내지 못했습니다'));
+}
+// 알림을 눌러 열기: 그 화면으로 가서 요청사항 칸을 연다(#rq/<화면>, 새 창이면 ?rq=1#<화면>)
+function rqGo(page) {
+  if (!/^[a-z0-9-]{1,30}$/.test(page || '')) return;
+  if (location.hash !== `#${page}`) location.hash = `#${page}`;
+  setTimeout(rqOpen, 300);
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { const m = e.data?.type === 'go' && /^#rq\/([a-z0-9-]{1,30})$/.exec(e.data.hash || ''); if (m) rqGo(m[1]); });
+const RQ_GO = new URLSearchParams(location.search).has('rq');
+if (RQ_GO) history.replaceState(history.state, '', location.pathname + location.hash);
+
 // 저장에 성공하면 true. 실패하면 다시 읽어 저장 안 된 변경을 화면에서 걷어낸다
 async function rqAct(fn, msg) {
   if (rqS.busy) { toast('저장 중입니다'); return false; }
@@ -169,6 +188,7 @@ function rqBind(box) {
       const item = { id: uid(), page: rqPage(), text, by, email, at, status: 'open', replies: [] };
       const ok = await rqAct((items) => { if (!items.some((x) => x.id === item.id)) items.push(item); }, '요청을 남겼습니다');
       const inp = $('#rq-t'); if (!inp) return;
+      if (ok) rqNotify(item.id);
       if (ok) { if (inp.value.trim() === text) inp.value = ''; } else if (!inp.value.trim()) inp.value = text; // 실패하면 쓴 글을 그대로 둔다
     } else if (f.dataset.rf) {
       const id = f.dataset.rf, text = f.t.value.trim(); if (!text) return;
@@ -178,6 +198,7 @@ function rqBind(box) {
         if (!Array.isArray(x.replies)) x.replies = [];
         if (!x.replies.some((r) => r && r.id === re.id)) x.replies.push(re);
       });
+      if (ok) rqNotify(id, re.id);
       if (ok && rqS.reply === id) { rqS.reply = null; rqS.replyDraft = ''; rqDraw(); }
     } else if (f.dataset.ef) {
       const id = f.dataset.ef, rid = f.dataset.er || '', key = `${id}|${rid}`, text = f.t.value.trim(); if (!text) return;
@@ -230,7 +251,7 @@ async function rqInit() {
   if (!box || box.dataset.bound) return; // load()가 1분마다 다시 불러도 한 번만
   box.dataset.bound = '1'; rqBind(box);
   $('#req-btn')?.addEventListener('click', rqToggle);
-  if (rqWide() && rqDock()) rqOpen();
+  if (RQ_GO) rqOpen(); else if (rqWide() && rqDock()) rqOpen();
   // PC↔폰 폭을 넘나들 때: PC가 되면 덮는 겹을 없애고 붙여 두기, 폰이 되면 붙여 둔 패널을 닫는다(겹 없이 덮어 두지 않게)
   RQ_MQL.addEventListener?.('change', (e) => {
     if (e.matches) {

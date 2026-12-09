@@ -480,7 +480,7 @@ async function vaRequest(code) {
   if (!rqS.loaded) await rqLoad().catch(() => {});
   if (vaReqOf(code)) { vaShow(); return; }
   const item = { id: uid(), page: 'valuation', kind: 'va', code, text: `[평가 요청] ${x.name}(${code}) 상대가치평가와 절대가치평가`, by: rqWho(), email: (G.account?.username || '').toLowerCase(), at: new Date().toISOString(), status: 'open', replies: [] };
-  await rqAct((items) => { if (!items.some((i) => i.id === item.id)) items.push(item); }, '평가 요청을 남겼습니다');
+  if (await rqAct((items) => { if (!items.some((i) => i.id === item.id)) items.push(item); }, '평가 요청을 남겼습니다')) rqNotify(item.id);
   vaShow(); // 실패해도 다시 그려 단추를 되살림
 }
 
