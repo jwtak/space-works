@@ -297,7 +297,17 @@ function fcHistGroups(list, by) {
   return by === 'biz' ? gs.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'ko')) : gs.sort((a, b) => (b.y || '0').localeCompare(a.y || '0'));
 }
 // 운용사별: 선정 GP와 Co-GP 이름을 같은 운용사로 모아 선정 횟수, 최근 선정일, 출자 약정 합계(GP로 받은 것만). 엑셀 '운용사별' 시트도 이 값
-const fcGpKey = (s) => fcStr(s).replace(/\(주\)|㈜|주식회사|\(Co-GP\)|\s/gi, '').toLowerCase();
+// 같은 운용사 다른 표기를 한 묶음으로(12/09, 수집기 _자동화\gp_name.py norm과 같은 규칙): 에퀴티와 에쿼티, PE와 프라이빗에쿼티, KB와 케이비
+const FC_GP_ALIAS = { 'h&q코리아': 'h&q에쿼티파트너스', '에이치앤큐코리아': 'h&q에쿼티파트너스', '에이치앤큐에쿼티파트너스': 'h&q에쿼티파트너스',
+  '케이투인베스트먼트': '케이투인베스트먼트파트너스', '지엔피인베스트먼트': '지앤피인베스트먼트', '퀀텀코리아벤처스': '퀀텀벤처스코리아' };
+const FC_GP_LET = { a: '에이', b: '비', c: '씨', d: '디', e: '이', f: '에프', g: '지', h: '에이치', i: '아이', j: '제이', k: '케이', l: '엘', m: '엠', n: '엔', o: '오', p: '피', q: '큐', r: '알', s: '에스', t: '티', u: '유', v: '브이', w: '더블유', x: '엑스', y: '와이', z: '지', 1: '원', 2: '투', 3: '쓰리' };
+const fcGpKey = (s) => {
+  let k = fcStr(s).normalize('NFKC').replace(/\(주\)|㈜|주식회사|\(.*?\)|[\s·,.\-]/g, '').toLowerCase();
+  k = (FC_GP_ALIAS[k] || k).replace(/유한책임회사|유한회사/g, '').replace(/에퀴티/g, '에쿼티').replace(/캐피털/g, '캐피탈').replace(/매니져스/g, '매니저스').replace(/파트너즈/g, '파트너스')
+    .replace(/프라이빗에쿼티|privateequity/g, 'pe').replace(/에쿼티파트너스|equitypartners/g, 'ep');
+  const m = k.match(/^([a-z0-9]{1,4}?)(?=[가-힣]|pe$|ep$|$)/);
+  return m && m[1] !== 'pe' && m[1] !== 'ep' ? [...m[1]].map((c) => FC_GP_LET[c] || c).join('') + k.slice(m[1].length) : k;
+};
 const fcCoNames = (s) => fcStr(s).split(/\s*[,/]\s*/).map((x) => x.replace(/\(Co-GP\)/i, '').trim()).filter(Boolean);
 function fcGpGroups(list) {
   const m = new Map();
