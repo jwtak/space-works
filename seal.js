@@ -133,6 +133,58 @@ async function slSave(fn) {
 const slFind = (id) => (SL.d?.reqs || []).find((r) => r.id === id);
 const slTmps = () => (SL.d?.drafts || []).filter((t) => isMe(t.by));
 const slTmpFind = (id) => slTmps().find((t) => t.id === id);
+/* 문서함(12/09 사용자 「문서함은 공용폴더 경로 클릭하면 넘어갈 수 있게」): 팀 파일함(스페이스인베스트먼트 - 문서) 안 상대 경로를 reqs[].box, drafts[].box에.
+   비우면 요청 폴더 _웍스/날인/<번호>. 다르면 최종 승인 때 날인본을 거기에도 한 부(slFinal2) */
+const SL_BOX_ROOT = '스페이스인베스트먼트 - 문서';
+const slBoxPath = (r) => r.box || `${SL_DIR}/${r.id}`;
+const slSafeName = (s) => String(s || '문서').replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || '문서';
+// 붙여 넣은 경로 정리: 로컬 경로, SharePoint 주소, '스페이스인베스트먼트 - 문서/...' 모두 팀 파일함 상대 경로로
+function slBoxNorm(v) {
+  let s = String(v || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) {
+    try { const u = new URL(s); s = decodeURIComponent(u.searchParams.get('id') || u.pathname); } catch { /* 그대로 */ }
+    const m = s.match(/\/(Shared Documents|Shared%20Documents|문서)\/(.*)$/); if (m) s = m[2];
+  }
+  s = s.replace(/\\/g, '/');
+  const i = s.indexOf(`${SL_BOX_ROOT}/`); if (i >= 0) s = s.slice(i + SL_BOX_ROOT.length + 1);
+  return s.split('/').map((x) => x.trim()).filter(Boolean).join('/');
+}
+async function slBoxOpen(path) { // 받기 전에 창을 먼저 열어 팝업 차단을 피함(si.js siReport와 같음)
+  const w = window.open('', '_blank');
+  try {
+    const j = await G.get(`${slUrl(path)}?$select=webUrl`);
+    if (!j?.webUrl) throw Object.assign(new Error('폴더 주소가 없습니다'), { status: 404 });
+    if (w) w.location = j.webUrl; else window.open(j.webUrl, '_blank', 'noopener');
+  } catch (e) { if (w) w.close(); toast(e.status === 404 ? '문서함 폴더를 찾지 못했습니다' : errShow(e.message)); }
+}
+// 폴더 고르기 창: 팀 파일함을 한 단계씩 내려가며 고름
+function slBoxPick(start, onPick) {
+  let cur = slBoxNorm(start), tok = 0;
+  openSheet(`<h3>문서함 고르기</h3>
+    <div class="sl-bx"><div class="sl-bx-path" data-bxpath></div><ul class="sl-bx-list" data-bxlist></ul></div>
+    <div class="sl-foot"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn primary" data-bxok>이 폴더로</button></div>`, (sh, close) => {
+    const draw = async () => {
+      const t = ++tok, parts = cur ? cur.split('/') : [];
+      sh.querySelector('[data-bxpath]').innerHTML = [`<button type="button" class="sl-lk" data-bxgo="">${esc(SL_BOX_ROOT)}</button>`, ...parts.map((p, i) => `<button type="button" class="sl-lk" data-bxgo="${esc(parts.slice(0, i + 1).join('/'))}">${esc(p)}</button>`)].join('<span class="sl-bx-sep">/</span>');
+      const ul = sh.querySelector('[data-bxlist]'); ul.innerHTML = '<li class="sl-bx-none">불러오는 중…</li>';
+      try {
+        const base = cur ? `${slUrl(cur)}/children` : `/drives/${CFG.teamDrive}/root/children`;
+        let url = `${base}?$select=name,folder&$top=200`, xs = [];
+        while (url && xs.length < 1000) { const j = await G.get(url); xs.push(...(j.value || [])); url = j['@odata.nextLink'] || ''; }
+        if (t !== tok) return;
+        const fs = xs.filter((x) => x.folder).map((x) => x.name).sort((a, b) => a.localeCompare(b, 'ko'));
+        ul.innerHTML = fs.length ? fs.map((n) => `<li><button type="button" data-bxgo="${esc(cur ? `${cur}/${n}` : n)}">${ico('folder', 'sm')}<span>${esc(n)}</span></button></li>`).join('') : '<li class="sl-bx-none">하위 폴더 없음</li>';
+      } catch (e) { if (t === tok) ul.innerHTML = `<li class="sl-bx-none">${esc(e.status === 404 ? '폴더를 찾지 못했습니다' : errShow(e.message))}</li>`; }
+    };
+    sh.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) { close(); return; }
+      const g = e.target.closest('[data-bxgo]'); if (g) { cur = g.dataset.bxgo; draw(); return; }
+      if (e.target.closest('[data-bxok]')) { close(); onPick(cur); }
+    });
+    draw();
+  }, 'sl-bxs');
+}
 const slNewId = () => `S${ymd(new Date()).slice(2).replace(/-/g, '')}-${uid().slice(0, 6)}`;
 const slMkOut = ({ id: mid, p, t, who, r: rot, box }) => ({ id: mid, p, t, who, r: rot || 0, box });
 // 대장 번호: 올해 안에서 실물과 전자를 한 줄로
@@ -510,7 +562,7 @@ async function slOpenTmp(host, t) {
   try { if (t.file) b = await slGetBytes(t.file.path); } catch (e) { if (SL.tmpTok === tok && host.isConnected) host.innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; return; }
   if (SL.tmpTok !== tok || !host.isConnected || slSub() !== t.id) return;
   SL.pre = { title: t.title, kind: t.kind, party: t.party, purpose: t.purpose, memo: t.memo, parent: !!t.parent, mode: t.mode || 'seq', reviewer: t.reviewer || '', cos: t.cos || [], mail: t.mail !== false,
-    bytes: b, file: t.file ? { ...t.file } : null, marks: t.marks || [], atts: t.atts || [], from: t.from, tmp: t.id, tmpAt: t.at };
+    bytes: b, file: t.file ? { ...t.file } : null, marks: t.marks || [], atts: t.atts || [], from: t.from, tmp: t.id, tmpAt: t.at, box: t.box || '' };
   slWrite(host); SL.drawn = true;
 }
 
@@ -695,7 +747,7 @@ function slPick(anchor, opts, onPick) { // 결재선 칸에서 사람 고르기(
 function slWrite(host) {
   const pre = SL.pre || null; SL.pre = null;
   const me = slMe();
-  const F = { kind: 'internal', party: '', purpose: '', memo: '', title: '', parent: false, mode: 'seq', reviewer: '', cos: [], mail: true, ...(pre || {}) };
+  const F = { kind: 'internal', party: '', purpose: '', memo: '', title: '', parent: false, mode: 'seq', reviewer: '', cos: [], mail: true, box: '', ...(pre || {}) };
   if (!pre && !isMe(SL_REVIEWER) && mailId(SL_REVIEWER) !== mailId(SL_SIGNER)) F.reviewer = SL_REVIEWER; // 12/09 사용자 「결재 -> 나 -> 유선열 -> 배청준」, 지울 수 있음
   let bytes = pre?.bytes || null, fileMeta = pre?.file ? { ...pre.file } : null, viewer = null, atts = [];
   // 임시저장(12/09): tmpId가 있으면 그 번호로 다시 저장하고 결재 요청도 같은 번호. kept = 이미 올라가 있는 첨부(임시저장분이나 기안복사한 앞 요청 것)
@@ -708,6 +760,7 @@ function slWrite(host) {
       <tr><th>문서 종류</th><td><select class="select" name="kind">${SL_KINDS.map((k) => `<option value="${k.k}" ${k.k === F.kind ? 'selected' : ''}>${esc(k.n)}${k.block ? ' (웍스 날인 대상 아님)' : ''}</option>`).join('')}</select></td><th>기안자</th><td>${esc(slName(me))}</td></tr>
       <tr><th>상대방</th><td><input class="input" name="party" maxlength="80" value="${esc(F.party)}"></td><th>용도</th><td><input class="input" name="purpose" maxlength="80" value="${esc(F.purpose)}"></td></tr>
       <tr><th>모회사 거래</th><td><label class="sl-chk sl-chk-in"><input type="checkbox" name="parent" ${F.parent ? 'checked' : ''}>모회사와의 거래</label></td><th>결재 방식</th><td><div class="seg sl-mode" role="group" aria-label="결재 방식"><button type="button" data-mode="seq">순차 결재</button><button type="button" data-mode="joint">공동 서명</button></div></td></tr>
+      <tr><th>문서함</th><td colspan="3"><div class="sl-boxin"><input class="input" name="box" maxlength="400" value="${esc(F.box || '')}" placeholder="${esc(`${SL_DIR}/${pre?.tmp || '문서 번호'}`)}" aria-label="문서함 경로"><button type="button" class="btn sm" data-boxpick>${ico('folder', 'sm')}폴더 고르기</button></div></td></tr>
     </tbody></table>
     <div class="sl-knote" data-knote></div>
     <h3 class="sl-sec">결재선</h3>
@@ -793,6 +846,7 @@ function slWrite(host) {
     if (pk) { const k = pk.dataset.pick || pk.querySelector('[data-pick]')?.dataset.pick; if (k === 'rev') slPick(pk, revOpts(), (w) => { F.reviewer = w; drawLine(); }); else if (k === 'co') slPick(pk, coOpts(), (w) => { F.cos = [...F.cos, w]; drawLine(); }); return; }
     const un = e.target.closest('[data-unpick]'); if (un) { if (un.dataset.unpick === 'rev') F.reviewer = ''; else F.cos = F.cos.filter((x) => x !== un.dataset.m); drawLine(); return; }
     const a = e.target.closest('[data-add]'); if (a && viewer) { viewer.place(a.dataset.add, a.dataset.who); host.querySelectorAll('[data-add]').forEach((b) => b.classList.toggle('on', b === a)); return; }
+    if (e.target.closest('[data-boxpick]')) { slBoxPick(form.elements.box.value, (p) => { form.elements.box.value = p; dirty = true; }); return; }
     if (e.target.closest('[data-tophys]')) { slPhysEdit('', { title: form.elements.title.value.trim(), party: form.elements.party.value.trim(), memo: slKind(F.kind).n }); return; }
     if (e.target.closest('[data-cancelw]')) { if ((dirty || (!tmpId && (bytes || form.elements.title.value.trim()))) && !confirm('작성 중인 내용을 버릴까요?')) return; history.length > 1 ? history.back() : slGo(tmpId ? 'tmp' : 'wait'); return; }
     if (e.target.closest('[data-tmp]')) { tmpSave(); return; }
@@ -803,6 +857,14 @@ function slWrite(host) {
   form.addEventListener('input', () => { dirty = true; });
   form.addEventListener('change', () => { dirty = true; });
   // 임시저장: 날인.json drafts에만 넣음. 서버 기록(seal_log)과 결재선 알림(메일, 폰)은 결재 요청 때만
+  // 문서함: 비우거나 요청 폴더면 '', 아니면 팀 파일함에 있는 폴더인지 확인
+  const boxGet = async (id) => {
+    const b = slBoxNorm(form.elements.box.value);
+    if (!b || b === `${SL_DIR}/${id}`) return '';
+    let j = null; try { j = await G.get(`${slUrl(b)}?$select=id,folder`); } catch (e) { if (e.status !== 404) throw e; }
+    if (!j?.folder) { form.elements.box.focus(); throw new Error('문서함 폴더를 찾지 못했습니다'); }
+    return b;
+  };
   const tmpSave = async () => {
     if (slKind(F.kind).block) return;
     const title = form.elements.title.value.trim();
@@ -810,6 +872,7 @@ function slWrite(host) {
     const bs = host.querySelectorAll('[data-tmp], [data-submit]'); bs.forEach((b) => { b.disabled = true; });
     const first = !tmpId, id = tmpId || slNewId(), dir = `${SL_DIR}/${id}`, st = slStamp();
     try {
+      const box = await boxGet(id);
       let file = null;
       if (bytes) {
         const orig = await slSha(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
@@ -819,7 +882,7 @@ function slWrite(host) {
       }
       if (atts.length) { kept = [...kept, ...(await slUpAtts(dir, atts, 'replace'))]; atts = []; }
       const t = { id, title, kind: F.kind, party: form.elements.party.value.trim(), purpose: form.elements.purpose.value.trim(), memo: form.elements.memo.value.trim(), parent: F.parent, mode: F.mode,
-        reviewer: F.reviewer, cos: [...F.cos], mail: form.elements.mail.checked, by: me, at: tmpAt || st.at, upd: st.at, file, atts: kept, marks: marks.map(slMkOut), ...(pre?.from ? { from: pre.from } : {}) };
+        reviewer: F.reviewer, cos: [...F.cos], mail: form.elements.mail.checked, by: me, at: tmpAt || st.at, upd: st.at, file, atts: kept, marks: marks.map(slMkOut), ...(box ? { box } : {}), ...(pre?.from ? { from: pre.from } : {}) };
       await slSave((d) => {
         d.drafts ||= [];
         if (d.reqs.some((x) => x.id === id)) throw new Error('이미 결재 요청한 문서입니다');
@@ -857,6 +920,7 @@ function slWrite(host) {
     const subs = host.querySelectorAll('[data-submit], [data-tmp], [data-tdel]'); subs.forEach((b) => { b.disabled = true; }); const sb = $e('.sl-foot [data-submit]'); sb.textContent = '올리는 중…';
     const fromTmp = !!tmpId, id = tmpId || slNewId(), st = slStamp();
     try {
+      const box = await boxGet(id);
       const orig = await slSha(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
       const dir = `${SL_DIR}/${id}`;
       if (!fromTmp || orig !== savedSha) await slPut(`${dir}/원본.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', fromTmp ? 'replace' : 'fail');
@@ -877,7 +941,7 @@ function slWrite(host) {
       line.push({ role: 'sign', who: SL_SIGNER, st: 'wait' });
       const r = { id, title: form.elements.title.value.trim(), kind: F.kind, party: form.elements.party.value.trim(), purpose: form.elements.purpose.value.trim(), memo: form.elements.memo.value.trim(), parent: F.parent, mode: F.mode,
         by: me, at: st.at, file: { name: fileMeta.name, size: fileMeta.size, pages: fileMeta.pages, orig, path: `${dir}/원본.pdf` }, atts: aOut,
-        marks: marks.map(slMkOut), line, flow: 2, imgs, ...(pre?.from ? { from: pre.from } : {}) };
+        marks: marks.map(slMkOut), line, flow: 2, imgs, ...(box ? { box } : {}), ...(pre?.from ? { from: pre.from } : {}) };
       const srv = await slLog(id, 'submit', orig);
       if (srv) line[0].srv = srv.id;
       try { await slSave((d) => { if (!d.reqs.some((x) => x.id === id)) d.reqs.push(r); if (fromTmp) d.drafts = (d.drafts || []).filter((x) => x.id !== id); }); } catch (er) { if (!fromTmp) await slDelFolder(id); throw er; }
@@ -963,9 +1027,8 @@ function slRecHTML(r, srv, tab) {
   const it = slHistItems(r, srv);
   return it.length ? `<ul class="sl-rec">${it.map((x) => `<li>${slAv(x.who)}<div><div class="sl-rh"><b>${esc(slName(x.who))}</b><span class="sl-n">${slWhen(x.at)}</span><span class="sl-ha${x.act === '반려' ? ' rej' : ''}">${esc(x.act)}</span>${x.srv ? '<span class="sl-hs">서버 기록</span>' : ''}</div>${x.note ? `<div class="sl-hn">${esc(x.note)}</div>` : ''}</div></li>`).join('')}</ul>` : '<div class="sl-rec-none">기록 없음</div>';
 }
-// 문서함(머리 표): 이 문서가 있는 팀 파일함 경로
-const slBoxPath = (r) => r.box || `${SL_DIR}/${r.id}`;
-const slBoxHTML = (r) => `<span class="sl-box">${esc(slBoxPath(r).split('/').join(' / '))}</span>`;
+// 문서함(머리 표): 이 문서가 있는 팀 파일함 경로. 누르면 SharePoint 폴더를 새 탭으로
+const slBoxHTML = (r) => `<button type="button" class="sl-lk sl-box" data-boxopen title="SharePoint에서 열기">${esc(slBoxPath(r).split('/').join(' / '))}</button>`;
 const slDecKey = (id) => `sl:dec:${id}`; // 다시 로그인으로 화면을 떠나도 고른 처리와 의견이 남게
 function slDoc(host, id) {
   const r = slFind(id);
@@ -1027,6 +1090,7 @@ function slDoc(host, id) {
       return;
     }
     if (e.target.closest('[data-print]')) { window.print(); return; }
+    if (e.target.closest('[data-boxopen]')) { slBoxOpen(slBoxPath(r)); return; }
     if (e.target.closest('[data-apv]')) { slDecide(r, my); return; }
     const dl = e.target.closest('[data-dl]'), at = e.target.closest('[data-att]');
     if (dl || at) {
@@ -1047,7 +1111,7 @@ function slDoc(host, id) {
     if (e.target.closest('[data-again]')) {
       try {
         const b = await slGetBytes(r.file.path);
-        SL.pre = { title: r.title, kind: r.kind, party: r.party, purpose: r.purpose, memo: r.memo, parent: r.parent, mode: r.mode, reviewer: r.line.find((s) => s.role === 'review')?.who || '', cos: r.line.filter((s) => s.role === 'cosign').map((s) => s.who), bytes: b, file: { name: r.file.name, size: r.file.size }, marks: r.marks, atts: r.atts, from: r.id };
+        SL.pre = { title: r.title, kind: r.kind, party: r.party, purpose: r.purpose, memo: r.memo, parent: r.parent, mode: r.mode, reviewer: r.line.find((s) => s.role === 'review')?.who || '', cos: r.line.filter((s) => s.role === 'cosign').map((s) => s.who), bytes: b, file: { name: r.file.name, size: r.file.size }, marks: r.marks, atts: r.atts, from: r.id, box: r.box || '' };
         slGo('new');
       } catch (er) { toast(errShow(er.message)); }
     }
@@ -1196,6 +1260,14 @@ async function slFinal2(r0, my0, mail, note) {
       return x;
     });
   } catch (e) { G.del(slUrl(rel)).catch(() => {}); throw e; }
+  // 12/09 문서함: 고른 폴더가 요청 폴더와 다르면 날인본을 거기에도 한 부(같은 이름이 있으면 이름 뒤에 번호)
+  if (x2.box && slBoxPath(x2) !== `${SL_DIR}/${x2.id}`) {
+    try {
+      const cp = await slPut(`${slBoxPath(x2)}/${slSafeName(x2.title)}_날인본.pdf`, new Blob([out], { type: 'application/pdf' }), 'application/pdf', 'rename');
+      const cpath = `${slBoxPath(x2)}/${cp?.name || `${slSafeName(x2.title)}_날인본.pdf`}`;
+      x2 = await slSave((d) => { const x = d.reqs.find((y) => y.id === r.id); if (x?.signed) x.signed.copy = cpath; return x; });
+    } catch (e) { toast(`문서함 복사 실패: ${errShow(e.message)}`); }
+  }
   toast(`승인했습니다. 날인본 ${x2.signed.no}`);
   const subj = `[전자서명] ${x2.title} 승인 완료, 날인본`;
   const lines = ['최종 승인되어 날인본이 만들어졌습니다.', ...slDocLines(x2), `대장 번호: ${esc(x2.signed.no)}`];
@@ -1289,9 +1361,9 @@ TAB_INFO.seal = {
   title: '전자서명',
   rows: [
     ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 승인, 서명)']],
-    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 공동 서명(서명자 전원 뒤 최종 승인)']],
-    ['문서 보기', ['본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 순번과 역할, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
-    ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
+    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식, 문서함', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 공동 서명(서명자 전원 뒤 최종 승인)', '문서함: 팀 파일함 폴더 고르기나 경로 붙여 넣기, 비우면 _웍스/날인/문서 번호']],
+    ['문서 보기', ['머리 표: 문서 종류, 문서 번호, 기안 부서, 기안자, 보존 연한, 문서함, 기안 일시, 완료 일시', '문서함: 누르면 SharePoint 폴더가 새 탭으로', '본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 직위, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
+    ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '요청 폴더에 저장, 문서함을 따로 골랐으면 그 폴더에도 한 부', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
     ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
