@@ -157,6 +157,12 @@
 .sl-hs { font-size: var(--fs-md); color: var(--text3); }
 .sl-hn { margin-top: var(--sp-1); font-size: var(--fs-base); line-height: var(--lh-base); color: var(--text2); overflow-wrap: anywhere; white-space: pre-wrap; }
 .sl-rec-none { padding: var(--sp-3) 0; font-size: var(--fs-md); color: var(--text3); }
+/* 의견달기(12/09 하이웍스): 목록 아래 입력 한 줄과 등록, 본인 의견만 삭제 */
+.sl-rc { flex: 1; min-width: 0; }
+.sl-rh .sl-cdel { margin-left: auto; font-size: var(--fs-md); color: var(--text3); }
+.sl-cmt { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+.sl-cmt textarea { flex: 1; min-width: 0; min-height: var(--h-lg); resize: vertical; background: var(--card); }
+.sl-cmt .btn { flex: none; align-self: flex-start; height: var(--h-lg); }
 
 /* 결재 창 */
 .sheet.sl-dlg { max-width: 440px; }
@@ -240,7 +246,7 @@
 /* 인쇄: 문서 보기만 */
 @media print {
   body:has(.sl-dv) .side, body:has(.sl-dv) .topbar, body:has(.sl-dv) .tabbar, body:has(.sl-dv) .req, body:has(.sl-dv) .page-head,
-  body:has(.sl-dv) .sl-side, body:has(.sl-dv) .sl-links, body:has(.sl-dv) .sl-rtabs, body:has(.sl-dv) .sl-dview, body:has(.sl-dv) .mh { display: none !important; }
+  body:has(.sl-dv) .sl-side, body:has(.sl-dv) .sl-links, body:has(.sl-dv) .sl-rtabs, body:has(.sl-dv) .sl-dview, body:has(.sl-dv) .mh, body:has(.sl-dv) .sl-cmt, body:has(.sl-dv) .sl-cdel { display: none !important; }
   body:has(.sl-dv) .sl-shell { display: block; border: 0; min-height: 0; }
   body:has(.sl-dv) .sl-main { padding: 0; }
   body:has(.sl-dv) .sl-recbox { margin: 0; background: none; }
