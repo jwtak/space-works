@@ -1,6 +1,6 @@
 /* 전자서명(#seal, 2026-12-08): 배청준 대표 12/8 주간회의 말씀 3번 「서류상 날인은 전자서명, 실물 도장은 대장 기록 뒤 금고 보관」.
-   하이웍스 결재처럼 기안(PDF 올리기, 날인 자리 지정) → 검토(있으면) → 날인. 날인은 각자 OneDrive에 등록한 자기 도장·서명 이미지로만.
-   기준(compliance 규정 노트 5-3절): 최종 날인은 등기 대표이사 한 명(SL_SIGNER) 고정, 위임 전결 없음. 의사록은 공동 서명(서명자 전원).
+   하이웍스 결재처럼 기안(PDF 올리기, 사용인감 자리 지정) → 검토(있으면) → 최종 승인. 사용인감은 기안자가 내 도장에 등록한 이미지 사본(12/09).
+   기준(compliance 규정 노트 5-3절): 최종 승인은 등기 대표이사 한 명(SL_SIGNER) 고정, 위임 전결 없음. 의사록은 공동 서명(서명자 전원).
      등기, 금감원 GP 등록, 은행·카드·관공서 서류, 대외 자료는 웍스 날인 대상이 아님(실물 안내만). 모회사와의 거래는 이사회 승인 기록 첨부 필수.
      승인과 날인 직전 다시 로그인(prompt=login, 리디렉트). 서버(works-api seal-log)는 처리한 계정을 Graph로 확인해 해시와 함께 더하기만 하는 표에 남김.
    저장(공개 저장소에는 아무것도 두지 않음):
@@ -9,17 +9,23 @@
                 file { name, size, pages, orig(SHA-256), path }, atts[{ name, size, sha, path }],
                 marks[{ id, p(0부터), t: 'stamp'|'sign', who, box[x1,y1,x2,y2] PDF 좌표 }],
                 line[{ role: 'draft'|'review'|'cosign'|'sign', who, st: 'done'|'wait'|'rej', at, note, srv, mfa }],
-                work { path, sha, n } 공동 서명 중간본, signed { path, sha, size, at, by, no }, cancel { at, by } }
+                work { path, sha, n } 공동 서명 중간본(옛 방식), signed { path, sha, size, at, by, no, srv }, cancel { at, by },
+                flow: 2(12/09 새 방식), imgs[{ who, t, path, sha, by, at }] 날인 자리에 얹을 이미지 사본 }
+       12/09 새 방식(flow 2, 사용자 결정 「사용인감은 내가 이미지로 바로 첨부, 대표님은 승인만」):
+         기안자가 결재 요청 때 내 도장의 사용인감을 요청 폴더에 사본으로 붙이고(최종 결재자 자리 도장 = 사용인감), 최종 결재자는 승인만.
+         승인 전에는 원본 위에 이미지를 겹쳐 보여 주기만 하고 날인된 PDF는 만들지 않음. 최종 승인 순간 날인본과 감사 기록 쪽을 만들어 저장.
+         공동 서명은 서명자마다 자기 차례에 본인 이미지를 붙임(단계본 없음). 옛 방식 요청(flow 없음)은 옛 방식대로 끝남
        book[] { no 'YYYY-NNN'(실물과 전자 한 번호 체계), kind 'e'|'p', date, title, party, seal, reqBy, appBy, sealBy, req?, sha?, ret?{ st, by, at }, memo, wby, wat }
        drafts[] 임시저장(12/09, 하이웍스 임시저장함): { id, title, kind, party, purpose, memo, parent, mode, reviewer, cos[], mail, by, at, upd,
                 file { name, size, pages, orig, path } | null, atts[], marks[], from? }. reqs와 따로 둬서 결재함, 대장, 서버 기록, 알림에 안 섞임.
                 결재 요청하면 같은 번호로 reqs에 옮기고 drafts에서 뺌(원본과 첨부 폴더도 그대로 씀). 보이는 건 기안자 본인만
-     팀 파일함 '_웍스/날인/<요청 번호>/' 원본.pdf, 첨부, 단계본-n.pdf, 날인본.pdf
+     팀 파일함 '_웍스/날인/<요청 번호>/' 원본.pdf, 첨부, 사용인감.png와 서명 이미지 사본(새 방식), 단계본-n.pdf(옛 방식), 날인본.pdf
      각자 OneDrive 'SPACE WORKS/seal/stamp.png'(사용인감), 'sign.png'(서명). 공유하지 않음(화면에서 공유 여부 확인)
    저장은 준비서류(prep.js)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용 */
 const SL_DIR = '_웍스/날인';
 const SL_JSON = `${SL_DIR}/날인.json`;
-const SL_SIGNER = 'chungjun.bae@universeinvest.co.kr'; // 최종 날인: 등기 대표이사 배청준 한 명(compliance 5-3절). 바꾸려면 사용자 확인
+const SL_SIGNER = 'chungjun.bae@universeinvest.co.kr'; // 최종 승인(12/09 전 '최종 날인'): 등기 대표이사 배청준 한 명(compliance 5-3절). 바꾸려면 사용자 확인
+const SL_REVIEWER = 'sunyeul.yu@universeinvest.co.kr'; // 작성 화면 기본 검토자(12/09 사용자), 결재선에서 뺄 수 있음
 const SL_USERS = () => Object.values(PEOPLE_MAIL); // 전자서명을 쓸 수 있는 계정(지금은 세 분만. 모회사 계정 등은 메뉴도 안 보임)
 const slAllowed = () => SL_USERS().some((m) => mailId(m) === mailId(G.account?.username));
 const SL_MAX = 30 * 1024 * 1024;
@@ -45,6 +51,12 @@ const SL_ROLE = { draft: '기안', review: '검토', cosign: '공동 서명', si
 const SL_GU = { draft: '기안', review: '검토', cosign: '서명', sign: '날인' }; // 목록 '구분'과 결재란 머리(그 요청에서 맡은 역할)
 const SL_MK = { stamp: '도장', sign: '서명' };
 const SL_IMG = { stamp: 'stamp.png', sign: 'sign.png' };
+// 12/09 새 방식: 최종 결재자는 승인만, 그 자리 도장은 기안자가 붙인 사용인감
+const slV2 = (r) => r?.flow === 2;
+const slRL = (r, k) => (k === 'sign' && slV2(r) ? '최종 승인' : SL_ROLE[k]);
+const slGuL = (r, k) => (k === 'sign' && slV2(r) ? '승인' : SL_GU[k]);
+const slIsSeal = (m) => m.t === 'stamp' && mailId(m.who) === mailId(SL_SIGNER); // 사용인감 자리
+const slImgOf = (r, m) => (r.imgs || []).find((x) => mailId(x.who) === mailId(m.who) && x.t === m.t);
 
 const SL = { d: null, etag: null, loaded: false, at: 0, gen: 0, busy: 0, q: Promise.resolve(), err: '', loading: null, img: {}, imgAt: 0 };
 const slUrl = (rel) => `/drives/${CFG.teamDrive}/root:/${rel.split('/').map(encodeURIComponent).join('/')}:`;
@@ -76,10 +88,9 @@ const slMine = () => (SL.d?.reqs || []).filter((r) => slMyStep(r));
 const slActive = (r) => ['wait', 'prog'].includes(slStatus(r));
 const slIsPre = (r) => slActive(r) && !slMyStep(r) && r.line.some((s) => s.role !== 'draft' && s.st === 'wait' && isMe(s.who));
 const slIsProg = (r) => slActive(r) && !slMyStep(r) && !slIsPre(r) && (isMe(r.by) || r.line.some((s) => s.role !== 'draft' && s.st === 'done' && isMe(s.who)));
-const slGu = (r) => [...new Set([...(isMe(r.by) ? ['draft'] : []), ...r.line.filter((s) => s.role !== 'draft' && isMe(s.who)).map((s) => s.role)])].map((k) => SL_GU[k]).join(', ');
+const slGu = (r) => [...new Set([...(isMe(r.by) ? ['draft'] : []), ...r.line.filter((s) => s.role !== 'draft' && isMe(s.who)).map((s) => s.role)])].map((k) => slGuL(r, k)).join(', ');
 // 결재 순번: 기안 1, 검토는 차례대로, 공동 서명은 모두 같은 번호, 최종 날인이 마지막
-const slOrder = (r) => { const st = r.line.map((s, i) => slStage(s, i, r.line)), u = [...new Set(st)].sort((a, b) => a - b); return st.map((v) => u.indexOf(v) + 1); };
-const slStepTxt = (r) => { const st = slStatus(r); if (st === 'done') return '완료'; if (st === 'rej') { const s = r.line.find((x) => x.st === 'rej'); return `${slName(s.who)} 반려`; } if (st === 'cancel') return '기안자 취소'; return slOpenSteps(r).map(({ s }) => `${slName(s.who)} ${SL_ROLE[s.role]}`).join(', '); };
+const slStepTxt = (r) => { const st = slStatus(r); if (st === 'done') return '완료'; if (st === 'rej') { const s = r.line.find((x) => x.st === 'rej'); return `${slName(s.who)} 반려`; } if (st === 'cancel') return '기안자 취소'; return slOpenSteps(r).map(({ s }) => `${slName(s.who)} ${slRL(r, s.role)}`).join(', '); };
 
 // ---------- 읽기와 저장 ----------
 async function slLoad(inSave) {
@@ -144,7 +155,7 @@ async function slUpAtts(dir, files, cb) {
   for (const f of files) { const path = `${dir}/첨부/${f.name.replace(/[\\/:*?"<>|#%]/g, '_')}`; await slPut(path, f, f.type || 'application/octet-stream', cb); out.push({ name: f.name, size: f.size, sha: await slSha(f), path }); }
   return out;
 }
-// 작성 화면 날인 자리 미리보기용 내 도장, 서명 이미지(실제 날인본에는 최종 날인 때 날인자 본인 이미지가 들어감). 5분 캐시
+// 작성 화면 날인 자리 미리보기용 내 도장, 서명 이미지(결재 요청 때 이 사용인감 사본이 요청에 붙음). 5분 캐시
 async function slMyImgs() {
   if (SL.imgAt && Date.now() - SL.imgAt < 300000) return SL.img;
   const out = {};
@@ -246,11 +257,12 @@ async function slViewer(host, bytes, o) {
       Object.assign(d.style, { left: `${r.l}px`, top: `${r.t}px`, width: `${r.w}px`, height: `${r.h}px` });
       d.innerHTML = `<span class="sl-mk-t">${esc(o.label ? o.label(m) : SL_MK[m.t])}</span>${o.edit ? `<button type="button" class="sl-mk-x" aria-label="자리 지우기">×</button><span class="sl-mk-rs" aria-hidden="true"></span>` : ''}`;
       const src = typeof o.img === 'function' ? o.img(m) : o.img?.[m.id];
-      if (src) { d.classList.add('has-img'); d.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" draggable="false">`); }
+      if (src) { d.classList.add('has-img'); if (o.clean) d.classList.add('clean'); d.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" draggable="false">`); }
       pg.ov.appendChild(d);
     }
   }
   paint();
+  if (o.clean) host.addEventListener('contextmenu', (e) => { if (e.target.closest('.sl-pg')) e.preventDefault(); }); // 승인 전 미리보기: 이미지 저장 메뉴 막음
   let placing = null;
   const api = {
     pages, doc, paint,
@@ -320,7 +332,7 @@ async function slAuditPng(r, me) {
   const cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
   const g = cv.getContext('2d'); g.scale(K, K); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   const F = (w, s, mono) => `${w} ${s}px ${mono ? 'Consolas, "Courier New", monospace' : '"Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif'}`;
-  const all = JSON.stringify(r) + '전자서명감사기록문서결재이력날인단계이름계정처리시각서버기록다시로그인예아니오2단계인증확인됨제목종류상대방용도원본파일쪽수첨부모회사거래생성대표이사기안검토공동서명최종승인반려취소곳';
+  const all = JSON.stringify(r) + '전자서명감사기록문서결재이력날인단계이름계정처리시각서버기록다시로그인예아니오2단계인증확인됨제목종류상대방용도원본파일쪽수첨부모회사거래생성대표이사기안검토공동서명최종승인반려취소곳사용인감이미지붙임자리';
   try { await Promise.all([document.fonts.load(F(400, 10), all), document.fonts.load(F(700, 10), all)]); } catch { /* 글꼴을 못 받아도 기본 글꼴로 */ }
   let y = 64;
   const text = (s, x, yy, f, c = '#111827') => { g.font = f; g.fillStyle = c; g.fillText(s, x, yy); };
@@ -338,37 +350,47 @@ async function slAuditPng(r, me) {
   text('결재 이력', L, y, F(700, 12)); y += 18;
   const cols = [L, L + 52, L + 112, L + 296, L + 340];
   ['단계', '이름', '계정', '처리', '서버 기록 시각'].forEach((h, i) => text(h, cols[i], y, F(600, 9.5), '#5B6470')); y += 14;
+  const v2 = slV2(r), doneL = (s) => (s.role === 'draft' ? '기안' : s.role === 'review' || (v2 && s.role === 'sign') ? '승인' : v2 ? '서명' : '날인');
   for (const s of r.line) {
     const isMine = s === me.step;
-    const st = isMine ? '날인' : s.st === 'done' ? (s.role === 'draft' ? '기안' : s.role === 'review' ? '승인' : '날인') : s.st === 'rej' ? '반려' : '대기';
+    const st = isMine ? doneL(s) : s.st === 'done' ? doneL(s) : s.st === 'rej' ? '반려' : '대기';
     const at = isMine ? me.at : s.at;
-    [SL_ROLE[s.role], slName(s.who), s.who, st, at ? slKst(at) : ''].forEach((v, i) => text(v, cols[i], y, F(400, i === 2 ? 8.5 : 9.5, i === 2), '#111827'));
+    [slRL(r, s.role), slName(s.who), s.who, st, at ? slKst(at) : ''].forEach((v, i) => text(v, cols[i], y, F(400, i === 2 ? 8.5 : 9.5, i === 2), '#111827'));
     y += 13;
     const mfa = isMine ? me.mfa : s.mfa;
-    if (s.role !== 'draft' && (isMine || s.st === 'done')) { text(`다시 로그인 확인${mfa ? ', 2단계 인증 확인됨' : ''}${(isMine ? me.srv : s.srv) ? `, 서버 기록 ${isMine ? me.srv : s.srv}` : ''}`, cols[1], y, F(400, 8.5), '#5B6470'); y += 13; }
+    if (s.role !== 'draft' && (isMine || s.st === 'done')) { text(`다시 로그인 확인, 2단계 인증 ${mfa ? '확인됨' : '기록 없음'}${(isMine ? me.srv : s.srv) ? `, 서버 기록 ${isMine ? me.srv : s.srv}` : ''}`, cols[1], y, F(400, 8.5), '#5B6470'); y += 13; }
     y += 3;
   }
   y += 8; rule(); y += 24;
   text('날인', L, y, F(700, 12)); y += 18;
   const signers = [...new Set(r.marks.map((m) => m.who))];
-  for (const w of signers) { const ms = r.marks.filter((m) => m.who === w); kv(slName(w), ['stamp', 'sign'].map((t) => { const n = ms.filter((m) => m.t === t).length; return n ? `${SL_MK[t]} ${n}곳` : ''; }).filter(Boolean).join(', ') + `  (${[...new Set(ms.map((m) => m.p + 1))].join(', ')}쪽)`); }
+  const pgs = (ms) => `  (${[...new Set(ms.map((m) => m.p + 1))].join(', ')}쪽)`;
+  if (v2) {
+    for (const w of signers) for (const t of ['stamp', 'sign']) {
+      const ms = r.marks.filter((m) => m.who === w && m.t === t); if (!ms.length) continue;
+      const im = slImgOf(r, ms[0]), seal = slIsSeal(ms[0]);
+      kv(seal ? '사용인감' : `${slName(w)} ${SL_MK[t]}`, `${ms.length}곳${pgs(ms)}${im ? `, ${slName(im.by)} 이미지 붙임 ${slKst(im.at)}` : ''}`);
+      if (im) kv('이미지 SHA-256', im.sha, true);
+    }
+  } else for (const w of signers) { const ms = r.marks.filter((m) => m.who === w); kv(slName(w), ['stamp', 'sign'].map((t) => { const n = ms.filter((m) => m.t === t).length; return n ? `${SL_MK[t]} ${n}곳` : ''; }).filter(Boolean).join(', ') + pgs(ms)); }
   if (r.work?.n) kv('중간본 SHA-256', r.work.sha, true);
   text(`생성 ${slKst(me.at)}`, L, H - 48, F(400, 9), '#5B6470');
   text('날인본 SHA-256은 웍스 날인 대장과 서버 기록에 있음', L, H - 34, F(400, 9), '#5B6470');
   return new Uint8Array(await (await new Promise((res) => cv.toBlob(res, 'image/png'))).arrayBuffer());
 }
 async function slImgBytes(t) { return new Uint8Array(await (await G.get(`${slMeUrl(SL_IMG[t])}/content`, { type: 'blob' })).arrayBuffer()); }
-// base: 지금까지 반영된 PDF, my: 내 자리, final: 최종 날인이면 감사 기록 쪽을 붙인다
-async function slStampPdf(r, base, my, step, final, meta) {
+// base: 지금까지 반영된 PDF, my: 얹을 자리, final: 최종이면 감사 기록 쪽을 붙인다. src(m): 새 방식은 요청 폴더에 붙인 이미지(없으면 내 도장)
+async function slStampPdf(r, base, my, step, final, meta, src) {
   const PL = await slPdfLib();
   let doc;
   try { doc = await PL.PDFDocument.load(base, { updateMetadata: false }); } catch (e) { throw new Error(/encrypt/i.test(e.message) ? '암호가 걸린 PDF는 날인할 수 없습니다' : 'PDF를 읽지 못했습니다'); }
-  const imgs = {};
-  for (const t of [...new Set(my.map((m) => m.t))]) {
-    let b; try { b = await slImgBytes(t); } catch (e) { throw new Error(e.status === 404 ? `내 도장 탭에서 ${SL_MK[t]} 이미지를 먼저 등록해 주세요` : e.message); }
-    imgs[t] = await doc.embedPng(b);
+  const imgs = {}, key = (m) => (src ? `${mailId(m.who)}|${m.t}` : m.t);
+  for (const m of my) {
+    const k = key(m); if (imgs[k]) continue;
+    let b; try { b = src ? await src(m) : await slImgBytes(m.t); } catch (e) { throw new Error(e.status === 404 ? `내 도장 탭에서 ${SL_MK[m.t]} 이미지를 먼저 등록해 주세요` : e.message); }
+    imgs[k] = await doc.embedPng(b);
   }
-  for (const m of my) { const pg = doc.getPage(m.p); slDrawMark(PL, pg, imgs[m.t], m); }
+  for (const m of my) { const pg = doc.getPage(m.p); slDrawMark(PL, pg, imgs[key(m)], m); }
   if (final) {
     const png = await doc.embedPng(await slAuditPng(r, { step, ...meta }));
     const pg = doc.addPage([595.28, 841.89]); pg.drawImage(png, { x: 0, y: 0, width: 595.28, height: 841.89 });
@@ -565,7 +587,7 @@ async function slCheckFile(file) {
   (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-slo]'); if (b) { close(); slGo(b.dataset.slo); } }));
 }
 
-/* 3. 내 도장: 각자 OneDrive SPACE WORKS/seal에 사용인감과 서명 이미지. 본인만 등록하고 본인 것만 날인에 쓰임 */
+/* 3. 내 도장: 각자 OneDrive SPACE WORKS/seal에 사용인감과 서명 이미지. 본인만 등록. 결재 요청(기안자)이나 서명 차례(공동 서명자) 때 사본이 요청 폴더에 붙음(12/09) */
 function slMineHTML() {
   const box = (t, h) => `<section class="card sl-imgcard" data-img="${t}"><div class="card-head"><h2>${h}</h2><span class="sl-perm" data-perm="${t}"></span></div>
     <div class="card-body"><div class="sl-imgbox" data-imgbox="${t}"><div class="empty">불러오는 중…</div></div>
@@ -666,6 +688,7 @@ function slWrite(host) {
   const pre = SL.pre || null; SL.pre = null;
   const me = slMe();
   const F = { kind: 'internal', party: '', purpose: '', memo: '', title: '', parent: false, mode: 'seq', reviewer: '', cos: [], mail: true, ...(pre || {}) };
+  if (!pre && !isMe(SL_REVIEWER) && mailId(SL_REVIEWER) !== mailId(SL_SIGNER)) F.reviewer = SL_REVIEWER; // 12/09 사용자 「결재 -> 나 -> 유선열 -> 배청준」, 지울 수 있음
   let bytes = pre?.bytes || null, fileMeta = pre?.file ? { ...pre.file } : null, viewer = null, atts = [];
   // 임시저장(12/09): tmpId가 있으면 그 번호로 다시 저장하고 결재 요청도 같은 번호. kept = 이미 올라가 있는 첨부(임시저장분이나 기안복사한 앞 요청 것)
   let tmpId = pre?.tmp || '', tmpAt = pre?.tmpAt || '', savedSha = pre?.tmp ? pre.file?.orig || '' : '', kept = [...(pre?.atts || [])], dirty = false;
@@ -701,19 +724,21 @@ function slWrite(host) {
   const cell = (role, who, o = {}) => [`<th scope="col">${role}</th>`,
     `<td class="${o.slot ? 'sl-slot' : ''}">${o.slot ? `<button type="button" class="sl-add" data-pick="${o.slot}" aria-label="${role} 고르기">${ico('plus', 'sm')}</button>` : ''}</td>`,
     `<td>${who ? `${esc(slName(who))}${o.x ? `<button type="button" class="sl-x" data-unpick="${o.x}" data-m="${esc(who)}" aria-label="${esc(slName(who))} 빼기">×</button>` : ''}` : ''}</td>`];
-  const grid = (cs) => `<div class="sl-apvw"><table class="sl-apv"><thead><tr>${cs.map((c) => c[0]).join('')}</tr></thead><tbody><tr class="sl-apv-s">${cs.map((c) => c[1]).join('')}</tr><tr class="sl-apv-n">${cs.map((c) => c[2]).join('')}</tr></tbody></table></div>`;
+  const grid = slApvGrid;
   const drawLine = () => {
     const kind = slKind(F.kind);
     if (kind.joint) F.mode = 'joint';
     host.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === F.mode); b.disabled = !!kind.joint && b.dataset.mode === 'seq'; });
-    const row1 = [cell('기안', me), F.reviewer ? cell('검토', F.reviewer, { x: 'rev' }) : cell('검토', '', { slot: 'rev' }), cell('최종 날인', SL_SIGNER)];
+    const row1 = [cell('기안', me), F.reviewer ? cell('검토', F.reviewer, { x: 'rev' }) : cell('검토', '', { slot: 'rev' }), cell('최종 승인', SL_SIGNER)];
     const cos = F.cos.filter((m) => mailId(m) !== mailId(SL_SIGNER));
     const row2 = [...cos.map((m) => cell('서명', m, { x: 'co' })), ...(coOpts().length ? [cell('서명', '', { slot: 'co' })] : [])];
     $e('[data-line]').innerHTML = `<tr><th class="sl-lh2">결재<button type="button" class="sl-add" data-pick="rev" aria-label="검토자 고르기">${ico('plus', 'sm')}</button></th><td>${grid(row1)}</td></tr>
       ${F.mode === 'joint' ? `<tr><th class="sl-lh2">서명<button type="button" class="sl-add" data-pick="co" aria-label="서명자 고르기">${ico('plus', 'sm')}</button></th><td>${grid(row2)}</td></tr>` : ''}`;
     const bar = $e('[data-vbar]');
-    bar.innerHTML = bytes ? `${signers().map((w) => `<span class="sl-vb-who">${esc(slName(w))}</span><button type="button" class="btn sm" data-add="stamp" data-who="${esc(w)}">${ico('plus', 'sm')}도장 자리</button><button type="button" class="btn sm" data-add="sign" data-who="${esc(w)}">${ico('plus', 'sm')}서명 자리</button>`).join('<span class="sl-vb-sep"></span>')}<span class="sl-vb-n" data-mkn></span>` : '';
-    for (let i = marks.length - 1; i >= 0; i--) if (!signers().some((w) => mailId(w) === mailId(marks[i].who))) marks.splice(i, 1);
+    // 12/09: 최종 결재자 자리는 사용인감만(기안자가 붙임), 공동 서명자는 각자 도장, 서명
+    bar.innerHTML = bytes ? `${signers().map((w) => (mailId(w) === mailId(SL_SIGNER) ? `<button type="button" class="btn sm" data-add="stamp" data-who="${esc(w)}">${ico('plus', 'sm')}사용인감 자리</button>`
+      : `<span class="sl-vb-who">${esc(slName(w))}</span><button type="button" class="btn sm" data-add="stamp" data-who="${esc(w)}">${ico('plus', 'sm')}도장 자리</button><button type="button" class="btn sm" data-add="sign" data-who="${esc(w)}">${ico('plus', 'sm')}서명 자리</button>`)).join('<span class="sl-vb-sep"></span>')}<span class="sl-vb-n" data-mkn></span>` : '';
+    for (let i = marks.length - 1; i >= 0; i--) if (!signers().some((w) => mailId(w) === mailId(marks[i].who)) || (mailId(marks[i].who) === mailId(SL_SIGNER) && marks[i].t !== 'stamp')) marks.splice(i, 1);
     viewer?.paint(); mkCount(); kindNote();
   };
   const mkCount = () => { const n = $e('[data-mkn]'); if (n) n.textContent = marks.length ? `자리 ${marks.length}곳` : ''; };
@@ -723,9 +748,9 @@ function slWrite(host) {
     host.querySelectorAll('[data-submit], [data-tmp]').forEach((b) => { b.disabled = !!k.block; });
     $e('[data-attf]').hidden = !F.parent;
   };
-  const lbl = (m) => (F.mode === 'joint' ? `${slName(m.who)} ${SL_MK[m.t]}` : SL_MK[m.t]);
-  // 자리 미리보기: 도장 자리는 최종 날인자 자리와 내 자리에 내 사용인감을, 서명 자리는 내 자리에만 내 서명을 얹어 봄(날인본에는 안 들어감)
-  const imgOf = (m) => (isMe(m.who) || (m.t === 'stamp' && mailId(m.who) === mailId(SL_SIGNER)) ? SL.img?.[m.t] || '' : '');
+  const lbl = (m) => (slIsSeal(m) ? '사용인감' : F.mode === 'joint' ? `${slName(m.who)} ${SL_MK[m.t]}` : SL_MK[m.t]);
+  // 자리 미리보기: 사용인감 자리와 내 자리에 내 이미지. 결재 요청 때 이 사용인감이 요청에 붙어 문서 모습이 됨
+  const imgOf = (m) => (slIsSeal(m) || isMe(m.who) ? SL.img?.[m.t] || '' : '');
   slMyImgs().then(() => { if (host.isConnected) viewer?.paint(); }).catch(() => {});
   const loadPdf = async () => {
     $e('[data-place]').hidden = false;
@@ -819,7 +844,7 @@ function slWrite(host) {
     const who = signers();
     if (F.mode === 'joint' && who.length < 2) return toast('서명자를 골라 주세요');
     const miss = who.filter((w) => !marks.some((m) => mailId(m.who) === mailId(w)));
-    if (miss.length) return toast(`${miss.map(slName).join(', ')} 날인 자리를 정해 주세요`);
+    if (miss.length) return toast(miss.some((w) => mailId(w) === mailId(SL_SIGNER)) ? '사용인감 자리를 정해 주세요' : `${miss.map(slName).join(', ')} 날인 자리를 정해 주세요`);
     if (F.parent && !atts.length && !kept.length) return toast('모회사와의 거래는 이사회 승인 기록을 붙여 주세요');
     const subs = host.querySelectorAll('[data-submit], [data-tmp], [data-tdel]'); subs.forEach((b) => { b.disabled = true; }); const sb = $e('.sl-foot [data-submit]'); sb.textContent = '올리는 중…';
     const fromTmp = !!tmpId, id = tmpId || slNewId(), st = slStamp();
@@ -829,13 +854,22 @@ function slWrite(host) {
       if (!fromTmp || orig !== savedSha) await slPut(`${dir}/원본.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', fromTmp ? 'replace' : 'fail');
       const aOut = [...kept]; // 임시저장분이나 기안복사한 앞 요청 첨부를 그대로 가리킴
       aOut.push(...(await slUpAtts(dir, atts, fromTmp ? 'replace' : 'fail')));
+      // 12/09: 내 사용인감 사본을 요청 폴더에 붙임(최종 결재자 자리 도장). 승인 때 이 사본으로 날인본을 만듦
+      const imgs = [];
+      for (const t of [...new Set(marks.filter((m) => slIsSeal(m) || isMe(m.who)).map((m) => m.t))]) {
+        let b; try { b = await slImgBytes(t); } catch (er) { throw new Error(er.status === 404 ? `내 도장에서 ${t === 'stamp' ? '사용인감' : '서명'} 이미지를 먼저 등록해 주세요` : er.message); }
+        const path = `${dir}/${t === 'stamp' ? '사용인감' : `서명-${mailId(me)}`}.png`;
+        await slPut(path, new Blob([b], { type: 'image/png' }), 'image/png', 'replace');
+        const sha = await slSha(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+        marks.filter((m) => m.t === t && (slIsSeal(m) || isMe(m.who))).forEach((m) => { if (!imgs.some((x) => mailId(x.who) === mailId(m.who) && x.t === t)) imgs.push({ who: m.who, t, path, sha, by: me, at: st.at }); });
+      }
       const line = [{ role: 'draft', who: me, st: 'done', at: st.at }];
       if (F.reviewer) line.push({ role: 'review', who: F.reviewer, st: 'wait' });
       if (F.mode === 'joint') who.filter((w) => mailId(w) !== mailId(SL_SIGNER)).forEach((w) => line.push({ role: 'cosign', who: w, st: 'wait' }));
       line.push({ role: 'sign', who: SL_SIGNER, st: 'wait' });
       const r = { id, title: form.elements.title.value.trim(), kind: F.kind, party: form.elements.party.value.trim(), purpose: form.elements.purpose.value.trim(), memo: form.elements.memo.value.trim(), parent: F.parent, mode: F.mode,
         by: me, at: st.at, file: { name: fileMeta.name, size: fileMeta.size, pages: fileMeta.pages, orig, path: `${dir}/원본.pdf` }, atts: aOut,
-        marks: marks.map(slMkOut), line, ...(pre?.from ? { from: pre.from } : {}) };
+        marks: marks.map(slMkOut), line, flow: 2, imgs, ...(pre?.from ? { from: pre.from } : {}) };
       const srv = await slLog(id, 'submit', orig);
       if (srv) line[0].srv = srv.id;
       try { await slSave((d) => { if (!d.reqs.some((x) => x.id === id)) d.reqs.push(r); if (fromTmp) d.drafts = (d.drafts || []).filter((x) => x.id !== id); }); } catch (er) { if (!fromTmp) await slDelFolder(id); throw er; }
@@ -854,19 +888,21 @@ function slWrite(host) {
 /* 위 글자 링크, 가운데 문서 종류 이름, 머리 표(결재 행과 공동 서명이면 서명 행), 제목과 본문, 별첨, PDF 미리보기, 회색 기록(의견, 이력).
    결재란 칸: 위에서부터 순번과 역할, 도장 자리, 이름. 처리했으면 원형 도장(기안, 승인, 날인)과 날짜, 반려는 빨강, 지금 차례면 강조 테두리, 내 차례면 '결재' 단추 */
 const SL_APV = { draft: '기안', review: '검토', cosign: '서명', sign: '최종 날인' };
-const slDone = (s) => (s.st === 'rej' ? '반려' : s.st !== 'done' ? '' : s.role === 'draft' ? '기안' : s.role === 'review' ? '승인' : s.role === 'cosign' ? '서명' : '날인');
+// 결재란 표(12/09 하이웍스 맞춤): 칸마다 [머리, 도장 칸, 이름]. 빈 칸으로 6칸까지 채워 줄 끝까지 같은 폭 격자. 작성 화면과 문서 보기가 같이 씀
+const SL_APV_N = 6;
+const slApvGrid = (cs) => { const n = Math.max(SL_APV_N, cs.length), all = [...cs, ...Array.from({ length: n - cs.length }, () => ['<th scope="col" aria-hidden="true"></th>', '<td></td>', '<td></td>'])];
+  return `<div class="sl-apvw"><table class="sl-apv" style="--n:${n}"><thead><tr>${all.map((c) => c[0]).join('')}</tr></thead><tbody><tr class="sl-apv-s">${all.map((c) => c[1]).join('')}</tr><tr class="sl-apv-n">${all.map((c) => c[2]).join('')}</tr></tbody></table></div>`; };
+const slDone = (s, r) => (s.st === 'rej' ? '반려' : s.st !== 'done' ? '' : s.role === 'draft' ? '기안' : s.role === 'review' || (s.role === 'sign' && slV2(r)) ? '승인' : s.role === 'cosign' ? '서명' : '날인');
+// 처리한 칸만 원형 도장(승인, 서명, 날인, 반려)과 날짜. 대기 칸은 비움(결재 단추는 위 글자 링크 줄)
 function slApvHTML(r, my, idx) {
-  const open = new Set(slOpenSteps(r).map(({ i }) => i)), no = slOrder(r);
   const c = idx.map((i) => {
-    const s = r.line[i], now = open.has(i), lab = slDone(s);
-    const seal = lab ? `<span class="sl-stamp${s.st === 'rej' ? ' rej' : ''}">${lab === '서명' ? '날인' : lab}</span><span class="sl-apv-d sl-n">${s.at ? yymd(ymd(new Date(s.at))) : ''}</span>`
-      : my?.i === i ? '<button type="button" class="btn sm sl-apvbtn" data-apv>결재</button>'
-        : now ? '<span class="sl-apv-w">차례</span>' : '';
-    return [`<th scope="col"><span class="sl-apv-no">${no[i]}</span>${SL_APV[s.role]}</th>`,
-      `<td class="${now ? 'now' : ''}${s.st === 'rej' ? ' rej' : ''}"${s.at ? ` title="${slWhen(s.at)}"` : ''}>${seal}${s.note ? `<span class="sl-apv-note" title="${esc(s.note)}">${esc(s.note)}</span>` : ''}</td>`,
+    const s = r.line[i], lab = slDone(s, r);
+    const seal = lab ? `<span class="sl-stamp${s.st === 'rej' ? ' rej' : ''}">${lab === '서명' && !slV2(r) ? '날인' : lab}</span><span class="sl-apv-d sl-n">${s.at ? ymd(new Date(s.at)) : ''}</span>` : '';
+    return [`<th scope="col">${s.role === 'sign' && slV2(r) ? '최종 승인' : SL_APV[s.role]}</th>`,
+      `<td class="${s.st === 'rej' ? 'rej' : ''}"${s.at ? ` title="${slWhen(s.at)}"` : ''}>${seal}${s.note ? `<span class="sl-apv-note" title="${esc(s.note)}">${esc(s.note)}</span>` : ''}</td>`,
       `<td>${esc(slName(s.who))}</td>`];
   });
-  return `<div class="sl-apvw"><table class="sl-apv"><thead><tr>${c.map((x) => x[0]).join('')}</tr></thead><tbody><tr class="sl-apv-s">${c.map((x) => x[1]).join('')}</tr><tr class="sl-apv-n">${c.map((x) => x[2]).join('')}</tr></tbody></table></div>`;
+  return slApvGrid(c);
 }
 /* 이력: 결재선(날인.json)과 서버 기록(seal_log, works-api seal-req)을 맞춰 시간순으로. 서버 기록과 맞으면 그 시각과 '서버 기록' 표시.
    결재선에 없는 서버 기록(저장 직전 겹쳐 다시 한 날인 등)도 사실이라 그대로 보임 */
@@ -883,12 +919,12 @@ function slHistItems(r, srv) {
   const it = [];
   for (const s of r.line) {
     if (s.st === 'wait') continue;
-    const step = s.role === 'draft' ? 'submit' : s.st === 'rej' ? 'reject' : s.role === 'review' ? 'approve' : 'sign';
+    const step = s.role === 'draft' ? 'submit' : s.st === 'rej' ? 'reject' : s.role === 'review' || slV2(r) ? 'approve' : 'sign'; // 새 방식은 승인과 서명 모두 approve, 날인본은 sign
     const m = match(step, s.who, s.at);
-    it.push({ who: s.who, at: m ? m.at : s.at || (s.role === 'draft' ? r.at : ''), act: slDone(s), note: s.note || '', srv: !!m });
+    it.push({ who: s.who, at: m ? m.at : s.at || (s.role === 'draft' ? r.at : ''), act: slDone(s, r), note: s.note || '', srv: !!m });
   }
   if (r.cancel) { const m = match('cancel', r.cancel.by, r.cancel.at); it.push({ who: r.cancel.by, at: m ? m.at : r.cancel.at, act: '취소', note: '', srv: !!m }); }
-  rows.forEach((x, n) => { if (!used.has(n)) it.push({ who: x.owner, at: x.at, act: SL_ACT[x.step] || x.step, note: '', srv: true }); });
+  rows.forEach((x, n) => { if (!used.has(n)) it.push({ who: x.owner, at: x.at, act: x.step === 'sign' && slV2(r) ? '날인본 생성' : SL_ACT[x.step] || x.step, note: '', srv: true }); });
   const tm = (x) => new Date(x.at).getTime() || 0;
   return it.sort((a, b) => tm(a) - tm(b));
 }
@@ -896,7 +932,7 @@ const slAv = (m) => `<span class="sl-av" aria-hidden="true">${esc((slName(m) || 
 function slRecHTML(r, srv, tab) {
   if (tab === 'note') {
     const ns = r.line.filter((s) => s.note);
-    return ns.length ? `<ul class="sl-rec">${ns.map((s) => `<li>${slAv(s.who)}<div><div class="sl-rh"><b>${esc(slName(s.who))}</b><span class="sl-n">${slWhen(s.at)}</span><span class="sl-ha${s.st === 'rej' ? ' rej' : ''}">${esc(slDone(s) || SL_APV[s.role])}</span></div><div class="sl-hn">${esc(s.note)}</div></div></li>`).join('')}</ul>` : '<div class="sl-rec-none">의견 없음</div>';
+    return ns.length ? `<ul class="sl-rec">${ns.map((s) => `<li>${slAv(s.who)}<div><div class="sl-rh"><b>${esc(slName(s.who))}</b><span class="sl-n">${slWhen(s.at)}</span><span class="sl-ha${s.st === 'rej' ? ' rej' : ''}">${esc(slDone(s, r) || SL_APV[s.role])}</span></div><div class="sl-hn">${esc(s.note)}</div></div></li>`).join('')}</ul>` : '<div class="sl-rec-none">의견 없음</div>';
   }
   const it = slHistItems(r, srv);
   return it.length ? `<ul class="sl-rec">${it.map((x) => `<li>${slAv(x.who)}<div><div class="sl-rh"><b>${esc(slName(x.who))}</b><span class="sl-n">${slWhen(x.at)}</span><span class="sl-ha${x.act === '반려' ? ' rej' : ''}">${esc(x.act)}</span>${x.srv ? '<span class="sl-hs">서버 기록</span>' : ''}</div>${x.note ? `<div class="sl-hn">${esc(x.note)}</div>` : ''}</div></li>`).join('')}</ul>` : '<div class="sl-rec-none">기록 없음</div>';
@@ -911,11 +947,18 @@ function slDoc(host, id) {
   const rowIdx = r.line.map((s, i) => [s, i]).filter(([s]) => s.role !== 'cosign').map(([, i]) => i), coIdx = r.line.map((s, i) => [s, i]).filter(([s]) => s.role === 'cosign').map(([, i]) => i);
   const lk = (attr, t) => `<button type="button" class="sl-lk" ${attr}>${t}</button>`;
   const tab = viewGet('seal.rec', r.line.some((s) => s.note) ? 'note' : 'hist');
-  host.innerHTML = `<article class="sl-doc sl-dv">
-    <div class="sl-links">${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${lk('data-print', '인쇄')}</div>
+  const v2 = slV2(r), pre = v2 && !r.signed; // 새 방식 승인 전: 원본 위에 이미지를 겹쳐 보이기만, 날인된 PDF는 없음
+  const sz = (b) => (b && typeof mailSize === 'function' ? `<span class="sl-sub0">${mailSize(b)}</span>` : '');
+  const attLis = `${!v2 ? `<li><button type="button" class="sl-lk" data-dl="orig">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</button><span class="sl-sub0">${r.file.pages}쪽</span><code class="sl-code" title="원본 SHA-256">${r.file.orig}</code></li>` : ''}
+      ${r.signed ? `<li><button type="button" class="sl-lk" data-dl="signed">${fileIcon('a.pdf', 'sm')}${esc(r.title)}_날인본.pdf</button>${sz(r.signed.size)}<span class="sl-sub0">${esc(r.signed.no || '')}</span><code class="sl-code" title="날인본 SHA-256">${r.signed.sha}</code></li>` : ''}
+      ${(r.atts || []).map((a, i) => `<li><button type="button" class="sl-lk" data-att="${i}">${fileIcon(a.name, 'sm')}${esc(a.name)}</button>${sz(a.size)}<code class="sl-code" title="SHA-256">${a.sha || ''}</code></li>`).join('')}`;
+  const nNote = r.line.filter((s) => s.note).length, stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : '';
+  // 하이웍스 문서 보기 순서(12/09): 글자 링크, 큰 제목, 머리 표와 결재란, 본문(제목, 메모, 날인된 PDF 미리보기), 별첨(추가 첨부와 날인본), 의견과 이력 탭
+  host.innerHTML = `<article class="sl-doc sl-dv${pre ? ' sl-pre' : ''}">
+    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${lk('data-print', '인쇄')}</div>
     <h2 class="sl-dtitle">${esc(k.n)}</h2>
     <table class="sl-ft sl-dhead"><tbody>
-      <tr><th>문서 종류</th><td>${esc(k.n)}</td><th>요청 번호</th><td><span class="sl-n">${esc(r.id)}</span><span class="chip ${sc} sl-dchip">${sl}</span></td></tr>
+      <tr><th>문서 종류</th><td>${esc(k.n)}</td><th>문서 번호</th><td><span class="sl-n">${esc(r.id)}</span><span class="chip ${sc} sl-dchip">${sl}</span>${stp ? `<span class="sl-sub0 sl-dstp">${esc(stp)}</span>` : ''}</td></tr>
       <tr><th>기안자</th><td>${esc(slName(r.by))}</td><th>상대방</th><td>${esc(r.party || '')}</td></tr>
       <tr><th>기안 일시</th><td><span class="sl-n">${slWhen(r.at)}</span></td><th>완료 일시</th><td><span class="sl-n">${done ? slWhen(done) : ''}</span></td></tr>
       <tr class="sl-dline"><th>결재</th><td colspan="3">${slApvHTML(r, my, rowIdx)}</td></tr>
@@ -924,18 +967,24 @@ function slDoc(host, id) {
     <div class="sl-dbody"><h3 class="sl-rtitle">${esc(r.title)}</h3>
       ${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}
       ${k.note ? `<div class="sl-knote"><div>${esc(k.note)}</div><div class="sl-kn-c">${esc(SL_COMMON)}</div></div>` : ''}</div>
-    <div class="sl-att"><span class="sl-att-h">별첨</span><ul>
-      <li><button type="button" class="sl-lk" data-dl="orig">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</button><span class="sl-sub0">${r.file.pages}쪽</span><code class="sl-code" title="원본 SHA-256">${r.file.orig}</code></li>
-      ${r.signed ? `<li><button type="button" class="sl-lk" data-dl="signed">${fileIcon('a.pdf', 'sm')}${esc(r.title)}_날인본.pdf</button><span class="sl-sub0">${esc(r.signed.no || '')}</span><code class="sl-code" title="날인본 SHA-256">${r.signed.sha}</code></li>` : ''}
-      ${(r.atts || []).map((a, i) => `<li><button type="button" class="sl-lk" data-att="${i}">${fileIcon(a.name, 'sm')}${esc(a.name)}</button><code class="sl-code" title="SHA-256">${a.sha || ''}</code></li>`).join('')}</ul></div>
-    <div class="sl-dview" data-vhost><div class="empty">쪽 그리는 중…</div></div>
-    <section class="sl-recbox"><div class="sl-rech"><span>기록</span><div class="sl-rtabs" role="tablist">${[['note', '의견'], ['hist', '이력']].map(([t, l]) => `<button type="button" role="tab" data-rec="${t}" aria-selected="${tab === t}" class="${tab === t ? 'on' : ''}">${l}</button>`).join('')}</div></div><div data-rec-body>${slRecHTML(r, null, tab)}</div></section>
+    ${v2 ? `<div class="sl-vhead"><span class="sl-vh-n" title="원본 SHA-256 ${esc(r.file.orig)}">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</span><span class="sl-sub0">${r.file.pages}쪽</span>${pre ? '<span class="chip">승인 전</span>' : `<span class="chip green">날인본${r.signed.no ? ` ${esc(r.signed.no)}` : ''}</span>`}</div>
+    <div class="sl-prnote">${pre ? '승인 전 문서, 날인본 없음' : `날인본 ${esc(r.signed.no || '')} SHA-256 ${esc(r.signed.sha)}`}</div>` : ''}
+    <div class="sl-dview${v2 ? ' sl-dview2' : ''}" data-vhost><div class="empty">쪽 그리는 중…</div></div>
+    ${attLis.trim() ? `<div class="sl-att"><div class="sl-att-h">별첨</div><ul>${attLis}</ul></div>` : ''}
+    <section class="sl-recbox"><div class="sl-rtabs" role="tablist" aria-label="기록">${[['note', '의견'], ['hist', '이력']].map(([t, l]) => `<button type="button" role="tab" data-rec="${t}" aria-selected="${tab === t}" class="${tab === t ? 'on' : ''}">${l}${t === 'note' && nNote ? ` ${nNote}` : ''}</button>`).join('')}</div><div class="sl-recin" data-rec-body>${slRecHTML(r, null, tab)}</div></section>
   </article>`;
   const art = host.querySelector('.sl-dv'), $e = (s) => art.querySelector(s);
   let srvRows = null;
   const pdfRel = r.signed?.path || r.work?.path || r.file.path;
-  slGetBytes(pdfRel).then(async (b) => { if (!art.isConnected) return; const v = await slViewer($e('[data-vhost]'), b, { marks: r.signed ? [] : r.marks, edit: false, label: (m) => `${slName(m.who)} ${SL_MK[m.t]}` }); if (art.isConnected) SL.view = v; else v.destroy(); })
-    .catch((e) => { if (art.isConnected) $e('[data-vhost]').innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; });
+  // 새 방식 승인 전: 요청에 붙은 이미지(사용인감, 서명)를 자리 위에 겹쳐 날인된 모습으로. 아직 안 붙은 서명자 자리는 틀과 이름
+  const preImgs = pre ? Promise.all((r.imgs || []).map(async (x) => [x, URL.createObjectURL(new Blob([await slGetBytes(x.path)], { type: 'image/png' }))])).catch(() => []) : Promise.resolve([]);
+  Promise.all([slGetBytes(pdfRel), preImgs]).then(async ([b, ims]) => {
+    if (!art.isConnected) { ims.forEach(([, u]) => URL.revokeObjectURL(u)); return; }
+    const imgSrc = (m) => ims.find(([x]) => mailId(x.who) === mailId(m.who) && x.t === m.t)?.[1] || '';
+    const v = await slViewer($e('[data-vhost]'), b, { marks: r.signed ? [] : r.marks, edit: false, clean: pre, img: pre ? imgSrc : null, label: (m) => (slIsSeal(m) && v2 ? '사용인감' : `${slName(m.who)} ${SL_MK[m.t]}`) });
+    const d0 = v.destroy; v.destroy = () => { d0(); ims.forEach(([, u]) => URL.revokeObjectURL(u)); };
+    if (art.isConnected) SL.view = v; else v.destroy();
+  }).catch((e) => { if (art.isConnected) $e('[data-vhost]').innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; });
   if (typeof worksApi === 'function' && WORKS_API) worksApi('seal-req', { req: r.id }).then((x) => { srvRows = x?.rows || []; const t = art.querySelector('[data-rec].on')?.dataset.rec; if (art.isConnected && t === 'hist') $e('[data-rec-body]').innerHTML = slRecHTML(r, srvRows, 'hist'); }).catch(() => { /* 서버가 없으면 결재선 기록만 */ });
   art.addEventListener('click', async (e) => {
     const rt = e.target.closest('[data-rec]');
@@ -972,10 +1021,10 @@ function slDoc(host, id) {
 // 결재 창(하이웍스처럼 승인 또는 반려를 고르고 의견). 날인 차례면 '날인'
 function slDecide(r, my, pre = {}) {
   if (document.querySelector('.sl-dec')) return;
-  const okL = my.s.role === 'review' ? '승인' : '날인', reauth = slReauthOk(r.id);
+  const v2 = slV2(r), okL = my.s.role === 'review' || (v2 && my.s.role === 'sign') ? '승인' : v2 ? '서명' : '날인', reauth = slReauthOk(r.id);
   openSheet(`<form class="sl-dec"><h3>결재</h3>
     <div class="sl-dec-r" role="radiogroup" aria-label="처리"><label><input type="radio" name="act" value="ok" ${pre.act !== 'rej' ? 'checked' : ''}>${okL}</label><label><input type="radio" name="act" value="rej" ${pre.act === 'rej' ? 'checked' : ''}>반려</label></div>
-    ${my.s.role === 'review' ? '' : '<div class="sl-sub0" data-imgchk></div>'}
+    ${my.s.role === 'review' || (v2 && my.s.role === 'sign') ? '' : '<div class="sl-sub0" data-imgchk></div>'}
     <div class="field"><label for="sl-dnote">의견</label><textarea class="area sl-notein" id="sl-dnote" rows="3" maxlength="300" data-note>${esc(pre.note || '')}</textarea></div>
     <label class="sl-chk"><input type="checkbox" data-mail ${pre.mail === false ? '' : 'checked'}>메일 알림</label>
     ${reauth ? '<div class="sl-ok"><span class="chip green">다시 로그인 확인됨</span></div>' : ''}
@@ -1004,9 +1053,11 @@ function slDecide(r, my, pre = {}) {
         if (confirm('본인 확인을 위해 로그인 화면을 한 번 거칩니다. 돌아오면 이 결재 창이 다시 열립니다')) { close(); slReauthStart(r.id); }
         return;
       }
-      go.disabled = true; go.textContent = my.s.role === 'review' ? '확인 중…' : '만드는 중…';
+      go.disabled = true; go.textContent = my.s.role === 'review' || (v2 && my.s.role === 'cosign') ? '확인 중…' : '만드는 중…';
       try {
         if (my.s.role === 'review') await slApprove(r, my, mail, note);
+        else if (v2 && my.s.role === 'cosign') await slCosign2(r, my, mail, note);
+        else if (v2) await slFinal2(r, my, mail, note);
         else { const ok = await slSign(r, my, mail, note); if (!ok) { go.disabled = false; go.textContent = '확인'; return; } }
         try { sessionStorage.removeItem('sl:reauth'); sessionStorage.removeItem(slDecKey(r.id)); } catch { /* 없음 */ }
         close(); if (slOn()) slDraw();
@@ -1036,6 +1087,69 @@ async function slRejectDo(r, my, why, mail) {
   await slSave((d) => { const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i]; if (!x || !s || !isMe(s.who) || s.st !== 'wait') throw new Error('이미 처리된 요청입니다'); Object.assign(s, { st: 'rej', at: srv?.at || st.at, note: why, srv: srv?.id || null }); });
   toast('반려했습니다');
   slNotify([r.by], `[전자서명] ${r.title} 반려`, ['전자서명 요청이 반려되었습니다.', `사유: ${esc(why)}`, ...slDocLines(r)], r, mail);
+}
+// ---------- 새 방식(12/09): 공동 서명은 본인 이미지 사본만 붙이고, 최종 승인 때 한 번에 날인본 ----------
+async function slCosign2(r, my, mail, note) {
+  await slVerify(r.file.path, r.file.orig);
+  const me = slMe(), dir = `${SL_DIR}/${r.id}`, add = [], at0 = new Date().toISOString();
+  for (const t of [...new Set(r.marks.filter((m) => isMe(m.who)).map((m) => m.t))]) {
+    let b; try { b = await slImgBytes(t); } catch (e) { throw new Error(e.status === 404 ? `내 도장에서 ${t === 'stamp' ? '사용인감' : '서명'} 이미지를 먼저 등록해 주세요` : e.message); }
+    const path = `${dir}/${t === 'stamp' ? '도장' : '서명'}-${mailId(me)}.png`;
+    await slPut(path, new Blob([b], { type: 'image/png' }), 'image/png', 'replace');
+    add.push({ who: me, t, path, sha: await slSha(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), by: me, at: at0 });
+  }
+  const srv = await slLog(r.id, 'approve', r.file.orig), st = slStamp();
+  const was = new Set(slOpenSteps(r).map(({ s }) => s.who));
+  const x2 = await slSave((d) => {
+    const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i];
+    if (!x || !s || !isMe(s.who) || s.st !== 'wait' || ['rej', 'cancel', 'done'].includes(slStatus(x))) throw new Error('이미 처리된 요청입니다');
+    Object.assign(s, { st: 'done', at: srv?.at || st.at, srv: srv?.id || null, mfa: srv?.mfa ?? (G.lastAuth?.mfa ?? null) }, note ? { note } : {});
+    x.imgs = [...(x.imgs || []).filter((y) => !(mailId(y.who) === mailId(me) && add.some((a) => a.t === y.t))), ...add];
+    return x;
+  });
+  toast('서명했습니다');
+  slNotify(slOpenSteps(x2).map(({ s }) => s.who).filter((w) => !was.has(w)), `[전자서명] ${r.title} 결재 요청`, ['전자서명 결재 요청드립니다.', ...slDocLines(r)], r, mail);
+}
+// 최종 승인: 승인 기록(서버 시각, 2단계 인증) → 원본에 붙은 이미지를 얹고 감사 기록 쪽을 더한 날인본 → 저장, 대장 번호, 날인본 해시 기록 → 기안자에게 메일과 폰 알림
+async function slFinal2(r0, my0, mail, note) {
+  await slLoad(true);
+  const r = slFind(r0.id), my = r && slMyStep(r);
+  if (!r || !my || my.s.role !== 'sign' || r.signed) throw new Error('이미 처리된 요청입니다');
+  const orig = await slVerify(r.file.path, r.file.orig);
+  const ims = {};
+  for (const m of r.marks) {
+    const im = slImgOf(r, m), k = `${mailId(m.who)}|${m.t}`;
+    if (ims[k]) continue;
+    if (!im) throw new Error(`${slIsSeal(m) ? '사용인감' : `${slName(m.who)} ${SL_MK[m.t]}`} 이미지가 요청에 없습니다`);
+    const b = await slVerify(im.path, im.sha).catch(() => { throw new Error('붙인 이미지가 결재 요청 때와 다릅니다. 처리하지 않았습니다'); });
+    ims[k] = b;
+  }
+  const srvA = await slLog(r.id, 'approve', r.file.orig);
+  const at = srvA?.at || new Date().toISOString(), meta = { at, mfa: srvA?.mfa ?? (G.lastAuth?.mfa ?? null), srv: srvA?.id || null };
+  const out = await slStampPdf(r, orig, r.marks, my.s, true, meta, async (m) => ims[`${mailId(m.who)}|${m.t}`]);
+  const sha = await slSha(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
+  const rel = `${SL_DIR}/${r.id}/날인본.pdf`;
+  await slPut(rel, new Blob([out], { type: 'application/pdf' }), 'application/pdf', 'replace');
+  const srvS = await slLog(r.id, 'sign', r.file.orig, sha);
+  let x2;
+  try {
+    x2 = await slSave((d) => {
+      const x = d.reqs.find((y) => y.id === r.id), s = x?.line[my.i];
+      if (!x || !s || !isMe(s.who) || s.st !== 'wait' || x.signed || ['rej', 'cancel'].includes(slStatus(x))) throw new Error('이미 처리된 요청입니다');
+      Object.assign(s, { st: 'done', at, srv: meta.srv, mfa: meta.mfa }, note ? { note } : {});
+      let b = d.book.find((y) => y.req === x.id);
+      if (!b) { b = { no: slNextNo(d, today()), kind: 'e', req: x.id, wby: s.who, wat: at }; d.book.push(b); }
+      const seal = [...new Set(x.marks.map((m) => (slIsSeal(m) ? '사용인감(전자)' : `전자 ${SL_MK[m.t]}`)))].join(', ');
+      Object.assign(b, { date: today(), title: x.title, party: x.party, seal, reqBy: x.by, appBy: s.who, sealBy: [...new Set((x.imgs || []).map((y) => slName(y.by)))].join(', '), sha });
+      x.signed = { path: rel, sha, size: out.byteLength, at, by: s.who, no: b.no, srv: srvS?.id || null };
+      return x;
+    });
+  } catch (e) { G.del(slUrl(rel)).catch(() => {}); throw e; }
+  toast(`승인했습니다. 날인본 ${x2.signed.no}`);
+  const subj = `[전자서명] ${x2.title} 승인 완료, 날인본`;
+  const lines = ['최종 승인되어 날인본이 만들어졌습니다.', ...slDocLines(x2), `대장 번호: ${esc(x2.signed.no)}`];
+  if (mail) slNotify([x2.by], subj, lines, x2, true);
+  slNotify([x2.by], subj, lines, x2, false); // 폰 알림(누르면 이 문서)
 }
 async function slSign(r0, my0, mail, note) {
   for (let tries = 0; tries < 3; tries++) {
@@ -1123,12 +1237,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S 
 TAB_INFO.seal = {
   title: '전자서명',
   rows: [
-    ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 검토, 서명, 날인)']],
-    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식', '결재선: 기안, 검토, 최종 날인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '날인 자리: 서명자마다 도장, 서명 자리 지정, 내 도장 이미지 미리보기', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(검토 뒤 최종 날인), 공동 서명(서명자 전원 뒤 최종 날인)']],
-    ['문서 보기', ['결재란: 순번과 역할, 도장(승인, 날인, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 날인, 반려와 의견(300자)', '승인과 날인 직전 다시 로그인', '기록: 의견, 이력(사람, 시각, 처리)', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
-    ['날인본', ['날인 자리에 최종 날인자 본인이 등록한 이미지', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
+    ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 검토, 서명, 승인)']],
+    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식', '결재선: 기안, 검토, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(검토 뒤 최종 승인), 공동 서명(서명자 전원 뒤 최종 승인)']],
+    ['문서 보기', ['본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 순번과 역할, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '기록: 의견, 이력(사람, 시각, 처리)', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
+    ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
-    ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
+    ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
   ],
 };
