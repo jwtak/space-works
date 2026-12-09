@@ -98,7 +98,7 @@ const slIsPre = (r) => slActive(r) && !slMyStep(r) && r.line.some((s) => s.role 
 const slIsProg = (r) => slActive(r) && !slMyStep(r) && !slIsPre(r) && (isMe(r.by) || r.line.some((s) => s.role !== 'draft' && s.st === 'done' && isMe(s.who)));
 const slGu = (r) => [...new Set([...(isMe(r.by) ? ['draft'] : []), ...r.line.filter((s) => s.role !== 'draft' && isMe(s.who)).map((s) => s.role)])].map((k) => slGuL(r, k)).join(', ');
 // 결재 순번: 기안 1, 검토는 차례대로, 공동 서명은 모두 같은 번호, 최종 날인이 마지막
-const slStepTxt = (r) => { const st = slStatus(r); if (st === 'done') return '완료'; if (st === 'rej') { const s = r.line.find((x) => x.st === 'rej'); return `${slName(s.who)} 반려`; } if (st === 'cancel') return '기안자 취소'; return slOpenSteps(r).map(({ s }) => `${slName(s.who)} ${slRL(r, s.role)}`).join(', '); };
+const slStepTxt = (r) => { const st = slStatus(r); if (st === 'done') return '완료'; if (st === 'rej') { const s = r.line.find((x) => x.st === 'rej'); return `${slName(s.who)} 반려`; } if (st === 'cancel') return '기안자 취소'; return slOpenSteps(r).map(({ s }) => `${slName(s.who)} ${slRL(r, s.role)} 대기`).join(', '); }; // 12/09 사용자: '유선열 승인'이 승인한 것으로 읽혀 '승인 대기'로
 
 // ---------- 읽기와 저장 ----------
 async function slLoad(inSave) {
