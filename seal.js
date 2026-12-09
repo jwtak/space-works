@@ -27,6 +27,9 @@ const SL_DIR = '_웍스/날인';
 const SL_JSON = `${SL_DIR}/날인.json`;
 const SL_SIGNER = 'chungjun.bae@universeinvest.co.kr'; // 최종 승인(12/09 전 '최종 날인'): 등기 대표이사 배청준 한 명(compliance 5-3절). 바꾸려면 사용자 확인
 const SL_REVIEWER = 'sunyeul.yu@universeinvest.co.kr'; // 작성 화면 기본 검토자(12/09 사용자), 결재선에서 뺄 수 있음
+// 문서 보기 결재란 머리 직위(12/09 사용자). 사람이나 직위가 바뀌면 여기만. 키는 메일 앞부분
+const SL_POS = { 'jw.tak': '대리', 'sunyeul.yu': '대표', 'chungjun.bae': '대표이사' };
+const SL_DEPT = '투자운용본부'; // 문서 보기 '기안 부서'(메일 서명과 같음, 12/09 사용자 확정)
 const SL_USERS = () => Object.values(PEOPLE_MAIL); // 전자서명을 쓸 수 있는 계정(지금은 세 분만. 모회사 계정 등은 메뉴도 안 보임)
 const slAllowed = () => SL_USERS().some((m) => mailId(m) === mailId(G.account?.username));
 const SL_MAX = 30 * 1024 * 1024;
@@ -34,8 +37,8 @@ const SL_MAX = 30 * 1024 * 1024;
 const SL_COMMON = '사내 전자서명(인증서 미사용). 상대방이나 제출처가 정한 서명 방식이 있으면 그 방식 우선';
 const SL_KINDS = [
   { k: 'internal', n: '사내 품의, 내부 확인서', note: '웍스 날인 사용' },
-  { k: 'contract', n: '계약서, NDA(투자대상기업)', note: '상대방이 전자서명에 동의한 경우 웍스 날인 사용. 인감 날인이나 인감증명서 요구 시 실물 날인' },
-  { k: 'public', n: '공공기관 NDA, 협약서', note: '기관 양식과 서명 방식 먼저 확인' },
+  { k: 'contract', n: '계약서, NDA(투자대상기업)', note: '상대방이 전자서명에 동의한 경우 웍스 날인 사용. 인감 날인이나 인감증명서 요구 시 실물 날인', keep: '10년' },
+  { k: 'public', n: '공공기관 NDA, 협약서', note: '기관 양식과 서명 방식 먼저 확인', keep: '10년' },
   { k: 'minutes', n: '주총, 이사회 의사록(사내 보관용)', note: '출석 이사와 감사 전원 서명 필요, 대표이사 단독 날인으로 처리 불가', joint: true },
   { k: 'parent', n: '모회사 보고, 품의', note: '모회사 전자결재 기준. 모회사와의 거래는 당사 이사회 승인 기록 첨부' },
   { k: 'etc', n: '그 밖의 문서', note: '' },
@@ -44,6 +47,8 @@ const SL_KINDS = [
   { k: 'fss', n: '금감원 GP 등록 서류', note: '개인, 법인 실물 인감 날인과 인감증명서 원본', block: 'phys' },
   { k: 'bank', n: '은행, 카드, 관공서 서류', note: '실물 법인인감 날인, 인감대장 기록 뒤 사용', block: 'phys' },
 ];
+// 문서 보기 '보존 연한': 계약서와 협약서는 상법 33조 영업 중요서류 10년, 그 밖은 '영구'(SL_KINDS keep)
+const slKeep = (k) => k.keep || '영구';
 const slKind = (k) => SL_KINDS.find((x) => x.k === k) || SL_KINDS.find((x) => x.k === 'etc');
 const SL_SEALS = ['법인인감', '사용인감', '대표이사 개인 인감']; // 실물 도장 고르기(목록에 없으면 직접 입력)
 // 결과(상태) 칩. 결재함 보기의 '대기'(내 차례)와 헷갈리지 않게 아직 아무도 처리 안 한 요청도 '진행'(12/08 하이웍스 맞춤)
@@ -67,7 +72,9 @@ const slStamp = () => ({ by: (S?.me?.mail || G.account?.username || '').toLowerC
 const slMe = () => slStamp().by;
 const slName = (m) => personName(m);
 const slWhen = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${yymd(ymd(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const slKst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)} KST`; };
+const slWhenS = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }; // 문서 보기 머리 표(하이웍스 형식)
+const slPos = (m) => SL_POS[mailId(m)] || '';
+const slKst =(iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)} KST`; };
 async function slSha(buf) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf instanceof ArrayBuffer ? buf : await new Response(buf).arrayBuffer())); return [...h].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 const slStage = (s, i, line) => (s.role === 'draft' ? 0 : s.role === 'review' ? 1 + line.filter((x, j) => x.role === 'review' && j < i).length : s.role === 'cosign' ? 100 : 200);
 
@@ -890,16 +897,16 @@ function slWrite(host) {
    결재란 칸: 위에서부터 순번과 역할, 도장 자리, 이름. 처리했으면 원형 도장(기안, 승인, 날인)과 날짜, 반려는 빨강, 지금 차례면 강조 테두리, 내 차례면 '결재' 단추 */
 const SL_APV = { draft: '기안', review: '승인', cosign: '서명', sign: '최종 날인' };
 // 결재란 표(12/09 하이웍스 맞춤): 칸마다 [머리, 도장 칸, 이름]. 빈 칸으로 6칸까지 채워 줄 끝까지 같은 폭 격자. 작성 화면과 문서 보기가 같이 씀
-const SL_APV_N = 6;
-const slApvGrid = (cs) => { const n = Math.max(SL_APV_N, cs.length), all = [...cs, ...Array.from({ length: n - cs.length }, () => ['<th scope="col" aria-hidden="true"></th>', '<td></td>', '<td></td>'])];
+const SL_APV_N = 7; // 하이웍스 결재란처럼 표 폭에 7칸 고정(넘치면 늘어남)
+const slApvGrid = (cs) => { const n = Math.max(SL_APV_N, cs.length), all = [...cs, ...Array.from({ length: n - cs.length }, () => ['<th scope="col" class="sl-apv-e" aria-hidden="true"></th>', '<td class="sl-apv-e"></td>', '<td class="sl-apv-e"></td>'])];
   return `<div class="sl-apvw"><table class="sl-apv" style="--n:${n}"><thead><tr>${all.map((c) => c[0]).join('')}</tr></thead><tbody><tr class="sl-apv-s">${all.map((c) => c[1]).join('')}</tr><tr class="sl-apv-n">${all.map((c) => c[2]).join('')}</tr></tbody></table></div>`; };
 const slDone = (s, r) => (s.st === 'rej' ? '반려' : s.st !== 'done' ? '' : s.role === 'draft' ? '기안' : s.role === 'review' || (s.role === 'sign' && slV2(r)) ? '승인' : s.role === 'cosign' ? '서명' : '날인');
-// 처리한 칸만 원형 도장(승인, 서명, 날인, 반려)과 날짜. 대기 칸은 비움(결재 단추는 위 글자 링크 줄)
+// 처리한 칸만 원형 도장과 날짜. 대기 칸은 비움(결재 단추는 위 글자 링크 줄). 12/09 하이웍스처럼 머리는 직위(SL_POS), 기안 칸 도장도 '승인'
 function slApvHTML(r, my, idx) {
   const c = idx.map((i) => {
-    const s = r.line[i], lab = slDone(s, r);
+    const s = r.line[i], lab0 = slDone(s, r), lab = lab0 === '기안' ? '승인' : lab0, role = s.role === 'sign' && slV2(r) ? '최종 승인' : SL_APV[s.role];
     const seal = lab ? `<span class="sl-stamp${s.st === 'rej' ? ' rej' : ''}">${lab === '서명' && !slV2(r) ? '날인' : lab}</span><span class="sl-apv-d sl-n">${s.at ? ymd(new Date(s.at)) : ''}</span>` : '';
-    return [`<th scope="col">${s.role === 'sign' && slV2(r) ? '최종 승인' : SL_APV[s.role]}</th>`,
+    return [`<th scope="col" title="${esc(role)}">${esc(slPos(s.who) || role)}</th>`,
       `<td class="${s.st === 'rej' ? 'rej' : ''}"${s.at ? ` title="${slWhen(s.at)}"` : ''}>${seal}${s.note ? `<span class="sl-apv-note" title="${esc(s.note)}">${esc(s.note)}</span>` : ''}</td>`,
       `<td>${esc(slName(s.who))}</td>`];
   });
@@ -956,6 +963,9 @@ function slRecHTML(r, srv, tab) {
   const it = slHistItems(r, srv);
   return it.length ? `<ul class="sl-rec">${it.map((x) => `<li>${slAv(x.who)}<div><div class="sl-rh"><b>${esc(slName(x.who))}</b><span class="sl-n">${slWhen(x.at)}</span><span class="sl-ha${x.act === '반려' ? ' rej' : ''}">${esc(x.act)}</span>${x.srv ? '<span class="sl-hs">서버 기록</span>' : ''}</div>${x.note ? `<div class="sl-hn">${esc(x.note)}</div>` : ''}</div></li>`).join('')}</ul>` : '<div class="sl-rec-none">기록 없음</div>';
 }
+// 문서함(머리 표): 이 문서가 있는 팀 파일함 경로
+const slBoxPath = (r) => r.box || `${SL_DIR}/${r.id}`;
+const slBoxHTML = (r) => `<span class="sl-box">${esc(slBoxPath(r).split('/').join(' / '))}</span>`;
 const slDecKey = (id) => `sl:dec:${id}`; // 다시 로그인으로 화면을 떠나도 고른 처리와 의견이 남게
 function slDoc(host, id) {
   const r = slFind(id);
@@ -974,17 +984,18 @@ function slDoc(host, id) {
   const nNote = slNotes(r).length, stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : '';
   // 하이웍스 문서 보기 순서(12/09): 글자 링크, 큰 제목, 머리 표와 결재란, 본문(제목, 메모, 날인된 PDF 미리보기), 별첨(추가 첨부와 날인본), 의견과 이력 탭
   host.innerHTML = `<article class="sl-doc sl-dv${pre ? ' sl-pre' : ''}">
-    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${lk('data-print', '인쇄')}</div>
+    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}</div>
     <h2 class="sl-dtitle">${esc(k.n)}</h2>
     <table class="sl-ft sl-dhead"><tbody>
       <tr><th>문서 종류</th><td>${esc(k.n)}</td><th>문서 번호</th><td><span class="sl-n">${esc(r.id)}</span><span class="chip ${sc} sl-dchip">${sl}</span>${stp ? `<span class="sl-sub0 sl-dstp">${esc(stp)}</span>` : ''}</td></tr>
-      <tr><th>기안자</th><td>${esc(slName(r.by))}</td><th>상대방</th><td>${esc(r.party || '')}</td></tr>
-      <tr><th>기안 일시</th><td><span class="sl-n">${slWhen(r.at)}</span></td><th>완료 일시</th><td><span class="sl-n">${done ? slWhen(done) : ''}</span></td></tr>
+      <tr><th>기안 부서</th><td>${esc(SL_DEPT)}</td><th>기안자</th><td>${esc(slName(r.by))}</td></tr>
+      <tr><th>보존 연한</th><td>${esc(slKeep(k))}</td><th>문서함</th><td data-box>${slBoxHTML(r)}</td></tr>
+      <tr><th>기안 일시</th><td><span class="sl-n">${slWhenS(r.at)}</span></td><th>완료 일시</th><td><span class="sl-n">${st === 'done' && done ? slWhenS(done) : ''}</span></td></tr>
       <tr class="sl-dline"><th>결재</th><td colspan="3">${slApvHTML(r, my, rowIdx)}</td></tr>
       ${coIdx.length ? `<tr class="sl-dline"><th>서명</th><td colspan="3">${slApvHTML(r, my, coIdx)}</td></tr>` : ''}
     </tbody></table>
-    <div class="sl-dbody"><h3 class="sl-rtitle">${esc(r.title)}</h3>
-      ${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}
+    <div class="sl-dbody"><h3 class="sl-rtitle"><svg class="sl-star" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4-4.9-4.4 6.5-.7z" fill="currentColor"/></svg><span>${esc(r.title)}</span></h3>
+      ${r.party ? `<p><span class="sl-dk">상대방</span>${esc(r.party)}</p>` : ''}${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}
       ${k.note ? `<div class="sl-knote"><div>${esc(k.note)}</div><div class="sl-kn-c">${esc(SL_COMMON)}</div></div>` : ''}</div>
     ${v2 ? `<div class="sl-vhead"><span class="sl-vh-n" title="원본 SHA-256 ${esc(r.file.orig)}">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</span><span class="sl-sub0">${r.file.pages}쪽</span>${pre ? '<span class="chip">승인 전</span>' : `<span class="chip green">날인본${r.signed.no ? ` ${esc(r.signed.no)}` : ''}</span>`}</div>
     <div class="sl-prnote">${pre ? '승인 전 문서, 날인본 없음' : `날인본 ${esc(r.signed.no || '')} SHA-256 ${esc(r.signed.sha)}`}</div>` : ''}
