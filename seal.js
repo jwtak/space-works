@@ -232,7 +232,7 @@ async function slLog(req, step, orig, signed) {
 }
 
 // ---------- 알림: 메일(보내는 사람 계정, 받는 쪽 폰 푸시도 같이 감) 또는 웍스 서버 폰 알림 ----------
-async function slNotify(to, subject, lines, r, mail) {
+async function slNotify(to, subject, lines, r, mail, push = true) {
   const list = [...new Set(to.filter((m) => m && !isMe(m)))];
   if (!list.length) return;
   const link = `${APP_URL}#seal/${r.id}`;
@@ -240,7 +240,8 @@ async function slNotify(to, subject, lines, r, mail) {
     if (mail) {
       const html = `<div style="font-family:'맑은 고딕',sans-serif;font-size:14px;line-height:22px">${lines.map((l) => `<p style="margin:0 0 8px">${l}</p>`).join('')}<p style="margin:0"><a href="${esc(link)}">웍스에서 보기</a></p></div>`;
       await G.post('/me/sendMail', { message: { subject, body: { contentType: 'HTML', content: html }, toRecipients: list.map((a) => ({ emailAddress: { address: a } })) }, saveToSentItems: true });
-    } else if (typeof worksApi === 'function' && WORKS_API) {
+    }
+    if (push && typeof worksApi === 'function' && WORKS_API) { // 12/09: 메일을 보내도 폰 알림은 같이(전엔 메일이면 폰 알림을 건너뜀)
       await Promise.all(list.map((m) => worksApi('seal-push', { to: m, req: r.id, title: '전자서명', body: subject }).catch(() => {})));
     }
   } catch (e) { toast(`알림을 보내지 못했습니다: ${errShow(e.message)}`); }
@@ -1012,7 +1013,7 @@ async function slCmtAdd(id, text) {
   const st = slStamp(), c = { id: uid().slice(0, 8), who: st.by, at: st.at, text: text.slice(0, SL_CMT_MAX) };
   const x = await slSave((d) => { const y = d.reqs.find((q) => q.id === id); if (!y || !slCanCmt(y)) throw new Error('의견을 달 수 없는 문서입니다'); (y.comments ||= []).push(c); return y; });
   const to = [x.by, ...x.line.map((s) => s.who)], who = slName(st.by);
-  slNotify(to, `[전자서명] ${x.title} 의견`, [`${esc(who)}님 의견`, esc(c.text).replace(/\n/g, '<br>'), ...slDocLines(x)], x, true);
+  slNotify(to, `[전자서명] ${x.title} 의견`, [`${esc(who)}님 의견`, esc(c.text).replace(/\n/g, '<br>'), ...slDocLines(x)], x, true, false);
   slNotify(to, `${who} 의견: ${c.text.replace(/\s+/g, ' ')}`, [], x, false); // 폰 알림(누르면 이 문서)
   return x;
 }
@@ -1272,7 +1273,7 @@ async function slFinal2(r0, my0, mail, note) {
   toast(`승인했습니다. 날인본 ${x2.signed.no}`);
   const subj = `[전자서명] ${x2.title} 승인 완료, 날인본`;
   const lines = ['최종 승인되어 날인본이 만들어졌습니다.', ...slDocLines(x2), `대장 번호: ${esc(x2.signed.no)}`];
-  if (mail) slNotify([x2.by], subj, lines, x2, true);
+  if (mail) slNotify([x2.by], subj, lines, x2, true, false);
   slNotify([x2.by], subj, lines, x2, false); // 폰 알림(누르면 이 문서)
 }
 async function slSign(r0, my0, mail, note) {
