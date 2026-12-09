@@ -47,8 +47,8 @@ const slKind = (k) => SL_KINDS.find((x) => x.k === k) || SL_KINDS.find((x) => x.
 const SL_SEALS = ['법인인감', '사용인감', '대표이사 개인 인감']; // 실물 도장 고르기(목록에 없으면 직접 입력)
 // 결과(상태) 칩. 결재함 보기의 '대기'(내 차례)와 헷갈리지 않게 아직 아무도 처리 안 한 요청도 '진행'(12/08 하이웍스 맞춤)
 const SL_ST = { wait: ['진행', 'blue'], prog: ['진행', 'blue'], done: ['완료', 'green'], rej: ['반려', 'red'], cancel: ['취소', ''] };
-const SL_ROLE = { draft: '기안', review: '검토', cosign: '공동 서명', sign: '최종 날인' };
-const SL_GU = { draft: '기안', review: '검토', cosign: '서명', sign: '날인' }; // 목록 '구분'과 결재란 머리(그 요청에서 맡은 역할)
+const SL_ROLE = { draft: '기안', review: '승인', cosign: '공동 서명', sign: '최종 날인' };
+const SL_GU = { draft: '기안', review: '승인', cosign: '서명', sign: '날인' }; // 목록 '구분'과 결재란 머리(그 요청에서 맡은 역할)
 const SL_MK = { stamp: '도장', sign: '서명' };
 const SL_IMG = { stamp: 'stamp.png', sign: 'sign.png' };
 // 12/09 새 방식: 최종 결재자는 승인만, 그 자리 도장은 기안자가 붙인 사용인감
@@ -729,10 +729,10 @@ function slWrite(host) {
     const kind = slKind(F.kind);
     if (kind.joint) F.mode = 'joint';
     host.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === F.mode); b.disabled = !!kind.joint && b.dataset.mode === 'seq'; });
-    const row1 = [cell('기안', me), F.reviewer ? cell('검토', F.reviewer, { x: 'rev' }) : cell('검토', '', { slot: 'rev' }), cell('최종 승인', SL_SIGNER)];
+    const row1 = [cell('기안', me), F.reviewer ? cell('승인', F.reviewer, { x: 'rev' }) : cell('승인', '', { slot: 'rev' }), cell('최종 승인', SL_SIGNER)];
     const cos = F.cos.filter((m) => mailId(m) !== mailId(SL_SIGNER));
     const row2 = [...cos.map((m) => cell('서명', m, { x: 'co' })), ...(coOpts().length ? [cell('서명', '', { slot: 'co' })] : [])];
-    $e('[data-line]').innerHTML = `<tr><th class="sl-lh2">결재<button type="button" class="sl-add" data-pick="rev" aria-label="검토자 고르기">${ico('plus', 'sm')}</button></th><td>${grid(row1)}</td></tr>
+    $e('[data-line]').innerHTML = `<tr><th class="sl-lh2">결재<button type="button" class="sl-add" data-pick="rev" aria-label="승인자 고르기">${ico('plus', 'sm')}</button></th><td>${grid(row1)}</td></tr>
       ${F.mode === 'joint' ? `<tr><th class="sl-lh2">서명<button type="button" class="sl-add" data-pick="co" aria-label="서명자 고르기">${ico('plus', 'sm')}</button></th><td>${grid(row2)}</td></tr>` : ''}`;
     const bar = $e('[data-vbar]');
     // 12/09: 최종 결재자 자리는 사용인감만(기안자가 붙임), 공동 서명자는 각자 도장, 서명
@@ -887,7 +887,7 @@ function slWrite(host) {
 // ---------- 문서 보기(#seal/<요청 번호>, 하이웍스 문서 보기처럼 한 장) ----------
 /* 위 글자 링크, 가운데 문서 종류 이름, 머리 표(결재 행과 공동 서명이면 서명 행), 제목과 본문, 별첨, PDF 미리보기, 회색 기록(의견, 이력).
    결재란 칸: 위에서부터 순번과 역할, 도장 자리, 이름. 처리했으면 원형 도장(기안, 승인, 날인)과 날짜, 반려는 빨강, 지금 차례면 강조 테두리, 내 차례면 '결재' 단추 */
-const SL_APV = { draft: '기안', review: '검토', cosign: '서명', sign: '최종 날인' };
+const SL_APV = { draft: '기안', review: '승인', cosign: '서명', sign: '최종 날인' };
 // 결재란 표(12/09 하이웍스 맞춤): 칸마다 [머리, 도장 칸, 이름]. 빈 칸으로 6칸까지 채워 줄 끝까지 같은 폭 격자. 작성 화면과 문서 보기가 같이 씀
 const SL_APV_N = 6;
 const slApvGrid = (cs) => { const n = Math.max(SL_APV_N, cs.length), all = [...cs, ...Array.from({ length: n - cs.length }, () => ['<th scope="col" aria-hidden="true"></th>', '<td></td>', '<td></td>'])];
@@ -1237,8 +1237,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S 
 TAB_INFO.seal = {
   title: '전자서명',
   rows: [
-    ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 검토, 서명, 승인)']],
-    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식', '결재선: 기안, 검토, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(검토 뒤 최종 승인), 공동 서명(서명자 전원 뒤 최종 승인)']],
+    ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 승인, 서명)']],
+    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 공동 서명(서명자 전원 뒤 최종 승인)']],
     ['문서 보기', ['본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 순번과 역할, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '기록: 의견, 이력(사람, 시각, 처리)', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
     ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
