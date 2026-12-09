@@ -40,6 +40,7 @@
 .sl-tsub2 { margin-top: 0; }
 .sl-id { overflow-wrap: anywhere; }
 .sl-list .sl-none td { padding: var(--sp-10) var(--sp-3); color: var(--text3); cursor: default; }
+.sl-tmpl th:first-child { width: 40%; } /* 임시저장함: 제목이 한 줄에 들어가게, 나머지 세 칸은 같은 폭 */
 .sl-lfoot { padding: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-md); color: var(--text3); }
 .sl-tbl td .name { overflow-wrap: anywhere; }
 .sl-hash { font-family: Consolas, 'Courier New', monospace; font-size: var(--fs-md); }
