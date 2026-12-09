@@ -536,7 +536,7 @@ async function slMineLoad() {
       box.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="${SL_MK[t]} 이미지"><span class="sl-sub">${slWhen(meta.lastModifiedDateTime)} 등록</span>`;
       if (del) del.hidden = false;
       const ps = await G.get(`${slMeUrl(SL_IMG[t])}/permissions`).catch(() => null);
-      const others = (ps?.value || []).filter((p) => !(p.roles || []).includes('owner'));
+      const others = (ps?.value || []).filter((p) => !(p.roles || []).includes('owner') && p.link?.scope !== 'existingAccess'); // '이미 권한 있는 사람' 링크는 새로 여는 사람이 없어 공유로 안 셈
       if (perm) perm.innerHTML = ps == null ? '' : others.length ? `<span class="chip red" title="${esc(others.map((p) => p.grantedToV2?.user?.displayName || p.grantedTo?.user?.displayName || p.link?.scope || '').join(', '))}">공유됨 ${others.length}</span>` : '<span class="chip green">나만 보기</span>';
     } catch (e) {
       if (!box?.isConnected) return;
