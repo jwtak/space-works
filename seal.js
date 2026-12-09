@@ -757,7 +757,8 @@ function slWrite(host) {
   host.innerHTML = `<form class="sl-doc sl-wr" id="sl-nf" autocomplete="off" novalidate>${links}
     <h3 class="sl-sec">기본 설정</h3>
     <table class="sl-ft"><tbody>
-      <tr><th>문서 종류</th><td><select class="select" name="kind">${SL_KINDS.map((k) => `<option value="${k.k}" ${k.k === F.kind ? 'selected' : ''}>${esc(k.n)}${k.block ? ' (웍스 날인 대상 아님)' : ''}</option>`).join('')}</select></td><th>기안자</th><td>${esc(slName(me))}</td></tr>
+      <tr><th>문서 종류</th><td><select class="select" name="kind">${SL_KINDS.map((k) => `<option value="${k.k}" ${k.k === F.kind ? 'selected' : ''}>${esc(k.n)}${k.block ? ' (웍스 날인 대상 아님)' : ''}</option>`).join('')}</select></td><th>문서 번호</th><td><span class="sl-n" data-docno>${esc(tmpId)}</span></td></tr>
+      <tr><th>기안 부서</th><td>${esc(SL_DEPT)}</td><th>기안자</th><td>${esc(slName(me))}</td></tr>
       <tr><th>상대방</th><td><input class="input" name="party" maxlength="80" value="${esc(F.party)}"></td><th>용도</th><td><input class="input" name="purpose" maxlength="80" value="${esc(F.purpose)}"></td></tr>
       <tr><th>모회사 거래</th><td><label class="sl-chk sl-chk-in"><input type="checkbox" name="parent" ${F.parent ? 'checked' : ''}>모회사와의 거래</label></td><th>결재 방식</th><td><div class="seg sl-mode" role="group" aria-label="결재 방식"><button type="button" data-mode="seq">순차 결재</button><button type="button" data-mode="joint">공동 서명</button></div></td></tr>
       <tr><th>문서함</th><td colspan="3"><div class="sl-boxin"><input class="input" name="box" maxlength="400" value="${esc(F.box || '')}" placeholder="${esc(`${SL_DIR}/${pre?.tmp || '문서 번호'}`)}" aria-label="문서함 경로"><button type="button" class="btn sm" data-boxpick>${ico('folder', 'sm')}폴더 고르기</button></div></td></tr>
@@ -805,7 +806,7 @@ function slWrite(host) {
   const mkCount = () => { const n = $e('[data-mkn]'); if (n) n.textContent = marks.length ? `자리 ${marks.length}곳` : ''; };
   const kindNote = () => {
     const k = slKind(F.kind);
-    $e('[data-knote]').innerHTML = `${k.note ? `<div class="${k.block ? 'sl-kn-block' : ''}">${esc(k.note)}</div>` : ''}<div class="sl-kn-c">${esc(SL_COMMON)}</div>${k.block === 'phys' ? '<button type="button" class="btn sm" data-tophys>실물 날인 기록</button>' : ''}`;
+    $e('[data-knote]').innerHTML = k.block ? `${k.note ? `<div class="sl-kn-block">${esc(k.note)}</div>` : ''}${k.block === 'phys' ? '<button type="button" class="btn sm" data-tophys>실물 날인 기록</button>' : ''}` : ''; // 12/09 사용자: 날인 안내 문구는 뺌, 막는 종류만 경고
     host.querySelectorAll('[data-submit], [data-tmp]').forEach((b) => { b.disabled = !!k.block; });
     $e('[data-attf]').hidden = !F.parent;
   };
@@ -890,6 +891,7 @@ function slWrite(host) {
         if (i >= 0) { if (!isMe(d.drafts[i].by)) throw new Error('내 문서가 아닙니다'); d.drafts[i] = t; } else d.drafts.push(t);
       });
       tmpId = id; tmpAt = t.at; dirty = false;
+      const dn = $e('[data-docno]'); if (dn) dn.textContent = id;
       host.querySelectorAll('[data-tdel]').forEach((b) => { b.hidden = false; });
       if (slSub() !== id) history.replaceState(history.state, '', `#seal/${id}`);
       SL.drawn = true; slSideDraw(); toast('임시저장했습니다');
@@ -1058,8 +1060,7 @@ function slDoc(host, id) {
       ${coIdx.length ? `<tr class="sl-dline"><th>서명</th><td colspan="3">${slApvHTML(r, my, coIdx)}</td></tr>` : ''}
     </tbody></table>
     <div class="sl-dbody"><h3 class="sl-rtitle"><svg class="sl-star" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4-4.9-4.4 6.5-.7z" fill="currentColor"/></svg><span>${esc(r.title)}</span></h3>
-      ${r.party ? `<p><span class="sl-dk">상대방</span>${esc(r.party)}</p>` : ''}${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}
-      ${k.note ? `<div class="sl-knote"><div>${esc(k.note)}</div><div class="sl-kn-c">${esc(SL_COMMON)}</div></div>` : ''}</div>
+      ${r.party ? `<p><span class="sl-dk">상대방</span>${esc(r.party)}</p>` : ''}${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}</div>
     ${v2 ? `<div class="sl-vhead"><span class="sl-vh-n" title="원본 SHA-256 ${esc(r.file.orig)}">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</span><span class="sl-sub0">${r.file.pages}쪽</span>${pre ? '<span class="chip">승인 전</span>' : `<span class="chip green">날인본${r.signed.no ? ` ${esc(r.signed.no)}` : ''}</span>`}</div>
     <div class="sl-prnote">${pre ? '승인 전 문서, 날인본 없음' : `날인본 ${esc(r.signed.no || '')} SHA-256 ${esc(r.signed.sha)}`}</div>` : ''}
     <div class="sl-dview${v2 ? ' sl-dview2' : ''}" data-vhost><div class="empty">쪽 그리는 중…</div></div>
