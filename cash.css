@@ -120,3 +120,7 @@
   .cs-sheet th:first-child, .cs-sheet td:first-child { width: 168px; }
   .cs-tbl tr[hidden] { display: none; } /* 행을 카드로 쌓는 규칙이 접힌 근거, 메모 줄까지 펼쳐 보이던 것 막음 */
 }
+
+/* 대표님 보기 전용(2026-12-10, cash.js csRO): 고치는 버튼은 숨기고 편집이 열리던 줄은 손가락 모양 없앰 */
+.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit]) { display: none; }
+.cs-ro tr:is([data-acc], [data-pid], [data-wid], [data-cedit]) { cursor: default; }

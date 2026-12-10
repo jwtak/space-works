@@ -1,7 +1,7 @@
 /* 자금(2026-11-20 사용자 요청, #cash): 계좌·수입·지출·자금계획. 장부(전표·결산·신고)는 회계법인이 아마란스10에서 하고,
    이 화면은 관리용 참고 값이다(01. 법인 설립\기장·ERP 노트 4절).
-   자료: 내 OneDrive SPACE WORKS/data/cash/{accounts,tx,plan}.json. 지금은 탁지원만 보고(CS_USERS) 공유하지 않는다.
-   나중에 대표님과 같이 볼 때: CS_USERS에 주소를 더하고, 세 파일을 OneDrive에서 공유한 뒤 graph.js CFG.shared.files와 writable에 등록.
+   자료: 내 OneDrive SPACE WORKS/data/cash/{accounts,tx,plan}.json. 2026-12-10 사용자 "대표님들한테도 보이게"로 대표님 두 분은 보기 전용:
+   cash 폴더를 두 분께 읽기 공유(graph.js CFG.shared.folders), 고치는 버튼은 숨기고(cash.css .cs-ro) 저장도 막음(csRO). 같이 고치려면 writable 등록과 csRO를 풀 것.
    공개 저장소라 금액·계좌 자료는 코드에 두지 않는다. 계좌번호는 끝 4자리만 받는다.
    accounts.json { items[{ id, name, bank, kind, last4, bal, balAt, balSrc: '수기'|'거래내역', tb?{ bal, date }(올린 거래내역의 마지막 잔액), rate, due, memo }] }
    tx.json { cats[{ name, type: '지출'|'수입'|'제외', pay?(합계만 저장) }], items[{ id, k(중복 확인 열쇠), imp, src: 'bank'|'card', acct, card, date, time, desc, desc2, in, out, bal, cat, sug, memo }
@@ -10,7 +10,9 @@
    plan.json { items[{ id, name, type: '지출'|'수입', cat, amt, freq, start: 'YYYY-MM', end, memo }], wc[{ id, name, type: '받을 돈'|'줄 돈'|'출자 약정'|'보증금', amt, due, memo }],
              alloc[{ id, name, grp?(같은 값끼리 표에서 한 줄), amt, use, due(날짜 또는 '수시' 같은 글), rate(글), pre(첫해 세전 이자), memo }],
              save[{ id, name, now(지금 글), alt(대안 글), yr(1년에 아끼는 돈), how(할 일), st: CS_SAVE_ST 중 하나, memo }] } */
-const CS_USERS = ['jw.tak@universeinvest.co.kr', 'jw.tak@spaceinve.com'];
+const CS_USERS = ['jw.tak@universeinvest.co.kr', 'jw.tak@spaceinve.com', 'sunyeul.yu@universeinvest.co.kr', 'sunyeul.yu@spaceinve.com', 'chungjun.bae@universeinvest.co.kr', 'chungjun.bae@spaceinve.com'];
+const csRO = () => !G.isOwner; // 대표님 두 분은 보기 전용(자료 주인 탁지원만 고침)
+const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid]';
 const csAllowed = () => CS_USERS.includes((G.account?.username || '').toLowerCase());
 const CS_DIR = 'data/cash/';
 const CS_KINDS = ['보통예금', 'CMA', '정기예금', '적금', 'MMF', '기타'];
@@ -130,6 +132,7 @@ function csLoad() {
 }
 // 화면에 먼저 적용하고 저장은 줄을 세운다. 다른 기기가 먼저 고쳤으면(409) 새로 읽어 fn을 다시 적용. fn은 다시 적용해도 같은 결과여야 한다
 function csAct(k, fn, redraw = true) {
+  if (csRO()) { toast('보기 전용입니다'); return; }
   fn(CS.f[k].d); CS.busy++;
   if (redraw) csDraw();
   CS.q = CS.q.then(async () => {
@@ -176,7 +179,7 @@ function csLastBal(acct) { // 그 계좌의 거래내역 중 가장 늦은 잔�
 function renderCash(host) {
   if (!csAllowed()) { location.hash = '#home'; return; }
   const t = csTab(); viewSet('cash.tab', t);
-  host.innerHTML = `<div id="cs-root"><div class="page-head"><h1>자금</h1><div class="tools">${infoBtn('cash')}</div></div>
+  host.innerHTML = `<div id="cs-root"${csRO() ? ' class="cs-ro"' : ''}><div class="page-head"><h1>자금</h1><div class="tools">${infoBtn('cash')}</div></div>
     <div class="deal-seg cs-tabs" role="tablist">${CS_TABS.map(([k, n, i]) => `<button type="button" role="tab" data-cst="${k}" aria-selected="${t === k}" class="${t === k ? 'on' : ''}">${ico(i)}${n}</button>`).join('')}</div>
     <div id="cs-body"><section class="card"><div class="empty">불러오는 중…</div></section></div></div>`;
   if (CS.loaded) csDraw();
@@ -304,8 +307,8 @@ function csTxListHTML(list) {
     ${csTd('내용', `<div class="cs-desc">${esc(x.desc || x.desc2 || '')}</div><div class="cs-sub">${esc([x.desc && x.desc2 ? x.desc2 : '', csSrcName(x)].filter(Boolean).join(' / '))}</div>`)}
     ${csTd('입금', `<span class="cs-n cs-in">${csAmt(x.in)}</span>`)}${csTd('출금', `<span class="cs-n">${csAmt(x.out)}</span>`)}
     ${csTd('잔액', `<span class="cs-n cs-sub">${x.bal != null ? csWon(x.bal) : ''}</span>`)}
-    ${csTd('분류', x.pay ? `<span class="cs-payc">${esc(x.cat || '급여')}</span><button type="button" class="btn ghost sm cs-paydel" data-paydel="${esc(x.id)}" aria-label="급여 합계 줄 지우기">${ico('trash', 'sm')}</button>` : `<select class="select cs-cat ${x.sug ? 'sug' : ''}" data-cat="${esc(x.id)}" aria-label="분류"${x.sug ? ' title="지난 분류 제안"' : ''}>${csCatOpts(x.cat)}</select>`)}
-    ${csTd('메모', `<input class="input cs-memo" data-memo="${esc(x.id)}" value="${esc(x.memo || '')}" maxlength="200" aria-label="메모" autocomplete="off">`)}</tr>`).join('');
+    ${csTd('분류', x.pay ? `<span class="cs-payc">${esc(x.cat || '급여')}</span><button type="button" class="btn ghost sm cs-paydel" data-paydel="${esc(x.id)}" aria-label="급여 합계 줄 지우기">${ico('trash', 'sm')}</button>` : `<select class="select cs-cat ${x.sug ? 'sug' : ''}" data-cat="${esc(x.id)}" aria-label="분류"${csRO() ? ' disabled' : ''}${x.sug ? ' title="지난 분류 제안"' : ''}>${csCatOpts(x.cat)}</select>`)}
+    ${csTd('메모', `<input class="input cs-memo" data-memo="${esc(x.id)}"${csRO() ? ' readonly' : ''} value="${esc(x.memo || '')}" maxlength="200" aria-label="메모" autocomplete="off">`)}</tr>`).join('');
   return list.length ? `<table class="tbl cs-tbl cs-txt"><thead><tr><th>날짜</th><th>내용</th><th>입금</th><th>출금</th><th>잔액</th><th>분류</th><th>메모</th></tr></thead><tbody>${rows}</tbody></table>
         ${list.length > shown.length ? `<div class="cs-more"><button type="button" class="btn sm" data-more>${list.length - shown.length}건 더 보기</button></div>` : ''}`
     : `<div class="empty">${CS.f.tx.d.items.length ? '해당 거래 없음' : '올린 거래내역 없음'}</div>`;
@@ -875,6 +878,7 @@ document.addEventListener('click', (e) => {
   if (!csOn() || !e.target.closest('#cs-root')) return;
   const t = e.target;
   const tab = t.closest('[data-cst]'); if (tab) { location.hash = `#cash/${tab.dataset.cst}`; return; }
+  if (csRO() && t.closest(CS_EDIT)) return;
   if (t.closest('[data-acc-add]')) { csAccEdit(''); return; }
   const ar = t.closest('[data-acc]'); if (ar) { csAccEdit(ar.dataset.acc); return; }
   if (t.closest('[data-up]')) { $('#cs-file')?.click(); return; }
@@ -912,6 +916,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   if (!csOn() || !e.target.closest('#cs-root')) return;
   const t = e.target;
+  if (csRO() && (t.id === 'cs-file' || t.matches('[data-cat],[data-memo]'))) return;
   if (t.id === 'cs-file') { const fl = t.files?.[0]; t.value = ''; if (fl) csImport(fl); return; }
   if (t.matches('[data-cat]')) {
     const id = t.dataset.cat, v = t.value;

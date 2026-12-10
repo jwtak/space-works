@@ -555,7 +555,7 @@ function render() {
   if (r.startsWith('valuation/')) r = 'valuation'; // 가치평가 > 상대가치평가(뒤에 DCF)
   if (r.startsWith('market/')) r = 'market'; // 시장동향 > Pre-IPO·PE 동향
   if (r.startsWith('cash/')) r = 'cash'; // 자금 > 계좌·수입·지출·자금계획
-  if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 지금은 탁지원만(cash.js CS_USERS)
+  if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 탁지원과 대표님 두 분만(cash.js CS_USERS, 대표님은 보기 전용)
   if (r.startsWith('seal/')) r = 'seal'; // 전자서명 > 결재함·날인 대장·내 도장, #seal/<요청 번호>는 그 요청을 연다(seal.js)
   if (r === 'seal' && !(typeof slAllowed === 'function' && slAllowed())) r = 'home'; // 세 분 계정만(seal.js SL_USERS)
   for (const k of ['files', 'weekly']) if (r === k || r.startsWith(`${k}/`)) { try { ui.filesPath = decodeURIComponent(r.slice(k.length + 1)); } catch { ui.filesPath = ''; } r = k; } // #files/00. 전체 공유/01. 명함 → 공용 폴더의 그 폴더
