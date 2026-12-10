@@ -718,3 +718,29 @@
 @media (pointer: coarse) { .mail-isel i { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: var(--r-full); } }
 /* 발송 예약 체크: 누를 곳을 42px로 넓히고 자리는 그대로 */
 .mail-opt-hit { display: inline-grid; place-items: center; flex: none; margin: -12px; padding: 12px; cursor: pointer; }
+
+/* 메일 검색 범위 목록과 상세검색(2026-12-10, 하이웍스 방식). 모양은 받는 사람 후보(.mail-sug)와 같게 */
+.mail-qsug { left: 16px; right: 16px; }
+.mail-qsug li { align-items: center; gap: 4px; font-size: var(--fs-base); }
+.mail-qsug li .k { flex-shrink: 0; font-weight: 600; }
+.mail-qsug li .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.mail-qsug li > svg { flex-shrink: 0; color: var(--text3); margin-right: 4px; }
+.mail-qsug li.mail-qsep { height: 1px; margin: 4px 0; padding: 0; background: var(--line); border-radius: 0; cursor: default; pointer-events: none; }
+.mail-qhelp { display: inline-flex; margin-left: 4px; color: var(--text3); cursor: help; pointer-events: auto; }
+.mail-adv { position: absolute; left: 16px; right: 16px; top: calc(100% + 4px); z-index: 20; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 24px rgba(17, 24, 39, .08); }
+.mail-adv[hidden] { display: none; }
+.mail-adv-g { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.mail-adv-g label { font-size: var(--fs-md); font-weight: 600; color: var(--text3); }
+#mail-adv .input, #mail-adv .select { width: 100%; min-width: 0; height: 36px; padding-left: 12px; border-radius: var(--r-sm); font-size: var(--fs-base); }
+.mail-adv-d { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mail-adv-d .input { flex: 1; }
+.mail-adv-d span { color: var(--text3); }
+.mail-adv-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@media (min-width: 761px) {
+  .mail-dhead .mail-qsug { left: 0; right: 0; }
+  .mail-dhead .mail-adv { left: auto; right: 0; width: 400px; }
+}
+@media (max-width: 760px) {
+  .mail-adv-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .mail-adv-d span { display: none; }
+}

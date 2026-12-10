@@ -53,6 +53,7 @@ const mailState = () => {
   m.checked = m.checked || new Set(); // 목록에서 체크한 메일 (일괄 읽음·삭제)
   m.filter = m.filter || viewGet('mail.filter', 'all');
   if (m.qAll == null) m.qAll = viewGet('mail.qAll', true); // 검색 범위: 전체 메일함(기본) / 이 폴더
+  if (m.qf == null) { m.qf = viewGet('mail.qf', 'all'); m.qk = viewGet('mail.qk', ''); m.adv = viewGet('mail.adv', {}) || {}; } // 검색 칸(전체, 보낸 사람 등)과 보낼 KQL
   m.fids = m.fids || {}; // 폴더 키 → 실제 Graph id (전체 검색 결과의 폴더 이름 찾기)
   if (m.page == null) m.page = Number(viewGet('mail.page', 1)) || 1; // 보던 페이지(F5 뒤 그대로)
   return m;
@@ -489,8 +490,10 @@ async function renderMail() {
           <h2 id="mail-ltitle"></h2><span class="mail-cnt" id="mail-cnt"></span>
           <form class="mail-search" id="mail-sf" role="search">
             <span class="mail-search-ic">${ico('search', 'sm')}</span>
-            <input class="input" id="mail-q" type="search" placeholder="메일 검색" value="${esc(m.q)}" autocomplete="off">
+            <input class="input" id="mail-q" type="search" placeholder="메일 검색" value="${esc(m.q)}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="mail-qsug" aria-expanded="false">
             <button class="iconbtn mail-ref-m" type="button" data-ref aria-label="새로고침">${ico('refresh', 'sm')}</button>
+            <ul class="mail-sug mail-qsug" id="mail-qsug" role="listbox" aria-label="검색 범위" hidden></ul>
+            <div class="mail-adv" id="mail-adv" role="dialog" aria-label="상세검색" hidden></div>
           </form>
         </div>
         <div class="mail-scope" id="mail-scope" hidden><span class="mail-seg" role="group" aria-label="검색 범위">
@@ -512,8 +515,8 @@ async function renderMail() {
   $('#mail-new').addEventListener('click', () => mailOpenCompose({ mode: 'new' }));
   $('#mail-fab').addEventListener('click', () => mailOpenCompose({ mode: 'new' }));
   PAGE.querySelectorAll('[data-ref]').forEach((b) => b.addEventListener('click', () => { mailLoadCounts(); mailLoadList(); }));
-  $('#mail-sf').addEventListener('submit', (e) => { e.preventDefault(); m.q = $('#mail-q').value.trim(); m.sel = null; m.msg = null; mailViewSave(); mailLoadList(); });
-  $('#mail-q').addEventListener('search', () => { if (!$('#mail-q').value) { m.q = ''; mailViewSave(); mailLoadList(); } });
+  mailQSug();
+  $('#mail-q').addEventListener('search', () => { if (!$('#mail-q').value) { m.q = ''; m.qk = ''; mailViewSave(); mailLoadList(); } });
   $('#mail-filter').addEventListener('change', (e) => { m.filter = e.target.value; mailViewSave(); mailDrawFolders(); mailLoadList(); });
   $('#mail-fnav').addEventListener('keydown', mailFnavKey);
   PAGE.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
@@ -550,7 +553,92 @@ function mailDrawShell() {
   mailSyncLayers();
   mailViewSave();
 }
-function mailViewSave() { const m = ui.mail; viewSet('mail.q', m.q); viewSet('mail.filter', m.filter); viewSet('mail.qAll', m.qAll); viewSet('mail.sel', mailReadOn(m) ? m.sel : null); }
+/* 메일 검색(2026-12-10 사용자 "하이웍스처럼"): 검색어를 치면 아래에 범위 목록. 그냥 Enter면 전체.
+   보낸 사람, 받는 사람, 제목, 본문은 Graph $search KQL(from:, to:, subject:, body:)로, 띄어 쓴 말은 모두 들어간 메일만.
+   상세검색은 기간(received), 메일함(전체/이 폴더), 첨부(hasattachments), 보낸 사람, 받는 사람, 제목을 AND로 묶는다. 메일 메모 기능은 없어 '메모' 줄은 뺌 */
+const MAIL_QF = [{ k: 'all', l: '전체' }, { k: 'from', l: '보낸 사람' }, { k: 'to', l: '받는 사람' }, { k: 'subject', l: '제목' }, { k: 'body', l: '본문 키워드' }];
+const mailKqlEsc = (v) => String(v || '').replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim();
+const mailKqlField = (f, v) => mailKqlEsc(v).split(' ').filter(Boolean).map((w) => `${f}:${w}`).join(' AND ');
+const mailDayAfter = (d) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+function mailAdvKql(a) {
+  const p = [];
+  ['from', 'to', 'subject'].forEach((f) => { if (mailKqlEsc(a[f])) p.push(mailKqlField(f, a[f])); });
+  if (a.since) p.push(`received>=${a.since}`);
+  if (a.until) p.push(`received<${mailDayAfter(a.until)}`);
+  if (a.att) p.push(`hasattachments:${a.att === 'y'}`);
+  return p.join(' AND ');
+}
+function mailAdvLabel(a) {
+  const p = [];
+  if (a.since || a.until) p.push(`${a.since || ''}～${a.until || ''}`);
+  [['from', '보낸 사람'], ['to', '받는 사람'], ['subject', '제목']].forEach(([f, l]) => { if (mailKqlEsc(a[f])) p.push(`${l} ${mailKqlEsc(a[f])}`); });
+  if (a.att) p.push(a.att === 'y' ? '첨부 있음' : '첨부 없음');
+  return p.join(', ');
+}
+function mailQSug() {
+  const m = ui.mail, inp = $('#mail-q'), ul = $('#mail-qsug'), adv = $('#mail-adv');
+  let idx = 0;
+  const N = 6; // 전체, 보낸 사람, 받는 사람, 제목, 본문 키워드, 상세검색
+  const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+  const li = (i, html) => `<li id="mail-qs-${i}" class="${i === idx ? 'on' : ''}" data-qi="${i}" role="option" aria-selected="${i === idx}">${html}</li>`;
+  const draw = () => {
+    const q = esc(inp.value.trim()), sep = '<li class="mail-qsep" role="separator"></li>';
+    ul.innerHTML = MAIL_QF.slice(0, 4).map((f, i) => li(i, `<span class="k">${f.l}</span><span class="v">: ${q}</span>`)).join('')
+      + sep + li(4, `${ico('search', 'sm')}<span class="k">본문 키워드</span><span class="v">: ${q}</span><span class="mail-qhelp" title="본문 내용까지 찾음" aria-label="본문 내용까지 찾음">${ico('help', 'sm')}</span>`)
+      + sep + li(5, '<span class="k">상세검색</span>');
+    ul.hidden = false; inp.setAttribute('aria-expanded', 'true'); inp.setAttribute('aria-activedescendant', `mail-qs-${idx}`);
+  };
+  const open = () => { if (inp.value.trim()) { adv.hidden = true; draw(); } else close(); };
+  const run = (f, q) => {
+    m.sel = null; m.msg = null; m.qf = f;
+    if (f === 'adv') { m.qk = mailAdvKql(m.adv); m.q = m.qk ? mailAdvLabel(m.adv) : ''; inp.value = m.q; }
+    else { m.q = q; m.qk = q ? (f === 'all' ? mailKqlEsc(q) : mailKqlField(f, q)) : ''; }
+    mailViewSave(); mailLoadList();
+  };
+  const drawAdv = () => {
+    const a = m.adv || {}, v = (k) => esc(a[k] || ''), sel = (k, x) => ((a[k] || '') === x ? 'selected' : '');
+    adv.innerHTML = `<div class="mail-adv-g">
+      <label for="mail-a-since">기간</label><div class="mail-adv-d"><input class="input" id="mail-a-since" type="date" data-a="since" value="${v('since')}" aria-label="시작일"><span>～</span><input class="input" type="date" data-a="until" value="${v('until')}" aria-label="종료일"></div>
+      <label for="mail-a-box">메일함</label><select class="select" id="mail-a-box" data-a="box"><option value="1" ${m.qAll ? 'selected' : ''}>전체 메일함</option><option value="0" ${m.qAll ? '' : 'selected'}>${esc(mailFolderName(m.folder))}</option></select>
+      <label for="mail-a-att">첨부</label><select class="select" id="mail-a-att" data-a="att"><option value="" ${sel('att', '')}>전체</option><option value="y" ${sel('att', 'y')}>있음</option><option value="n" ${sel('att', 'n')}>없음</option></select>
+      <label for="mail-a-from">보낸 사람</label><input class="input" id="mail-a-from" data-a="from" value="${v('from')}" autocomplete="off">
+      <label for="mail-a-to">받는 사람</label><input class="input" id="mail-a-to" data-a="to" value="${v('to')}" autocomplete="off">
+      <label for="mail-a-subject">제목</label><input class="input" id="mail-a-subject" data-a="subject" value="${v('subject')}" autocomplete="off">
+    </div>
+    <div class="mail-adv-b"><button class="btn" type="button" data-adv="reset">초기화</button><button class="btn" type="button" data-adv="close">닫기</button><button class="btn primary" type="button" data-adv="go">검색</button></div>`;
+    adv.hidden = false; close();
+    adv.querySelector('input')?.focus();
+  };
+  const advGo = () => {
+    const a = {}; adv.querySelectorAll('[data-a]').forEach((el) => { if (el.dataset.a !== 'box' && el.value.trim()) a[el.dataset.a] = el.value.trim(); });
+    if (!mailAdvKql(a)) { toast('찾을 조건을 하나 이상 넣어 주세요'); return; }
+    m.adv = a; m.qAll = adv.querySelector('[data-a="box"]').value === '1';
+    adv.hidden = true; run('adv');
+  };
+  const pick = (i) => { close(); if (i === 5) return drawAdv(); const q = inp.value.trim(); if (!q) return run('all', ''); run(MAIL_QF[i].k, q); };
+  inp.addEventListener('input', () => { idx = 0; open(); });
+  inp.addEventListener('blur', () => setTimeout(close, 150));
+  inp.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // 한글 조합 Enter는 조합만 끝내고, 이어 오는 Enter로 고른다
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) { if (inp.value.trim()) draw(); return; } idx = (idx + (e.key === 'ArrowDown' ? 1 : N - 1)) % N; draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(ul.hidden ? 0 : idx); }
+    else if (e.key === 'Escape' && !ul.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+  });
+  ul.addEventListener('mousedown', (e) => { const x = e.target.closest('[data-qi]'); e.preventDefault(); if (x) pick(Number(x.dataset.qi)); });
+  $('#mail-sf').addEventListener('submit', (e) => { e.preventDefault(); if (!adv.hidden) advGo(); else pick(ul.hidden ? 0 : idx); });
+  adv.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-adv]'); if (!b) return;
+    if (b.dataset.adv === 'go') advGo();
+    else if (b.dataset.adv === 'close') { adv.hidden = true; inp.focus(); }
+    else adv.querySelectorAll('[data-a]').forEach((el) => { el.value = el.dataset.a === 'box' ? '1' : ''; });
+  });
+  adv.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); adv.hidden = true; inp.focus(); }
+    else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'INPUT') { e.preventDefault(); advGo(); }
+  });
+  if (!mailQSug.doc) { mailQSug.doc = true; document.addEventListener('mousedown', (e) => { const a = $('#mail-adv'); if (a && !a.hidden && !e.target.closest('#mail-sf')) a.hidden = true; }); }
+}
+function mailViewSave() { const m = ui.mail; viewSet('mail.q', m.q); viewSet('mail.qf', m.qf); viewSet('mail.qk', m.qk); viewSet('mail.adv', m.adv); viewSet('mail.filter', m.filter); viewSet('mail.qAll', m.qAll); viewSet('mail.sel', mailReadOn(m) ? m.sel : null); }
 
 /* 폰에서 읽기·쓰기 화면은 하단 탭바 자리에 메일 전용 바를 쓴다 (mail.css가 body 클래스로 탭바를 가린다) */
 function mailSyncBody() {
@@ -672,7 +760,8 @@ function mailFnavKey(e) {
 /* 목록 제목과 검색 범위(이 폴더 / 전체 메일함). 범위 전환은 검색 중에만 보인다 */
 function mailDrawTitle() {
   const m = ui.mail, t = $('#mail-ltitle'), sc = $('#mail-scope');
-  if (t) t.textContent = m.q ? `"${m.q}" 검색 결과` : mailFolderName(m.folder);
+  const fl = MAIL_QF.find((f) => f.k === m.qf && f.k !== 'all')?.l;
+  if (t) t.textContent = !m.q ? mailFolderName(m.folder) : m.qf === 'adv' ? '상세검색 결과' : fl ? `${fl} : ${m.q}` : `"${m.q}" 검색 결과`;
   if (!sc) return;
   sc.hidden = !m.q;
   sc.querySelectorAll('[data-scope]').forEach((b) => { const on = (b.dataset.scope === '1') === !!m.qAll; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
@@ -815,7 +904,7 @@ async function mailLoadList(page) {
   mailDrawTitle();
   mailDrawCount();
   // 늦게 온 이전 요청(다른 폴더·검색·보기, 다른 페이지)이 새 목록을 덮지 않게 마지막 요청만 반영
-  const my = (m.listSeq = (m.listSeq || 0) + 1), key = [m.folder, m.q, m.filter, !!m.qAll].join('\n');
+  const my = (m.listSeq = (m.listSeq || 0) + 1), key = [m.folder, m.q, m.qk, m.filter, !!m.qAll].join('\n');
   const mb = mailBoxOf(m.folder);
   const same = m.listKey === undefined || m.listKey === key; // 같은 목록을 다시 읽을 땐(삭제·새로고침) 보던 페이지 그대로
   if (!same || !m.qPages) { m.qPages = []; m.total = null; }
@@ -830,7 +919,7 @@ async function mailLoadList(page) {
     if (m.q && pg > 1) url = m.qPages[pg - 1];
     else {
       const q = new URLSearchParams({ $top: String(MAIL_PAGE), $select: MAIL_LIST_SEL });
-      if (m.q) q.set('$search', `"${m.q.replace(/"/g, '')}"`); // $search 는 $orderby·$filter 와 함께 못 쓴다 (관련도 순)
+      if (m.q) q.set('$search', `"${m.qk || mailKqlEsc(m.q)}"`); // $search 는 $orderby·$filter 와 함께 못 쓴다 (관련도 순). 칸별 검색은 from:, to:, subject:, body: KQL
       else {
         const dateKey = { sentitems: 'sentDateTime', drafts: 'lastModifiedDateTime' }[mailFid(m.folder)] || 'receivedDateTime';
         q.set('$orderby', `${dateKey} desc`);
