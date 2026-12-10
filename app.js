@@ -1,14 +1,13 @@
 /* SPACE WORKS — 화면 로직 (프레임워크 없음). 데이터·로그인은 graph.js */
 const $ = (s, el = document) => el.querySelector(s);
 const PAGE = $('#page');
-const CATS = ['법인설립', '금감원', '사무실 세팅', '회사소개·대외', '투자·딜', '개발', '기타'];
 const PSTAT = ['아이디어', '설계', '개발 중', '운영 중', '보류'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const DAY1 = '2026-11-02'; // 입사 첫날 = Day-1 (업무일지 표기)
 
-let S = null;            // 할 일·프로그램·D-day·브리핑·기록 목록
+let S = null;            // 할 일 메모·프로그램·D-day·브리핑·기록 목록
 let CALC = {};           // 일정 캐시 key → 응답
-let ui = { todoTab: viewGet('todoTab', 'open'), todoEdit: null, progSel: viewGet('progSel', null), progTab: viewGet('progTab', 'all'), note: viewGet('note', null), noteQ: viewGet('noteQ', ''), noteOpen: viewGet('noteOpen', false), calStart: null };
+let ui = { progSel: viewGet('progSel', null), progTab: viewGet('progTab', 'all'), note: viewGet('note', null), noteQ: viewGet('noteQ', ''), noteOpen: viewGet('noteOpen', false), calStart: null };
 let noteTimer = null;
 
 // ---------- 유틸 ----------
@@ -208,20 +207,19 @@ async function load() {
   // 딜 노트: 파이프라인 딜 폴더마다 02. 작성자료(graph.js listDealNotes). 파이프라인을 못 읽으면 지난 목록 그대로
   const dealP = (typeof pipeLoad === 'function' ? pipeLoad() : Promise.reject())
     .then(() => STORE.listDealNotes(ppS.items.filter((x) => ppOk(x) && x.folder).map((x) => x.folder), prevD)).then((d) => { dnCachePut(d); return d; }).catch(() => prevD);
-  const [todos, programs, milestones, brief, mine, team, , deal] = await Promise.all([
-    STORE.readJSON('todos'), STORE.readJSON('programs'), STORE.readJSON('milestones'),
+  const [tm, programs, milestones, brief, mine, team, deal] = await Promise.all([
+    tmLoad().catch((e) => { if (S?.tm) return S.tm; throw e; }), STORE.readJSON('programs'), STORE.readJSON('milestones'),
     STORE.readText('data/briefing.md'), STORE.listNotes(prevN.filter((n) => !n.team)),
     STORE.listTeamNotes(prevT).catch(() => prevT), // 팀 회의록을 못 읽어도 내 기록은 보인다
-    ttLoad().catch(() => false), // 팀 할 일도 같이(못 읽으면 지난 것 그대로)
     first ? prevD : dealP, // 처음엔 기다리지 않는다(dnLate)
   ]);
   const notes = [...mine, ...team, ...deal].sort((a, b) => b.mtime - a.mtime);
   const me = await meP;
-  S = { todos, programs, milestones, briefing: { text: brief.text, mtime: brief.mtime }, notes, me, auth: { connected: true, upn: G.account.username } };
+  S = { tm, programs, milestones, briefing: { text: brief.text, mtime: brief.mtime }, notes, me, auth: { connected: true, upn: G.account.username } };
   meChrome();
   counts(); foot(); mailUnread(); if (mailSeen === null) mailNotify();
   if (typeof rqInit === 'function') rqInit();
-  tcSync(1500); // 할 일 마감 일정 맞추기(바뀐 게 없으면 서버를 부르지 않는다)
+  tcSync(1500); // 할 일 기한 일정 맞추기(바뀐 게 없으면 서버를 부르지 않는다)
   if (first) dealP.then(dnLate);
 }
 
@@ -271,83 +269,162 @@ function save(coll) {
         break;
       }
     } while (q.again);
-  })().finally(() => { q.p = null; if (coll === 'todos') tcSync(); });
+  })().finally(() => { q.p = null; });
   return q.p;
 }
-const saving = () => Object.values(SAVING).some((q) => q.p) || TT.busy > 0;
+const saving = () => Object.values(SAVING).some((q) => q.p);
 
-/* ---------- 팀 할 일(맡기기, 2026-11-12): 팀 파일함 '_웍스/할일.json' 하나를 세 사람이 같이 쓴다 ----------
-   항목 { id, title, due, cat, memo, assignee, by, at, done, doneAt } — assignee·by는 이메일.
-   내 목록 = 내 OneDrive todos.json + 나에게 맡겨진 팀 할 일. '맡긴 일' 탭 = 내가 남에게 맡긴 것.
-   저장은 요청사항(feedback.js)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용한다 — 바꾸는 함수는 여러 번 적용돼도 같은 결과여야 한다 */
+// 세 분 메일 주소(법인 설립·전자서명이 쓴다). 2026-12-10 할 일 맡기기는 뺌(각자 메모)
 const PEOPLE_MAIL = { 탁지원: 'jw.tak@universeinvest.co.kr', 유선열: 'sunyeul.yu@universeinvest.co.kr', 배청준: 'chungjun.bae@universeinvest.co.kr' };
 const mailId = (s) => String(s || '').toLowerCase().split('@')[0]; // 옛 주소(@spaceinve.com)도 같은 사람
 const isMe = (email) => !!email && mailId(email) === mailId(G.account?.username);
 const personName = (email) => Object.keys(PEOPLE_MAIL).find((n) => mailId(PEOPLE_MAIL[n]) === mailId(email)) || mailId(email);
-const TT_PATH = '_웍스/할일.json';
-const TT = { items: [], etag: null, loaded: false, gen: 0, busy: 0, q: Promise.resolve() };
-const ttUrl = () => `/drives/${CFG.teamDrive}/root:/${TT_PATH.split('/').map(encodeURIComponent).join('/')}:`;
-const isTT = (t) => TT.items.includes(t);
-const ttCan = (t) => isMe(t.assignee) || isMe(t.by); // 완료·수정·삭제는 담당자와 만든 사람만
-const ttGiven = () => TT.items.filter((t) => isMe(t.by) && !isMe(t.assignee));
-const todoAll = () => [...S.todos.items, ...TT.items.filter((t) => isMe(t.assignee))];
-// 할 일 숫자는 사이드바, 홈, 폰 배지 모두 이 기준(12/07 사용자 확정): 기한 지남 + 오늘 + 7일 안
-const todoSoonN = (td = today()) => todoAll().filter((t) => !t.done && t.due && diffDays(t.due, td) <= 7).length;
-const todoFind = (id) => S.todos.items.find((x) => x.id === id) || TT.items.find((x) => x.id === id && ttCan(x));
-const tMemo = (t) => (isTT(t) ? t.memo : t.note) || '';
-const ttWho = (t) => (isTT(t) ? `<span class="tt-who">${esc(`${isMe(t.by) ? '나' : personName(t.by)} → ${isMe(t.assignee) ? '나' : personName(t.assignee)}`)}</span>` : '');
-const whoOpts = () => Object.entries(PEOPLE_MAIL).filter(([, m]) => !isMe(m));
 
-// inSave: ttSave 안에서 부를 때. 밖에서 부른 읽기는 저장 중이거나 그사이 저장이 있었으면 버린다(false)
-async function ttLoad(inSave) {
-  const g = TT.gen;
-  let items = [], etag = null;
+/* ---------- 할 일 메모(2026-12-10 사용자 "메모장 기능처럼(우리 업무일지처럼) 쓸 수 있게") ----------
+   각자 OneDrive SPACE WORKS/data/todo.txt 한 장(나만 보는 메모, 맡기기 없음). 편집은 업무일지 편집기(openNote, 이름 TM_NAME)를 그대로 쓴다.
+   줄 규칙: 맨 앞 [ ] 또는 [] = 체크 칸, [x] = 끝냄(회색 취소선). 줄 안 M/D(또는 YYYY-MM-DD) = 기한, '매월 N일' = 매달 반복.
+   대시보드, 폰 첫 화면, 달력, 내 Outlook 종일 일정(tcSync)은 체크 안 된 기한 줄만 본다.
+   끝낸 줄은 다음 날 처음 읽을 때(파일 수정일이 오늘 전이면) 파일 아래 '=== 완료 ===' 묶음의 날짜 줄 아래로 옮긴다(들여 쓴 아래 줄도 같이).
+   반복 줄은 옮기지 않고 달이 바뀌면 체크를 푼다. 옛 todos.json은 todo.txt가 없을 때 한 번 옮겨 적고 원본은 그대로 둔다 */
+const TM_NAME = '@할 일', TM_FILE = 'data/todo.txt', TM_SEP = '=== 완료 ===';
+const TM_BOX = /^([\t ]*)(\[[ xXvV]?\])[ \t]?/;
+const TM_DATE = /(^|[^\d./-])(?:(\d{4})[.-](\d{1,2})[.-](\d{1,2})|(\d{1,2})\/(\d{1,2}))(?![\d/])/;
+const TM_REP = /(?:매월|매달)\s*(\d{1,2})\s*일/;
+const tmBoxDone = (b) => /[xv]/i.test(b || '');
+const tmInd = (s) => s.match(/^[\t ]*/)[0].replace(/\t/g, '    ').length;
+// 줄 안 날짜. 연도 없는 M/D는 오늘에서 가까운 쪽(반년 넘게 지났으면 내년, 반년 넘게 남았으면 작년)
+function tmDue(text) {
+  const m = TM_DATE.exec(text); if (!m) return null;
+  let y = m[2] ? +m[2] : new Date().getFullYear();
+  const mo = +(m[3] || m[5]), d = +(m[4] || m[6]);
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(y, mo, 0).getDate()) return null;
+  let k = `${y}-${pad(mo)}-${pad(d)}`;
+  if (!m[2]) { const dd = diffDays(k, today()); if (dd < -180) k = `${++y}-${k.slice(5)}`; else if (dd > 185) k = `${--y}-${k.slice(5)}`; }
+  return { k, at: m.index + m[1].length, len: m[0].length - m[1].length };
+}
+function tmRepNext(n, from = today()) { // 매월 n일의 다음 날짜(그 달에 n일이 없으면 말일)
+  const f = parse(from);
+  for (let i = 0; i < 2; i++) {
+    const y = f.getFullYear(), mo = f.getMonth() + i, k = ymd(new Date(y, mo, Math.min(n, new Date(y, mo + 1, 0).getDate())));
+    if (k >= from) return k;
+  }
+  return null;
+}
+function tmLines(main) {
+  return String(main || '').split('\n').map((raw, i) => {
+    const b = TM_BOX.exec(raw), ind = b ? b[1] : raw.match(/^[\t ]*/)[0], body = b ? raw.slice(b[0].length) : raw.slice(ind.length);
+    const rep = TM_REP.exec(body), du = rep ? null : tmDue(body);
+    const title = (rep ? body.replace(rep[0], ' ') : du ? `${body.slice(0, du.at)} ${body.slice(du.at + du.len)}` : body).replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+    return { i, raw, ind, box: b ? b[2] : null, done: !!b && tmBoxDone(b[2]), title, due: rep ? tmRepNext(+rep[1]) : du ? du.k : null, rep: rep ? +rep[1] : 0, id: `L${i}` };
+  });
+}
+// 체크 안 된 기한 줄(반복 줄은 다음 날짜). 대시보드·폰·숫자 배지가 이 목록을 쓴다
+const tmTodos = () => (S?.tm?.lines || []).filter((x) => x.title && x.due && !x.done);
+const todoSoonN = (td = today()) => tmTodos().filter((t) => diffDays(t.due, td) <= 7).length; // 사이드바, 홈, 폰 배지 기준(12/07): 기한 지남 + 오늘 + 7일 안
+function tmDoneSince(k) { // k일 뒤로 끝낸 줄 수(완료 묶음 + 오늘 체크한 줄)
+  const top = (l) => TM_BOX.test(l) && !/^[\t ]/.test(l);
+  return (S?.tm?.done || []).filter((g) => g.d >= k).reduce((a, g) => a + g.lines.filter(top).length, 0) + (S?.tm?.lines || []).filter((x) => x.done && !x.rep && !x.ind).length;
+}
+function tmSplit(text) {
+  const all = String(text || '').replace(/\r\n?/g, '\n').split('\n'), k = all.findIndex((l) => l.trim() === TM_SEP);
+  const main = (k < 0 ? all : all.slice(0, k)).join('\n').replace(/\n+$/, ''), done = [];
+  let g = null;
+  for (const l of k < 0 ? [] : all.slice(k + 1)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(l.trim())) { g = { d: l.trim(), lines: [] }; done.push(g); continue; }
+    if (!l.trim()) continue;
+    if (!g) { g = { d: '', lines: [] }; done.push(g); }
+    g.lines.push(l);
+  }
+  return { main, done };
+}
+function tmJoin(main, done) {
+  const d = done.filter((g) => g.lines.length).map((g) => (g.d ? `${g.d}\n` : '') + g.lines.join('\n')).join('\n\n');
+  return String(main || '').replace(/\n+$/, '') + (d ? `\n\n${TM_SEP}\n${d}\n` : '\n');
+}
+const tmPut = (main, done, version) => STORE.writeText(TM_FILE, tmJoin(main, done).replace(/\n/g, '\r\n'), version);
+// 다음 날 정리: 끝낸 줄(아래 들여 쓴 줄 포함)을 완료 묶음으로, 달이 바뀌었으면 반복 줄 체크 풀기. 바뀌었으면 true
+function tmSweep(t) {
+  const td = today(), last = t.mtime ? ymd(new Date(t.mtime * 1000)) : td;
+  if (last >= td) return false;
+  const L = t.main.split('\n'), keep = [], moved = [];
+  let ch = false;
+  for (let i = 0; i < L.length; i++) {
+    const b = TM_BOX.exec(L[i]);
+    if (!b || !tmBoxDone(b[2])) { keep.push(L[i]); continue; }
+    if (TM_REP.test(L[i])) { if (last.slice(0, 7) < td.slice(0, 7)) { keep.push(b[1] + '[ ]' + L[i].slice(b[1].length + b[2].length)); ch = true; } else keep.push(L[i]); continue; }
+    const base = tmInd(L[i]);
+    let j = i + 1; while (j < L.length && L[j].trim() && tmInd(L[j]) > base) j++;
+    moved.push(...L.slice(i, j).map((l) => (l.startsWith(b[1]) ? l.slice(b[1].length) : l.trimStart())));
+    i = j - 1; ch = true;
+  }
+  if (moved.length) { if (t.done[0]?.d !== last) t.done.unshift({ d: last, lines: [] }); t.done[0].lines.push(...moved); }
+  t.main = keep.join('\n');
+  return ch;
+}
+async function tmFromOld() { // 옛 할 일 목록(todos.json) → 메모 글. 긴 설명·분류는 옮기지 않는다
+  const o = await STORE.readJSON('todos'), items = Array.isArray(o.items) ? o.items.filter((x) => x && x.title) : [];
+  if (!items.length) return null;
+  const MON = /^(.*?)\s*\(\d{4}년\s*\d{1,2}월분\)$/, seen = new Set(), rep = []; // 달마다 만든 줄(월 결산 등)은 '매월 N일' 한 줄로
+  const open = items.filter((x) => !x.done).sort(sortTodos).flatMap((x) => {
+    const m = MON.exec(x.title);
+    if (m && x.due) { if (!seen.has(m[1])) { seen.add(m[1]); rep.push(`[ ] 매월 ${+x.due.slice(8)}일 ${m[1]}`); } return []; }
+    return [`[ ] ${x.title}${x.due ? ` ${md(x.due)}` : ''}`];
+  });
+  open.unshift(...rep);
+  const done = {}; items.filter((x) => x.done).forEach((x) => (done[x.doneAt || ''] ||= []).push(`[x] ${x.title}`));
+  const ds = Object.keys(done).sort().reverse();
+  return open.join('\n') + (ds.length ? `\n\n${TM_SEP}\n${ds.map((d) => (d ? `${d}\n` : '') + done[d].join('\n')).join('\n\n')}` : '');
+}
+async function tmLoad() {
+  const r = await STORE.readText(TM_FILE);
+  let t = { ...tmSplit(r.text), version: r.version, mtime: r.mtime };
+  if (!r.version) { // 처음: 옛 목록이 있으면 옮겨 적는다
+    const old = await tmFromOld().catch(() => null);
+    if (old) {
+      t = { ...tmSplit(old), version: null, mtime: Date.now() / 1000 };
+      try { t.version = await tmPut(t.main, t.done, null); } catch (e) { if (e.status === 409) return tmLoad(); /* 다른 기기가 먼저 옮겼다 */ }
+    }
+  } else if (!(cur?.name === TM_NAME && (cur.dirty || cur.saving))) {
+    const w = { main: t.main, done: t.done.map((g) => ({ d: g.d, lines: [...g.lines] })), mtime: t.mtime };
+    if (tmSweep(w)) try { t = { ...w, version: await tmPut(w.main, w.done, t.version), mtime: Date.now() / 1000 }; } catch { /* 다음에 다시 */ }
+  }
+  t.lines = tmLines(t.main);
+  return t;
+}
+// 편집기 밖(대시보드·달력)에서 고칠 때: 쓰던 글을 먼저 저장하고 최신 본에 적용
+async function tmSave(main, msg) {
+  S.tm.main = main; S.tm.lines = tmLines(main); counts();
   try {
-    const meta = await G.get(`${ttUrl()}?$select=eTag`);
-    const d = JSON.parse((await G.get(`${ttUrl()}/content`, { type: 'text' })) || '{}');
-    items = Array.isArray(d.items) ? d.items.filter((x) => x && typeof x === 'object' && x.id) : []; etag = meta.eTag;
-  } catch (e) { if (e.status !== 404) throw e; } // 404 = 아직 아무도 안 맡김
-  if (inSave !== true && (g !== TT.gen || TT.busy)) return false;
-  TT.items = items; TT.etag = etag; TT.loaded = true;
+    S.tm.version = await tmPut(main, S.tm.done, S.tm.version); S.tm.mtime = Date.now() / 1000;
+    if (cur?.name === TM_NAME && !cur.dirty) { cur.text = main; cur.version = S.tm.version; }
+    if (msg) toast(msg);
+    tcSync();
+  } catch (e) { toast(e.message); S.tm = await tmLoad().catch(() => S.tm); counts(); render(); }
+}
+async function tmFlush() {
+  if (cur?.name !== TM_NAME) return true;
+  await flushNote();
+  if (cur.conflict || cur.dirty) { toast(NOTE_CONFLICT); return false; }
   return true;
 }
-// 다른 사람이 먼저 저장했으면(412·409) 다시 읽고 다시 적용. 다시 읽었으면 true(남이 바꾼 것도 화면에 반영)
-async function ttSave(fn) {
-  TT.gen++;
-  try {
-    if (!TT.loaded) await ttLoad(true); // 처음 읽기가 실패했으면 먼저 읽는다(빈 목록으로 남의 할 일을 덮지 않게)
-    for (let i = 0; i < 4; i++) {
-      if (i) await ttLoad(true);
-      fn(TT.items);
-      try {
-        const r = await G.put(`${ttUrl()}/content${TT.etag ? '' : '?@microsoft.graph.conflictBehavior=fail'}`, JSON.stringify({ items: TT.items }, null, 1),
-          { headers: { 'Content-Type': 'application/json', ...(TT.etag ? { 'If-Match': TT.etag } : {}) } });
-        TT.etag = r?.eTag || null;
-        return i > 0;
-      } catch (e) { if (![409, 412].includes(e.status)) throw e; }
-    }
-    throw new Error('다른 사람이 동시에 고치고 있습니다. 잠시 후 다시 해 주세요');
-  } finally { TT.gen++; }
+async function tmToggle(id) {
+  const x = S.tm.lines.find((l) => l.id === id); if (!x || !(await tmFlush())) return;
+  const L = S.tm.main.split('\n'); let i = L[x.i] === x.raw ? x.i : L.indexOf(x.raw);
+  if (i < 0) return render();
+  L[i] = x.box ? x.ind + (x.done ? '[ ]' : '[x]') + x.raw.slice(x.ind.length + x.box.length) : `${x.ind}[x] ${x.raw.slice(x.ind.length)}`;
+  await tmSave(L.join('\n'));
+  render();
 }
-// 화면에 먼저 적용하고 저장은 줄을 세운다. 실패하면 다시 읽어 저장 안 된 변경을 걷어낸다
-function ttAct(fn, msg) {
-  fn(TT.items); TT.busy++; TT.gen++; counts();
-  return (TT.q = TT.q.then(async () => {
-    let redraw = false;
-    try { redraw = await ttSave(fn); if (msg) toast(msg); } catch (e) { toast(e.message); TT.loaded = false; await ttLoad(true).catch(() => {}); redraw = true; }
-    finally { TT.busy--; counts(); tcSync(); }
-    if (redraw && ['home', 'todos', 'calendar'].includes(route()) && !ui.todoEdit && !ui.calEdit && !document.activeElement?.matches('input,textarea,select')) render();
-  }));
+async function tmAppend(line) {
+  if (!(await tmFlush())) return;
+  const m = S.tm.main.replace(/\n+$/, '');
+  await tmSave(m ? `${m}\n${line}` : line, '할 일에 넣었습니다');
 }
-const ttNew = (f) => ({ id: uid(), title: f.title, due: f.due || null, cat: f.cat, memo: f.memo || '', assignee: f.assignee, by: (G.account?.username || '').toLowerCase(), at: new Date().toISOString(), done: false, doneAt: null });
-const ttAdd = (item) => ttAct((items) => { if (!items.some((x) => x.id === item.id)) items.push(item); }, `${personName(item.assignee)}님께 맡겼습니다`);
-const ttSet = (id, f) => ttAct((items) => { const x = items.find((i) => i.id === id); if (x && ttCan(x)) Object.assign(x, f); });
-const ttDel = (id) => ttAct((items) => { for (let i = items.length - 1; i >= 0; i--) if (items[i].id === id && ttCan(items[i])) items.splice(i, 1); }, '삭제했습니다');
 
-/* ---------- 할 일 마감 → 내 Outlook 캘린더 종일 일정 (2026-11-14 사용자 "내 캘린더에 종일 일정으로") ----------
-   대상: 내 목록의 할 일(내 할 일 + 나에게 맡겨진 팀 할 일) 중 마감 있고 안 끝난 것. 내가 남에게 맡긴 일은 넣지 않는다.
-   연결 표: 내 OneDrive data/todo_cal.json { 할 일 id: { id: 일정 id, due, title, team? } }. todos.json은 배열이고 브리핑(run.py)·Claude Code가
-   그대로 읽어서 형식을 바꾸지 않고 따로 둔다. 팀 할 일도 같은 표(팀 파일에 내 일정 id를 남기지 않게).
+
+/* ---------- 할 일 기한 → 내 Outlook 캘린더 종일 일정 (2026-11-14 사용자 "내 캘린더에 종일 일정으로") ----------
+   대상: 할 일 메모에서 체크 안 된 기한 줄(반복 줄은 다음 날짜 하나). 2026-12-10 메모로 바꾸며 키를 줄 제목으로(m:제목, 반복은 r:제목).
+   연결 표: 내 OneDrive data/todo_cal.json { 키: { id: 일정 id, due, title } }. 줄 제목을 고치면 옛 일정을 지우고 새로 만든다.
    맞추기: 할 일을 저장한 뒤·앱을 열거나 다시 읽은 뒤(바꿀 게 없으면 서버를 부르지 않는다). 실패한 것은 표를 그대로 두어 다음에 다시.
    Outlook에서 지운 일정(404)은 마감·제목이 바뀔 때만 새로 만든다. 그대로면 지운 뜻을 따른다.
    웍스 달력에는 할 일이 따로 보이므로 이 일정은 fetchCal에서 뺀다(tcIsEv). */
@@ -361,7 +438,11 @@ async function tcLoad() {
 }
 function tcWant() {
   const w = {};
-  for (const t of todoAll()) if (t.due && !t.done && t.title) w[t.id] = { due: t.due, title: t.title, ...(isTT(t) ? { team: true } : {}) };
+  for (const x of tmTodos()) {
+    const p = x.rep ? 'r' : 'm'; let key = `${p}:${x.title}`;
+    for (let n = 2; w[key]; n++) key = `${p}:${x.title}#${n}`;
+    w[key] = { due: x.due, title: x.title };
+  }
   return w;
 }
 function tcPlan() {
@@ -370,7 +451,7 @@ function tcPlan() {
     if (!M[tid]) ops.push({ k: 'add', tid, w });
     else if (M[tid].due !== w.due || M[tid].title !== w.title) ops.push({ k: 'set', tid, w });
   }
-  for (const [tid, m] of Object.entries(M)) if (!want[tid] && !(m.team && !TT.loaded)) ops.push({ k: 'del', tid }); // 팀 할 일을 못 읽은 동안엔 지우지 않는다
+  for (const tid of Object.keys(M)) if (!want[tid]) ops.push({ k: 'del', tid });
   return ops;
 }
 async function tcDo(op, made) {
@@ -413,7 +494,7 @@ async function tcPass() {
     await Promise.all(ops.slice(i, i + 3).map((op) => tcDo(op, made)));
     await tcSave(made);
   }
-  if (made.length > 1) toast(`할 일 마감 ${made.length}건을 내 캘린더에 넣었습니다`);
+  if (made.length > 1) toast(`할 일 기한 ${made.length}건을 내 캘린더에 넣었습니다`);
 }
 async function tcRun() {
   if (TC.busy) { TC.again = true; return; }
@@ -480,7 +561,7 @@ async function mailGoto(id) {
 }
 
 function counts() {
-  const n = todoSoonN(); // 나에게 맡겨진 팀 할 일 포함
+  const n = todoSoonN();
   document.querySelectorAll('[data-cnt=todos]').forEach((el) => { el.textContent = n || ''; });
   document.querySelectorAll('[data-badge=todos]').forEach((el) => { el.textContent = n || ''; });
   document.querySelectorAll('[data-cnt=programs]').forEach((el) => { el.textContent = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status)).length || ''; });
@@ -562,7 +643,8 @@ function render() {
   r = CRUMB[r] ? r : 'home';
   document.querySelectorAll('[data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === r));
   document.body.dataset.route = r;
-  if (r !== 'notes') { document.body.classList.remove('note-open'); if (cur?.dirty) flushNote(); } // 업무일지를 쓰다 다른 메뉴로 가도 저장
+  if (r !== 'notes') document.body.classList.remove('note-open');
+  if (cur?.dirty && r !== (cur.name === TM_NAME ? 'todos' : 'notes')) flushNote(); // 업무일지·할 일 메모를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[r];
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
   ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, spacetech: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), seal: () => renderSeal(PAGE), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
@@ -630,31 +712,26 @@ function dueInfo(t) {
 }
 const sortTodos = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.created || a.at || '').localeCompare(b.created || b.at || '');
 
-function toggleTodo(id) {
-  const t = todoFind(id); if (!t) return;
-  if (isTT(t)) { const to = !t.done; ttSet(id, { done: to, doneAt: to ? today() : null }); render(); return; }
-  t.done = !t.done; t.doneAt = t.done ? today() : null;
-  save('todos'); render();
-}
+const toggleTodo = (id) => tmToggle(id);
 
 // ---------- 홈 ----------
 function greet(h) { return h < 6 ? '늦은 시간까지 수고 많으십니다' : h < 12 ? '좋은 아침입니다' : h < 18 ? '좋은 오후입니다' : '오늘도 수고 많으셨습니다'; }
 
 function renderHome() {
   if (isMobile()) return renderHomeMobile();
-  const td = today(), d = new Date(), all = todoAll();
-  const open = all.filter((t) => !t.done);
+  const td = today(), d = new Date();
+  const open = tmTodos();
   const over = open.filter((t) => t.due && t.due < td).sort(sortTodos);
   const dueToday = open.filter((t) => t.due === td);
   const soon = open.filter((t) => t.due && t.due > td && diffDays(t.due, td) <= 7).sort(sortTodos);
   const weekEnd = ymd(addDays(weekStart(d), 6));
   const thisWeek = open.filter((t) => t.due && t.due >= td && t.due <= weekEnd);
-  const doneWeek = all.filter((t) => t.done && t.doneAt && t.doneAt >= ymd(weekStart(d)));
+  const doneWeek = tmDoneSince(ymd(weekStart(d)));
   const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
   const prog = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status));
   const b = S.briefing, bt = b.mtime ? new Date(b.mtime * 1000) : null;
   const nTodo = over.length + dueToday.length + soon.length;
-  const stat = (tab, cls, label, n) => `<a href="#todos" data-tab-link="${tab}" class="hs-it"><span class="hs-k">${label}</span><b class="hs-v ${n ? cls : ''}">${n}</b></a>`;
+  const stat = (tab, cls, label, n) => `<a href="#todos" class="hs-it"><span class="hs-k">${label}</span><b class="hs-v ${n ? cls : ''}">${n}</b></a>`;
   // 12/06 첫눈에 오늘 할 것: 오른쪽 맨 위에 인사·D-day → 오늘·내일 일정 → 해야 할 일(현황 숫자 포함). 달력은 왼쪽 위 그대로(PC 일정 메뉴 대신)
   PAGE.innerHTML = `
     <div class="home">
@@ -685,10 +762,10 @@ function renderHome() {
         </section>
         <section class="card sec-todo">
           <div class="card-head"><h2>해야 할 일 <span class="n">${nTodo}</span></h2><a class="btn sm act" href="#todos">전체 보기</a></div>
-          <div class="hs">${stat('over', 'red', '기한 지남', over.length)}${stat('today', 'blue', '오늘 마감', dueToday.length)}${stat('open', '', '이번 주 마감', thisWeek.length)}${stat('done', '', '이번 주 완료', doneWeek.length)}</div>
+          <div class="hs">${stat('over', 'red', '기한 지남', over.length)}${stat('today', 'blue', '오늘 마감', dueToday.length)}${stat('open', '', '이번 주 마감', thisWeek.length)}${stat('done', '', '이번 주 완료', doneWeek)}</div>
           <div class="card-body">
             ${homeTodoBlock('기한 지남', over)}${homeTodoBlock('오늘', dueToday, true)}${homeTodoBlock('7일 안', soon)}
-            ${!nTodo ? (open.some((t) => t.due) ? homeTodoBlock('다음 마감', open.filter((t) => t.due).sort(sortTodos).slice(0, 3)) : `<div class="empty">마감 있는 할 일 없음</div>`) : ''}
+            ${!nTodo ? (open.length ? homeTodoBlock('다음 마감', [...open].sort(sortTodos).slice(0, 3)) : `<div class="empty">마감 있는 할 일 없음</div>`) : ''}
           </div>
         </section>
         <section class="card sec-notes">
@@ -704,7 +781,6 @@ function renderHome() {
     </div>`;
   PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
   homeNotesBind(PAGE);
-  PAGE.querySelectorAll('[data-tab-link]').forEach((el) => el.addEventListener('click', () => { ui.todoTab = el.dataset.tabLink; }));
   homeCalendar();
   mountMonth($('#home-month'));
   if (typeof ipoHomeBlock === 'function') ipoHomeBlock().then((h) => { const box = $('#home-ipo'); if (box) { if (h) { box.outerHTML = h; if (typeof ipoHomeBrief === 'function') $('.ipo-home .card-body')?.insertAdjacentHTML('afterbegin', ipoHomeBrief()); } else box.remove(); } }).catch(() => {});
@@ -722,7 +798,7 @@ function homePrenew() {
 // ---------- 폰 첫 화면: 오늘 한 묶음 + 하이웍스 앱처럼 메뉴 모음(12/06 '첫눈에 오늘 할 것'으로 오늘을 위로) ----------
 function renderHomeMobile() {
   const td = today(), d = new Date();
-  const open = todoAll().filter((t) => !t.done);
+  const open = tmTodos();
   const over = open.filter((t) => t.due && t.due < td).sort(sortTodos);
   const dueToday = open.filter((t) => t.due === td);
   const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
@@ -757,7 +833,7 @@ function renderHomeMobile() {
       <div class="mh-head"><h2>오늘</h2></div>
       <ul class="mh-list" id="mh-ev"><li class="mh-empty">불러오는 중…</li></ul>
       ${over.length || dueToday.length ? `<div class="mh-sub">할 일</div><ul class="mh-list">${[...over, ...dueToday].slice(0, 5).map((t) => `
-        <li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="mh-tt">${esc(t.title)}${ttWho(t)}</span><span class="mh-due ${t.due < td ? 'red' : 'blue'}">${t.due < td ? `${diffDays(td, t.due)}일 지남` : '오늘'}</span></li>`).join('')}</ul>
+        <li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="mh-tt">${esc(t.title)}</span><span class="mh-due ${t.due < td ? 'red' : 'blue'}">${t.due < td ? `${diffDays(td, t.due)}일 지남` : '오늘'}</span></li>`).join('')}</ul>
         ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}` : ''}
     </section>
     <nav class="mh-grid">${menu.map(([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`).join('')}</nav>
@@ -1198,7 +1274,7 @@ function homeTodoBlock(label, items, noDue) {
   if (!items.length) return '';
   return `<div class="sec-label">${label} ${items.length}</div><ul class="list">${items.map((t) => {
     const di = dueInfo(t);
-    return `<li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><div class="t"><div class="ttl">${esc(t.title)}${ttWho(t)}</div></div>${noDue ? '' : `<span class="due-s ${di.cls}">${di.txt}</span>`}</li>`;
+    return `<li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><div class="t"><div class="ttl">${esc(t.title)}</div></div>${noDue ? '' : `<span class="due-s ${di.cls}">${di.txt}</span>`}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -1238,135 +1314,122 @@ function mdRender(text) {
   return html + (inList ? '</ul>' : '');
 }
 
-// ---------- 할 일 ----------
-// 보기: cat = 분류별(분류 안에서 기한순) · due = 기한순(남은 기간으로 묶고 분류는 제목 아래에). 마지막 선택을 기억한다
-ui.todoView = (() => { try { return localStorage.getItem('todoView') === 'due' ? 'due' : 'cat'; } catch { return 'cat'; } })();
-const DUE_GROUPS = [['기한 지남', (d) => d < 0], ['오늘', (d) => d === 0], ['7일 이내', (d) => d > 0 && d <= 7], ['그 뒤', (d) => d > 7], ['기한 없음', (d) => d === null]];
+// ---------- 할 일(한 장짜리 메모, 2026-12-10) ----------
+// 편집기는 업무일지와 같은 openNote(자동 저장, Tab 들여쓰기, Ctrl+S, 떠나기 전 확인). 아래 '완료'는 지난날 끝낸 줄(접힘)
+TAB_INFO.todos = {
+  title: '할 일',
+  rows: [
+    ['쓰는 법', ['업무일지처럼 줄을 써 내려가면 자동 저장. Tab 들여쓰기, Shift+Tab 내어쓰기, Ctrl+S 저장', '줄 맨 앞에 [ ] 또는 []를 치면 체크 칸. 누르면 체크되고 줄이 회색으로 바뀜. 체크 칸 줄에서 Enter를 치면 다음 줄에도 체크 칸', '체크한 줄은 다음 날 아래 완료 묶음으로 옮겨짐(들여 쓴 아래 줄도 같이). 완료에서 체크를 풀면 메모 맨 아래로 돌아옴']],
+    ['기한', ['줄 안에 12/15나 2027-03-31처럼 날짜가 있으면 기한 있는 할 일. 체크 안 된 줄만 대시보드 해야 할 일, 폰 첫 화면, 일정 달력에 뜸', '연도 없는 날짜는 오늘에서 가까운 쪽으로 읽음(반년 넘게 지난 날짜는 내년)', '매월 10일처럼 쓰면 매달 반복. 그 날짜 7일 전부터 대시보드에 뜨고, 체크하면 그 달은 끝, 다음 달에 체크가 풀림']],
+    ['저장 위치', '내 OneDrive SPACE WORKS/data/todo.txt. 나만 보는 메모'],
+  ],
+};
 function renderTodos() {
-  const td = today(), all = todoAll();
-  const tabs = {
-    open: ['진행 중', all.filter((t) => !t.done)],
-    today: ['오늘', all.filter((t) => !t.done && t.due === td)],
-    over: ['기한 지남', all.filter((t) => !t.done && t.due && t.due < td)],
-    done: ['완료', all.filter((t) => t.done)],
-    given: ['맡긴 일', ttGiven()], // 내가 남에게 맡긴 팀 할 일(완료 포함, 숫자는 남은 것만)
-  };
-  if (!tabs[ui.todoTab]) ui.todoTab = 'open';
-  viewSet('todoTab', ui.todoTab);
-  const [, items] = tabs[ui.todoTab];
-  const byDone = (a, b) => (b.doneAt || '').localeCompare(a.doneAt || '');
-  const grp = (h, g) => (g.length ? `<div class="todo-group"><h3>${h} <span class="muted" style="font-weight:500">${g.length}</span></h3>${g.map(todoRow).join('')}</div>` : '');
-  let body;
-  if (ui.todoTab === 'done') {
-    body = items.sort(byDone).map(todoRow).join('');
-  } else if (ui.todoTab === 'given') { // 맡은 사람별로, 남은 것 먼저
-    body = [...new Set(items.map((t) => personName(t.assignee)))].map((n) => {
-      const g = items.filter((t) => personName(t.assignee) === n);
-      return grp(esc(n), [...g.filter((t) => !t.done).sort(sortTodos), ...g.filter((t) => t.done).sort(byDone)]);
-    }).join('');
-  } else {
-    body = ui.todoView === 'due'
-      ? DUE_GROUPS.map(([h, f]) => grp(h, items.filter((t) => f(t.due ? diffDays(t.due, td) : null)).sort(sortTodos))).join('')
-      : CATS.map((c) => grp(c, items.filter((t) => (t.cat || '기타') === c).sort(sortTodos))).join('');
-  }
+  const open = viewGet('tmDone', false);
   PAGE.innerHTML = `
-    <div class="page-head"><h1>할 일</h1></div>
-    <section class="card">
-    <form class="addbar" id="addf">
-      <input class="input grow" id="add-title" placeholder="할 일을 입력하고 Enter" autocomplete="off" aria-label="할 일">
-      <select class="select" id="add-who" aria-label="담당" title="담당"><option value="">나</option>${whoOpts().map(([n, m]) => `<option value="${m}">${n}</option>`).join('')}</select>
-      <select class="select" id="add-cat" aria-label="분류">${CATS.map((c) => `<option ${c === (ui.lastCat || '사무실 세팅') ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <input class="input" type="date" id="add-due" style="width:150px" aria-label="마감일">
-      <button class="btn primary" type="submit">${ico('plus', 'sm')}추가</button>
-    </form>
-    <div class="todo-bar"><div class="tabs">${Object.entries(tabs).map(([k, [lbl, arr]]) => `<button data-tab="${k}" class="${ui.todoTab === k ? 'on' : ''}">${lbl}<span class="n">${k === 'given' ? arr.filter((t) => !t.done).length || '' : arr.length}</span></button>`).join('')}</div>
-      ${['done', 'given'].includes(ui.todoTab) ? '' : `<div class="seg todo-view">${[['cat', '분류별'], ['due', '기한순']].map(([k, l]) => `<button type="button" data-view="${k}" class="${ui.todoView === k ? 'on' : ''}" aria-pressed="${ui.todoView === k}">${l}</button>`).join('')}</div>`}</div>
-    <div id="todo-list" style="padding-bottom:8px">${body || '<div class="empty">해당하는 할 일이 없습니다.</div>'}</div></section>
-    <button class="fab" type="button" id="todo-fab" aria-label="할 일 추가">${ico('plus')}</button>`;
-  $('#todo-fab').onclick = () => addTodoSheet();
-
-  $('#addf').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const title = $('#add-title').value.trim(); if (!title) return;
-    ui.lastCat = $('#add-cat').value;
-    const who = $('#add-who').value, due = fixYmd($('#add-due').value) || null;
-    if (who) ttAdd(ttNew({ title, cat: ui.lastCat, due, assignee: who })); // 사람을 고르면 팀 할 일
-    else { S.todos.items.push({ id: uid(), title, cat: ui.lastCat, due, done: false, doneAt: null, created: today(), note: '' }); save('todos'); }
-    renderTodos(); $('#add-title').focus();
-  });
-  PAGE.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { ui.todoTab = b.dataset.tab; ui.todoEdit = null; renderTodos(); }));
-  PAGE.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
-    ui.todoView = b.dataset.view; try { localStorage.setItem('todoView', ui.todoView); } catch { /* 이번 화면엔 적용 */ }
-    renderTodos();
-  }));
-  PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
-  PAGE.querySelectorAll('[data-edit]').forEach((el) => el.addEventListener('click', () => { ui.todoEdit = el.dataset.edit; renderTodos(); }));
-  PAGE.querySelectorAll('[data-del]').forEach((el) => el.addEventListener('click', () => {
-    const t = todoFind(el.dataset.del);
-    if (!t || !confirm(`"${t.title}" 할 일을 삭제할까요?`)) return;
-    if (ui.todoEdit === t.id) ui.todoEdit = null;
-    if (isTT(t)) ttDel(t.id); else { S.todos.items = S.todos.items.filter((x) => x !== t); save('todos'); }
-    renderTodos();
-  }));
-  const ef = $('#todo-edit');
-  if (ef) {
-    $('#te-title').focus();
-    ef.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const t = todoFind(ui.todoEdit);
-      if (t) {
-        const f = { title: $('#te-title').value.trim() || t.title, cat: $('#te-cat').value, due: fixYmd($('#te-due').value) || null }, memo = $('#te-note').value.trim();
-        if (isTT(t)) ttSet(t.id, { ...f, memo }); else { Object.assign(t, f, { note: memo }); save('todos'); }
+    <div class="page-head"><h1>할 일</h1><div class="tools">${infoBtn('todos')}</div></div>
+    <section class="card tm-card"><div class="editor" id="editor"></div></section>
+    <details class="card tm-done" id="tm-done" ${open ? 'open' : ''}></details>`;
+  tmDoneDraw();
+  const dt = $('#tm-done');
+  dt.addEventListener('toggle', () => viewSet('tmDone', dt.open));
+  openNote(TM_NAME);
+}
+// 완료 묶음: 날짜(끝낸 다음 날 옮긴 날의 전날)별. 체크를 풀면 그 줄(아래 들여 쓴 줄 포함)을 메모 맨 아래로
+function tmDoneDraw() {
+  const box = $('#tm-done'); if (!box) return;
+  const gs = S.tm.done.map((g, gi) => ({ ...g, gi })).filter((g) => g.lines.length);
+  let n = 0;
+  const html = gs.map((g) => {
+    const items = [];
+    g.lines.forEach((l, li) => { if (!/^[\t ]/.test(l) || !items.length) items.push({ li, l, sub: [] }); else items[items.length - 1].sub.push(l.replace(/^[\t ]+/, '')); });
+    n += items.length;
+    return `<div class="tm-dd">${g.d ? mdw(g.d) : '이전'}</div><ul class="tm-dl">${items.map((it) => `<li><input type="checkbox" class="check" checked data-tmr="${g.gi}:${it.li}" aria-label="되돌리기"><div class="t"><div>${esc(it.l.replace(TM_BOX, '$1'))}</div>${it.sub.length ? `<div class="sub">${esc(it.sub.join('\n'))}</div>` : ''}</div></li>`).join('')}</ul>`;
+  }).join('');
+  box.hidden = !n;
+  box.innerHTML = `<summary>${ico('right', 'sm')}완료<span class="n">${n}</span></summary>${html}`;
+  box.querySelectorAll('[data-tmr]').forEach((el) => el.addEventListener('change', () => { const [gi, li] = el.dataset.tmr.split(':').map(Number); tmRestore(gi, li); }));
+}
+function tmRestore(gi, li) {
+  const g = S.tm.done[gi]; if (!g || g.lines[li] == null) return;
+  let j = li + 1; while (j < g.lines.length && /^[\t ]/.test(g.lines[j])) j++;
+  const blk = g.lines.splice(li, j - li); blk[0] = blk[0].replace(TM_BOX, '$1[ ] ');
+  if (!g.lines.length) S.tm.done.splice(gi, 1);
+  const ta = $('#nta'), add = blk.join('\n');
+  if (ta && cur?.name === TM_NAME && !cur.conflict) { // 편집기에 붙이면 자동 저장이 완료 묶음까지 같이 저장
+    const v = ta.value; ta.setRangeText((v.trim() && !v.endsWith('\n') ? '\n' : '') + add, v.length, v.length, 'preserve'); ta.dispatchEvent(new Event('input'));
+  } else tmAppend(add);
+  tmDoneDraw();
+}
+// 체크 칸 그리기: 글자는 textarea(글자색 투명)가 받고, 같은 자리에 겹친 칸(.tm-bd)이 체크 칸·회색 줄·기한 색을 그린다
+function tmDeco(ta) {
+  const bd = ta.previousElementSibling, td = today();
+  const fit = () => {
+    if (!ta.isConnected) { ro.disconnect(); return; }
+    const cs = getComputedStyle(ta);
+    for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'whiteSpace', 'wordBreak', 'overflowWrap']) bd.style[p] = cs[p];
+    bd.style.width = `${ta.clientWidth}px`; bd.style.height = `${ta.clientHeight}px`; bd.scrollTop = ta.scrollTop;
+  };
+  const draw = () => {
+    bd.innerHTML = ta.value.split('\n').map((raw, i) => {
+      const b = TM_BOX.exec(raw), done = !!b && tmBoxDone(b[2]), body = b ? raw.slice(b[0].length) : raw;
+      const head = b ? `${esc(b[1])}<span class="tm-box${done ? ' on' : ''}" data-l="${i}">${esc(b[2])}</span>${esc(b[0].slice(b[1].length + b[2].length))}` : '';
+      let rest = esc(body);
+      if (!done) {
+        const rep = TM_REP.exec(body), du = rep ? null : tmDue(body);
+        const at = rep ? rep.index : du?.at, len = rep ? rep[0].length : du?.len;
+        if (rep || du) { const dd = du ? diffDays(du.k, td) : 1; rest = `${esc(body.slice(0, at))}<span class="tm-d${dd < 0 ? ' over' : dd <= 7 ? ' soon' : ''}">${esc(body.substr(at, len))}</span>${esc(body.slice(at + len))}`; }
       }
-      ui.todoEdit = null; renderTodos();
-    });
-    ef.addEventListener('keydown', (e) => { if (e.key === 'Escape') { ui.todoEdit = null; renderTodos(); } });
-    $('#te-cancel').addEventListener('click', () => { ui.todoEdit = null; renderTodos(); });
-  }
-}
-
-function todoRow(t) {
-  if (ui.todoEdit === t.id) {
-    return `<form class="todo" id="todo-edit" style="grid-template-columns:24px minmax(0,1fr) 140px 150px auto;background:var(--hover)">
-      <span></span>
-      <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0"><input class="edit-input" id="te-title" value="${esc(t.title)}" aria-label="할 일"><input class="edit-input" id="te-note" style="border-color:var(--line2)" value="${esc(tMemo(t))}" placeholder="메모 (선택)" aria-label="메모"></div>
-      <select class="select" id="te-cat" aria-label="분류">${CATS.map((c) => `<option ${c === t.cat ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <input class="input" type="date" id="te-due" value="${t.due || ''}" aria-label="마감일">
-      <div style="display:flex;gap:6px"><button class="btn primary" type="submit">저장</button><button class="btn" type="button" id="te-cancel">취소</button><button class="btn ghost" type="button" data-del="${esc(t.id)}">삭제</button></div>
-    </form>`;
-  }
-  const di = dueInfo(t);
-  return `<div class="todo ${t.done ? 'done' : ''}">
-    <input type="checkbox" class="check" data-toggle="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="완료">
-    <div data-edit="${esc(t.id)}" style="min-width:0;cursor:text"><div class="ttl">${esc(t.title)}${ui.todoTab === 'given' ? '' : ttWho(t)}</div>${tMemo(t) ? `<div class="note">${esc(tMemo(t))}</div>` : ''}</div>
-    <span>${ui.todoTab === 'done' || ui.todoTab === 'given' || ui.todoView === 'due' ? `<span class="chip line">${esc(t.cat || '기타')}</span>` : ''}</span>
-    <span class="due ${di.cls}">${t.done && t.doneAt ? `${md(t.doneAt)} 완료` : di.txt}</span>
-    <button class="iconbtn del" data-del="${esc(t.id)}" title="삭제">${ico('trash', 'sm')}</button>
-  </div>`;
-}
-
-
-function addTodoSheet(due) {
-  openSheet(`<h3>할 일 추가</h3>
-    <form id="sheet-todo">
-      <div class="field"><input class="input full" name="title" placeholder="할 일" autocomplete="off" required aria-label="할 일"></div>
-      <div class="field"><div class="chips" role="radiogroup" aria-label="분류">${CATS.map((c) => `<label><input type="radio" name="cat" value="${c}" ${c === (ui.lastCat || '사무실 세팅') ? 'checked' : ''}>${c}</label>`).join('')}</div></div>
-      <div class="field"><label id="st-who-l" style="display:block;font-size:var(--fs-md);color:var(--text2);margin-bottom:6px">담당</label><div class="chips" role="radiogroup" aria-labelledby="st-who-l">${[['나', ''], ...whoOpts()].map(([n, m]) => `<label><input type="radio" name="who" value="${m}" ${m ? '' : 'checked'}>${n}</label>`).join('')}</div></div>
-      <div class="field"><label for="st-due" style="display:block;font-size:var(--fs-md);color:var(--text2);margin-bottom:6px">마감일</label><input class="input full" type="date" id="st-due" name="due" value="${due || ''}"></div>
-      <button class="btn primary full" type="submit">추가</button>
-    </form>`, (el, close) => {
-    const f = el.querySelector('#sheet-todo');
-    setTimeout(() => f.title.focus(), 50);
-    f.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const v = Object.fromEntries(new FormData(f));
-      if (!v.title.trim()) return;
-      ui.lastCat = v.cat;
-      if (v.who) { close(); ttAdd(ttNew({ title: v.title.trim(), cat: v.cat, due: fixYmd(v.due) || null, assignee: v.who })); render(); return; }
-      S.todos.items.push({ id: uid(), title: v.title.trim(), cat: v.cat, due: fixYmd(v.due) || null, done: false, doneAt: null, created: today(), note: '' });
-      close(); save('todos'); render(); toast('추가했습니다');
-    });
+      return done ? `${head}<span class="tm-x">${rest}</span>` : head + rest;
+    }).join('\n') + '\n ';
+    fit();
+  };
+  const ro = new ResizeObserver(fit); ro.observe(ta);
+  ta.addEventListener('input', draw);
+  ta.addEventListener('scroll', () => { bd.scrollTop = ta.scrollTop; });
+  const hit = (x, y) => {
+    for (const s of bd.querySelectorAll('.tm-box')) {
+      const r = s.getBoundingClientRect(), w = Math.max(r.width, parseFloat(bd.style.fontSize) || 15);
+      if (x >= r.left - 4 && x <= r.left + w + 2 && y >= r.top && y <= r.bottom) return +s.dataset.l;
+    }
+    return -1;
+  };
+  const toggle = (i) => {
+    const L = ta.value.split('\n'), b = TM_BOX.exec(L[i] || ''); if (!b) return;
+    let a = 0; for (let k = 0; k < i; k++) a += L[k].length + 1;
+    const from = a + b[1].length, to = from + b[2].length, nx = tmBoxDone(b[2]) ? '[ ]' : '[x]';
+    if (document.activeElement === ta) { // 쓰는 중이면 Ctrl+Z가 되게
+      const d = nx.length - (to - from), s = ta.selectionStart, e = ta.selectionEnd;
+      noteReplace(ta, from, to, nx, s >= to ? s + d : s, e >= to ? e + d : e);
+    } else { ta.setRangeText(nx, from, to, 'preserve'); ta.dispatchEvent(new Event('input')); } // 폰에서 키보드가 뜨지 않게 포커스 없이
+  };
+  ta.addEventListener('mousedown', (e) => { if (e.button) return; const i = hit(e.clientX, e.clientY); if (i >= 0) { e.preventDefault(); toggle(i); } });
+  ta.addEventListener('mousemove', (e) => { ta.style.cursor = hit(e.clientX, e.clientY) >= 0 ? 'pointer' : ''; });
+  let t0 = null;
+  ta.addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  ta.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0]; if (!t0 || Math.abs(t.clientX - t0.x) > 8 || Math.abs(t.clientY - t0.y) > 8) return;
+    const i = hit(t.clientX, t.clientY); if (i >= 0) { e.preventDefault(); toggle(i); }
   });
+  draw();
+}
+// 체크 칸 줄에서 Enter: 다음 줄도 체크 칸. 빈 체크 칸 줄에서 Enter면 칸을 지운다
+function tmEnter(ta, e) {
+  const v = ta.value, s = ta.selectionStart; if (ta.selectionEnd !== s) return false;
+  const a = v.lastIndexOf('\n', s - 1) + 1, b = TM_BOX.exec(v.slice(a, s)); if (!b) return false;
+  e.preventDefault();
+  const z = v.indexOf('\n', s), rest = v.slice(s, z < 0 ? v.length : z);
+  if (s - a <= b[0].length && !rest.trim()) { const p = a + b[1].length; noteReplace(ta, a, z < 0 ? v.length : z, b[1], p, p); return true; }
+  const ins = `\n${b[1]}[ ] `, p = s + ins.length; noteReplace(ta, s, s, ins, p, p);
+  return true;
+}
+// 달력·대시보드에서 줄을 누르면 그 줄로
+function tmJumpTo(ta) {
+  const raw = ui.tmJump; ui.tmJump = null; if (raw == null) return;
+  const L = ta.value.split('\n'), i = L.indexOf(raw); if (i < 0) return;
+  let a = 0; for (let k = 0; k < i; k++) a += L[k].length + 1;
+  ta.focus(); ta.setSelectionRange(a + raw.length, a + raw.length);
+  ta.scrollTop = Math.max(0, i * (parseFloat(getComputedStyle(ta).lineHeight) || 22) - ta.clientHeight / 3);
 }
 
 // ---------- 월간 캘린더 (홈·일정 공용) ----------
@@ -1394,7 +1457,9 @@ function dayItemsAll(k, events) {
   const ms = S.milestones.items.filter((m) => m.date === k).map((m) => ({ type: 'ms', id: m.id, time: 'D-day', title: m.title, editable: true }));
   const ev = (events || []).filter((e) => !e.cancelled && e.start.slice(0, 10) <= k && e.end > `${k}T00:00`)
     .map((e) => ({ type: 'ev', id: e.id, time: e.allDay ? '종일' : e.start.slice(0, 10) === k ? e.start.slice(11, 16) : '계속', title: e.subject, join: e.join, link: e.link, editable: e.editable, cal: e.cal, ev: e }));
-  const tds = todoAll().filter((t) => !t.done && t.due === k).map((t) => ({ type: 'td', id: t.id, time: '할 일', title: t.title, over: k < td, editable: true }));
+  const mo = k.slice(0, 7), mEnd = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+  const tds = (S.tm?.lines || []).filter((x) => x.title && (x.rep ? +k.slice(8) === Math.min(x.rep, mEnd) && mo >= td.slice(0, 7) && !(x.done && mo === td.slice(0, 7)) : !x.done && x.due === k))
+    .map((x) => ({ type: 'td', id: x.id, time: '할 일', title: x.title, over: !x.rep && k < td, editable: true, raw: x.raw })); // 할 일 메모의 기한 줄(반복 줄은 매달 그날)
   // 같은 일정이 두 곳에 있으면 하나만 보인다 (원본은 그대로): 팀 캘린더 ↔ 내 일정(회의 초대), D-day ↔ 캘린더 일정
   const evs = [];
   for (const e of ev) {
@@ -1442,13 +1507,10 @@ function calForm(kind, id, events) {
       <label class="allday"><input type="checkbox" class="check" name="allDay" ${e?.allDay ? 'checked' : ''}>종일</label>
       ${actions}</form>`;
   }
-  if (kind === 'td') {
-    const t = id ? todoFind(id) : null;
+  if (kind === 'td') { // 새 할 일만: 메모 맨 아래에 '할 일 M/D' 한 줄. 있는 줄은 누르면 할 일 메모의 그 줄로
     return `<form class="cal-form" id="cf" data-kind="td">
-      ${f('할 일', `<input class="input" name="title" value="${esc(t?.title || '')}" required>`, 'wide')}
-      ${f('구분', `<select class="select" name="cat">${CATS.map((c) => `<option ${c === (t?.cat || ui.lastCat || '사무실 세팅') ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}
-      ${f('마감일', `<input class="input" type="date" name="due" value="${t?.due || ui.selDay}">`)}
-      ${f('메모', `<input class="input" name="note" value="${esc(t ? tMemo(t) : '')}">`, 'half')}
+      ${f('할 일', '<input class="input" name="title" required>', 'wide')}
+      ${f('기한', `<input class="input" type="date" name="due" value="${ui.selDay}">`)}
       ${actions}</form>`;
   }
   const m = S.milestones.items.find((x) => x.id === id);
@@ -1808,6 +1870,7 @@ async function mountMonth(el) {
       if (kind === 'ev' && it?.editable) { ui.calEdit = null; draw(); return openEventModal(id, events, refetch); }
       const ev = kind === 'ev' && (events || []).find((y) => y.id === id);
       if (ev) { ui.calEdit = null; draw(); return openEventView(ev, refetch); }
+      if (kind === 'td') { ui.calEdit = null; ui.tmJump = it?.raw ?? null; location.hash = '#todos'; return; }
       ui.calEdit = it && it.editable && kind !== 'ev' ? { kind, id } : null;
       draw();
     }
@@ -1836,9 +1899,7 @@ async function mountMonth(el) {
       if (!confirm('삭제할까요?')) return;
       try {
         if (kind === 'ev') { await OUTLOOK.remove(id, (events || []).find((x) => x.id === id)?.cal); ui.calEdit = null; toast('Outlook에서 삭제했습니다'); return refetch(); }
-        if (kind === 'td' && isTT(todoFind(id))) { ttDel(id); ui.calEdit = null; return draw(); }
-        const coll = kind === 'td' ? 'todos' : 'milestones';
-        S[coll].items = S[coll].items.filter((x) => x.id !== id); ui.calEdit = null; await save(coll); draw();
+        S.milestones.items = S.milestones.items.filter((x) => x.id !== id); ui.calEdit = null; await save('milestones'); draw();
       } catch (err) { toast(err.message); }
     };
     form.addEventListener('submit', async (e) => {
@@ -1852,13 +1913,10 @@ async function mountMonth(el) {
           ui.calEdit = null; ui.selDay = body.startDate; toast(id ? 'Outlook 일정을 고쳤습니다' : body.calendar === 'team' ? '유니버스인베스트먼트 캘린더에 추가했습니다' : '내 일정에 추가했습니다'); return refetch();
         }
         if (kind === 'td') {
-          ui.lastCat = val.cat;
-          const t = id ? todoFind(id) : null;
-          const fields = { title: val.title.trim(), cat: val.cat, due: fixYmd(val.due) || null, note: val.note.trim() };
-          if (val.due) ui.selDay = val.due;
-          if (t && isTT(t)) { const { note, ...f } = fields; ttSet(id, { ...f, memo: note }); ui.calEdit = null; return draw(); } // 맡겨진 팀 할 일
-          if (t) Object.assign(t, fields); else S.todos.items.push({ id: uid(), ...fields, done: false, doneAt: null, created: today() });
-          ui.calEdit = null; await save('todos'); return draw();
+          const due = fixYmd(val.due) || '';
+          const dk = !due ? '' : Math.abs(diffDays(due, today())) > 150 ? due : md(due); // 반년 밖이면 연도까지
+          if (due) ui.selDay = due;
+          ui.calEdit = null; await tmAppend(`${val.title.trim()}${dk ? ` ${dk}` : ''}`); return draw();
         }
         const m = S.milestones.items.find((x) => x.id === id);
         const fields = { title: val.title.trim(), date: val.date, note: val.note.trim() };
@@ -2080,8 +2138,10 @@ const noteFile = (name) => String(name).slice(String(name).lastIndexOf('/') + 1)
 const noteTitle = (name) => noteFile(name).replace(/\.(txt|md)$/i, '');
 const noteTag = (name) => (isDealNote(name) ? '<span class="note-team deal">딜</span>' : isTeamNote(name) ? '<span class="note-team">팀</span>' : '');
 const noteTagL = (name) => noteTag(name) || '<span class="note-team me">내</span>'; // 목록용: 내 업무일지도 표시를 달아 제목 시작선을 맞춤(12/06)
-const noteRead = (name) => (isDealNote(name) ? STORE.readDealNote(name) : isTeamNote(name) ? STORE.readTeamNote(name) : STORE.readNote(name));
-const noteWrite = (name, text, version, lf) => (isDealNote(name) ? STORE.writeDealNote(name, text, version, lf) : isTeamNote(name) ? STORE.writeTeamNote(name, text, version) : STORE.writeNote(name, text, version));
+const noteRead = (name) => (name === TM_NAME ? Promise.resolve({ name, text: S.tm.main, version: S.tm.version }) : isDealNote(name) ? STORE.readDealNote(name) : isTeamNote(name) ? STORE.readTeamNote(name) : STORE.readNote(name));
+const noteWrite = (name, text, version, lf) => (name === TM_NAME ? tmPut(text, S.tm.done, version).then((v) => { // 할 일 메모: 완료 묶음은 그대로 붙여 저장
+  Object.assign(S.tm, { main: text, version: v, mtime: Date.now() / 1000, lines: tmLines(text) }); counts(); tcSync(); return v;
+}) : isDealNote(name) ? STORE.writeDealNote(name, text, version, lf) : isTeamNote(name) ? STORE.writeTeamNote(name, text, version) : STORE.writeNote(name, text, version));
 const noteDealOf = (name) => (isDealNote(name) && typeof ppS !== 'undefined' ? ppS.items.find((x) => ppOk(x) && x.folder && name.startsWith(`딜/${x.folder}/`)) : null);
 let cur = null, noteTok = 0; // 열린 기록 { name, version, text, dirty, gen, saving, conflict }
 const NOTE_CONFLICT = '다른 곳에서 수정됨 — 내용을 복사해 두고 다시 여세요';
@@ -2090,7 +2150,7 @@ const noteDraftKey = (name) => `noteDraft:${name}`;
 const noteDraftSet = (c) => { try { localStorage.setItem(noteDraftKey(c.name), c.text); } catch { /* 못 남기면 그대로 */ } };
 async function openNote(name) {
   const ed = $('#editor'), tok = ++noteTok;
-  const known = S.notes.find((x) => x.name === name);
+  const tm = name === TM_NAME, known = tm ? S.tm : S.notes.find((x) => x.name === name);
   try {
     // 같은 기록을 다시 그릴 때(검색·새로 그리기)는 받아 둔 내용을 그대로 — 저장 안 된 글자가 사라지지 않게
     if (!(cur && cur.name === name && (cur.dirty || cur.saving || !known || known.version === cur.version))) {
@@ -2101,9 +2161,10 @@ async function openNote(name) {
       cur = { name, version: n.version, text: keep ? draft : n.text, dirty: keep, gen: 0, saving: null, conflict: keep, lf: !!n.lf };
     }
     if (!ed.isConnected) return;
-    ed.innerHTML = `<div class="bar"><button class="iconbtn m-only" type="button" id="note-back" aria-label="목록" style="width:44px;height:44px">${ico('left')}</button>${noteTag(cur.name)}<button class="nm nm-btn" type="button" id="note-nm" title="제목 고치기">${esc(noteTitle(cur.name))}</button>${(() => { const d = noteDealOf(cur.name); return d ? `<a class="note-deal" href="#deals/pipeline" data-pp-dn="${esc(d.id)}">${esc(d.name)}</a>` : ''; })()}<span class="st" id="nst">${cur.conflict ? NOTE_CONFLICT : cur.dirty ? '입력 중…' : '저장됨'}</span><button class="btn sm primary" type="button" id="note-save">저장</button></div><textarea id="nta" spellcheck="false" aria-label="본문"></textarea>`;
-    ed.querySelector('#note-nm').onclick = () => noteRenameStart(cur);
-    ed.querySelector('#note-back').onclick = async () => { ui.noteOff?.(); ui.noteOff = null; await flushNote(); ui.noteOpen = false; renderNotes(); };
+    ed.innerHTML = tm ? `<div class="bar"><span class="st" id="nst">${cur.conflict ? NOTE_CONFLICT : cur.dirty ? '입력 중…' : '저장됨'}</span><button class="btn sm primary" type="button" id="note-save">저장</button></div><div class="tm-wrap"><div class="tm-bd" aria-hidden="true"></div><textarea id="nta" spellcheck="false" aria-label="할 일" placeholder="[ ] 할 일 12/15"></textarea></div>`
+      : `<div class="bar"><button class="iconbtn m-only" type="button" id="note-back" aria-label="목록" style="width:44px;height:44px">${ico('left')}</button>${noteTag(cur.name)}<button class="nm nm-btn" type="button" id="note-nm" title="제목 고치기">${esc(noteTitle(cur.name))}</button>${(() => { const d = noteDealOf(cur.name); return d ? `<a class="note-deal" href="#deals/pipeline" data-pp-dn="${esc(d.id)}">${esc(d.name)}</a>` : ''; })()}<span class="st" id="nst">${cur.conflict ? NOTE_CONFLICT : cur.dirty ? '입력 중…' : '저장됨'}</span><button class="btn sm primary" type="button" id="note-save">저장</button></div><textarea id="nta" spellcheck="false" aria-label="본문"></textarea>`;
+    if (!tm) ed.querySelector('#note-nm').onclick = () => noteRenameStart(cur);
+    if (!tm) ed.querySelector('#note-back').onclick = async () => { ui.noteOff?.(); ui.noteOff = null; await flushNote(); ui.noteOpen = false; renderNotes(); };
     const ta = ed.querySelector('#nta'), c = cur; ta.value = c.text;
     // 자동 저장(0.8초)과 별개로 손으로 저장: 버튼·Ctrl+S
     const saveNow = async () => {
@@ -2116,13 +2177,14 @@ async function openNote(name) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
       if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Tab') { e.preventDefault(); noteIndent(ta, e.shiftKey); }
-      else if (e.key === 'Enter' && !e.shiftKey) noteEnter(ta, e);
+      else if (e.key === 'Enter' && !e.shiftKey && !(tm && tmEnter(ta, e))) noteEnter(ta, e);
     });
     ta.addEventListener('input', () => {
       c.text = ta.value; c.dirty = true; c.gen++;
       const st = $('#nst'); if (st && !c.conflict) st.textContent = '입력 중…';
       clearTimeout(noteTimer); if (!c.conflict) noteTimer = setTimeout(flushNote, 800); else noteDraftSet(c);
     });
+    if (tm) { tmDeco(ta); tmJumpTo(ta); }
   } catch (e) { if (tok === noteTok) ed.innerHTML = `<div class="empty" style="margin:auto">${esc(errShow(e.message))}</div>`; }
 }
 
@@ -2271,7 +2333,7 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 /* 새로 고침·창 닫기 전에: 저장 안 된 업무일지(입력 대기·저장 중·충돌)나 고친 채 저장 안 한 입력 폼이 있으면 묻는다 */
-const FORMS = '#evf, #pf, #cf, #todo-edit, #sheet-todo, #addf';
+const FORMS = '#evf, #pf, #cf';
 const formDirty = () => [...document.querySelectorAll(FORMS)].some((f) => [...f.elements].some((x) => {
   if (x.disabled) return false;
   if (x.type === 'checkbox' || x.type === 'radio') return x.checked !== x.defaultChecked;
@@ -2284,8 +2346,8 @@ window.addEventListener('beforeunload', (e) => {
 });
 async function refresh() { // 다른 기기·Claude Code가 바꾼 내용 반영 (편집 중이 아닐 때만)
   const r = route();
-  if (!S || document.hidden || saving() || (r === 'todos' && ui.todoEdit) || (['home', 'calendar'].includes(r) && ui.calEdit) || ui.mail?.compose || (r === 'programs' && ui.progSel) || (cur && (cur.dirty || cur.saving)) || document.activeElement?.matches('input,textarea,select')) return;
-  const sig = () => JSON.stringify([S.todos.version, S.programs.version, S.milestones.version, S.briefing.mtime, S.notes.map((n) => n.version), TT.etag]);
+  if (!S || document.hidden || saving() || (['home', 'calendar'].includes(r) && ui.calEdit) || ui.mail?.compose || (r === 'programs' && ui.progSel) || (cur && (cur.dirty || cur.saving)) || document.activeElement?.matches('input,textarea,select')) return;
+  const sig = () => JSON.stringify([S.tm.version, S.programs.version, S.milestones.version, S.briefing.mtime, S.notes.map((n) => n.version)]);
   const before = sig();
   refresh.at = Date.now();
   try { await load(); } catch { return; }
@@ -2293,7 +2355,7 @@ async function refresh() { // 다른 기기·Claude Code가 바꾼 내용 반영
 }
 setInterval(refresh, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { CALC = {}; refresh(); } });
-// PC는 창을 옮겨 다녀도 visibilitychange가 안 온다: 창으로 돌아올 때도(20초에 한 번까지) 팀 할 일·팀 회의록 다시 읽기
+// PC는 창을 옮겨 다녀도 visibilitychange가 안 온다: 창으로 돌아올 때도(20초에 한 번까지) 할 일 메모·팀 회의록 다시 읽기
 window.addEventListener('focus', () => { if (Date.now() - (refresh.at || 0) > 20000) refresh(); });
 
 function loginScreen(msg) {
