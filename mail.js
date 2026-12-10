@@ -2454,11 +2454,12 @@ function mailAbFind(term, skip) {
 
 /* 받는이 칸: 마지막 주소 조각으로 주고받은 메일 주소록(바로)과 /me/people(회사 사람, 자주 연락한 사람)을 같이 찾는다.
    후보가 뜨면 첫 번째가 기본 선택이라 Enter 한 번에 들어간다. 한글 조합 중 Enter는 조합이 끝난 뒤 그 글자로 다시 찾아 첫 후보를 넣고,
-   후보가 없으면 입력값을 주소로 확정한다. */
+   후보가 없으면 입력값을 주소로 확정한다. 이 '미뤄 둔 Enter'(pending)는 다른 키나 새 조합이 오면 버린다.
+   12/10: 넣은 직후 IME가 한 번 더 보내는 229 Enter가 pending을 다시 켜 두면, 다음에 '유'만 쳐도 첫 후보 유선열이 저절로 들어갔음 */
 let MAIL_SUG_N = 0;
 function mailAutocomplete(box) {
   const input = box.querySelector('input:not([type=hidden])'), sug = box.querySelector('.mail-sug');
-  let timer = null, items = [], idx = -1, seq = 0, pending = false, loading = false;
+  let timer = null, items = [], idx = -1, seq = 0, pending = false, loading = false, picked = 0;
   // 화면낭독기: 입력 칸은 combobox, 후보 목록은 listbox, 고른 후보는 aria-activedescendant(포커스는 입력 칸에 그대로)
   const sid = `mail-sug-${++MAIL_SUG_N}`;
   sug.id = sid; sug.setAttribute('role', 'listbox'); sug.setAttribute('aria-label', `${input.getAttribute('aria-label') || '받는 사람'} 후보`);
@@ -2472,7 +2473,7 @@ function mailAutocomplete(box) {
   const pick = (i) => {
     const p = items[i]; if (!p) return;
     // 넣은 뒤 늦게 오는 회사 사람 검색 결과와, 한글 조합 Enter 뒤 한 번 더 오는 Enter가 같은 이름의 다른 주소를 또 넣지 않게
-    clearTimeout(timer); seq++; loading = false; pending = false;
+    clearTimeout(timer); seq++; loading = false; pending = false; picked = Date.now();
     const label = mailLabel(p.name, p.address);
     close();
     if (box.mailAdd) { box.mailAdd(label); input.focus(); return; }
@@ -2532,8 +2533,13 @@ function mailAutocomplete(box) {
   input.addEventListener('focus', () => { mailAbSync(); });
   input.addEventListener('input', () => search(false));
   input.addEventListener('compositionend', () => { if (pending) search(true); });
+  // 새 글자를 치기 시작하면 앞서 눌린 Enter의 '첫 후보 넣기'는 버린다(남아 있으면 다음 글자의 첫 후보가 저절로 들어감)
+  input.addEventListener('compositionstart', () => { pending = false; });
   input.addEventListener('keydown', (e) => {
     const enter = e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (!enter) { if (e.key !== 'Shift' && e.key !== 'Control' && e.key !== 'Alt' && e.key !== 'Meta') pending = false; }
+    // 한글 조합 Enter로 넣은 직후 한 번 더 오는 Enter(229 포함)는 버린다
+    else if (Date.now() - picked < 400) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (enter && (e.isComposing || e.keyCode === 229)) { e.stopImmediatePropagation(); pending = true; return; }
     // 후보가 아직 없을 때 누른 Enter는 검색 결과를 기다렸다 첫 후보를 넣는다
     if (enter && (pending || (loading && !items.length))) { e.preventDefault(); e.stopImmediatePropagation(); pending = true; return; }
