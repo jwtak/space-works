@@ -9,18 +9,20 @@
                 file { name, size, pages, orig(SHA-256), path }, atts[{ name, size, sha, path }],
                 marks[{ id, p(0부터), t: 'stamp'|'sign', who, box[x1,y1,x2,y2] PDF 좌표 }],
                 line[{ role: 'draft'|'review'|'cosign'|'sign', who, st: 'done'|'wait'|'rej', at, note, srv, mfa }],
-                work { path, sha, n } 공동 서명 중간본(옛 방식), signed { path, sha, size, at, by, no, srv }, cancel { at, by },
+                work { path, sha, n } 공동 서명 중간본(옛 방식), signed { path, sha, size, at, by, no, srv, copy, send }, cancel { at, by },
+                signed.send { path, sha, size, at, by, srv, copy } 송부용(12/10): 날인본에서 감사 기록 쪽을 뺀 상대방 발송본. 해시는 seal_log step 'ext',
                 flow: 2(12/09 새 방식), imgs[{ who, t, path, sha, by, at }] 날인 자리에 얹을 이미지 사본,
                 comments[{ id, who, at, text(300자) }] 결재선 사람 누구나 언제든 남기는 의견(12/09 하이웍스 의견달기). seal_log에는 안 남김 }
        12/09 새 방식(flow 2, 사용자 결정 「사용인감은 내가 이미지로 바로 첨부, 대표님은 승인만」):
          기안자가 결재 요청 때 내 도장의 사용인감을 요청 폴더에 사본으로 붙이고(최종 결재자 자리 도장 = 사용인감), 최종 결재자는 승인만.
          승인 전에는 원본 위에 이미지를 겹쳐 보여 주기만 하고 날인된 PDF는 만들지 않음. 최종 승인 순간 날인본과 감사 기록 쪽을 만들어 저장.
+         12/10 송부용: 같은 순간 감사 기록 쪽과 웍스 표시(Subject, Keywords, Producer)를 뺀 본문만 '날인본_송부용.pdf'로 함께 저장(문서함에도 한 부).
          공동 서명은 서명자마다 자기 차례에 본인 이미지를 붙임(단계본 없음). 옛 방식 요청(flow 없음)은 옛 방식대로 끝남
        book[] { no 'YYYY-NNN'(실물과 전자 한 번호 체계), kind 'e'|'p', date, title, party, seal, reqBy, appBy, sealBy, req?, sha?, ret?{ st, by, at }, memo, wby, wat }
        drafts[] 임시저장(12/09, 하이웍스 임시저장함): { id, title, kind, party, purpose, memo, parent, mode, reviewer, cos[], mail, by, at, upd,
                 file { name, size, pages, orig, path } | null, atts[], marks[], from? }. reqs와 따로 둬서 결재함, 대장, 서버 기록, 알림에 안 섞임.
                 결재 요청하면 같은 번호로 reqs에 옮기고 drafts에서 뺌(원본과 첨부 폴더도 그대로 씀). 보이는 건 기안자 본인만
-     팀 파일함 '_웍스/날인/<요청 번호>/' 원본.pdf, 첨부, 사용인감.png와 서명 이미지 사본(새 방식), 단계본-n.pdf(옛 방식), 날인본.pdf
+     팀 파일함 '_웍스/날인/<요청 번호>/' 원본.pdf, 첨부, 사용인감.png와 서명 이미지 사본(새 방식), 단계본-n.pdf(옛 방식), 날인본.pdf, 날인본_송부용.pdf
      각자 OneDrive 'SPACE WORKS/seal/stamp.png'(사용인감), 'sign.png'(서명). 공유하지 않음(화면에서 공유 여부 확인)
    저장은 준비서류(prep.js)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용 */
 const SL_DIR = '_웍스/날인';
@@ -539,6 +541,42 @@ async function slStampPdf(r, base, my, step, final, meta, src) {
   doc.setProducer('UNIVERSE WORKS'); doc.setModificationDate(new Date());
   return doc.save({ useObjectStreams: false });
 }
+/* 송부용(12/10 사용자 「웍스 담당한테 송부용 자동 생성 맡겨줘」): 날인본의 감사 기록 쪽(마지막 한 쪽)을 뺀 본문만.
+   쪽을 지우면 감사 기록 이미지가 파일 안에 남아 새 문서로 본문 쪽만 옮김. Subject, Keywords, Producer 없음, Title은 문서 제목, 작성자와 만든 날은 원본 값 */
+const SL_SEND = '날인본_송부용.pdf';
+async function slSendPdf(r, signed) {
+  const PL = await slPdfLib(), n = r.file.pages;
+  const src = await PL.PDFDocument.load(signed, { updateMetadata: false });
+  if (src.getPageCount() !== n + 1) throw new Error(`날인본 ${src.getPageCount()}쪽이 원본 ${n}쪽과 감사 기록 한 쪽에 맞지 않습니다`);
+  const doc = await PL.PDFDocument.create({ updateMetadata: false });
+  (await doc.copyPages(src, [...Array(n).keys()])).forEach((p) => doc.addPage(p));
+  doc.setTitle(r.title);
+  const au = src.getAuthor(), cr = src.getCreator(), cd = src.getCreationDate();
+  if (au) doc.setAuthor(au);
+  if (cr) doc.setCreator(cr);
+  if (cd) doc.setCreationDate(cd);
+  doc.setModificationDate(new Date());
+  return doc.save({ useObjectStreams: false });
+}
+// 송부용 저장: 요청 폴더, 문서함을 따로 골랐으면 거기에도 한 부. 해시는 서버 기록(seal_log step 'ext')과 날인.json signed.send
+async function slSendSave(r, signed) {
+  const out = await slSendPdf(r, signed), blob = new Blob([out], { type: 'application/pdf' });
+  const sha = await slSha(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
+  const rel = `${SL_DIR}/${r.id}/${SL_SEND}`;
+  await slPut(rel, blob, 'application/pdf', 'replace');
+  let copy = '';
+  if (r.box && slBoxPath(r) !== `${SL_DIR}/${r.id}`) {
+    try { const nm = `${slSafeName(r.title)}_${SL_SEND}`, cp = await slPut(`${slBoxPath(r)}/${nm}`, blob, 'application/pdf', 'rename'); copy = `${slBoxPath(r)}/${cp?.name || nm}`; } catch (e) { toast(`문서함 송부용 복사 실패: ${errShow(e.message)}`); }
+  }
+  const srv = await slLog(r.id, 'ext', r.file.orig, sha);
+  const at = srv?.at || new Date().toISOString(), by = slMe();
+  return slSave((d) => {
+    const x = d.reqs.find((y) => y.id === r.id);
+    if (!x?.signed) throw new Error('날인본이 없습니다');
+    x.signed.send = { path: rel, sha, size: out.byteLength, at, by, srv: srv?.id || null, ...(copy ? { copy } : {}) };
+    return x;
+  });
+}
 
 // ---------- 화면 ----------
 /* 하이웍스 전자결재 틀(12/08 사용자 "UI 하이웍스 처럼"): 화면 안 왼쪽 메뉴(작성하기, 진행 중인 문서, 문서함, 날인 대장, 내 도장, 안내)와 오른쪽 본문.
@@ -717,13 +755,14 @@ async function slCheckFile(file) {
   for (const r of SL.d.reqs) {
     if (r.file.orig === h) loc.push(['원본', r]);
     if (r.signed?.sha === h) loc.push(['날인본', r]);
+    if (r.signed?.send?.sha === h) loc.push(['송부용', r]);
     if (r.work?.sha === h && !r.signed) loc.push(['중간본', r]);
   }
   let srv = null; try { srv = typeof worksApi === 'function' && WORKS_API ? (await worksApi('seal-find', { hash: h })).rows : null; } catch { srv = null; }
   openSheet(`<h3>파일 확인</h3><div class="sl-kv"><span>파일</span><b>${esc(file.name)}</b><span>SHA-256</span><code class="sl-code">${h}</code></div>
     ${loc.length ? loc.map(([k, r]) => `<div class="sl-ok"><span class="chip green">${k}과 같음</span><button type="button" class="btn sm" data-slo="${esc(r.id)}">${esc(r.title)}</button>${r.signed && k === '날인본' ? `<span class="sl-sub">${esc(r.signed.no || '')} ${slWhen(r.signed.at)} ${esc(slName(r.signed.by))}</span>` : ''}</div>`).join('')
       : '<div class="sl-ok"><span class="chip red">일치하는 기록 없음</span></div>'}
-    <h4 class="sl-h4">서버 기록</h4>${srv == null ? '<div class="empty">서버에 묻지 못함</div>' : srv.length ? `<ul class="sl-srv">${srv.map((x) => `<li><span>${esc({ submit: '기안', approve: '승인', reject: '반려', sign: '날인', cancel: '취소' }[x.step] || x.step)}</span><span>${esc(slName(x.owner))}</span><span class="sl-n">${slWhen(x.at)}</span><span class="sl-n">${esc(x.req)}</span></li>`).join('')}</ul>` : '<div class="empty">서버 기록 없음</div>'}`,
+    <h4 class="sl-h4">서버 기록</h4>${srv == null ? '<div class="empty">서버에 묻지 못함</div>' : srv.length ? `<ul class="sl-srv">${srv.map((x) => `<li><span>${esc({ submit: '기안', approve: '승인', reject: '반려', sign: '날인', cancel: '취소', ext: '송부용' }[x.step] || x.step)}</span><span>${esc(slName(x.owner))}</span><span class="sl-n">${slWhen(x.at)}</span><span class="sl-n">${esc(x.req)}</span></li>`).join('')}</ul>` : '<div class="empty">서버 기록 없음</div>'}`,
   (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-slo]'); if (b) { close(); slGo(b.dataset.slo); } }));
 }
 
@@ -1060,7 +1099,7 @@ function slApvHTML(r, my, idx) {
 }
 /* 이력: 결재선(날인.json)과 서버 기록(seal_log, works-api seal-req)을 맞춰 시간순으로. 서버 기록과 맞으면 그 시각과 '서버 기록' 표시.
    결재선에 없는 서버 기록(저장 직전 겹쳐 다시 한 날인 등)도 사실이라 그대로 보임 */
-const SL_ACT = { submit: '기안', approve: '승인', reject: '반려', sign: '날인', cancel: '취소' };
+const SL_ACT = { submit: '기안', approve: '승인', reject: '반려', sign: '날인', cancel: '취소', ext: '송부용 생성' };
 function slHistItems(r, srv) {
   const rows = (srv || []).map((x) => ({ ...x, t: new Date(x.at).getTime() })), used = new Set();
   const match = (step, who, at) => {
@@ -1109,6 +1148,7 @@ function slRecHTML(r, srv, tab) {
 }
 // 문서함(머리 표): 이 문서가 있는 팀 파일함 경로. 누르면 SharePoint 폴더를 새 탭으로
 const slBoxHTML = (r) => `<button type="button" class="sl-lk sl-box" data-boxopen title="SharePoint에서 열기">${esc(slBoxPath(r).split('/').join(' / '))}</button>`;
+const SL_SEND_TIP = '외부 발송용, 감사 기록 쪽 없음';
 const slDecKey = (id) => `sl:dec:${id}`; // 다시 로그인으로 화면을 떠나도 고른 처리와 의견이 남게
 function slDoc(host, id) {
   const r = slFind(id);
@@ -1123,11 +1163,12 @@ function slDoc(host, id) {
   const sz = (b) => (b && typeof mailSize === 'function' ? `<span class="sl-sub0">${mailSize(b)}</span>` : '');
   const attLis = `${!v2 ? `<li><button type="button" class="sl-lk" data-dl="orig">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</button><span class="sl-sub0">${r.file.pages}쪽</span><code class="sl-code" title="원본 SHA-256">${r.file.orig}</code></li>` : ''}
       ${r.signed ? `<li><button type="button" class="sl-lk" data-dl="signed">${fileIcon('a.pdf', 'sm')}${esc(r.title)}_날인본.pdf</button>${sz(r.signed.size)}<span class="sl-sub0">${esc(r.signed.no || '')}</span><code class="sl-code" title="날인본 SHA-256">${r.signed.sha}</code></li>` : ''}
+      ${r.signed?.send ? `<li><button type="button" class="sl-lk" data-dl="send" title="${SL_SEND_TIP}">${fileIcon('a.pdf', 'sm')}${esc(r.title)}_${SL_SEND}</button>${sz(r.signed.send.size)}<code class="sl-code" title="송부용 SHA-256">${r.signed.send.sha}</code></li>` : ''}
       ${(r.atts || []).map((a, i) => `<li><button type="button" class="sl-lk" data-att="${i}">${fileIcon(a.name, 'sm')}${esc(a.name)}</button>${sz(a.size)}<code class="sl-code" title="SHA-256">${a.sha || ''}</code></li>`).join('')}`;
   const nNote = slNotes(r).length, stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : '';
   // 하이웍스 문서 보기 순서(12/09): 글자 링크, 큰 제목, 머리 표와 결재란, 본문(제목, 메모, 날인된 PDF 미리보기), 별첨(추가 첨부와 날인본), 의견과 이력 탭
   host.innerHTML = `<article class="sl-doc sl-dv${pre ? ' sl-pre' : ''}">
-    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${isMe(r.by) && ['wait', 'prog'].includes(st) ? lk('data-renotify', '알림 다시 보내기') : ''}</div>
+    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${r.signed?.send ? lk(`data-dl="send" title="${SL_SEND_TIP}"`, '송부용 받기') : r.signed ? lk(`data-sendmk title="${SL_SEND_TIP}"`, '송부용 만들기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${isMe(r.by) && ['wait', 'prog'].includes(st) ? lk('data-renotify', '알림 다시 보내기') : ''}</div>
     ${isMe(r.by) && r.notifyFail?.length ? (() => { const f = r.notifyFail[r.notifyFail.length - 1]; return `<div class="sl-ok sl-nfail"><span class="chip red">알림 실패${r.notifyFail.length > 1 ? ` ${r.notifyFail.length}` : ''}</span><span class="sl-sub0">${slWhen(f.at)} ${esc(SL_EV[f.ev] || f.ev)}, ${esc(f.err)}</span></div>`; })() : ''}
     <h2 class="sl-dtitle">${esc(k.n)}</h2>
     <table class="sl-ft sl-dhead"><tbody>
@@ -1184,11 +1225,20 @@ function slDoc(host, id) {
       return;
     }
     if (e.target.closest('[data-boxopen]')) { slBoxOpen(slBoxPath(r)); return; }
+    const sm = e.target.closest('[data-sendmk]');
+    if (sm) { // 송부용이 없는 문서(12/10 전 완료분): 날인본이 기록과 같은지 보고 마지막 감사 기록 쪽을 떼어 만듦
+      const x = slFind(id) || r;
+      if (x.signed?.send || !confirm('날인본에서 감사 기록 쪽을 뺀 송부용을 만들까요?')) return;
+      sm.disabled = true;
+      try { await slSendSave(x, await slVerify(x.signed.path, x.signed.sha)); toast('송부용을 만들었습니다'); if (slOn()) slDraw(); } catch (er) { sm.disabled = false; toast(errShow(er.message)); }
+      return;
+    }
     if (e.target.closest('[data-apv]')) { slDecide(r, my); return; }
     const dl = e.target.closest('[data-dl]'), at = e.target.closest('[data-att]');
     if (dl || at) {
-      const a = at ? r.atts[+at.dataset.att] : null, sig = dl?.dataset.dl === 'signed';
-      const rel = a ? a.path : sig ? r.signed.path : r.file.path, name = a ? a.name : sig ? `${r.title}_날인본.pdf` : r.file.name;
+      const a = at ? r.atts[+at.dataset.att] : null, k = dl?.dataset.dl;
+      const rel = a ? a.path : k === 'signed' ? r.signed.path : k === 'send' ? r.signed.send.path : r.file.path;
+      const name = a ? a.name : k === 'signed' ? `${r.title}_날인본.pdf` : k === 'send' ? `${r.title}_${SL_SEND}` : r.file.name;
       try {
         const blob = await G.get(`${slUrl(rel)}/content`, { type: 'blob' }), url = URL.createObjectURL(new Blob([blob], { type: a ? blob.type : 'application/pdf' }));
         const x = document.createElement('a'); x.href = url; x.download = name; document.body.appendChild(x); x.click(); x.remove();
@@ -1360,7 +1410,9 @@ async function slFinal2(r0, my0, mail, note) {
       x2 = await slSave((d) => { const x = d.reqs.find((y) => y.id === r.id); if (x?.signed) x.signed.copy = cpath; return x; });
     } catch (e) { toast(`문서함 복사 실패: ${errShow(e.message)}`); }
   }
-  toast(`승인했습니다. 날인본 ${x2.signed.no}`);
+  let sendErr = '';
+  try { x2 = await slSendSave(x2, out); } catch (e) { sendErr = errShow(e.message); }
+  toast(`승인했습니다. 날인본 ${x2.signed.no}${sendErr ? `, 송부용 실패: ${sendErr}` : ''}`);
   await slNotify(x2, 'done', { mail });
 }
 async function slSign(r0, my0, mail, note) {
@@ -1397,8 +1449,10 @@ async function slSign(r0, my0, mail, note) {
         }
         return x;
       });
-      toast(final ? `날인본을 만들었습니다 (${x2.signed.no})` : '서명했습니다');
-      await slNotify(x2, final ? 'done' : 'next', { mail });
+      let y2 = x2, sendErr = '';
+      if (final) { try { y2 = await slSendSave(x2, out); } catch (e2) { sendErr = errShow(e2.message); } }
+      toast(final ? `날인본을 만들었습니다 (${x2.signed.no})${sendErr ? `, 송부용 실패: ${sendErr}` : ''}` : '서명했습니다');
+      await slNotify(y2, final ? 'done' : 'next', { mail });
       return true;
     } catch (e) {
       if (e.message !== RACE) { G.del(slUrl(rel)).catch(() => {}); throw e; }
@@ -1450,7 +1504,7 @@ TAB_INFO.seal = {
     ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 승인, 서명)']],
     ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식, 문서함', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 공동 서명(서명자 전원 뒤 최종 승인)', '문서함: 팀 파일함 폴더 고르기나 경로 붙여 넣기, 비우면 _웍스/날인/문서 번호']],
     ['문서 보기', ['머리 표: 문서 종류, 문서 번호, 기안 부서, 기안자, 보존 연한, 문서함, 기안 일시, 완료 일시', '문서함: 누르면 SharePoint 폴더가 새 탭으로', '본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 직위, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
-    ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '요청 폴더에 저장, 문서함을 따로 골랐으면 그 폴더에도 한 부', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록']],
+    ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '요청 폴더에 저장, 문서함을 따로 골랐으면 그 폴더에도 한 부', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록', '송부용: 감사 기록 쪽과 웍스 표시를 뺀 상대방 발송본, 날인본과 같은 폴더에 함께 저장', '송부용이 없는 문서는 문서 보기의 송부용 만들기']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
     ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
