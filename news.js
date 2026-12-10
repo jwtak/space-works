@@ -2,20 +2,30 @@
    cat 'deal' = 사모펀드·M&A·Pre-IPO·출자 등, 'space' = 우주·항공·방산(모회사 분야, 따로 모아 본다).
    상장사 메자닌 탭(2026-12-08)은 기사 대신 news.json mezz(CB·EB·BW 발행 공시와 주관·인수 상위, nwMzDraw).
    Pre-IPO 탭(2026-12-08)은 cat이 아니라 preipo: true 기사(비상장사 시리즈B 이상 라운드·상장 준비, 딜 기사의 일부). works = 딜소싱에 이미 있는 화면 이름.
+   12/10 아침 메일과 같은 네 칸: 기사 sec('pre' Pre-IPO, 'space' 우주·항공·방산, 'others' 정책자금·M&A·일반 딜, 'mezz' 상장사 메자닌, 한 기사에 하나).
+   같은 사건 묶음은 rel(대표 = 관련 id 배열, 관련 = 대표 id 문자열). 관련 기사는 목록에서 빼고 대표 줄 아래 '관련 기사 n건'으로 접어 둔다(nwFold, nwRel).
+   sec가 없는 옛 news.json은 cat·preipo로 나눈다(nwSec).
    화면은 딜소싱 > 뉴스 탭(renderNews: 맨 위 시사점 + 주요 기사 1~5위, 아래 날짜별 점수순), 대시보드 요약 카드(newsHomeBlock).
    시사점 줄에 나온 기사는 그 줄에 점수·매체·시각·☆를 달고 아래 줄과 날짜별 목록에서는 뺀다(2026-12-04 중복 정리). 검색·중요 탭에서는 시사점을 숨기고 전부 목록에 보인다.
    주요 기사·시사점은 수집기가 정한다(news.json picks·brief, 점수 자체는 화면에 안 보임).
    중요(☆) 체크는 data/news_marks.json — 세 분이 같이 쓰고(편집 공유), 기사 내용을 함께 저장해 2주 보관이 지나도 '중요'에 남는다. */
 const NW_TTL = 300000;
-// [키, 탭 이름, 고르는 함수]. 고르는 함수가 없으면 x.cat === 키. 딜 기사의 일부를 따로 보는 분류는 함수로 더한다(Pre-IPO = preipo 키)
-// 상장사 메자닌(12/08)은 기사가 아니라 news.json mezz(DART CB·EB·BW 발행 공시, 수집기 news\mezz_news.py, 형식 mezz_news.schema.md)를 따로 그린다(nwMzDraw)
-const NW_CATS = [['all', '전체', () => true], ['deal', '딜'], ['space', '우주·항공·방산'], ['preipo', 'Pre-IPO', (x) => !!x.preipo], ['mezz', '상장사 메자닌', () => false], ['star', '중요']];
+// [키, 탭 이름, 고르는 함수, 툴팁]. 고르는 함수가 없으면 x.cat === 키. 키는 수집기 picks·brief 키(deal, space, preipo)와 저장한 필터를 살리려고 그대로 둔다(deal = Others)
+// 상장사 메자닌은 sec 'mezz' 기사 위에 news.json mezz(DART CB·EB·BW 발행 공시와 투자 기회, 수집기 news\mezz_news.py, 형식 mezz_news.schema.md)를 그린다(nwMzDraw)
+const nwSec = (x) => x.sec || (x.cat === 'space' ? 'space' : x.preipo ? 'pre' : 'others');
+const NW_CATS = [['all', '전체', () => true], ['preipo', 'Pre-IPO', (x) => nwSec(x) === 'pre'], ['space', '우주·항공·방산', (x) => nwSec(x) === 'space'], ['deal', 'Others', (x) => nwSec(x) === 'others', '정책자금, M&A, 일반 딜 뉴스'], ['mezz', '상장사 메자닌', (x) => nwSec(x) === 'mezz'], ['star', '중요']];
 const nwIn = (x, k) => { const c = NW_CATS.find(([key]) => key === k); return c?.[2] ? c[2](x) : x.cat === k; };
+// 같은 사건 묶음(rel): 관련 기사는 대표로 바꿔 한 줄만. 관련 기사만 검색·기간에 걸려도 대표가 보인다
+let nwBy = { d: null, m: new Map() };
+const nwById = () => { if (nwBy.d !== nwS.data) nwBy = { d: nwS.data, m: new Map((nwS.data?.items || []).map((x) => [x.id, x])) }; return nwBy.m; };
+const nwRep = (x) => (typeof x.rel === 'string' && nwById().get(x.rel)) || x;
+const nwFold = (list) => { const seen = new Set(); return list.map(nwRep).filter((x) => !seen.has(x.id) && seen.add(x.id)); };
 const NW_PERIODS = [['1', '오늘'], ['3', '최근 3일'], ['7', '최근 7일'], ['14', '최근 2주']];
 const NW_PICK = 5;
 const NW_STAR = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.6 5.1.8-3.7 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.7-3.6 5.1-.8z"/></svg>';
 const nwS = { data: null, at: 0, loading: null, cat: 'all', q: viewGet('nwQ', ''), period: '3', lock: '' }; // lock: 스페이스테크 › 우주 뉴스('space')는 분류를 고정하고 분류 탭을 숨긴다
 const nwM = { items: [], version: null, ok: false, dirty: new Map(), saving: Promise.resolve() }; // 중요 체크
+const nwRelOpen = new Set(viewGet('nwRelOpen', []));
 try { Object.assign(nwS, JSON.parse(localStorage.getItem('nwFilter') || '{}')); } catch { /* 기본값 */ }
 const nwSaved = () => { try { return JSON.parse(localStorage.getItem('nwFilter') || '{}'); } catch { return {}; } };
 const nwSave = () => { try { localStorage.setItem('nwFilter', JSON.stringify({ cat: nwS.lock ? nwSaved().cat || 'all' : nwS.cat, period: nwS.period })); } catch { /* 기억 못 해도 됨 */ } };
@@ -51,7 +61,7 @@ function nwToggleMark(id) {
   if (!nwM.ok) return toast('중요 체크 파일을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.');
   const on = nwMarked(id);
   const x = nwS.data?.items.find((y) => y.id === id) || nwM.items.find((m) => m.id === id); if (!x) return;
-  const snap = on ? null : { id, title: x.title, url: x.url, source: x.source, published: x.published, cat: x.cat, ...(x.preipo ? { preipo: true } : {}), tags: x.tags || [], companies: x.companies || [], why: x.why || '', score: x.score || 0, by: nwMe(), at: today() };
+  const snap = on ? null : { id, title: x.title, url: x.url, source: x.source, published: x.published, cat: x.cat, ...(x.preipo ? { preipo: true } : {}), ...(x.sec ? { sec: x.sec } : {}), tags: x.tags || [], companies: x.companies || [], why: x.why || '', score: x.score || 0, by: nwMe(), at: today() };
   nwM.items = nwApplyMark(nwM.items, id, snap);
   nwM.dirty.set(id, snap);
   nwDraw();
@@ -93,26 +103,28 @@ function nwList() {
     return nwM.items.map((m) => ({ ...m, ...(live.get(m.id) || {}) })).filter((x) => nwHit(x, q));
   }
   const from = nwFrom();
-  return (nwS.data?.items || []).filter((x) => nwIn(x, nwS.cat) && nwDay(x.published) >= from && nwHit(x, q));
+  return nwFold((nwS.data?.items || []).filter((x) => nwIn(x, nwS.cat) && nwDay(x.published) >= from && nwHit(x, q)));
 }
 
-// 주요 기사 1~5위: 수집기가 정한 순서(picks), 없으면 최근 이틀 점수순. 검색 중에는 숨긴다
+// 주요 기사 1~5위: 수집기가 정한 순서(picks)에서 이 탭 기사만, 모자라면 최근 이틀 점수순으로 채움. 검색 중에는 숨긴다
+// (picks.deal에는 Pre-IPO·메자닌 기사도 섞여 있어 Others 탭은 걸러서 채운다)
 function nwPicksOf(cat) {
-  const d = nwS.data, by = new Map((d?.items || []).map((x) => [x.id, x]));
-  if (Array.isArray(d?.picks?.[cat])) return d.picks[cat].map((i) => by.get(i)).filter(Boolean).slice(0, NW_PICK);
-  const from = ymd(addDays(new Date(), -1));
-  return (d?.items || []).filter((x) => nwIn(x, cat) && nwDay(x.published) >= from)
-    .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, NW_PICK);
+  const d = nwS.data, by = nwById();
+  const own = Array.isArray(d?.picks?.[cat]) ? nwFold(d.picks[cat].map((i) => by.get(i)).filter(Boolean)).filter((x) => nwIn(x, cat)) : [];
+  if (own.length >= NW_PICK) return own.slice(0, NW_PICK);
+  const from = ymd(addDays(new Date(), -1)), got = new Set(own.map((x) => x.id));
+  const more = nwFold((d?.items || []).filter((x) => nwIn(x, cat) && nwDay(x.published) >= from).sort((a, b) => (b.score || 0) - (a.score || 0))).filter((x) => !got.has(x.id));
+  return [...own, ...more].slice(0, NW_PICK);
 }
 // 시사점(so what) 2~3줄: 분류별로 그 분류의 1~5위를 근거로 쓴 줄
 function nwBriefOf(cat) {
   const b = nwS.data?.brief; if (!b) return [];
   const lines = cat === 'all' ? b.lines : b[cat];
-  if (Array.isArray(lines)) return lines.filter((l) => l && l.text);
+  if (Array.isArray(lines)) return lines.filter((l) => { if (!l || !l.text) return false; const x = cat === 'all' ? null : nwBriefItem(l); return !x || nwIn(x, cat); }); // brief.deal의 Pre-IPO·메자닌 줄은 Others에서 뺌
   const by = new Map((nwS.data.items || []).map((x) => [x.id, x])); // 예전 형식(전체 한 묶음)
   return (Array.isArray(b.lines) ? b.lines : []).filter((l) => l && l.text && (l.ids || []).some((i) => by.get(i) && nwIn(by.get(i), cat)));
 }
-const nwBriefItem = (l) => (l.ids || []).map((i) => nwS.data.items.find((y) => y.id === i)).find(Boolean); // 시사점 줄의 근거 기사(아래 목록에서는 뺀다)
+const nwBriefItem = (l) => (l.ids || []).map((i) => nwById().get(i)).find(Boolean); // 시사점 줄의 근거 기사(아래 목록에서는 뺀다)
 function nwBriefLine(l, star) { // "주체: 상황 — 액션"을 주체 칸, 상황, 액션 줄로 나눠 그림. 누르면 근거 기사, 맨 아래 점수·매체·시각
   const t = l.text, x = nwBriefItem(l);
   const m = /^([^:]{1,30}):\s*(.*)$/.exec(t), subj = m ? m[1] : '', rest = m ? m[2] : t;
@@ -124,20 +136,27 @@ function nwBriefLine(l, star) { // "주체: 상황 — 액션"을 주체 칸, �
   return `<li${btn ? ' class="nb-li"' : ''}>${x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${inner}</a>` : inner}${btn}</li>`;
 }
 
-// 출처 칸('매체 유료 외 n곳') + 시간 칸, 우주·항공·방산 기사는 전체·중요 탭에서만 칩 하나, Pre-IPO 기사는 Pre-IPO 탭 밖에서 칩,
+// 출처 칸('매체 유료 외 n곳') + 시간 칸, 전체·중요 탭에서는 칸 이름 칩 하나(Others는 칩 없음),
 // 딜소싱에 이미 있는 회사는 그 화면 이름 칩(수집기 news.json works)
 function nwMeta(x, pick) {
   const also = (x.also || []).length, tm = `${pick && nwDay(x.published) !== today() ? '어제 ' : ''}${nwTime(x.published)}`;
   const paid = x.paid ? '<span class="nw-paid" title="유료회원 전용">유료</span>' : ''; // 더벨·딜사이트 유료 기사(수집기 news.json paid)
   const src = x.source ? `<span class="nw-src"${also ? ` title="${esc(x.also.join(', '))}"` : ''}>${esc(x.source)}${paid}${also ? ` 외 ${also}곳` : ''}</span>` : '';
-  return `${src}${tm.trim() ? `<span class="nw-tm">${tm}</span>` : ''}${nwS.cat !== 'space' && x.cat === 'space' ? '<span class="chip nw-cat">우주·항공·방산</span>' : ''}${nwS.cat !== 'preipo' && x.preipo ? '<span class="chip nw-cat">Pre-IPO</span>' : ''}${(x.works || []).length ? `<span class="chip nw-cat" title="딜소싱 화면에 이미 있는 회사">딜소싱 ${esc(x.works.join(', '))}</span>` : ''}`;
+  const sec = ['all', 'star'].includes(nwS.cat) ? { pre: 'Pre-IPO', space: '우주·항공·방산', mezz: '상장사 메자닌' }[nwSec(x)] : '';
+  return `${src}${tm.trim() ? `<span class="nw-tm">${tm}</span>` : ''}${sec ? `<span class="chip nw-cat">${sec}</span>` : ''}${(x.works || []).length ? `<span class="chip nw-cat" title="딜소싱 화면에 이미 있는 회사">딜소싱 ${esc(x.works.join(', '))}</span>` : ''}`;
+}
+function nwRel(x) { // 같은 사건 다른 기사: 접어 두고 펼치면 제목(원문 링크), 매체, 시각
+  const rs = Array.isArray(x.rel) ? x.rel.map((i) => nwById().get(i)).filter(Boolean) : [];
+  if (!rs.length) return '';
+  const md = (y) => { const d = new Date(y.published); return nwDay(y.published) === nwDay(x.published) || isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} `; };
+  return `<details class="nw-rel" data-nw-rel="${esc(x.id)}"${nwRelOpen.has(x.id) ? ' open' : ''}><summary>관련 기사 ${rs.length}건</summary><ul>${rs.map((y) => `<li><a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer">${esc(y.title)}</a><span class="nw-meta">${y.source ? `<span class="nw-src">${esc(y.source)}${y.paid ? '<span class="nw-paid" title="유료회원 전용">유료</span>' : ''}</span>` : ''}<span class="nw-tm">${md(y)}${nwTime(y.published)}</span></span></li>`).join('')}</ul></details>`;
 }
 function nwRow(x, pick) { // 아침 메일과 같은 모양: 점수, 제목, 출처, 요약
   const on = nwMarked(x.id), mk = on ? nwM.items.find((m) => m.id === x.id) : null;
   return `<li class="nw-row"><span class="nw-score" title="딜 소싱 관점 점수">${x.score ?? ''}</span>
     <div class="nw-main"><a class="nw-ttl" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>
       <div class="nw-meta">${nwMeta(x, pick)}</div>
-      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}</div>
+      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}${nwRel(x)}</div>
     <button type="button" class="nw-star${on ? ' on' : ''}" data-nw-star="${esc(x.id)}" aria-pressed="${on}" aria-label="중요" title="${on && mk?.by ? esc(`${mk.by} 체크`) : '중요'}">${NW_STAR}</button></li>`;
 }
 
@@ -205,8 +224,9 @@ function nwMzOppRow(x) {
       <div class="nw-meta">${size ? `<span class="nw-opp-sz">${esc(size)}</span>` : ''}${(x.flags || []).length ? `<span class="nw-opp-fl">${esc(x.flags.join(', '))}</span>` : ''}${links ? `<span class="nw-opp-lk">${links}</span>` : ''}</div></div></li>`;
 }
 function nwMzDraw(body, q) {
-  const m = nwS.data?.mezz;
-  if (!m) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 딜 뉴스와 함께 모읍니다.</div>'; return; }
+  const m = nwS.data?.mezz, arts = nwList(); // 기사(sec 'mezz')는 다른 탭처럼 기간·검색을 따름
+  const artSec = `<section class="nw-pick nw-mz-arts"><div class="nw-pick-h"><b>기사</b><span class="n">${arts.length}건</span></div>${arts.length ? nwDays(arts) : `<div class="empty">${q ? '검색 결과가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`}</section>`;
+  if (!m) { body.innerHTML = arts.length ? artSec : '<div class="empty">아직 수집 전입니다. 매일 아침 딜 뉴스와 함께 모읍니다.</div>'; return; }
   const rows = nwMzRows(q), opps = nwMzOpps(q), span = m.days === 30 ? '최근 1개월' : `최근 ${m.days}일`;
   const rk = nwMzInvRank(m.rows);
   const rank = q ? '' : `<section class="nw-pick nw-mz-top"><div class="nw-pick-h nw-sub-h"><b>인수 상위</b><span class="n">${span}</span></div><div class="nw-mz-rks">${NW_MZ_GRP.map(([k, l]) => nwMzRank(rk[k], l)).join('')}</div></section>`;
@@ -221,10 +241,10 @@ function nwMzDraw(body, q) {
   };
   const past = rank + `<section class="nw-pick nw-mz-list"><div class="nw-pick-h nw-sub-h"><b>발행 공시</b><span class="n">${rows.length}건</span></div>${rows.length ? `<table class="tbl nw-mz"><colgroup><col class="w-v"><col class="w-co"><col class="w-v"><col class="w-v"><col><col><col class="w-v"></colgroup>
     <thead><tr><th>접수일</th><th>회사</th><th>종류</th><th>금액</th><th>조건</th><th>주관·인수</th><th>자료</th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table>` : `<div class="empty">${q ? '검색 결과가 없습니다.' : '이 기간에 새 발행 공시가 없습니다.'}</div>`}</section>`;
-  if (!nwMzHasOpps()) { body.innerHTML = past; return; }
+  if (!nwMzHasOpps()) { body.innerHTML = artSec + past; return; }
   const rule = (m.opp_rule || []).join('\n'), open = q || viewGet('nwMzPast', false);
   body.innerHTML = `<section class="nw-pick nw-opps"><div class="nw-pick-h"><b>투자 기회</b><span class="n"${rule ? ` title="${esc(rule)}"` : ''}>${opps.length}건</span></div>${opps.length ? `<ul class="nw-list">${moreList('nwOpps', opps, nwMzOppRow, { n: 20, sig: q })}</ul>` : `<div class="empty">${q ? '검색 결과가 없습니다.' : `${span} 투자 기회 신호가 없습니다.`}</div>`}</section>
-    <details class="nw-fold"${open ? ' open' : ''}><summary><b>최근 발행 사례</b><span class="n">${rows.length}건</span></summary>${past}</details>`;
+    ${artSec}<details class="nw-fold"${open ? ' open' : ''}><summary><b>최근 발행 사례</b><span class="n">${rows.length}건</span></summary>${past}</details>`;
   body.querySelector('.nw-fold').addEventListener('toggle', (e) => { if (!q) viewSet('nwMzPast', e.target.open); });
 }
 
@@ -235,13 +255,14 @@ function nwDraw() {
   const body = $('#nw-body'); if (!body) return;
   const d = nwS.data, star = nwS.cat === 'star', mz = nwS.cat === 'mezz';
   if (!d && !star) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 7시 45분에 모읍니다.</div>'; return; }
-  const all = d?.items || [], td = today(), q = nwS.q.trim(), list = mz ? (nwMzHasOpps() ? nwMzOpps(q.toLowerCase()) : nwMzRows(q.toLowerCase())) : nwList();
+  const all = d?.items || [], td = today(), q = nwS.q.trim(), list = mz ? [...(nwMzHasOpps() ? nwMzOpps(q.toLowerCase()) : nwMzRows(q.toLowerCase())), ...nwList()] : nwList(); // 메자닌 건수 = 투자 기회(옛 자료는 발행 공시) + 기사
   const g = new Date(mz ? d?.mezz?.generated || d?.generated : d?.generated);
   $('#nw-sum').innerHTML = `${isNaN(g) ? '' : `<span>${ymd(g) === td ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집</span>`}<span>${list.length}건</span>`;
   $('#nw-period').disabled = star;
   const from = nwFrom();
   document.querySelectorAll('[data-nw-cat]').forEach((b) => {
-    const k = b.dataset.nwCat, n = k === 'star' ? nwM.items.length : k === 'mezz' ? (nwMzHasOpps() ? nwMzOpps('') : nwMzRows('')).length : all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from).length;
+    const k = b.dataset.nwCat, arts = k === 'star' ? 0 : nwFold(all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from)).length;
+    const n = k === 'star' ? nwM.items.length : k === 'mezz' ? (nwMzHasOpps() ? nwMzOpps('') : nwMzRows('')).length + arts : arts;
     b.classList.toggle('on', nwS.cat === k); b.setAttribute('aria-selected', nwS.cat === k); b.querySelector('.n').textContent = n;
   });
   const tabs = document.querySelector('.nw-tabs'), on = tabs?.querySelector('.on'); // 폰에서 탭 줄이 넘치면 고른 탭이 보이게 가로로 밀어 줌
@@ -250,11 +271,13 @@ function nwDraw() {
   if (mz) { nwMzDraw(body, q.toLowerCase()); return; }
   if (!list.length) { body.innerHTML = `<div class="empty">${q ? '검색 결과가 없습니다.' : star ? '중요 체크한 기사가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`; return; }
   const picks = star || q ? [] : nwPicksOf(nwS.cat), brief = star || q ? [] : nwBriefOf(nwS.cat);
-  const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).map((x) => x.id)); // 시사점 줄에 나온 기사는 아래 줄로 다시 쓰지 않는다
+  const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).flatMap((x) => [x.id, nwRep(x).id])); // 시사점 줄에 나온 기사(와 그 묶음 대표)는 아래 줄로 다시 쓰지 않는다
   const pickRows = picks.filter((x) => !inBrief.has(x.id)), picked = new Set([...inBrief, ...picks.map((x) => x.id)]), rest = list.filter((x) => !picked.has(x.id));
-  const by = (a, b) => (b.score || 0) - (a.score || 0) || String(b.published).localeCompare(String(a.published)); // 날짜 안에서는 점수순
-  const days = [...new Set(rest.map((x) => nwDay(x.published)))].sort().reverse();
-  body.innerHTML = (picks.length || brief.length ? `<section class="nw-pick"><div class="nw-pick-h"><b>주요 기사</b><span class="n">${picked.size}건</span></div>${brief.length ? `<ul class="nw-brief">${brief.map((l) => nwBriefLine(l, true)).join('')}</ul>` : ''}${pickRows.length ? `<ul class="nw-list">${pickRows.map((x) => nwRow(x, true)).join('')}</ul>` : ''}</section>` : '') + days.map((k) => {
+  body.innerHTML = (picks.length || brief.length ? `<section class="nw-pick"><div class="nw-pick-h"><b>주요 기사</b><span class="n">${picked.size}건</span></div>${brief.length ? `<ul class="nw-brief">${brief.map((l) => nwBriefLine(l, true)).join('')}</ul>` : ''}${pickRows.length ? `<ul class="nw-list">${pickRows.map((x) => nwRow(x, true)).join('')}</ul>` : ''}</section>` : '') + nwDays(rest);
+}
+function nwDays(rest) { // 날짜별 묶음, 날짜 안에서는 점수순
+  const td = today(), by = (a, b) => (b.score || 0) - (a.score || 0) || String(b.published).localeCompare(String(a.published));
+  return [...new Set(rest.map((x) => nwDay(x.published)))].sort().reverse().map((k) => {
     const its = rest.filter((x) => nwDay(x.published) === k).sort(by), dd = parse(k);
     const lbl = k === td ? '오늘' : k === ymd(addDays(new Date(), -1)) ? '어제' : '';
     return `<div class="nw-grp"><b>${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD[dd.getDay()]})</b>${lbl ? `<span>${lbl}</span>` : ''}<span class="n">${its.length}건</span></div><ul class="nw-list">${its.map((x) => nwRow(x)).join('')}</ul>`;
@@ -264,7 +287,7 @@ function nwDraw() {
 async function renderNews(host, lock) {
   if (lock) { nwS.lock = lock; nwS.cat = lock; } else if (nwS.lock) { nwS.lock = ''; nwS.cat = NW_CATS.some(([k]) => k === nwSaved().cat) ? nwSaved().cat : 'all'; } // 우주 뉴스에서 딜 뉴스로 오면 딜 뉴스에서 고른 분류로
   // 분류 탭(12/08 "분류 너무 안 보여"): 카드 밖 제목 바로 아래, 공통 큰 세그먼트(.deal-seg, 가치평가 위 탭과 같음). 건수는 이름 옆 배지
-  host.innerHTML = `${lock ? '' : `<div class="deal-seg nw-tabs" role="tablist" aria-label="분류">${NW_CATS.map(([k, l]) => `<button type="button" role="tab" data-nw-cat="${k}" aria-selected="${nwS.cat === k}" class="${nwS.cat === k ? 'on' : ''}">${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>`}<section class="card nw-card" id="nw-root">
+  host.innerHTML = `${lock ? '' : `<div class="deal-seg nw-tabs" role="tablist" aria-label="분류">${NW_CATS.map(([k, l, , tip]) => `<button type="button" role="tab" data-nw-cat="${k}" aria-selected="${nwS.cat === k}" class="${nwS.cat === k ? 'on' : ''}"${tip ? ` title="${tip}"` : ''}>${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>`}<section class="card nw-card" id="nw-root">
       <div class="nw-filter">
         <div class="nw-search"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="nw-q" type="search" placeholder="기사·매체·회사 검색" value="${esc(nwS.q)}"></div>
         <select class="select" id="nw-period" aria-label="기간">${NW_PERIODS.map(([k, l]) => `<option value="${k}"${nwS.period === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
@@ -280,6 +303,7 @@ async function renderNews(host, lock) {
   $('#nw-period').addEventListener('change', (e) => { nwS.period = e.target.value; nwSave(); nwDraw(); });
   $('#nw-ref').addEventListener('click', async () => { $('#nw-body').innerHTML = '<div class="empty">불러오는 중…</div>'; try { await nwLoad(true); } catch (e) { toast(e.message); } nwDraw(); });
   $('#nw-body').addEventListener('click', (e) => { const b = e.target.closest('[data-nw-star]'); if (b) nwToggleMark(b.dataset.nwStar); });
+  $('#nw-body').addEventListener('toggle', (e) => { const id = e.target.dataset?.nwRel; if (!id) return; if (e.target.open) nwRelOpen.add(id); else nwRelOpen.delete(id); viewSet('nwRelOpen', nwRelOpen); }, true); // 관련 기사 펼침은 다시 그려도 유지
   await nwLoad();
   nwDraw();
 }

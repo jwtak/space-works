@@ -64,6 +64,18 @@
 .nw-src { white-space: nowrap; }
 .nw-paid { display: inline-block; margin: 1px 0 0 4px; padding: 0 4px; vertical-align: top; border: 1px solid var(--line2); border-radius: var(--r-xs); font-size: var(--fs-md); line-height: var(--lh-xs); color: var(--text3); }
 .nw-body > .empty { padding: 48px 24px; }
+/* 같은 사건 관련 기사(12/10, news.js nwRel): 대표 기사 줄 아래 접는 칸 */
+.nw-rel { margin-top: var(--sp-2); }
+.nw-rel > summary { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 28px; font-size: var(--fs-md); font-weight: 600; color: var(--text2); cursor: pointer; list-style: none; }
+.nw-rel > summary::-webkit-details-marker { display: none; }
+.nw-rel > summary::after { content: ''; width: 6px; height: 6px; margin: -4px 0 0 var(--sp-1); border-right: 1.5px solid var(--text3); border-bottom: 1.5px solid var(--text3); transform: rotate(45deg); }
+.nw-rel[open] > summary::after { margin-top: 2px; transform: rotate(-135deg); }
+.nw-rel ul { list-style: none; margin: var(--sp-1) 0 0; padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--line); }
+.nw-rel li + li { margin-top: var(--sp-2); }
+.nw-rel a { font-size: var(--fs-base); line-height: var(--lh-base); color: var(--primary); text-decoration: none; }
+.nw-rel a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nw-rel .nw-meta { margin-top: 0; }
+.nw-mz-arts > .empty { padding: 32px 0; }
 
 /* 대시보드 카드 */
 .nw-home .list li { display: flex; align-items: center; gap: 12px; }
