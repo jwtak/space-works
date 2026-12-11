@@ -2,7 +2,7 @@
    서버는 works-api room 함수(Google 캘린더 API, jw.tak Google 계정 연결). 예약은 jw.tak Google 캘린더에 일정을 만들고 회의실을 초대하는 방식이라
    나라스페이스 쪽에는 모두 jw.tak 일정으로 보이고, 제목 앞 [이름]은 서버가 로그인한 사람 이름으로 붙인다.
    예약과 취소는 서버 비밀값 ROOM_BOOK=1일 때만 열린다(status.book). 판단은 웍스 기능 점검 노트 71절 */
-const ROOM_OPEN = false; // 읽기 확인 전에는 탁지원 계정에만 메뉴. 연결과 읽기 확인 뒤 true로(세 분 계정)
+const ROOM_OPEN = true; // 12/11 연결과 읽기 확인 뒤 세 분 계정에 열음. false면 탁지원 계정에만 메뉴
 const RM = { st: null, data: null, at: 0, wk: 0, day: null, busy: 0, poll: 0 };
 const RM_SLOT = 30; // 분
 const roomAllowed = () => !!WORKS_API && (G.isOwner || (ROOM_OPEN && typeof slAllowed === 'function' && slAllowed()));
