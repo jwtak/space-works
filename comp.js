@@ -18,6 +18,12 @@ const ccChip = (s) => `<span class="chip ${CC_TONE[s] || 'line'}">${esc(s)}</spa
 const ccLeft = (n) => (n == null ? '' : n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `${n}일 남음`);
 const ccLink = (t, url) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
 const ccV = (s) => esc(s || '-');
+// 외부 표기 보낸 기록 비고 칸: note, 첨부 파일명, Outlook 웹 메일 링크(있는 것만)
+const ccSentNote = (x) => {
+  const parts = [x.note ? `<div>${esc(x.note)}</div>` : '', x.file ? `<div class="cc-file">${esc(x.file)}</div>` : '',
+    /^https:\/\//.test(x.mail_url || '') ? `<div><a class="cc-mail" href="${esc(x.mail_url)}" target="_blank" rel="noopener noreferrer">메일 열기</a></div>` : ''].join('');
+  return parts ? `<div class="cc-note">${parts}</div>` : '-';
+};
 
 TAB_INFO.comp = {
   title: '컴플 및 법률',
@@ -115,7 +121,7 @@ function ccDraw(body, d, tab) {
   <section class="card cc-card">
     <div class="card-head"><h2>보낸 기록</h2><span class="meta">${sent.length}건</span></div>
     <table class="tbl cc-tbl">${ccCols('cc-w', 'cc-w', 'cc-w', 'cc-w', '', '')}<thead><tr><th>날짜</th><th>기관</th><th>담당자</th><th>보낸 사람</th><th>내용</th><th>비고</th></tr></thead><tbody>${sent.map((x) => `
-      <tr><td data-h="날짜" class="num">${esc(ccDay(x.date))}</td><td data-h="기관">${ccV(x.org)}</td><td data-h="담당자">${ccV(x.person)}</td><td data-h="보낸 사람">${ccV(x.sender)}</td><td data-h="내용">${ccV(x.how)}</td><td data-h="비고">${ccV(x.note)}</td></tr>`).join('')}</tbody></table>
+      <tr><td data-h="날짜" class="num">${esc(ccDay(x.date))}</td><td data-h="기관">${ccV(x.org)}</td><td data-h="담당자">${ccV(x.person)}</td><td data-h="보낸 사람">${ccV(x.sender)}</td><td data-h="내용">${ccV(x.how)}</td><td data-h="비고">${ccSentNote(x)}</td></tr>`).join('')}</tbody></table>
   </section>`;
     body.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(L.replace_text[Number(b.dataset.copy)]); toast('복사했습니다'); } catch { toast('복사하지 못했습니다', { error: true }); }

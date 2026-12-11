@@ -15,6 +15,9 @@
 .cc-rep li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r); background: var(--hover); }
 .cc-rep li span { flex: 1; min-width: 0; }
 .cc-rep li .btn { flex: none; }
+.cc-file { font-size: var(--fs-sm); line-height: var(--lh-xs); color: var(--text3); word-break: break-all; }
+.cc-mail { font-size: var(--fs-sm); line-height: var(--lh-xs); color: var(--primary); }
+.cc-note { min-width: 0; }
 .cc-tbl td.num { font-variant-numeric: tabular-nums; }
 .cc-tbl .name a { color: var(--ink); text-decoration: none; }
 .cc-tbl .name a:hover { color: var(--primary); text-decoration: underline; }
