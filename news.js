@@ -352,7 +352,7 @@ async function newsHomeBlock() {
    팀 파일함 엑셀(NWO_XL, 표 이름 '기사')은 탁지원이 이 탭을 열 때(10분에 한 번) 빠진 기사를 Graph 표 행 추가로 맨 위에 넣고 비고 '관련 없음'을 맞춤.
    알림 서버 앱에는 SharePoint 권한이 없어 서버가 직접 못 씀(works-api README 「당사 및 모회사 관련 기사 감시」) */
 const NWO_XL = '00. 회사 공통자료/05. 언론 보도/당사 및 모회사 관련 기사.xlsx', NWO_TBL = '기사';
-const nwo = { rows: null, admin: false, at: 0, p: null, xlAt: 0, xlUrl: '', err: '' };
+const nwo = { rows: null, admin: false, at: 0, p: null, xlAt: 0, xlUrl: '', xlId: '', err: '' };
 const nwoKst = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const nwoSrc = (s) => String(s || '').replace(/\s*\(유료\)$/, '');
 const nwoPaid = (s) => /\(유료\)$/.test(s || '');
@@ -362,8 +362,8 @@ function nwoLoad(force) {
   if (!force && nwo.at && Date.now() - nwo.at < NW_TTL) return Promise.resolve();
   nwo.p ||= worksApi('nw-list').then((j) => {
     nwo.rows = Array.isArray(j?.rows) ? j.rows.filter((x) => x && x.title && /^https?:\/\//i.test(x.url || '')) : []; nwo.admin = !!j?.admin; nwo.at = Date.now(); nwo.err = '';
-    const f = nwoFile(); if (f && !nwo.xlUrl) G.get(`${f}?$select=webUrl`).then((m) => { nwo.xlUrl = m?.webUrl || ''; if (nwS.cat === 'ours') nwDraw(); }).catch(() => { /* 링크만 안 보임 */ });
-    nwoXlSync();
+    const f = nwoFile(); if (f && !nwo.xlUrl) G.get(`${f}?$select=id,webUrl`).then((m) => { nwo.xlUrl = m?.webUrl || ''; nwo.xlId = m?.id || ''; if (nwS.cat === 'ours') nwDraw(); nwoXlSync(); }).catch(() => { /* 링크만 안 보임 */ });
+    else nwoXlSync();
   }).catch((e) => { nwo.err = e.message || '불러오지 못했습니다'; }).finally(() => { nwo.p = null; });
   return nwo.p;
 }
@@ -406,11 +406,13 @@ const nwoText = (v) => { const s = String(v ?? ''); return /^[=+\-@']/.test(s) |
 const nwoQ = (s) => String(s || '').replace(/"/g, '""');
 const nwoXlRow = (x) => [nwoText(nwoKst(x.at)), nwoText(x.source), `=HYPERLINK("${nwoQ(x.url)}","${nwoQ(String(x.title).slice(0, 250))}")`, nwoText(x.approx ? nwDay(x.published) : nwoKst(x.published)), nwoText(x.snippet), nwoText(x.terms), x.relevant === false ? '관련 없음' : ''];
 async function nwoXlSync() { // 탁지원 브라우저만, 10분에 한 번. 엑셀이 열려 있어도 표 행 추가·칸 고치기는 함께 편집으로 들어감
-  const f = nwoFile();
+  // 엑셀 API는 경로 주소(root:/…:/workbook)로 부르면 'Could not obtain a WAC access token'(403)이 나서 항목 id로 부름(12/11 확인)
+  const f = nwo.xlId ? `/drives/${CFG.teamDrive}/items/${nwo.xlId}` : '';
   if (!nwo.admin || !f || !nwo.rows || Date.now() - nwo.xlAt < 600000) return;
   nwo.xlAt = Date.now();
   try {
-    const t = `${f}/workbook/tables/${encodeURIComponent(NWO_TBL)}`;
+    const tb = ((await G.get(`${f}/workbook/tables?$select=id,name`))?.value || []).find((x) => x.name === NWO_TBL); if (!tb) return; // 한글 표 이름으로는 404라 id로
+    const t = `${f}/workbook/tables/${encodeURIComponent(tb.id)}`;
     const [rg, body] = await Promise.all([G.get(`${t}/range?$select=address`), G.get(`${t}/dataBodyRange?$select=formulas`)]);
     const m = /^'?(.+?)'?!\$?([A-Z]+)\$?(\d+):/.exec(rg?.address || ''); if (!m) return;
     const urlOf = (row) => { const u = /HYPERLINK\("((?:[^"]|"")*)"/i.exec(String(row[2] || '')); return u ? u[1].replace(/""/g, '"') : ''; };
