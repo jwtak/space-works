@@ -13,7 +13,7 @@ const NW_TTL = 300000;
 // [키, 탭 이름, 고르는 함수, 툴팁]. 고르는 함수가 없으면 x.cat === 키. 키는 수집기 picks·brief 키(deal, space, preipo)와 저장한 필터를 살리려고 그대로 둔다(deal = Others)
 // 상장사 메자닌은 sec 'mezz' 기사 위에 news.json mezz(DART CB·EB·BW 발행 공시와 투자 기회, 수집기 news\mezz_news.py, 형식 mezz_news.schema.md)를 그린다(nwMzDraw)
 const nwSec = (x) => x.sec || (x.cat === 'space' ? 'space' : x.preipo ? 'pre' : 'others');
-const NW_CATS = [['all', '전체', () => true], ['preipo', 'Pre-IPO', (x) => nwSec(x) === 'pre'], ['space', '우주·항공·방산', (x) => nwSec(x) === 'space'], ['deal', 'Others', (x) => nwSec(x) === 'others', '정책자금, M&A, 일반 딜 뉴스'], ['mezz', '상장사 메자닌', (x) => nwSec(x) === 'mezz'], ['star', '중요']];
+const NW_CATS = [['all', '전체', () => true], ['preipo', 'Pre-IPO', (x) => nwSec(x) === 'pre'], ['space', '우주·항공·방산', (x) => nwSec(x) === 'space'], ['deal', 'Others', (x) => nwSec(x) === 'others', '정책자금, M&A, 일반 딜 뉴스'], ['mezz', '상장사 메자닌', (x) => nwSec(x) === 'mezz'], ['star', '중요'], ['ours', '당사 및 모회사 기사', () => false]]; // ours: news.json이 아니라 웍스 서버 기사 감시 누적(nwoDraw)
 const nwIn = (x, k) => { const c = NW_CATS.find(([key]) => key === k); return c?.[2] ? c[2](x) : x.cat === k; };
 // 같은 사건 묶음(rel): 관련 기사는 대표로 바꿔 한 줄만. 관련 기사만 검색·기간에 걸려도 대표가 보인다
 let nwBy = { d: null, m: new Map() };
@@ -253,22 +253,23 @@ function nwTabsMore() { // 오른쪽에 가려진 탭이 있으면 끝을 흐리
 }
 function nwDraw() {
   const body = $('#nw-body'); if (!body) return;
-  const d = nwS.data, star = nwS.cat === 'star', mz = nwS.cat === 'mezz';
-  if (!d && !star) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 7시 45분에 모읍니다.</div>'; return; }
+  const d = nwS.data, star = nwS.cat === 'star', mz = nwS.cat === 'mezz', ours = nwS.cat === 'ours';
+  if (!d && !star && !ours) { body.innerHTML = '<div class="empty">아직 수집 전입니다. 매일 아침 7시 45분에 모읍니다.</div>'; return; }
   const all = d?.items || [], td = today(), q = nwS.q.trim(), list = mz ? [...(nwMzHasOpps() ? nwMzOpps(q.toLowerCase()) : nwMzRows(q.toLowerCase())), ...nwList()] : nwList(); // 메자닌 건수 = 투자 기회(옛 자료는 발행 공시) + 기사
   const g = new Date(mz ? d?.mezz?.generated || d?.generated : d?.generated);
   $('#nw-sum').innerHTML = `${isNaN(g) ? '' : `<span>${ymd(g) === td ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집</span>`}<span>${list.length}건</span>`;
-  $('#nw-period').disabled = star;
+  $('#nw-period').disabled = star; $('#nw-period').style.display = ours ? 'none' : ''; // 당사 기사는 기간 없이 전부
   const from = nwFrom();
   document.querySelectorAll('[data-nw-cat]').forEach((b) => {
     const k = b.dataset.nwCat, arts = k === 'star' ? 0 : nwFold(all.filter((x) => nwIn(x, k) && nwDay(x.published) >= from)).length;
-    const n = k === 'star' ? nwM.items.length : k === 'mezz' ? (nwMzHasOpps() ? nwMzOpps('') : nwMzRows('')).length + arts : arts;
+    const n = k === 'ours' ? (nwo.rows ? nwo.rows.filter((x) => x.relevant !== false).length : '') : k === 'star' ? nwM.items.length : k === 'mezz' ? (nwMzHasOpps() ? nwMzOpps('') : nwMzRows('')).length + arts : arts;
     b.classList.toggle('on', nwS.cat === k); b.setAttribute('aria-selected', nwS.cat === k); b.querySelector('.n').textContent = n;
   });
   const tabs = document.querySelector('.nw-tabs'), on = tabs?.querySelector('.on'); // 폰에서 탭 줄이 넘치면 고른 탭이 보이게 가로로 밀어 줌
   if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += on.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - on.offsetWidth) / 2;
   nwTabsMore();
   if (mz) { nwMzDraw(body, q.toLowerCase()); return; }
+  if (ours) { nwoDraw(body, q.toLowerCase()); return; }
   if (!list.length) { body.innerHTML = `<div class="empty">${q ? '검색 결과가 없습니다.' : star ? '중요 체크한 기사가 없습니다.' : '이 기간에 모은 기사가 없습니다.'}</div>`; return; }
   const picks = star || q ? [] : nwPicksOf(nwS.cat), brief = star || q ? [] : nwBriefOf(nwS.cat);
   const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).flatMap((x) => [x.id, nwRep(x).id])); // 시사점 줄에 나온 기사(와 그 묶음 대표)는 아래 줄로 다시 쓰지 않는다
@@ -302,8 +303,13 @@ async function renderNews(host, lock) {
   $('#nw-q').addEventListener('compositionend', qGo);
   $('#nw-period').addEventListener('change', (e) => { nwS.period = e.target.value; nwSave(); nwDraw(); });
   $('#nw-ref').addEventListener('click', async () => { $('#nw-body').innerHTML = '<div class="empty">불러오는 중…</div>'; try { await nwLoad(true); } catch (e) { toast(e.message); } nwDraw(); });
-  $('#nw-body').addEventListener('click', (e) => { const b = e.target.closest('[data-nw-star]'); if (b) nwToggleMark(b.dataset.nwStar); });
+  $('#nw-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-nw-star]'); if (b) nwToggleMark(b.dataset.nwStar);
+    const h = e.target.closest('[data-nwo-hide]'); if (h) nwoHide(h);
+    const x = e.target.closest('#nwo-xlsx'); if (x && typeof xoRun === 'function') xoRun(x, nwoXlsx);
+  });
   $('#nw-body').addEventListener('toggle', (e) => { const id = e.target.dataset?.nwRel; if (!id) return; if (e.target.open) nwRelOpen.add(id); else nwRelOpen.delete(id); viewSet('nwRelOpen', nwRelOpen); }, true); // 관련 기사 펼침은 다시 그려도 유지
+  nwoLoad().then(() => { if (document.getElementById('nw-body')) nwDraw(); }); // 당사 및 모회사 기사 탭 건수(서버, 기다리지 않음)
   await nwLoad();
   nwDraw();
 }
@@ -338,4 +344,89 @@ async function newsHomeBlock() {
     <div class="card-head"><h2>딜 뉴스</h2><a class="btn sm act" href="#deals/news">전체 보기</a></div>
     <div class="card-body">${homeBrief(lines.map((l) => nwBriefLine(l)))}${top.length ? `<ul class="list">${top.map(li).join('')}</ul>` : ''}
       ${space.length ? `<div class="sec-label">우주·항공·방산</div><ul class="list">${space.map(li).join('')}</ul>` : ''}</div></section>`;
+}
+
+// ---------- 당사 및 모회사 기사(12/11) ----------
+/* 웍스 서버 news-watch(works-api, 10분마다)가 메일로 보낸 기사 누적. works 'nw-list'(news_watch_seen, sent_at 있는 줄)에서 읽음.
+   처음 잡은 시각(at) 최신순, 달별 묶음. 관련 없음(relevant=false)은 탁지원에게만 보이고 숨기기·되살리기(nw-hide)도 탁지원만.
+   팀 파일함 엑셀(NWO_XL, 표 이름 '기사')은 탁지원이 이 탭을 열 때(10분에 한 번) 빠진 기사를 Graph 표 행 추가로 맨 위에 넣고 비고 '관련 없음'을 맞춤.
+   알림 서버 앱에는 SharePoint 권한이 없어 서버가 직접 못 씀(works-api README 「당사 및 모회사 관련 기사 감시」) */
+const NWO_XL = '00. 회사 공통자료/05. 언론 보도/당사 및 모회사 관련 기사.xlsx', NWO_TBL = '기사';
+const nwo = { rows: null, admin: false, at: 0, p: null, xlAt: 0, xlUrl: '', err: '' };
+const nwoKst = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const nwoSrc = (s) => String(s || '').replace(/\s*\(유료\)$/, '');
+const nwoPaid = (s) => /\(유료\)$/.test(s || '');
+const nwoFile = () => (typeof CFG !== 'undefined' && CFG.teamDrive ? `/drives/${CFG.teamDrive}/root:/${NWO_XL.split('/').map(encodeURIComponent).join('/')}:` : '');
+function nwoLoad(force) {
+  if (typeof worksApi !== 'function' || !WORKS_API) { nwo.err = '웍스 서버가 연결되지 않았습니다'; return Promise.resolve(); }
+  if (!force && nwo.at && Date.now() - nwo.at < NW_TTL) return Promise.resolve();
+  nwo.p ||= worksApi('nw-list').then((j) => {
+    nwo.rows = Array.isArray(j?.rows) ? j.rows.filter((x) => x && x.title && /^https?:\/\//i.test(x.url || '')) : []; nwo.admin = !!j?.admin; nwo.at = Date.now(); nwo.err = '';
+    const f = nwoFile(); if (f && !nwo.xlUrl) G.get(`${f}?$select=webUrl`).then((m) => { nwo.xlUrl = m?.webUrl || ''; if (nwS.cat === 'ours') nwDraw(); }).catch(() => { /* 링크만 안 보임 */ });
+    nwoXlSync();
+  }).catch((e) => { nwo.err = e.message || '불러오지 못했습니다'; }).finally(() => { nwo.p = null; });
+  return nwo.p;
+}
+function nwoRow(x) {
+  const off = x.relevant === false, pub = new Date(x.published), at = new Date(x.at);
+  const pd = isNaN(pub) ? '' : `${pub.getMonth() + 1}/${pub.getDate()}${x.approx ? '' : ` ${nwTime(x.published)}`}`;
+  const meta = `<span class="nw-src">${esc(nwoSrc(x.source))}${nwoPaid(x.source) ? '<span class="nw-paid" title="유료회원 전용">유료</span>' : ''}</span>${pd ? `<span class="nw-tm" title="기사 날짜">${pd}</span>` : ''}${isNaN(at) ? '' : `<span class="nw-tm">${at.getMonth() + 1}/${at.getDate()} ${nwTime(x.at)} 수집</span>`}${x.terms ? `<span title="검색어">${esc(x.terms)}</span>` : ''}${off ? '<span class="chip nw-cat">관련 없음</span>' : ''}`;
+  const btn = nwo.admin ? `<button type="button" class="btn sm ghost" data-nwo-hide="${esc(x.url_key)}" data-off="${off ? 1 : 0}">${off ? '되살리기' : '숨기기'}</button>` : '';
+  const snip = String(x.snippet || '').slice(0, 160);
+  return `<li class="nw-row nwo-row${off ? ' off' : ''}"><div class="nw-main"><a class="nw-ttl" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>
+    <div class="nw-meta">${meta}</div>${snip ? `<div class="nw-why">${esc(snip)}${String(x.snippet || '').length > 160 ? '…' : ''}</div>` : ''}</div>${btn}</li>`;
+}
+function nwoDraw(body, q) {
+  if (!nwo.rows) {
+    body.innerHTML = `<div class="empty">${nwo.err ? esc(nwo.err) : '불러오는 중…'}</div>`;
+    if (!nwo.err && !nwo.p) nwoLoad().then(() => { if (nwS.cat === 'ours') nwDraw(); });
+    return;
+  }
+  const list = nwo.rows.filter((x) => !q || [x.title, x.source, x.snippet, x.terms].join(' ').toLowerCase().includes(q));
+  $('#nw-sum').innerHTML = `<span>${list.filter((x) => x.relevant !== false).length}건</span>`;
+  const bar = `<div class="nwo-bar"><button class="btn ghost" type="button" id="nwo-xlsx"${list.length ? '' : ' disabled'}>${ico('file', 'sm')}엑셀 다운로드</button>${nwo.xlUrl ? `<a class="btn ghost" href="${esc(nwo.xlUrl)}" target="_blank" rel="noopener noreferrer">${ico('folder', 'sm')}팀 파일함 엑셀</a>` : ''}</div>`;
+  if (!list.length) { body.innerHTML = bar + `<div class="empty">${q ? '검색 결과가 없습니다.' : '아직 모은 기사가 없습니다.'}</div>`; return; }
+  const mon = (x) => { const d = new Date(x.at); return isNaN(d) ? '' : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  body.innerHTML = bar + [...new Set(list.map(mon))].map((k) => {
+    const its = list.filter((x) => mon(x) === k);
+    return `<div class="nw-grp"><b>${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : '날짜 없음'}</b><span class="n">${its.filter((x) => x.relevant !== false).length}건</span></div><ul class="nw-list">${its.map(nwoRow).join('')}</ul>`;
+  }).join('');
+}
+async function nwoHide(b) {
+  if (b.disabled) return;
+  b.disabled = true;
+  const key = b.dataset.nwoHide, hide = b.dataset.off !== '1';
+  try {
+    await worksApi('nw-hide', { key, hide });
+    const x = (nwo.rows || []).find((r) => r.url_key === key); if (x) x.relevant = !hide;
+    nwDraw(); nwo.xlAt = 0; nwoXlSync();
+  } catch (e) { toast(e.message || '바꾸지 못했습니다'); b.disabled = false; }
+}
+const nwoText = (v) => { const s = String(v ?? ''); return /^[=+\-@']/.test(s) || /^\d{4}-\d{2}-\d{2}/.test(s) ? `'${s}` : s; }; // 엑셀이 수식·날짜로 바꾸지 않게
+const nwoQ = (s) => String(s || '').replace(/"/g, '""');
+const nwoXlRow = (x) => [nwoText(nwoKst(x.at)), nwoText(x.source), `=HYPERLINK("${nwoQ(x.url)}","${nwoQ(String(x.title).slice(0, 250))}")`, nwoText(x.approx ? nwDay(x.published) : nwoKst(x.published)), nwoText(x.snippet), nwoText(x.terms), x.relevant === false ? '관련 없음' : ''];
+async function nwoXlSync() { // 탁지원 브라우저만, 10분에 한 번. 엑셀이 열려 있어도 표 행 추가·칸 고치기는 함께 편집으로 들어감
+  const f = nwoFile();
+  if (!nwo.admin || !f || !nwo.rows || Date.now() - nwo.xlAt < 600000) return;
+  nwo.xlAt = Date.now();
+  try {
+    const t = `${f}/workbook/tables/${encodeURIComponent(NWO_TBL)}`;
+    const [rg, body] = await Promise.all([G.get(`${t}/range?$select=address`), G.get(`${t}/dataBodyRange?$select=formulas`)]);
+    const m = /^'?(.+?)'?!\$?([A-Z]+)\$?(\d+):/.exec(rg?.address || ''); if (!m) return;
+    const urlOf = (row) => { const u = /HYPERLINK\("((?:[^"]|"")*)"/i.exec(String(row[2] || '')); return u ? u[1].replace(/""/g, '"') : ''; };
+    const have = new Map(); (body?.formulas || []).forEach((row, i) => { const u = urlOf(row); if (u) have.set(u, { i, note: String(row[6] || '') }); });
+    const ws = `${f}/workbook/worksheets/${encodeURIComponent(m[1])}`, col = String.fromCharCode(m[2].charCodeAt(0) + 6), first = Number(m[3]) + 1;
+    for (const x of nwo.rows) { // 비고: 숨긴 기사는 '관련 없음', 되살리면 비움(다른 메모는 그대로)
+      const h = have.get(x.url); if (!h) continue;
+      const want = x.relevant === false ? '관련 없음' : h.note === '관련 없음' ? '' : h.note;
+      if (want !== h.note) await G.patch(`${ws}/range(address='${col}${first + h.i}')`, { values: [[want]] });
+    }
+    const add = nwo.rows.filter((x) => !have.has(x.url)); // 서버가 이미 최신순 → 한 번에 맨 위로
+    if (add.length) await G.post(`${t}/rows/add`, { index: 0, values: add.map(nwoXlRow) });
+  } catch (e) { nwo.xlAt = Date.now() - 540000; console.warn('당사 기사 엑셀 반영 실패', e); } // 1분 뒤 다시
+}
+async function nwoXlsx() {
+  if (typeof xoSave !== 'function') throw new Error('엑셀 도구를 불러오지 못했습니다');
+  const rows = (nwo.rows || []).map((x) => [nwoKst(x.at), x.source || '', { text: x.title, url: x.url }, x.approx ? nwDay(x.published) : nwoKst(x.published), x.snippet || '', x.terms || '', x.relevant === false ? '관련 없음' : '']);
+  await xoSave('당사 및 모회사 관련 기사', [{ name: '기사', cols: [{ h: '잡은 날짜', w: 18 }, { h: '매체', w: 14 }, { h: '제목', w: 60, t: 'u' }, { h: '기사 날짜', w: 18 }, { h: '첫 문단', w: 70 }, { h: '검색어', w: 30 }, { h: '비고', w: 12 }], rows }]);
 }

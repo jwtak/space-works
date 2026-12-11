@@ -191,3 +191,8 @@
 @media (max-width: 760px) {
   .nw-fold { margin: 12px 16px 16px; }
 }
+/* 당사 및 모회사 기사 탭(12/11, news.js nwoDraw): 점수 칸 없이 제목 | 숨기기 단추(탁지원만) */
+.nwo-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) var(--pad-card) 0; }
+.nwo-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); }
+.nwo-row.off .nw-ttl, .nwo-row.off .nw-why { color: var(--text3); }
+@media (max-width: 760px) { .nwo-bar { margin: var(--sp-4) 16px 0; } .nwo-row { grid-template-columns: minmax(0, 1fr) auto; } }
