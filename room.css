@@ -1,53 +1,61 @@
-/* 회의실(#room, 2026-12-11) 주간 시간표. 30분 = 24px */
-.rm-card { padding: 0; overflow: hidden; }
+/* 회의실(#room, 2026-12-11) 주간 시간표. 30분 = 24px.
+   머리, 요일, 일정 막대, 범례는 일정 화면 월간 달력 카드(.card-head, .mcal-nav, .cal-filter, .mcal .wd, .mweek .it2, .c-team/.c-td 색)를 그대로 씀 */
+.rm-card { overflow: hidden; }
+.rm-pad { padding: var(--sp-5) var(--pad-card); }
+.c-no { --c: var(--danger); --c-bg: var(--danger-soft); --c-tx: var(--danger); } /* 회의실이 거절한 우리 예약 */
+.rm-grid { margin: 0 var(--pad-card) var(--sp-4); border-top: 1px solid var(--line); }
+.rm-grid.loading { opacity: .5; }
 .rm-row { display: grid; grid-template-columns: 56px repeat(var(--rm-n), minmax(0, 1fr)); }
-.rm-hd { border-bottom: 1px solid var(--line); }
-.rm-dh { padding: var(--sp-3) var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 600; color: var(--text2); border-left: 1px solid var(--row); }
-.rm-dh.today { color: var(--primary); }
-.rm-dh.sun { color: var(--danger); }
-.rm-dh.sat { color: var(--primary); }
-.rm-all { border-bottom: 1px solid var(--line); }
-.rm-tl { padding: var(--sp-2) var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text3); text-align: right; }
-.rm-allc { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1); border-left: 1px solid var(--row); min-width: 0; }
-.rm-allc .rm-ev { position: static; }
+/* 요일 머리: .mcal .wd 글자 + .mweek 날짜 동그라미 */
+.rm-hd .wd { display: flex; align-items: center; gap: 6px; padding: 8px 8px 6px; font-size: var(--fs-md); font-weight: 500; color: var(--text3); }
+.rm-hd .wd.sun { color: var(--danger); }
+.rm-hd .wd.sat { color: var(--primary); }
+.rm-hd .wd .n { display: inline-grid; place-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: var(--r-lg); color: var(--ink); font-variant-numeric: tabular-nums; }
+.rm-hd .wd.sun .n { color: var(--danger); }
+.rm-hd .wd.sat .n { color: var(--primary); }
+.rm-hd .wd.today .n { background: var(--primary); color: #fff; font-weight: 600; }
+.rm-all { border-top: 1px solid var(--row); }
+.rm-tl { padding-top: 6px; font-size: var(--fs-md); color: var(--text3); }
+.rm-allc { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; min-width: 0; }
+.rm-allc .rm-ev { position: static; margin: 0 4px; }
+.rm-bd { border-top: 1px solid var(--row); }
 .rm-times { position: relative; }
-.rm-hr { position: absolute; right: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-xs); color: var(--text3); font-variant-numeric: tabular-nums; }
-.rm-col { position: relative; border-left: 1px solid var(--row); background: repeating-linear-gradient(to bottom, var(--row) 0 1px, transparent 1px 48px); }
-.rm-col.today { background-color: #FAFCFF; }
-.rm-slot { position: absolute; left: 0; right: 0; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; }
-.rm-slot:hover, .rm-slot:focus-visible { background: var(--primary-soft); outline: none; }
-.rm-ev { position: absolute; z-index: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; padding: var(--sp-1) 6px; border: 0; border-left: 3px solid var(--line2); border-radius: var(--r-sm); background: var(--fill); color: var(--text2); text-align: left; cursor: pointer; font: inherit; }
-.rm-ev.ours { border-left-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
-.rm-ev.ours.no { border-left-color: var(--danger); background: var(--danger-soft); }
-.rm-ev:hover { filter: brightness(.97); }
-.rm-ev-t { font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rm-ev-m { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); line-height: var(--lh-xs); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rm-ev-m .chip { height: 20px; padding: 0 6px; font-size: var(--fs-sm); }
+.rm-hr { position: absolute; left: 0; margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-xs); color: var(--text3); font-variant-numeric: tabular-nums; }
+.rm-col { position: relative; background: repeating-linear-gradient(to bottom, var(--row) 0 1px, transparent 1px 48px); }
+.rm-col.today { background-color: #F5F8FC; }
+.rm-slot { position: absolute; left: 0; right: 0; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 0; }
+.rm-slot:hover, .rm-slot:focus-visible { background: var(--hover); outline: none; box-shadow: inset 0 0 0 1px var(--primary-soft); }
+/* 일정 막대: .mweek .it2와 같은 색, 모서리, 글자 */
+.rm-ev { position: absolute; z-index: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0 8px; border: 0; border-radius: var(--r-xs); background: var(--c-bg); color: var(--c-tx); text-align: left; cursor: pointer; font: inherit; font-size: var(--fs-md); line-height: 24px; }
+.rm-ev:hover { filter: brightness(0.96); }
+.rm-ev-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-ev-m { display: flex; gap: 6px; line-height: 20px; white-space: nowrap; overflow: hidden; }
+.rm-ev-m .tm { font-variant-numeric: tabular-nums; }
+.rm-ev-m b { font-weight: 600; }
 .rm-now { position: absolute; left: 0; right: 0; z-index: 2; height: 2px; background: var(--danger); pointer-events: none; }
-.rm-foot { display: flex; align-items: center; gap: var(--sp-4); margin-top: var(--sp-2); font-size: var(--fs-md); color: var(--text2); }
-.rm-foot span { display: inline-flex; align-items: center; gap: 6px; }
-.rm-foot .muted { margin-left: auto; }
-.rm-key { display: inline-block; width: 12px; height: 12px; border-radius: var(--r-xs); background: var(--fill); border-left: 3px solid var(--line2); }
-.rm-key.ours { background: var(--primary-soft); border-left-color: var(--primary); }
+.cal-filter .cf .cdot { width: 10px; height: 10px; }
 .rm-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-3); padding: 6px 0; font-size: var(--fs-base); line-height: var(--lh-base); }
 .rm-kv span { color: var(--text3); }
 .rm-kv b { font-weight: 500; color: var(--ink); }
-.rm-conn { display: flex; flex-direction: column; gap: var(--sp-1); }
 .rm-conn-act { margin-top: var(--sp-3); }
+.rm-acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-5); }
 .rm-form { padding-top: var(--sp-3); }
 .rm-pre { display: flex; align-items: center; gap: var(--sp-2); }
 .rm-pre span { flex: none; color: var(--text2); font-weight: 600; }
 .rm-pre .input { flex: 1; min-width: 0; }
-.rm-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); margin-bottom: var(--sp-3); }
-.rm-days button { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; height: 56px; justify-content: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-lg); font-weight: 600; cursor: pointer; }
+.rm-chk { grid-column: 1 / -1; min-height: 20px; margin: -4px 0 12px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.rm-chk.ok { color: var(--ok); }
+.rm-chk.no { color: var(--danger); }
+.rm-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); margin: 0 var(--sp-4) var(--sp-3); }
+.rm-days button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: 56px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-lg); font-weight: 600; cursor: pointer; }
 .rm-days button small { font-size: var(--fs-sm); font-weight: 500; color: var(--text3); }
 .rm-days button.sun small { color: var(--danger); }
 .rm-days button.sat small { color: var(--primary); }
 .rm-days button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .rm-days button i { position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: var(--r-full); background: var(--primary); }
 @media (max-width: 760px) {
+  .rm-grid { margin: 0 var(--sp-4) var(--sp-4); }
   .rm-row { grid-template-columns: 48px minmax(0, 1fr); }
   .rm-hd { display: none; }
-  .rm-days { padding: 0 var(--sp-4); }
-  .rm-foot { flex-wrap: wrap; }
+  .rm-pad { padding: var(--sp-4); }
 }
