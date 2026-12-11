@@ -12,7 +12,7 @@
              save[{ id, name, now(지금 글), alt(대안 글), yr(1년에 아끼는 돈), how(할 일), st: CS_SAVE_ST 중 하나, memo }] } */
 const CS_USERS = ['jw.tak@universeinvest.co.kr', 'jw.tak@spaceinve.com', 'sunyeul.yu@universeinvest.co.kr', 'sunyeul.yu@spaceinve.com', 'chungjun.bae@universeinvest.co.kr', 'chungjun.bae@spaceinve.com'];
 const csRO = () => !G.isOwner; // 대표님 두 분은 보기 전용(자료 주인 탁지원만 고침)
-const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid]';
+const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid],[data-ci-scan],[data-iedit]';
 const csAllowed = () => CS_USERS.includes((G.account?.username || '').toLowerCase());
 const CS_DIR = 'data/cash/';
 const CS_KINDS = ['보통예금', 'CMA', '정기예금', '적금', 'MMF', '기타'];
@@ -25,11 +25,11 @@ const CS_CATS0 = [
   ...['자본금', '계좌 이체', '카드대금'].map((name) => ({ name, type: '제외' })),
 ];
 const CS_FREQ = ['매월', '분기', '반기', '매년', '한 번'];
-const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file']];
-const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }) };
-const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan' };
+const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file'], ['inv', '세금계산서', 'inbox']]; // 세금계산서(cashinv.js, 2026-12-11)
+const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }) };
+const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices' };
 const CS = {
-  f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null } },
+  f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null }, inv: { d: null, v: null } },
   loaded: false, loading: null, err: '', busy: 0, q: Promise.resolve(),
   mon: viewGet('cash.mon', ''), cat: viewGet('cash.cat', ''), src: viewGet('cash.src', ''), q2: viewGet('cash.q', ''), sum: viewGet('cash.sum', 'mon'), pva: viewGet('cash.pva', ''), pg: viewGet('cash.pg', 'mon'), lim: 300,
 };
@@ -125,7 +125,7 @@ async function csRead(k) {
   return { d: out, v: r.version };
 }
 function csLoad() {
-  return (CS.loading ||= Promise.all(['acc', 'tx', 'plan'].map(async (k) => { CS.f[k] = await csRead(k); }))
+  return (CS.loading ||= Promise.all(['acc', 'tx', 'plan', 'inv'].map(async (k) => { CS.f[k] = await csRead(k); }))
     .then(() => { CS.loaded = true; CS.err = ''; })
     .catch((e) => { CS.err = e.message; })
     .finally(() => { CS.loading = null; }));
@@ -183,13 +183,13 @@ function renderCash(host) {
     <div class="deal-seg cs-tabs" role="tablist">${CS_TABS.map(([k, n, i]) => `<button type="button" role="tab" data-cst="${k}" aria-selected="${t === k}" class="${t === k ? 'on' : ''}">${ico(i)}${n}</button>`).join('')}</div>
     <div id="cs-body"><section class="card"><div class="empty">불러오는 중…</div></section></div></div>`;
   if (CS.loaded) csDraw();
-  if (!CS.busy) csLoad().then(() => { if (csOn() && !csTyping()) csDraw(); });
+  if (!CS.busy) csLoad().then(() => { if (csOn() && !csTyping()) csDraw(); if (csOn() && typeof ciAuto === 'function') ciAuto(); }); // 세금계산서 메일은 메뉴를 열 때 받음(탁지원만)
 }
 function csDraw() {
   const b = $('#cs-body'); if (!b) return;
   if (!CS.loaded) { b.innerHTML = `<section class="card"><div class="empty">${esc(CS.err || '불러오는 중…')}</div></section>`; return; }
   const t = csTab(), y = $('.scroll')?.scrollTop;
-  b.innerHTML = t === 'tx' ? csTxHTML() : t === 'plan' ? csPlanHTML() : csAccHTML();
+  b.innerHTML = t === 'tx' ? csTxHTML() : t === 'plan' ? csPlanHTML() : t === 'inv' ? csInvHTML() : csAccHTML();
   if (y != null) $('.scroll').scrollTop = y;
 }
 const csTile = (h, v, cls = 'blue', s2 = '') => `<div class="tile ${cls}"><div class="top"><span class="h">${esc(h)}</span></div><div><div class="v">${v}</div>${s2 ? `<div class="s2">${s2}</div>` : ''}</div></div>`;
@@ -979,6 +979,7 @@ TAB_INFO.cash = {
     ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표, 비용 절감 표, 운전자본 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록으로 맨 아래에 접혀 있고, 제목을 누르면 펼쳐짐. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = (현금성 자산 - 출자 약정, 보증금, 미지급금) / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '자금 점검은 런웨이, 결성 여유, 자본잠식률, 소진 속도, 1인당 운영비, 임차 비용, 결제 통장, 운용 금리를 업계 기준과 비교. 줄을 누르면 근거가 펼쳐짐. 월 운영비 계획과 기준금리는 기준 고치기에서 바꾸고, 월 운영비 계획에서 고정비 표에 없는 몫은 월별 표에 인건비 등 기타 운영비로 들어감', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
     ['계좌', ['예치 통장, CMA, 정기예금을 직접 등록. 계좌번호는 끝 4자리만', '잔고는 직접 고치거나, 은행 거래내역을 올리면 그 계좌의 마지막 잔액으로 바뀜', '만기 30일 안은 주황색']],
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],
-    ['저장 위치', '내 OneDrive SPACE WORKS/data/cash. 지금은 탁지원 계정에서만 보임'],
+    ['세금계산서', ['내 메일함과 tax@ 공유 메일함으로 온 전자세금계산서 메일을 모음. 자금 메뉴를 열 때와 새로 받기를 누를 때 받음', '홈택스 메일은 첨부를 열어 승인번호, 공급자, 품목, 금액을 읽음. 다른 발급 업체 메일은 금액 확인 필요로 들어오고 고치기에서 직접 넣음', '같은 승인번호는 한 줄로 합침. 줄을 누르면 승인번호, 사업자번호, 메모, 메일 원문이 펼쳐짐', '상태는 미지급, 지급 예정(날짜), 지급 완료. 이번 달과 올해 합계는 작성일자 기준']],
+    ['저장 위치', '내 OneDrive SPACE WORKS/data/cash. 대표님 두 분은 보기만 가능'],
   ],
 };

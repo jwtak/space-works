@@ -122,5 +122,19 @@
 }
 
 /* 대표님 보기 전용(2026-12-10, cash.js csRO): 고치는 버튼은 숨기고 편집이 열리던 줄은 손가락 모양 없앰 */
-.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit]) { display: none; }
+.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit]) { display: none; }
 .cs-ro tr:is([data-acc], [data-pid], [data-wid], [data-cedit]) { cursor: default; }
+
+/* 세금계산서 탭(2026-12-11, cashinv.js): 공급자 열은 내용에 맞게, 값 열은 같은 폭 */
+.ci-tbl th:nth-child(1) { width: 11%; } .ci-tbl th:nth-child(2) { width: 20%; } .ci-tbl th:nth-child(3) { width: 14%; }
+.ci-tbl th:nth-child(4), .ci-tbl th:nth-child(5), .ci-tbl th:nth-child(6) { width: 11%; } .ci-tbl th:nth-child(7) { width: 11%; }
+.ci-btns { display: flex; flex: none; gap: 8px; }
+.ci-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#ci-meta:empty { display: none; }
+.ci-card h2 { white-space: nowrap; }
+@media (max-width: 760px) {
+  .ci-three { grid-template-columns: 1fr 1fr; }
+  .cs-adet-in:has(.ci-btns) { flex-direction: column; }
+  .ci-card .card-head { flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
+  .ci-card #ci-meta { order: 3; flex-basis: 100%; }
+}
