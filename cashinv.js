@@ -15,7 +15,7 @@ const CI_START = '2026-11-27T00:00:00Z'; // 개업일. 처음 받을 때 여기�
 const CI_ST = ['미지급', '지급 예정', '지급 완료'];
 const CI_VENDOR = /hometax\.go\.kr|smartbill|bill36524|wehago|barobill|popbill|sendbill|esero|taxbill|webcash|ecount|trusbill|unipost|e-?tax/i;
 const CI_SUBJ = /전자\s*(세금)?\s*계산서/;
-const CI = { busy: false, at: 0, tax: '', err: '' }; // tax: '' 모름, 'ok', 'off'(연결 전)
+const CI = { busy: false, at: 0, tax: '', err: '', op: new Set() }; // op: 펼친 줄(다시 그려도 유지) // tax: '' 모름, 'ok', 'off'(연결 전)
 
 // ---------- 암호: MD5, SEED(KISA, RFC 4269) ----------
 function ciMd5(bytes) {
@@ -213,6 +213,124 @@ function ciMerge(d, recs, last, at) {
 // 자금 메뉴를 열면 한 번(10분 안에 다시 열면 건너뜀)
 function ciAuto() { if (!csRO() && CS.loaded && Date.now() - CI.at > 600000) ciScan(false); }
 
+/* 2단계(2026-12-11 사용자 "세금계산서를 거래와 맞춰보거나 자금계획에 반영하는 거 함 해바").
+   거래 짝: invoices.json 항목 tx(tx.json 거래 id). 짝 후보는 출금이 합계와 같고 날짜가 작성일자 10일 전부터 60일 뒤 사이인 거래, 거래처가 공급자와 비슷하면 앞으로.
+     확정하면 지급 완료(지급일 = 거래일), 풀면 예정일이 있으면 지급 예정, 없으면 미지급. 예정일이 지났는데 짝이 없으면 '지급 지연'.
+   증빙 확인: 은행 출금 3만 원 초과, 짝 세금계산서 없음, 급여, 세금과 공과, 4대보험, 자본금, 계좌 이체, 카드대금, 보증금, 출자가 아닌 거래(법인세법 제116조, 적격증빙 없으면 2% 가산세).
+     tx.json 거래 noev(사유)로 끔.
+   계획 연결: 항목 pid(plan.json items id, '-' = 연결 안 함). 연결된 계획 항목은 그 달 값을 세금계산서 합계로 바꾸고(cash.js csForecast),
+     연결이 없고 지급 완료가 아닌 세금계산서는 화면 계산 때만 미지급금 줄로 더한다(ciWcVirt, plan.json wc에는 안 씀) */
+const CI_NOEV = /급여|세금|공과|4대보험|원천|보증금|출자|자본금|이체|카드대금|국세|지방세|건강보험|국민연금|고용보험|산재보험/;
+const ciLive = () => (CS.f.inv?.d?.items || []).filter((x) => !x.need && Number(x.tot) > 0);
+const ciTxs = () => CS.f.tx?.d?.items || [];
+const ciPlanOf = (x) => (x.pid && x.pid !== '-' ? (CS.f.plan.d?.items || []).find((p) => p.id === x.pid) || null : null);
+const ciPayYm = (x) => csYm((x.st === '지급 완료' && x.paid) || x.due || x.date || today()); // 돈이 나가는 달
+const ciDelay = (x) => x.st === '지급 예정' && x.due && x.due < today() && !x.tx;
+const ciNm = (s) => String(s || '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|사무소|\s|[(),.\-·]/g, '').toLowerCase();
+function ciByTx() { const m = new Map(); for (const x of CS.f.inv?.d?.items || []) if (x.tx) m.set(x.tx, x); return m; }
+function ciCands(x) {
+  if (x.tx || x.need || !(Number(x.tot) > 0) || !x.date) return [];
+  const used = ciByTx(), d0 = x.date, lo = csYmdAdd(d0, -10), hi = csYmdAdd(d0, 60), sn = ciNm(x.sup);
+  return ciTxs().filter((t) => !t.pay && (t.out || 0) === Number(x.tot) && t.date >= lo && t.date <= hi && !used.has(t.id))
+    .map((t) => { const dn = ciNm(`${t.desc || ''}${t.desc2 || ''}`); return { t, s: sn.length >= 2 && dn && (dn.includes(sn) || sn.includes(dn) || (sn.length >= 3 && dn.includes(sn.slice(0, 3)))) ? 1 : 0 }; })
+    .sort((a, b) => b.s - a.s || Math.abs(diffDays(a.t.date, d0)) - Math.abs(diffDays(b.t.date, d0))).map((c) => c.t);
+}
+const csYmdAdd = (d, n) => { const t = new Date(`${d}T00:00:00`); t.setDate(t.getDate() + n); return ymd(t); };
+// 거래 쪽: 증빙 확인이 필요한지
+function ciNeedEv(t, by) {
+  if (t.pay || t.src !== 'bank' || !((t.out || 0) > 30000) || t.noev || (by || ciByTx()).has(t.id)) return false;
+  if (csCatType(t.cat) === '제외') return false;
+  return !CI_NOEV.test(`${t.cat || ''} ${t.desc || ''} ${t.desc2 || ''}`);
+}
+function ciTxChip(t, by) {
+  const x = by.get(t.id);
+  if (x) return '<span class="chip line ci-tchip">세금계산서</span>';
+  if (ciNeedEv(t, by)) return '<span class="chip amber ci-tchip">증빙 확인</span>';
+  return '';
+}
+function ciTxDetHTML(t, by) {
+  const x = by.get(t.id), ev = !x && ciNeedEv(t, by);
+  if (!x && !ev && !t.noev) return '';
+  const body = x ? `<dl><dt>세금계산서</dt><dd>${esc(x.sup || '')}, ${csWon(x.tot)}원</dd><dt>승인번호</dt><dd class="cs-n">${esc(ciAno(x.ano) || '없음')}</dd></dl><div class="ci-btns"><button type="button" class="btn sm" data-iunpair="${esc(x.id)}">짝 풀기</button></div>`
+    : ev ? `<dl><dt>증빙</dt><dd>세금계산서 없음</dd></dl><div class="ci-btns"><button type="button" class="btn sm" data-noev="${esc(t.id)}">증빙 필요 없음</button></div>`
+      : `<dl><dt>증빙 필요 없음</dt><dd>${esc(t.noev)}</dd></dl><div class="ci-btns"><button type="button" class="btn sm" data-noev-undo="${esc(t.id)}">되돌리기</button></div>`;
+  return `<tr class="cs-adet" data-tdet="${esc(t.id)}"${CI.op.has(`t:${t.id}`) ? '' : ' hidden'}><td colspan="7"><div class="cs-adet-in">${body}</div></td></tr>`;
+}
+const ciEvCount = (L) => { const by = ciByTx(); return L.filter((t) => ciNeedEv(t, by)).length; };
+// 계획 항목 제안: 금액이 같으면 3, 공급자와 품목 낱말이 항목 이름, 메모, 분류에 있으면 하나에 2(최대 4), 임차료와 관리비는 3
+function ciPlanSug(x) {
+  const words = `${x.sup || ''} ${x.item || ''}`.replace(/\(주\)|㈜|주식회사/g, ' ').split(/[\s(),·/]+/).filter((w) => w.length >= 2 && !/^(사무소|외|\d+건)$/.test(w));
+  const txt = `${x.sup || ''} ${x.item || ''}`;
+  let best = null, tie = false;
+  for (const p of (CS.f.plan.d?.items || []).filter((q) => q.type !== '수입')) {
+    const hay = `${p.name} ${p.memo || ''} ${p.cat || ''}`;
+    let s = Number(p.amt) === Number(x.tot) ? 3 : 0;
+    s += Math.min(4, words.filter((w) => hay.includes(w)).length * 2);
+    if (/임대|임차|월세/.test(txt) && (p.cat === '임차료' || /임차|임대|월세/.test(p.name))) s += 3;
+    if (/관리비/.test(txt) && (p.cat === '관리비' || /관리비/.test(p.name))) s += 3;
+    if (s < 3) continue;
+    if (!best || s > best.s) { best = { p, s }; tie = false; } else if (s === best.s) tie = true;
+  }
+  return best && !tie ? best.p : null;
+}
+/* cash.js csForecast가 쓰는 값. m: 계획 id → 달 → 세금계산서 금액, paid: 이번 달 거래로 이미 나간 연결 세금계산서 금액(거래 분류별).
+   이번 달에 거래 짝까지 맞춘 세금계산서는 잔고에 이미 반영돼 계획 값 0, 그 거래 금액은 기존 '이미 오간 금액 빼기'에서 다시 빼지 않게 used로 넘긴다 */
+function ciPlanMap() {
+  const m = new Map(), paid = new Map(), ym0 = csThisYm(), txs = new Map(ciTxs().map((t) => [t.id, t]));
+  for (const x of ciLive()) {
+    const p = ciPlanOf(x); if (!p) continue;
+    const ym = ciPayYm(x), t = x.tx ? txs.get(x.tx) : null, done = !!t && x.st === '지급 완료' && csYm(t.date) === ym0 && ym === ym0;
+    const mm = m.get(p.id) || new Map(); mm.set(ym, (mm.get(ym) || 0) + (done ? 0 : Number(x.tot))); m.set(p.id, mm);
+    if (done && csCatType(t.cat) === '지출') paid.set(t.cat, (paid.get(t.cat) || 0) + Number(x.tot));
+  }
+  return { m, paid };
+}
+// 계획 연결이 없고 지급 완료가 아닌 세금계산서 → 미지급금 줄(화면 계산용)
+const ciWcVirt = () => ciLive().filter((x) => !ciPlanOf(x) && x.st !== '지급 완료').map((x) => ({ id: `inv:${x.id}`, inv: x.id, name: `세금계산서 미지급(${x.sup || '공급자'})`, type: '줄 돈', amt: Number(x.tot), due: x.due || '', memo: [x.item, ciAno(x.ano)].filter(Boolean).join(', ') }));
+function ciLinkDl(x) {
+  const ro = csRO(), out = [];
+  if (!x.need) {
+    const t = x.tx ? ciTxs().find((y) => y.id === x.tx) : null;
+    if (x.tx) out.push(`<dt>거래</dt><dd><span class="ci-pick">${t ? `<span class="cs-n">${yymd(t.date)}</span> ${esc(t.desc || t.desc2 || '')} <span class="cs-n">${csWon(t.out)}</span>` : '연결된 거래가 지워짐'}${ro ? '' : `<button type="button" class="btn sm" data-iunpair="${esc(x.id)}">짝 풀기</button>`}</span></dd>`);
+    else {
+      const C = ciCands(x);
+      out.push(`<dt>거래</dt><dd>${C.length ? C.slice(0, 5).map((c) => `<span class="ci-pick"><span class="cs-n">${yymd(c.date)}</span> ${esc(c.desc || c.desc2 || '')} <span class="cs-n">${csWon(c.out)}</span>${ro ? '' : `<button type="button" class="btn sm" data-ipair="${esc(x.id)}|${esc(c.id)}">${C.length === 1 ? '짝 확정' : '이 거래로'}</button>`}</span>`).join('') : '맞는 출금 없음'}</dd>`);
+    }
+  }
+  const p = ciPlanOf(x), its = (CS.f.plan.d?.items || []).filter((q) => q.type !== '수입');
+  let pv;
+  if (p) pv = `<span class="ci-pick">${esc(p.name)}${ro ? '' : `<button type="button" class="btn sm" data-ipid="${esc(x.id)}|">연결 풀기</button>`}</span>`;
+  else if (x.pid === '-') pv = `<span class="ci-pick">연결 안 함${ro ? '' : `<button type="button" class="btn sm" data-ipid="${esc(x.id)}|">되돌리기</button>`}</span>`;
+  else {
+    const s = x.need ? null : ciPlanSug(x);
+    pv = ro ? (s ? `<span class="ci-sugt">제안 ${esc(s.name)}</span>` : '없음')
+      : `<span class="ci-pick">${s ? `<span class="ci-sugt">제안 ${esc(s.name)}</span><button type="button" class="btn sm" data-ipid="${esc(x.id)}|${esc(s.id)}">연결</button>` : ''}<select class="select ci-psel" data-ipsel="${esc(x.id)}" aria-label="계획 항목"><option value="">${s ? '다른 항목' : '고르기'}</option>${its.map((q) => `<option value="${esc(q.id)}">${esc(q.name)}</option>`).join('')}<option value="-">연결 안 함</option></select></span>`;
+  }
+  out.push(`<dt>계획 항목</dt><dd>${pv}</dd>`);
+  return out.join('');
+}
+const ciPairChip = (x) => {
+  if (x.need || x.tx) return '';
+  if (ciDelay(x)) return '<span class="chip red">지급 지연</span>';
+  if (x.st === '지급 완료') return '';
+  const n = ciCands(x).length;
+  return n === 1 ? '<span class="chip ci-sug">짝 제안</span>' : n > 1 ? `<span class="chip ci-sug">짝 후보 ${n}</span>` : '';
+};
+function ciPair(id, txId) {
+  const t = ciTxs().find((y) => y.id === txId); if (!t) return;
+  csAct('inv', (d) => { const x = (d.items || []).find((y) => y.id === id); if (x) Object.assign(x, { tx: txId, st: '지급 완료', paid: t.date }); });
+}
+function ciUnpair(id) { csAct('inv', (d) => { const x = (d.items || []).find((y) => y.id === id); if (x) Object.assign(x, { tx: '', st: x.due ? '지급 예정' : '미지급', paid: '' }); }); }
+function ciSetPid(id, pid) { csAct('inv', (d) => { const x = (d.items || []).find((y) => y.id === id); if (x) x.pid = pid; }); }
+function ciNoEv(txId) {
+  openSheet(`<h3>증빙 필요 없음</h3><form class="cs-form"><div class="field"><label>사유</label><input class="input" name="why" maxlength="120" required autocomplete="off"></div>
+    <div class="cs-foot"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
+    const f = el.querySelector('form'); csSheetGuard(el, close); f.why.focus();
+    f.querySelector('[data-close]').onclick = () => close();
+    f.addEventListener('submit', (e) => { e.preventDefault(); const why = f.why.value.trim(); if (!why) return; close(); csAct('tx', (d) => { const t = d.items.find((y) => y.id === txId); if (t) t.noev = why; }); });
+  });
+}
+
 // ---------- 화면 ----------
 const ciTot = (L) => L.reduce((s, x) => s + (Number(x.tot) || 0), 0);
 const ciStChip = (x) => {
@@ -236,11 +354,11 @@ function csInvHTML() {
   const mon = real.filter((x) => (x.date || '').startsWith(ym)), year = real.filter((x) => (x.date || '').startsWith(yr)), unpaid = real.filter((x) => x.st !== '지급 완료'), need = L.filter((x) => x.need).length;
   const tiles = `<div class="tiles cs-tiles">${csTile('이번 달', csV(ciTot(mon)), 'blue', `${mon.length}건`)}${csTile('올해', csV(ciTot(year)), 'violet', `${year.length}건`)}${csTile('미지급', csV(ciTot(unpaid)), unpaid.length ? 'red' : 'green', `${unpaid.length}건`)}${need ? csTile('금액 확인 필요', `${need}<small>건</small>`, 'amber') : ''}</div>`;
   const amt = (x, k) => (x.need ? '' : `<span class="cs-n">${csWon(x[k])}</span>`);
-  const rows = L.map((x) => `<tr class="row" data-irow="${esc(x.id)}" aria-expanded="false">${csTd('작성일자', `<span class="cs-n">${x.date ? yymd(x.date) : ''}</span>`)}${csTd('공급자', csFoldName(x.sup || '확인 필요'))}${csTd('품목', esc(x.item || ''))}${csTd('공급가액', amt(x, 'amt'))}${csTd('세액', amt(x, 'tax'))}${csTd('합계', x.need ? '<span class="cs-warn">금액 확인 필요</span>' : `<b class="cs-n">${csWon(x.tot)}</b>`)}${csTd('상태', ciStChip(x))}${csTd('받은 곳', esc((x.box || []).map((b) => CI_BOX[b]?.name || b).join(', ')))}</tr>
-      <tr class="cs-adet" data-idet="${esc(x.id)}" hidden><td colspan="8"><div class="cs-adet-in"><dl>
+  const rows = L.map((x) => `<tr class="row" data-irow="${esc(x.id)}" aria-expanded="${CI.op.has(x.id)}">${csTd('작성일자', `<span class="cs-n">${x.date ? yymd(x.date) : ''}</span>`)}${csTd('공급자', csFoldName(x.sup || '확인 필요'))}${csTd('품목', esc(x.item || ''))}${csTd('공급가액', amt(x, 'amt'))}${csTd('세액', amt(x, 'tax'))}${csTd('합계', x.need ? '<span class="cs-warn">금액 확인 필요</span>' : `<b class="cs-n">${csWon(x.tot)}</b>`)}${csTd('상태', `<span class="ci-chips">${ciStChip(x)}${ciPairChip(x)}</span>`)}${csTd('받은 곳', esc((x.box || []).map((b) => CI_BOX[b]?.name || b).join(', ')))}</tr>
+      <tr class="cs-adet" data-idet="${esc(x.id)}"${CI.op.has(x.id) ? '' : ' hidden'}><td colspan="8"><div class="cs-adet-in"><dl>
         <dt>승인번호</dt><dd class="cs-n">${esc(ciAno(x.ano) || '없음')}</dd><dt>공급자 사업자번호</dt><dd class="cs-n">${esc(ciBiz(x.supNo) || '없음')}</dd>
-        ${x.st === '지급 완료' && x.paid ? `<dt>지급일</dt><dd class="cs-n">${yymd(x.paid)}</dd>` : ''}<dt>메일</dt><dd>${esc(x.subj || '')}</dd><dt>메모</dt><dd>${esc(x.memo || '없음')}</dd></dl>
-        <div class="ci-btns">${csRO() ? '' : Object.entries(x.web || {}).filter(([, u]) => /^https:\/\/outlook\.office(365)?\.com\//.test(u)).map(([b, u]) => `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${Object.keys(x.web).length > 1 ? `${CI_BOX[b]?.name} ` : ''}메일 원문</a>`).join('')}<button type="button" class="btn sm" data-iedit="${esc(x.id)}">고치기</button></div></div></td></tr>`).join('');
+        ${x.st === '지급 완료' && x.paid ? `<dt>지급일</dt><dd class="cs-n">${yymd(x.paid)}</dd>` : ''}${ciLinkDl(x)}<dt>메일</dt><dd>${esc(x.subj || '')}</dd><dt>메모</dt><dd>${esc(x.memo || '없음')}</dd></dl>
+        <div class="ci-btns">${csRO() ? '' : Object.entries(x.web || {}).filter(([, u]) => /^https:\/\/outlook\.office(365)?\.com\//.test(u)).map(([b, u]) => `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${Object.keys(x.web).length > 1 ? `${CI_BOX[b]?.name} ` : '메일 '}원문</a>`).join('')}<button type="button" class="btn sm" data-iedit="${esc(x.id)}">고치기</button></div></div></td></tr>`).join('');
   return `${tiles}<section class="card ci-card"><div class="card-head"><h2>세금계산서<span class="n">${L.length}</span></h2><span class="meta" id="ci-meta">${esc(ciHeadMeta())}</span><div class="act"><span class="cs-unit">단위: 원</span><button type="button" class="btn sm" data-ci-scan${CI.busy ? ' disabled' : ''}>${ico('refresh', 'sm')}새로 받기</button></div></div>
     ${L.length ? `<table class="tbl cs-tbl cs-fold ci-tbl"><thead><tr><th>작성일자</th><th>공급자</th><th>품목</th><th>공급가액</th><th>세액</th><th>합계</th><th class="chip-col">상태</th><th>받은 곳</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">${CI.busy ? '받는 중…' : '받은 세금계산서 없음'}</div>`}</section>`;
 }
@@ -284,5 +402,19 @@ document.addEventListener('click', (e) => {
   if (t.closest('[data-ci-scan]')) { if (!csRO()) ciScan(true); return; }
   const ie = t.closest('[data-iedit]'); if (ie) { if (!csRO()) csInvEdit(ie.dataset.iedit); return; }
   if (t.closest('a[href]')) return;
-  const ir = t.closest('[data-irow]'); if (ir) { const dt = document.querySelector(`[data-idet="${CSS.escape(ir.dataset.irow)}"]`); if (dt) { dt.hidden = !dt.hidden; ir.setAttribute('aria-expanded', String(!dt.hidden)); } }
+  const ivg = t.closest('[data-ivgo]'); if (ivg) { CI.op.add(ivg.dataset.ivgo); location.hash = '#cash/inv'; return; }
+  if (!csRO()) {
+    const pr = t.closest('[data-ipair]'); if (pr) { const [a, b] = pr.dataset.ipair.split('|'); ciPair(a, b); return; }
+    const up = t.closest('[data-iunpair]'); if (up) { ciUnpair(up.dataset.iunpair); return; }
+    const pd = t.closest('[data-ipid]'); if (pd) { const [a, b] = pd.dataset.ipid.split('|'); ciSetPid(a, b); return; }
+    const ne = t.closest('[data-noev]'); if (ne) { ciNoEv(ne.dataset.noev); return; }
+    const nu = t.closest('[data-noev-undo]'); if (nu) { const id = nu.dataset.noevUndo; csAct('tx', (d) => { const x = d.items.find((y) => y.id === id); if (x) delete x.noev; }); return; }
+  }
+  if (t.closest('select,input,button,.ci-psel')) return;
+  const tr = t.closest('[data-trow]'); if (tr) { const dt = document.querySelector(`[data-tdet="${CSS.escape(tr.dataset.trow)}"]`); if (dt) { dt.hidden = !dt.hidden; tr.setAttribute('aria-expanded', String(!dt.hidden)); CI.op[dt.hidden ? 'delete' : 'add'](`t:${tr.dataset.trow}`); } return; }
+  const ir = t.closest('[data-irow]'); if (ir) { const dt = document.querySelector(`[data-idet="${CSS.escape(ir.dataset.irow)}"]`); if (dt) { dt.hidden = !dt.hidden; ir.setAttribute('aria-expanded', String(!dt.hidden)); CI.op[dt.hidden ? 'delete' : 'add'](ir.dataset.irow); } }
+});
+document.addEventListener('change', (e) => {
+  if (!csOn() || csRO() || !e.target.matches?.('#cs-root [data-ipsel]')) return;
+  if (e.target.value) ciSetPid(e.target.dataset.ipsel, e.target.value);
 });

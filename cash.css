@@ -122,7 +122,7 @@
 }
 
 /* 대표님 보기 전용(2026-12-10, cash.js csRO): 고치는 버튼은 숨기고 편집이 열리던 줄은 손가락 모양 없앰 */
-.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit]) { display: none; }
+.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit], [data-ipair], [data-iunpair], [data-ipid], [data-noev], [data-noev-undo]) { display: none; }
 .cs-ro tr:is([data-acc], [data-pid], [data-wid], [data-cedit]) { cursor: default; }
 
 /* 세금계산서 탭(2026-12-11, cashinv.js): 공급자 열은 내용에 맞게, 값 열은 같은 폭 */
@@ -138,3 +138,14 @@
   .ci-card .card-head { flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
   .ci-card #ci-meta { order: 3; flex-basis: 100%; }
 }
+/* 세금계산서 2단계(2026-12-11): 거래 짝, 증빙 확인, 계획 연결 */
+.ci-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.chip.ci-sug { border: 1px dashed var(--line2); background: none; color: var(--text3); }
+.ci-tchip { margin-left: 8px; vertical-align: 1px; }
+.ci-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ci-pick + .ci-pick { margin-top: 4px; }
+.ci-pick .btn { height: 28px; }
+.ci-sugt { color: var(--text3); border-bottom: 1px dashed var(--line2); }
+.ci-psel { height: 28px; width: auto; max-width: 240px; font-size: var(--fs-md); }
+.cs-sheet td .ci-dot { display: inline-block; width: 4px; height: 4px; margin-left: 4px; border-radius: 50%; background: var(--primary); vertical-align: 2px; }
+.cs-ro .ci-psel { display: none; }
