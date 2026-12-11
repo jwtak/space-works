@@ -9,12 +9,37 @@
    본문과 첨부 XML은 SEED-128-CBC(IV 0, PKCS7), 키 = MD5(받는 쪽 사업자번호 10자리). HashKey를 풀면 키의 16진 글자가 나와 비밀번호를 확인할 수 있다.
    첨부 XML은 국세청 표준 TaxInvoice(UTF-8 base64): IssueID(승인번호 24자리), IssueDateTime(작성일자), InvoicerParty ID/NameText(공급자),
    TaxInvoiceTradeLineItem NameText(품목), ChargeTotalAmount/TaxTotalAmount/GrandTotalAmount. 2026-12-11 법무사 이훈구 사무소 건으로 맞춤.
-   대행 업체(스마트빌, 더존 Bill36524 등) 메일은 표본이 없어 잡기만 하고 금액은 '금액 확인 필요'로 두고 손으로 고친다. 첨부가 XML이면 같은 방식으로 읽는다 */
+   3단계(2026-12-11 사용자 "너가 미리 좀 파악해서 만들어바"): 대행 업체 메일은 세 겹으로 읽는다(how).
+     ① xml: 첨부 표준 XML(홈택스 보안메일을 푼 것 포함). 업체와 상관없이 가장 정확
+     ② table: 본문 HTML이나 HTML 첨부의 표 칸과 '라벨 : 값' 줄(승인번호, 작성일자, 상호, 등록번호, 공급가액, 세액, 합계금액). 공급자와 공급받는자가 같이 나오면 우리 이름, 번호가 아닌 쪽
+     ③ vendor: 업체별 발신 도메인(CI_VENDORS)과 제목, 문장 틀('○○로부터 세금계산서', '보낸회사 ○○', '합계금액은 ○원')
+     셋 다 못 읽으면 지금처럼 금액 확인 필요. 공개 자료로 확인한 업체 형식은 ~/.claude/docs/api-mcp-reference.md 「전자세금계산서 메일」
+   종류(kind): '' 세금계산서, '계산서'(면세, TypeCode 03xx), '수정'(TypeCode 02xx·04xx 또는 제목, org = 당초 승인번호 OriginalIssueID),
+     '취소'(발행 취소 안내 메일: 같은 승인번호, 없으면 같은 공급자와 금액인 줄을 st '취소'로). 거래명세서, 현금영수증, 수신확인 메일은 받지 않음.
+   수정세금계산서는 당초 건이 있으면 그 줄에 금액을 더해(ciAmt, 음수 가능) 짝, 계획, 미지급금에 쓰고 수정 줄 자체는 따로 세지 않는다.
+   SPF, DKIM, DMARC 실패(Authentication-Results)면 warn('발신 확인 안 됨'). 본문 링크는 따라가지 않는다 */
 const CI_BOX = { me: { root: '/me', name: '내 메일' }, tax: { root: '/users/tax@universeinvest.co.kr', name: 'tax@' } };
 const CI_START = '2026-11-27T00:00:00Z'; // 개업일. 처음 받을 때 여기부터
-const CI_ST = ['미지급', '지급 예정', '지급 완료'];
-const CI_VENDOR = /hometax\.go\.kr|smartbill|bill36524|wehago|barobill|popbill|sendbill|esero|taxbill|webcash|ecount|trusbill|unipost|e-?tax/i;
+const CI_ST = ['미지급', '지급 예정', '지급 완료', '취소'];
+// 발행 대행 업체(발신 주소는 스마트빌, 바로빌, 팝빌만 공식 공지로 확인, 나머지는 도메인 추정)
+const CI_VENDORS = [
+  { name: '홈택스', dom: /hometax\.go\.kr$/ },
+  { name: '스마트빌', dom: /(smartbill|businesson)\.co\.kr$/ },
+  { name: '바로빌', dom: /barobill\.co\.kr$/ },
+  { name: '팝빌', dom: /(popbill\.com|linkhub\.co\.kr)$/ },
+  { name: '더존 Bill36524', dom: /(bill36524\.com|wehago\.com|wehago\.co\.kr)$/ },
+  { name: 'KT 비즈메카', dom: /(bizmeka\.com|ktbizmeka\.com)$/ },
+  { name: '이카운트', dom: /ecount\.(com|co\.kr)$/ },
+  { name: '트러스빌', dom: /trusbill\.(com|co\.kr)$/ },
+  { name: '센드빌', dom: /sendbill\.co\.kr$/ },
+  { name: '웹케시', dom: /(webcash|billplus|serp)\.co\.kr$/ },
+  { name: '볼트', dom: /bolta\.(io|co\.kr)$/ },
+  { name: '나이스', dom: /(niceebill|nicebill)\.(co\.kr|com)$/ },
+];
+const CI_VENDOR = /hometax\.go\.kr|smartbill|businesson|bill36524|wehago|barobill|popbill|linkhub|sendbill|esero|taxbill|webcash|billplus|ecount|trusbill|bizmeka|bolta|nicebill|niceebill|unipost|e-?tax/i;
 const CI_SUBJ = /전자\s*(세금)?\s*계산서/;
+const CI_PV = 3; // 읽는 방식 판. 이보다 낮은 판에서 못 읽은 줄은 한 번 더 읽어 봄
+const CI_OURS = /유니버스\s*인베스트먼트|스페이스\s*인베스트먼트/;
 const CI = { busy: false, at: 0, tax: '', err: '', op: new Set() }; // op: 펼친 줄(다시 그려도 유지) // tax: '' 모름, 'ok', 'off'(연결 전)
 
 // ---------- 암호: MD5, SEED(KISA, RFC 4269) ----------
@@ -118,10 +143,88 @@ function ciParseXml(xml) {
   const dc = ciKid(r, 'TaxInvoiceDocument'), st = ciKid(r, 'TaxInvoiceTradeSettlement'), sup = ciKid(st, 'InvoicerParty'), sm = ciKid(st, 'SpecifiedMonetarySummation');
   const lines = ciKids(r, 'TaxInvoiceTradeLineItem').map((l) => ciTx(ciKid(l, 'NameText'))).filter(Boolean);
   const num = (n) => { const v = Number(ciTx(ciKid(sm, n)).replace(/[^\d.-]/g, '')); return Number.isFinite(v) ? Math.round(v) : 0; };
-  const out = { ano: ciTx(ciKid(dc, 'IssueID')), tc: ciTx(ciKid(dc, 'TypeCode')), date: ciYmd(ciTx(ciKid(dc, 'IssueDateTime'))), sup: ciTx(ciKid(sup, 'NameText')), supNo: ciTx(ciKid(sup, 'ID')),
+  const out = { ano: ciTx(ciKid(dc, 'IssueID')), org: ciTx(ciKid(dc, 'OriginalIssueID')), tc: ciTx(ciKid(dc, 'TypeCode')), date: ciYmd(ciTx(ciKid(dc, 'IssueDateTime'))), sup: ciTx(ciKid(sup, 'NameText')), supNo: ciTx(ciKid(sup, 'ID')),
     item: lines.length > 1 ? `${lines[0]} 외 ${lines.length - 1}건` : lines[0] || '', amt: num('ChargeTotalAmount'), tax: num('TaxTotalAmount'), tot: num('GrandTotalAmount') };
   if (!out.tot && (out.amt || out.tax)) out.tot = out.amt + out.tax;
   return out.ano && out.tot ? out : null;
+}
+// ② 본문 표: 라벨 칸 옆 값, 머리글 줄 아래 값 줄, '라벨 : 값' 줄
+const CI_LAB = [
+  ['org', /^(당초|원|원본|최초|수정\s*전)\s*승인\s*번호$/],
+  ['ano', /^(국세청\s*)?승인\s*번호$/],
+  ['date', /^작성\s*(일자|일|일시|년월일)$/],
+  ['date2', /^(발행|발급|공급)\s*(일자|일)$/],
+  ['supNo', /^(공급자\s*)?(사업자\s*)?등록\s*번호$|^(공급자\s*)?사업자\s*번호$/],
+  ['sup', /^(공급자\s*)?(상호|회사명|업체명|법인명|상호명)$|^공급자\s*명?$|^보낸\s*(회사|곳|업체)$|^발행\s*(회사|업체|처)$/],
+  ['amt', /^(총\s*)?공급\s*가액(\s*합계)?$/],
+  ['tax', /^(총\s*)?(세액|부가세|부가가치세)(\s*합계)?$/],
+  ['tot', /^(총\s*)?(합계\s*금액|합계|총\s*금액|청구\s*금액|총\s*합계\s*금액|결제\s*금액|공급\s*대가)$/],
+  ['item', /^(품목|품목명|품명)$/],
+];
+const ciLabNorm = (t) => String(t || '').replace(/\(.*?\)|\[.*?\]|[:：*·]/g, '').replace(/\s+/g, ' ').trim();
+const ciLabOf = (t) => { const n = ciLabNorm(t); if (!n || n.length > 14) return ''; return CI_LAB.find(([, re]) => re.test(n))?.[0] || ''; };
+const ciWon = (t) => { const m = String(t || '').replace(/\s/g, '').match(/^(-|△|▲)?₩?(\d{1,3}(?:,\d{3})+|\d{1,12})(원)?$/); return m ? (m[1] ? -1 : 1) * Number(m[2].replace(/,/g, '')) : null; };
+const ciDateOf = (t) => { const m = String(t || '').match(/(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/) || String(t || '').match(/(20\d{2})(\d{2})(\d{2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
+const ciAnoOf = (t) => String(t || '').match(/\d{8}-?[0-9a-z]{8}-?[0-9a-z]{8}/i)?.[0].replace(/-/g, '') || '';
+const ciDocOf = (html) => { const d = new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, '$&\n'), 'text/html'); d.querySelectorAll('script,style,head').forEach((e) => e.remove()); return d; };
+function ciPairs(doc) {
+  const P = [], cell = (c) => c.textContent.replace(/\s+/g, ' ').trim();
+  const rows = [...doc.querySelectorAll('tr')].map((tr) => [...tr.children].filter((c) => /^(TD|TH)$/.test(c.tagName)).map(cell));
+  rows.forEach((r, i) => {
+    const labs = r.map(ciLabOf);
+    if (r.length >= 2 && labs.some(Boolean) && r.every((c) => c.length <= 10 && !/\d/.test(c)) && rows[i + 1]?.length === r.length && !rows[i + 1].some(ciLabOf)) { r.forEach((_, j) => labs[j] && P.push([labs[j], rows[i + 1][j]])); return; } // 머리글 줄 + 값 줄
+    for (let j = 0; j < r.length - 1; j++) if (labs[j] && !labs[j + 1] && r[j + 1]) P.push([labs[j], r[j + 1]]); // 라벨 칸 + 값 칸
+  });
+  const names = CI_LAB.map(([k]) => k), text = (doc.body?.textContent || '').split('\n');
+  for (const ln of text) for (const m of ln.matchAll(/([가-힣][가-힣\s()]{0,12}?)\s*[:：]\s*([^:：]+?)(?=\s{2,}|\s[가-힣][가-힣\s()]{0,12}\s*[:：]|$)/g)) { const k = ciLabOf(m[1]); if (k && names.includes(k)) P.push([k, m[2].trim()]); }
+  return P;
+}
+// 표에서 읽은 값 모음 → 한 건. 우리 이름, 사업자번호는 공급받는자라 뺀다
+function ciPick(P, bizno) {
+  const all = (k) => P.filter(([q]) => q === k).map(([, v]) => v), our = String(bizno || '').replace(/\D/g, '');
+  const nums = (k) => all(k).map(ciWon).filter((v) => v != null && v !== 0);
+  const o = { ano: all('ano').map(ciAnoOf).find(Boolean) || '', org: all('org').map(ciAnoOf).find(Boolean) || '',
+    date: all('date').map(ciDateOf).find(Boolean) || all('date2').map(ciDateOf).find(Boolean) || '',
+    supNo: all('supNo').map((v) => v.replace(/\D/g, '')).find((v) => v.length === 10 && v !== our) || '',
+    sup: all('sup').map((v) => v.replace(/\s*(\(인\)|대표자?.*)$/, '').trim()).find((v) => v && v.length <= 40 && !CI_OURS.test(v)) || '',
+    item: all('item').find((v) => v && !ciLabOf(v)) || '' };
+  const A = nums('amt'), T = nums('tax'), S = nums('tot');
+  let amt = '', tax = '', tot = S.length ? S.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)) : 0;
+  const fit = tot && A.flatMap((a) => T.map((t) => [a, t])).find(([a, t]) => a + t === tot);
+  if (fit) [amt, tax] = fit;
+  else if (!tot && A.length) { amt = A[0]; tax = T[0] || 0; tot = amt + tax; }
+  else if (tot && A.length && A.includes(tot)) { amt = tot; tax = 0; }
+  return { ...o, amt, tax, tot };
+}
+function ciParseTable(html, bizno) { const r = ciPick(ciPairs(ciDocOf(html)), bizno); return r.tot ? r : { ...r, part: true }; }
+// ③ 업체 형식: 발신 도메인, 제목과 문장 틀
+const ciVendorOf = (a) => CI_VENDORS.find((v) => v.dom.test(String(a || '').toLowerCase())) || null;
+function ciVendorRead(m, text) {
+  const s = m.subject || '', T = `${s}\n${text || ''}`, out = {};
+  const nm = (v) => String(v || '').replace(/^\[|\]$/g, '').trim();
+  out.sup = nm(s.match(/\(([^()]*(?:\([^()]*\)[^()]*)*)->/)?.[1]) // 홈택스 '(공급자->받는 곳)'
+    || nm(T.match(/([^\s\]\[]{2,30}?)\s*(?:으로부터|로부터|에서|님이|님께서|이|가)\s*(?:보낸|발행한|발급한)?\s*(?:전자\s*)?(?:수정\s*)?(?:세금\s*)?계산서/)?.[1])
+    || nm(T.match(/(?:보낸\s*회사|발행\s*회사|공급자)\s*[:：]?\s*([^\n,]{2,30}?)(?=\s+(?:발행|작성)\s*일자|\s{2,}|\n|$)/)?.[1])
+    || nm(s.match(/^(?:\[[^\]]+\]\s*)?(\S.{1,29}?)\s+(?:전자\s*)?(?:수정\s*)?(?:세금\s*)?계산서/)?.[1])
+    || nm(s.match(/^\[([^\]]{2,30})\]/)?.[1]);
+  if (out.sup && (CI_OURS.test(out.sup) || ciVendorOf(m.from?.emailAddress?.address)?.name === out.sup || /^(스마트빌|바로빌|팝빌|더존|Bill36524|WEHAGO|위하고|이카운트|전자세금계산서|세금계산서)$/i.test(out.sup))) out.sup = '';
+  out.date = ciDateOf(T.match(/(?:작성|발행|발급)\s*일자?\s*[:：]?\s*([0-9.\-/년월일\s]{8,14})/)?.[1]);
+  const won = (re) => { const v = T.match(re)?.[1]; return v ? ciWon(v) : null; };
+  const W = '\\s*(?:은|는|이|가|:|：)?\\s*(-?[\\d,]{3,})\\s*원';
+  out.tot = won(new RegExp(`(?:합계\\s*금액|총\\s*금액|청구\\s*금액|결제\\s*금액|총액)${W}`)) || 0;
+  out.amt = won(new RegExp(`공급\\s*가액${W}`)); out.tax = won(new RegExp(`(?:세액|부가세)${W}`));
+  if (!out.tot && out.amt != null) out.tot = out.amt + (out.tax || 0);
+  if (out.amt == null) out.amt = ''; if (out.tax == null) out.tax = '';
+  out.ano = ciAnoOf(T.match(/승인\s*번호\s*[:：]?\s*([0-9a-z\-]{24,26})/i)?.[1]);
+  return out;
+}
+// 메일 종류: '' 세금계산서, '계산서', '수정', '취소'
+function ciKindOf(subj, tc) {
+  const s = subj || '';
+  if (/발행\s*취소|취소\s*(되었|됐|안내|통보|처리|요청)|취소된/.test(s)) return '취소';
+  if (/^0[24]/.test(tc || '') || /수정\s*(전자\s*)?(세금\s*)?계산서/.test(s)) return '수정';
+  if (/^03/.test(tc || '') || (/계산서/.test(s) && !/세금\s*계산서/.test(s) && /전자\s*계산서|면세/.test(s))) return '계산서';
+  return '';
 }
 const ciAno = (a) => (/^\d{24}$/.test(a || '') ? `${a.slice(0, 8)}-${a.slice(8, 16)}-${a.slice(16)}` : a || '');
 const ciBiz = (s) => (/^\d{10}$/.test(s || '') ? `${s.slice(0, 3)}-${s.slice(3, 5)}-${s.slice(5)}` : s || '');
@@ -130,25 +233,52 @@ const ciBiz = (s) => (/^\d{10}$/.test(s || '') ? `${s.slice(0, 3)}-${s.slice(3, 
 // 제목 '(공급자->받는 곳)'에서 공급자 이름(홈택스 형식)
 const ciSupOf = (m) => m.subject?.match(/\(([^()]*(?:\([^()]*\)[^()]*)*)->/)?.[1]?.trim() || m.from?.emailAddress?.name || '';
 const ciIsInv = (m) => {
-  const a = (m.from?.emailAddress?.address || '').toLowerCase();
+  const a = (m.from?.emailAddress?.address || '').toLowerCase(), s = m.subject || '', p = m.bodyPreview || '';
   if (/@(universeinvest\.co\.kr|spaceinve\.com)$/.test(a)) return false; // 우리가 보낸 메일(보낸편지함, 답장)은 빼고
-  return CI_VENDOR.test(a) || CI_SUBJ.test(m.subject || '') || CI_SUBJ.test(m.bodyPreview || '');
+  if (/^\s*(re|fw|fwd|회신|전달|답장)\s*[:：]/i.test(s) || /^\s*\(광고\)/.test(s)) return false;
+  if (/수신\s*확인|승인\s*요청|역발행\s*요청/.test(s)) return false; // 발행한 쪽에 가는 안내
+  if (/거래\s*명세서|전자\s*명세서|현금\s*영수증|견적서/.test(s) && !/세금\s*계산서/.test(s)) return false;
+  if (CI_VENDOR.test(a)) return /계산서|->/.test(`${s} ${p}`) || !!m.hasAttachments;
+  return CI_SUBJ.test(s) || /세금\s*계산서.*(발행|발급|도착|전송|송부|보내|보냈|취소)/.test(s) || CI_SUBJ.test(p);
 };
 async function ciReadMail(box, m, bizno) {
-  const root = CI_BOX[box].root, base = { box: [box], mid: { [box]: m.id }, web: { [box]: m.webLink || '' }, subj: m.subject || '', from: m.from?.emailAddress?.address || '', rcv: m.receivedDateTime || '' };
-  const miss = { ...base, key: `m:${m.internetMessageId || m.id}`, ano: '', date: (m.receivedDateTime || '').slice(0, 10), sup: ciSupOf(m), supNo: '', item: '', amt: 0, tax: 0, tot: 0, need: true };
-  if (!m.hasAttachments) return miss;
+  const root = CI_BOX[box].root, from = m.from?.emailAddress?.address || '', V = ciVendorOf(from);
+  const base = { box: [box], mid: { [box]: m.id }, web: { [box]: m.webLink || '' }, subj: m.subject || '', from, rcv: m.receivedDateTime || '', via: V?.name || '', pv: CI_PV };
+  const fin = (p, how) => { const kind = ciKindOf(m.subject, p.tc); return { ...base, ...p, date: p.date || base.rcv.slice(0, 10), kind, how, key: p.ano || `m:${m.internetMessageId || m.id}`, need: !p.tot && kind !== '취소' }; };
+  const mp = `${root}/messages/${encodeURIComponent(m.id)}`, htmls = [];
+  let body = '', warn = '';
   try {
-    const mp = `${root}/messages/${encodeURIComponent(m.id)}`;
-    const atts = (await G.get(`${mp}/attachments?$select=id,name,contentType,size`)).value || [];
-    for (const a of atts.filter((x) => /\.(html?|xml)$/i.test(x.name || '') && (x.size || 0) < 3e6)) {
-      const t = await G.get(`${mp}/attachments/${encodeURIComponent(a.id)}/$value`, { type: 'text' });
-      const xml = /idCriHeader/.test(t) ? await ciOpenHometax(t, bizno) : /<TaxInvoice[\s>]/.test(t) ? t : null;
-      const p = xml && ciParseXml(xml);
-      if (p) return { ...base, ...p, key: p.ano, need: false };
-    }
-  } catch { /* 첨부를 못 읽으면 금액 확인 필요로 둔다 */ }
-  return miss;
+    const r = await G.get(`${mp}?$select=body,internetMessageHeaders`);
+    body = r.body?.contentType === 'html' ? r.body.content || '' : `<pre>${esc(r.body?.content || '')}</pre>`;
+    const au = (r.internetMessageHeaders || []).filter((h) => /^authentication-results$/i.test(h.name)).map((h) => h.value).join(' ');
+    if (V && /\b(spf|dkim|dmarc)=fail\b/i.test(au)) warn = '발신 확인 안 됨';
+  } catch { /* 본문을 못 읽어도 첨부와 제목으로 */ }
+  base.warn = warn;
+  // ① 첨부 표준 XML(홈택스 보안메일 포함)
+  if (m.hasAttachments) {
+    try {
+      const atts = (await G.get(`${mp}/attachments?$select=id,name,contentType,size`)).value || [];
+      for (const a of atts.filter((x) => (/\.(html?|xml)$/i.test(x.name || '') || /xml|html/i.test(x.contentType || '')) && (x.size || 0) < 3e6)) {
+        const t = await G.get(`${mp}/attachments/${encodeURIComponent(a.id)}/$value`, { type: 'text' });
+        const xml = /idCriHeader/.test(t) ? await ciOpenHometax(t, bizno) : /<([\w-]+:)?TaxInvoice[\s>]/.test(t) ? t : null;
+        const p = xml && ciParseXml(xml);
+        if (p) return fin(p, 'xml');
+        if (!xml && /<(table|body|html)[\s>]/i.test(t) && !/idCriHeader|보안\s*메일/.test(t)) htmls.push(t);
+      }
+    } catch { /* 첨부를 못 읽으면 다음 방법 */ }
+  }
+  // ② 본문, HTML 첨부의 표
+  let part = {};
+  for (const h of [body, ...htmls].filter(Boolean)) {
+    const p = ciParseTable(h, bizno);
+    if (!p.part) return fin({ ...p, sup: p.sup || ciVendorRead(m, '').sup }, 'table');
+    for (const [k, v] of Object.entries(p)) if (v && !part[k]) part[k] = v;
+  }
+  // ③ 업체 형식(제목, 문장 틀)
+  const text = body ? ciDocOf(body).body?.textContent.replace(/[ \t]+/g, ' ') || '' : m.bodyPreview || '';
+  const v = ciVendorRead(m, text), keep = (k) => part[k] || v[k] || '';
+  const rec = { ano: keep('ano'), org: part.org || '', date: keep('date') || (m.receivedDateTime || '').slice(0, 10), sup: keep('sup') || (V ? '' : m.from?.emailAddress?.name || ''), supNo: part.supNo || '', item: part.item || '', amt: v.tot ? v.amt : '', tax: v.tot ? v.tax : '', tot: v.tot || 0 };
+  return fin(rec, v.tot ? 'vendor' : '');
 }
 async function ciListMail(box, since) {
   const out = [];
@@ -172,17 +302,17 @@ async function ciScan(manual) {
       }
       if (box === 'tax') CI.tax = 'ok';
       last[box] = start;
-      const have = new Set([...(d0.items || []).flatMap((x) => [x.key, ...Object.values(x.mid || {})]), ...(d0.del || [])]);
+      const have = new Set([...(d0.items || []).flatMap((x) => [x.key, ...Object.values(x.mid || {}), ...(x.cx || [])]), ...(d0.del || [])]);
       for (const m of ms.filter(ciIsInv)) {
         if (have.has(m.id) || have.has(`m:${m.internetMessageId || m.id}`)) continue;
         recs.push(await ciReadMail(box, m, d0.bizno));
       }
     }
     // 홈택스 메일인데 금액을 못 읽은 줄(사업자번호를 나중에 넣은 경우 등)은 다시 열어 본다
-    for (const x of (d0.items || []).filter((y) => y.need && /hometax\.go\.kr$/i.test(y.from || ''))) {
+    for (const x of (d0.items || []).filter((y) => y.need && (/hometax\.go\.kr$/i.test(y.from || '') || (y.pv || 0) < CI_PV))) {
       const box = (x.box || []).find((b) => x.mid?.[b] && (b !== 'tax' || CI.tax === 'ok')); if (!box) continue;
       const r = await ciReadMail(box, { id: x.mid[box], hasAttachments: true, subject: x.subj, from: { emailAddress: { address: x.from } }, receivedDateTime: x.rcv, webLink: x.web?.[box] }, d0.bizno);
-      if (!r.need) recs.push({ ...r, old: x.key, box: x.box, mid: x.mid, web: x.web });
+      recs.push({ ...r, old: x.key, box: x.box, mid: x.mid, web: x.web });
     }
     CI.at = Date.now(); CI.busy = false;
     const at = new Date().toISOString();
@@ -198,10 +328,18 @@ function ciMerge(d, recs, last, at) {
     if (d.del.includes(r.key)) continue;
     if (old) {
       const y = d.items.find((z) => z.key === old); if (!y || !y.need) continue;
-      const { st, due, paid, memo, id } = y; Object.assign(y, r, { st, due, paid, memo, id });
+      if (r.need) { y.pv = r.pv; continue; } // 다시 읽어도 못 읽음: 판만 올림
+      const { st, due, paid, memo, id } = y; Object.assign(y, r, { st, due, paid, memo, id, key: r.key.startsWith('m:') ? y.key : r.key });
       const z = d.items.find((w) => w !== y && w.key === y.key); // 두 메일함에서 따로 들어온 같은 세금계산서는 한 줄로
       if (z) { for (const b of y.box) if (!z.box.includes(b)) z.box.push(b); z.mid = { ...y.mid, ...z.mid }; z.web = { ...y.web, ...z.web }; if (z.st === '미지급' && y.st !== '미지급') Object.assign(z, { st: y.st, due: y.due, paid: y.paid }); if (!z.memo) z.memo = y.memo; d.items = d.items.filter((w) => w !== y); }
       continue;
+    }
+    if (r.kind === '취소') { // 발행 취소 안내: 같은 승인번호, 없으면 같은 공급자와 금액인 줄을 취소로
+      const mk = `m:${Object.values(r.mid)[0]}`, n = ciNm(r.sup);
+      const y = (r.ano && d.items.find((z) => z.key === r.ano && z.kind !== '취소')) || (r.tot && n && d.items.find((z) => z.kind !== '취소' && z.st !== '취소' && ciNm(z.sup) === n && Math.abs(Number(z.tot)) === Math.abs(r.tot)));
+      if (y) { if (!(y.cx ||= []).includes(r.key)) y.cx.push(r.key, ...Object.values(r.mid)); if (y.st !== '취소') Object.assign(y, { st0: y.st, st: '취소', cxl: (r.rcv || '').slice(0, 10) }); continue; }
+      if (d.items.some((z) => z.key === r.key || z.key === mk)) continue;
+      d.items.push({ id: uid(), ...r, need: false, st: '취소', due: '', paid: '', memo: '' }); continue;
     }
     const x = d.items.find((y) => y.key === r.key);
     if (x) { for (const b of r.box) if (!x.box.includes(b)) x.box.push(b); Object.assign(x.mid, r.mid); Object.assign(x.web, r.web); continue; }
@@ -221,7 +359,12 @@ function ciAuto() { if (!csRO() && CS.loaded && Date.now() - CI.at > 600000) ciS
    계획 연결: 항목 pid(plan.json items id, '-' = 연결 안 함). 연결된 계획 항목은 그 달 값을 세금계산서 합계로 바꾸고(cash.js csForecast),
      연결이 없고 지급 완료가 아닌 세금계산서는 화면 계산 때만 미지급금 줄로 더한다(ciWcVirt, plan.json wc에는 안 씀) */
 const CI_NOEV = /급여|세금|공과|4대보험|원천|보증금|출자|자본금|이체|카드대금|국세|지방세|건강보험|국민연금|고용보험|산재보험/;
-const ciLive = () => (CS.f.inv?.d?.items || []).filter((x) => !x.need && Number(x.tot) > 0);
+// 수정세금계산서(kind '수정', org = 당초 승인번호)는 당초 줄 금액에 더한다
+const ciMods = (x) => (x.ano ? (CS.f.inv?.d?.items || []).filter((y) => y.kind === '수정' && y.org === x.ano && y.st !== '취소' && !y.need) : []);
+const ciOrgOf = (x) => (x.kind === '수정' && x.org ? (CS.f.inv?.d?.items || []).find((y) => y.ano === x.org && y !== x) || null : null);
+const ciAmt = (x) => Number(x.tot || 0) + ciMods(x).reduce((s, y) => s + Number(y.tot || 0), 0);
+const ciOff = (x) => x.st === '취소' || x.kind === '취소';
+const ciLive = () => (CS.f.inv?.d?.items || []).filter((x) => !x.need && !x.warn && !ciOff(x) && !ciOrgOf(x) && ciAmt(x) > 0);
 const ciTxs = () => CS.f.tx?.d?.items || [];
 const ciPlanOf = (x) => (x.pid && x.pid !== '-' ? (CS.f.plan.d?.items || []).find((p) => p.id === x.pid) || null : null);
 const ciPayYm = (x) => csYm((x.st === '지급 완료' && x.paid) || x.due || x.date || today()); // 돈이 나가는 달
@@ -229,9 +372,9 @@ const ciDelay = (x) => x.st === '지급 예정' && x.due && x.due < today() && !
 const ciNm = (s) => String(s || '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|사무소|\s|[(),.\-·]/g, '').toLowerCase();
 function ciByTx() { const m = new Map(); for (const x of CS.f.inv?.d?.items || []) if (x.tx) m.set(x.tx, x); return m; }
 function ciCands(x) {
-  if (x.tx || x.need || !(Number(x.tot) > 0) || !x.date) return [];
+  if (x.tx || x.need || x.warn || ciOff(x) || ciOrgOf(x) || !(ciAmt(x) > 0) || !x.date) return [];
   const used = ciByTx(), d0 = x.date, lo = csYmdAdd(d0, -10), hi = csYmdAdd(d0, 60), sn = ciNm(x.sup);
-  return ciTxs().filter((t) => !t.pay && (t.out || 0) === Number(x.tot) && t.date >= lo && t.date <= hi && !used.has(t.id))
+  return ciTxs().filter((t) => !t.pay && (t.out || 0) === ciAmt(x) && t.date >= lo && t.date <= hi && !used.has(t.id))
     .map((t) => { const dn = ciNm(`${t.desc || ''}${t.desc2 || ''}`); return { t, s: sn.length >= 2 && dn && (dn.includes(sn) || sn.includes(dn) || (sn.length >= 3 && dn.includes(sn.slice(0, 3)))) ? 1 : 0 }; })
     .sort((a, b) => b.s - a.s || Math.abs(diffDays(a.t.date, d0)) - Math.abs(diffDays(b.t.date, d0))).map((c) => c.t);
 }
@@ -264,7 +407,7 @@ function ciPlanSug(x) {
   let best = null, tie = false;
   for (const p of (CS.f.plan.d?.items || []).filter((q) => q.type !== '수입')) {
     const hay = `${p.name} ${p.memo || ''} ${p.cat || ''}`;
-    let s = Number(p.amt) === Number(x.tot) ? 3 : 0;
+    let s = Number(p.amt) === ciAmt(x) ? 3 : 0;
     s += Math.min(4, words.filter((w) => hay.includes(w)).length * 2);
     if (/임대|임차|월세/.test(txt) && (p.cat === '임차료' || /임차|임대|월세/.test(p.name))) s += 3;
     if (/관리비/.test(txt) && (p.cat === '관리비' || /관리비/.test(p.name))) s += 3;
@@ -280,15 +423,16 @@ function ciPlanMap() {
   for (const x of ciLive()) {
     const p = ciPlanOf(x); if (!p) continue;
     const ym = ciPayYm(x), t = x.tx ? txs.get(x.tx) : null, done = !!t && x.st === '지급 완료' && csYm(t.date) === ym0 && ym === ym0;
-    const mm = m.get(p.id) || new Map(); mm.set(ym, (mm.get(ym) || 0) + (done ? 0 : Number(x.tot))); m.set(p.id, mm);
-    if (done && csCatType(t.cat) === '지출') paid.set(t.cat, (paid.get(t.cat) || 0) + Number(x.tot));
+    const mm = m.get(p.id) || new Map(); mm.set(ym, (mm.get(ym) || 0) + (done ? 0 : ciAmt(x))); m.set(p.id, mm);
+    if (done && csCatType(t.cat) === '지출') paid.set(t.cat, (paid.get(t.cat) || 0) + ciAmt(x));
   }
   return { m, paid };
 }
 // 계획 연결이 없고 지급 완료가 아닌 세금계산서 → 미지급금 줄(화면 계산용)
-const ciWcVirt = () => ciLive().filter((x) => !ciPlanOf(x) && x.st !== '지급 완료').map((x) => ({ id: `inv:${x.id}`, inv: x.id, name: `세금계산서 미지급(${x.sup || '공급자'})`, type: '줄 돈', amt: Number(x.tot), due: x.due || '', memo: [x.item, ciAno(x.ano)].filter(Boolean).join(', ') }));
+const ciWcVirt = () => ciLive().filter((x) => !ciPlanOf(x) && x.st !== '지급 완료').map((x) => ({ id: `inv:${x.id}`, inv: x.id, name: `세금계산서 미지급(${x.sup || '공급자'})`, type: '줄 돈', amt: ciAmt(x), due: x.due || '', memo: [x.item, ciAno(x.ano)].filter(Boolean).join(', ') }));
 function ciLinkDl(x) {
   const ro = csRO(), out = [];
+  if (ciOff(x) || ciOrgOf(x) || x.warn) return '';
   if (!x.need) {
     const t = x.tx ? ciTxs().find((y) => y.id === x.tx) : null;
     if (x.tx) out.push(`<dt>거래</dt><dd><span class="ci-pick">${t ? `<span class="cs-n">${yymd(t.date)}</span> ${esc(t.desc || t.desc2 || '')} <span class="cs-n">${csWon(t.out)}</span>` : '연결된 거래가 지워짐'}${ro ? '' : `<button type="button" class="btn sm" data-iunpair="${esc(x.id)}">짝 풀기</button>`}</span></dd>`);
@@ -310,7 +454,7 @@ function ciLinkDl(x) {
   return out.join('');
 }
 const ciPairChip = (x) => {
-  if (x.need || x.tx) return '';
+  if (x.need || x.tx || x.warn || ciOff(x) || ciOrgOf(x)) return '';
   if (ciDelay(x)) return '<span class="chip red">지급 지연</span>';
   if (x.st === '지급 완료') return '';
   const n = ciCands(x).length;
@@ -333,7 +477,11 @@ function ciNoEv(txId) {
 
 // ---------- 화면 ----------
 const ciTot = (L) => L.reduce((s, x) => s + (Number(x.tot) || 0), 0);
+const ciKindChip = (x) => `${x.kind === '계산서' ? '<span class="chip line">계산서</span>' : x.kind === '수정' && !ciOrgOf(x) ? '<span class="chip line">수정</span>' : ''}${x.warn ? `<span class="chip red" title="${esc(x.warn)}">발신 의심</span>` : ''}`;
+const CI_HOW = { xml: '첨부 XML', table: '본문 표', vendor: '메일 문구' };
 const ciStChip = (x) => {
+  if (ciOff(x)) return '<span class="chip">취소</span>';
+  if (ciOrgOf(x)) return '<span class="chip line">수정</span>';
   if (x.st === '지급 완료') return `<span class="chip green">지급 완료</span>`;
   if (x.st === '지급 예정') return `<span class="chip blue">지급 예정${x.due ? ` ${yymd(x.due).slice(3)}` : ''}</span>`;
   return '<span class="chip line">미지급</span>';
@@ -350,14 +498,16 @@ function ciHeadMeta() {
 function ciPaintHead() { const m = $('#ci-meta'); if (m) m.textContent = ciHeadMeta(); const b = $('[data-ci-scan]'); if (b) b.disabled = CI.busy; }
 function csInvHTML() {
   const d = CS.f.inv.d, L = [...(d.items || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.rcv || '').localeCompare(a.rcv || ''));
-  const ym = csThisYm(), yr = ym.slice(0, 4), real = L.filter((x) => !x.need);
-  const mon = real.filter((x) => (x.date || '').startsWith(ym)), year = real.filter((x) => (x.date || '').startsWith(yr)), unpaid = real.filter((x) => x.st !== '지급 완료'), need = L.filter((x) => x.need).length;
-  const tiles = `<div class="tiles cs-tiles">${csTile('이번 달', csV(ciTot(mon)), 'blue', `${mon.length}건`)}${csTile('올해', csV(ciTot(year)), 'violet', `${year.length}건`)}${csTile('미지급', csV(ciTot(unpaid)), unpaid.length ? 'red' : 'green', `${unpaid.length}건`)}${need ? csTile('금액 확인 필요', `${need}<small>건</small>`, 'amber') : ''}</div>`;
-  const amt = (x, k) => (x.need ? '' : `<span class="cs-n">${csWon(x[k])}</span>`);
-  const rows = L.map((x) => `<tr class="row" data-irow="${esc(x.id)}" aria-expanded="${CI.op.has(x.id)}">${csTd('작성일자', `<span class="cs-n">${x.date ? yymd(x.date) : ''}</span>`)}${csTd('공급자', csFoldName(x.sup || '확인 필요'))}${csTd('품목', esc(x.item || ''))}${csTd('공급가액', amt(x, 'amt'))}${csTd('세액', amt(x, 'tax'))}${csTd('합계', x.need ? '<span class="cs-warn">금액 확인 필요</span>' : `<b class="cs-n">${csWon(x.tot)}</b>`)}${csTd('상태', `<span class="ci-chips">${ciStChip(x)}${ciPairChip(x)}</span>`)}${csTd('받은 곳', esc((x.box || []).map((b) => CI_BOX[b]?.name || b).join(', ')))}</tr>
+  const ym = csThisYm(), yr = ym.slice(0, 4), real = L.filter((x) => !x.need && !x.warn && !ciOff(x)), cnt = (A) => A.filter((x) => !ciOrgOf(x)).length;
+  const mon = real.filter((x) => (x.date || '').startsWith(ym)), year = real.filter((x) => (x.date || '').startsWith(yr)), unpaid = ciLive().filter((x) => x.st !== '지급 완료'), need = L.filter((x) => x.need).length;
+  const tiles = `<div class="tiles cs-tiles">${csTile('이번 달', csV(ciTot(mon)), 'blue', `${cnt(mon)}건`)}${csTile('올해', csV(ciTot(year)), 'violet', `${cnt(year)}건`)}${csTile('미지급', csV(unpaid.reduce((s, x) => s + ciAmt(x), 0)), unpaid.length ? 'red' : 'green', `${unpaid.length}건`)}${need ? csTile('금액 확인 필요', `${need}<small>건</small>`, 'amber') : ''}</div>`;
+  const amt = (x, k) => (x.need || x[k] === '' || x[k] == null ? '' : `<span class="cs-n">${csWon(x[k])}</span>`);
+  const rows = L.map((x) => `<tr class="row" data-irow="${esc(x.id)}" aria-expanded="${CI.op.has(x.id)}">${csTd('작성일자', `<span class="cs-n">${x.date ? yymd(x.date) : ''}</span>`)}${csTd('공급자', csFoldName(x.sup || '확인 필요'))}${csTd('품목', esc(x.item || ''))}${csTd('공급가액', amt(x, 'amt'))}${csTd('세액', amt(x, 'tax'))}${csTd('합계', x.need ? '<span class="cs-warn">금액 확인 필요</span>' : `<b class="cs-n">${csWon(x.tot)}</b>`)}${csTd('상태', `<span class="ci-chips">${ciStChip(x)}${ciKindChip(x)}${ciPairChip(x)}</span>`)}${csTd('받은 곳', esc((x.box || []).map((b) => CI_BOX[b]?.name || b).join(', ')))}</tr>
       <tr class="cs-adet" data-idet="${esc(x.id)}"${CI.op.has(x.id) ? '' : ' hidden'}><td colspan="8"><div class="cs-adet-in"><dl>
         <dt>승인번호</dt><dd class="cs-n">${esc(ciAno(x.ano) || '없음')}</dd><dt>공급자 사업자번호</dt><dd class="cs-n">${esc(ciBiz(x.supNo) || '없음')}</dd>
-        ${x.st === '지급 완료' && x.paid ? `<dt>지급일</dt><dd class="cs-n">${yymd(x.paid)}</dd>` : ''}${ciLinkDl(x)}<dt>메일</dt><dd>${esc(x.subj || '')}</dd><dt>메모</dt><dd>${esc(x.memo || '없음')}</dd></dl>
+        ${x.org ? `<dt>당초 승인번호</dt><dd class="cs-n">${esc(ciAno(x.org))}${ciOrgOf(x) ? ` ${esc(ciOrgOf(x).sup || '')}` : ''}</dd>` : ''}${ciMods(x).length ? `<dt>수정 반영 합계</dt><dd class="cs-n">${csWon(ciAmt(x))}</dd>` : ''}
+        ${x.st === '취소' && x.cxl ? `<dt>취소 안내</dt><dd class="cs-n">${yymd(x.cxl)}</dd>` : ''}${x.st === '지급 완료' && x.paid ? `<dt>지급일</dt><dd class="cs-n">${yymd(x.paid)}</dd>` : ''}${ciLinkDl(x)}
+        <dt>읽은 곳</dt><dd>${esc([CI_HOW[x.how] || (x.need ? '못 읽음' : '직접 입력'), x.via].filter(Boolean).join(', '))}</dd>${x.warn ? `<dt>발신</dt><dd>${esc(x.warn)}</dd>` : ''}<dt>메일</dt><dd>${esc(x.subj || '')}</dd><dt>메모</dt><dd>${esc(x.memo || '없음')}</dd></dl>
         <div class="ci-btns">${csRO() ? '' : Object.entries(x.web || {}).filter(([, u]) => /^https:\/\/outlook\.office(365)?\.com\//.test(u)).map(([b, u]) => `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${Object.keys(x.web).length > 1 ? `${CI_BOX[b]?.name} ` : '메일 '}원문</a>`).join('')}<button type="button" class="btn sm" data-iedit="${esc(x.id)}">고치기</button></div></div></td></tr>`).join('');
   return `${tiles}<section class="card ci-card"><div class="card-head"><h2>세금계산서<span class="n">${L.length}</span></h2><span class="meta" id="ci-meta">${esc(ciHeadMeta())}</span><div class="act"><span class="cs-unit">단위: 원</span><button type="button" class="btn sm" data-ci-scan${CI.busy ? ' disabled' : ''}>${ico('refresh', 'sm')}새로 받기</button></div></div>
     ${L.length ? `<table class="tbl cs-tbl cs-fold ci-tbl"><thead><tr><th>작성일자</th><th>공급자</th><th>품목</th><th>공급가액</th><th>세액</th><th>합계</th><th class="chip-col">상태</th><th>받은 곳</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">${CI.busy ? '받는 중…' : '받은 세금계산서 없음'}</div>`}</section>`;
@@ -379,7 +529,7 @@ function csInvEdit(id) {
     <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off"></div>
     <div class="cs-foot"><button type="button" class="btn ghost cs-del" data-del>삭제</button><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
     const f = el.querySelector('form'); csMoneyInputs(f); csSheetGuard(el, close);
-    const sync = () => { const s = f.st.value; el.querySelector('[data-ci-dw]').hidden = s === '미지급'; el.querySelector('[data-ci-dl]').textContent = s === '지급 완료' ? '지급일' : '지급 예정일'; };
+    const sync = () => { const s = f.st.value; el.querySelector('[data-ci-dw]').hidden = s === '미지급' || s === '취소'; el.querySelector('[data-ci-dl]').textContent = s === '지급 완료' ? '지급일' : '지급 예정일'; };
     sync(); f.st.addEventListener('change', () => { if (f.st.value === '지급 완료' && !f.day.value) f.day.value = today(); sync(); });
     f.querySelector('[data-close]').onclick = () => close();
     f.querySelector('[data-del]').onclick = () => {
@@ -390,7 +540,7 @@ function csInvEdit(id) {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f)), amt = csNum(v.amt), tax = csNum(v.tax), tot = v.tot.trim() ? csNum(v.tot) : amt + tax, day = fixYmd(v.day) || '';
       const ano = v.ano.replace(/\D/g, '') || x.ano || '';
-      const rec = { sup: v.sup.trim(), supNo: v.supNo.replace(/\D/g, ''), date: fixYmd(v.date) || x.date, item: v.item.trim(), amt, tax, tot, need: !tot, st: v.st, due: v.st === '지급 예정' ? day : '', paid: v.st === '지급 완료' ? day : '', ano, memo: v.memo.trim() };
+      const rec = { sup: v.sup.trim(), supNo: v.supNo.replace(/\D/g, ''), date: fixYmd(v.date) || x.date, item: v.item.trim(), amt, tax, tot, need: !tot && x.kind !== '취소', warn: '', how: tot && (x.need || tot !== Number(x.tot)) ? 'hand' : x.how, st: v.st, due: v.st === '지급 예정' ? day : '', paid: v.st === '지급 완료' ? day : '', ano, memo: v.memo.trim() };
       close(); csAct('inv', (d) => { const y = (d.items || []).find((z) => z.id === x.id); if (y) Object.assign(y, rec); });
     });
   });
