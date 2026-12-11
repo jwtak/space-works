@@ -58,7 +58,7 @@ function ccDraw(body, d) {
   const cols = (n) => `<colgroup><col>${'<col class="cc-v">'.repeat(n)}</colgroup>`;
   body.innerHTML = `
   <section class="card cc-card">
-    <div class="card-head"><h2>오늘 점검</h2>${iss.length ? `<span class="chip red">이상 ${iss.length}건</span>` : '<span class="chip green">이상 없음</span>'}</div>
+    <div class="card-head"><h2>오늘 점검</h2>${iss.length ? `<span class="chip red">이상 ${iss.length}건</span>` : ''}</div>
     ${errs.length ? `<div class="cc-err">${ico('alert', 'sm')}수집 안 됨: ${errs.map((e) => esc(e.src)).join(', ')}</div>` : ''}
     ${iss.length ? `<table class="tbl cc-tbl">${cols(3)}<thead><tr><th>내용</th><th>구분</th><th>날짜</th><th class="chip-col">상태</th></tr></thead><tbody>${iss.map((i) => `
       <tr><td data-h="내용"><div class="name">${ccLink(i.title, i.url)}</div><div class="cc-sub">${esc(i.sub || '')}</div></td>
