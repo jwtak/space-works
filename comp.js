@@ -1,4 +1,4 @@
-/* 컴플 및 법률(#comp, 2026-12-11): 공통업무 > 금감원 면담 아래. 처음엔 '컴플 점검' 한 화면(사용자 12/11 "추천대로, 웍스로 받을게", 메일 알림 없이 화면으로만),
+/* 컴플 및 법률(#comp, 2026-12-11): 12/14부터 사이드바 'GP 등록'의 세 번째 탭(app.js renderGp). 안쪽 탭 줄은 GP 등록 탭 아래 밑줄 탭(.deal-sub). 처음엔 '컴플 점검' 한 화면(사용자 12/11 "추천대로, 웍스로 받을게", 메일 알림 없이 화면으로만),
    같은 날 사용자 "컴플 및 법률(리스크) 탭 하나 만들어서 사모펀드 운용사 표기 목록이랑 내부통제, 펀드관리 등 내용을 넣어두자"로 탭 묶음이 됨.
    탭: 오늘 점검, GP 등록 전 외부 표기, 내부통제, 펀드 관리, 리스크 판정선, 설립 후 결의·서류(12/14), 기한표, 월간 리포트(마지막 탭은 viewGet cc.tab).
    데이터는 팀 파일함 '_웍스/컴플 점검/'. 이 PC 예약 작업 '유니버스 컴플 점검'(평일 08:00, compliance\comp_check.py)이
@@ -54,7 +54,7 @@ async function renderComp(page, force) {
   if (!CC_TABS.some(([k]) => k === tab)) tab = 'today';
   page.innerHTML = `<div class="page-head"><h1>컴플 및 법률</h1><span class="sub" id="cc-at"></span>
       <div class="tools">${infoBtn('comp')}<button class="btn ghost" id="cc-ref">${ico('refresh', 'sm')}새로고침</button></div></div>
-    <div class="deal-seg cc-tabs" role="tablist">${CC_TABS.map(([k, n, i]) => `<button type="button" role="tab" data-cct="${k}" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}">${ico(i)}${n}</button>`).join('')}</div>
+    <div class="deal-sub cc-tabs" role="tablist">${CC_TABS.map(([k, n]) => `<button type="button" role="tab" data-cct="${k}" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div id="cc-body"><div class="empty">불러오는 중…</div></div>`;
   $('#cc-ref').onclick = () => renderComp(page, true);
   page.querySelectorAll('[data-cct]').forEach((b) => b.addEventListener('click', () => { viewSet('cc.tab', b.dataset.cct); renderComp(page); }));

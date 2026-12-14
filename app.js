@@ -151,7 +151,7 @@ function errShow(msg) {
   const r = (location.hash || '#home').slice(1).split('/')[0];
   const a = document.querySelector(`#nav a[data-r="${r}"]`) || document.querySelector(`#nav a[href="#${r}"]`);
   const name = a ? [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : '';
-  return ERRLOG.shown(msg, name || r);
+  return ERRLOG.shown(msg, name || CRUMB[r] || r); // 사이드바에 없는 화면(GP 등록 탭)은 화면 이름으로
 }
 // 오류 기록(메뉴): 이 기기에서 띄운 오류 최근 50건. 캡처하거나 복사해 보내면 원인을 찾을 수 있다
 function errLogText(list) {
@@ -250,6 +250,8 @@ function meChrome() {
   document.querySelectorAll('.nav [data-r="cash"]').forEach((a) => { a.hidden = !(typeof csAllowed === 'function' && csAllowed()); }); // 자금 메뉴는 허락한 계정만
   document.querySelectorAll('.nav [data-r="seal"]').forEach((a) => { a.hidden = !(typeof slAllowed === 'function' && slAllowed()); }); // 전자서명도 세 분 계정만
   document.querySelectorAll('.nav [data-r="room"]').forEach((a) => { a.hidden = !(typeof roomAllowed === 'function' && roomAllowed()); }); // 회의실(room.js ROOM_OPEN)
+  document.querySelectorAll('.nav [data-grp="dev"]').forEach((b) => { b.hidden = !G.isOwner; }); // 개발 묶음은 탁지원 계정만(12/14)
+  if (!G.isOwner && $('#nav-dev')) $('#nav-dev').hidden = true;
 }
 
 /* 저장은 파일마다 한 줄로: 앞 저장이 끝나기 전에 또 바꾸면 끝난 뒤 최신 내용으로 한 번 더 저장한다
@@ -620,7 +622,7 @@ function infoOpen(k) {
 }
 const infoBtn = (k) => (TAB_INFO[k] ? `<button class="btn ghost info-btn" type="button" data-info="${esc(k)}" aria-label="화면 설명">${ico('info', 'sm')}<span class="info-txt">화면 설명</span></button>` : '');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) infoOpen(b.dataset.info); });
-const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', spacetech: '스페이스테크', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
+const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', spacetech: '스페이스테크', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   if (typeof spView !== 'undefined') spView = ''; // 스페이스테크 › 상장·딜의 우주 거르기는 그 화면에서만(space.js)
@@ -645,21 +647,52 @@ function render() {
   if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 탁지원과 대표님 두 분만(cash.js CS_USERS, 대표님은 보기 전용)
   if (r.startsWith('seal/')) r = 'seal'; // 전자서명 > 결재함·날인 대장·내 도장, #seal/<요청 번호>는 그 요청을 연다(seal.js)
   if (r === 'seal' && !(typeof slAllowed === 'function' && slAllowed())) r = 'home'; // 세 분 계정만(seal.js SL_USERS)
+  if (r === 'gp') { r = gpLast(); history.replaceState(null, '', `#${r}`); } // 사이드바 GP 등록 → 이 창에서 마지막으로 본 탭(처음은 법인 설립)
   if (r.startsWith('room/')) r = 'room'; // #room/g-ok: Google 연결에서 돌아옴(room.js)
   if (r === 'room' && !(typeof roomAllowed === 'function' && roomAllowed())) r = 'home';
   for (const k of ['files', 'weekly']) if (r === k || r.startsWith(`${k}/`)) { try { ui.filesPath = decodeURIComponent(r.slice(k.length + 1)); } catch { ui.filesPath = ''; } r = k; } // #files/00. 전체 공유/01. 명함 → 공용 폴더의 그 폴더
   r = CRUMB[r] ? r : 'home';
-  document.querySelectorAll('[data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === r));
+  const navR = GP_TABS.some(([k]) => k === r) ? 'gp' : r; // 법인 설립, 금감원 면담, 컴플 및 법률은 사이드바 'GP 등록' 하나로(12/14)
+  document.querySelectorAll('[data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === navR));
+  navDev(['programs', 'homepage'].includes(r));
   document.body.dataset.route = r;
   if (r !== 'notes') document.body.classList.remove('note-open');
   if (cur?.dirty && r !== (cur.name === TM_NAME ? 'todos' : 'notes')) flushNote(); // 업무일지·할 일 메모를 쓰다 다른 메뉴로 가도 저장
-  $('#crumb').textContent = CRUMB[r];
+  $('#crumb').textContent = CRUMB[navR];
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
-  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, spacetech: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderPrep(PAGE, 'corp'), fss: () => renderPrep(PAGE, 'fss'), comp: () => (typeof renderComp === 'function' ? renderComp(PAGE) : renderHome()), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
+  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, spacetech: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
   if (typeof slBadge === 'function') slBadge(); // 전자서명 내 차례 숫자(5분 넘었으면 다시 읽음)
 }
+/* GP 등록(12/14 사용자 "추천대로", 사이드바가 PC 화면 높이를 넘어서): 법인 설립(#corp), 금감원 면담(#fss), 컴플 및 법률(#comp)을 탭 하나로 묶음.
+   주소는 그대로 살려 즐겨찾기와 알림 메일 링크가 그대로 열리고, 탭을 누르면 그 주소로 옮겨 뒤로 가기도 된다. 세 화면 모두 모든 계정에 열려 있음 */
+const GP_TABS = [['corp', '법인 설립', 'home'], ['fss', '금감원 면담', 'flag'], ['comp', '컴플 및 법률', 'alert']];
+const gpLast = () => { const k = viewGet('gp.tab', 'corp'); return GP_TABS.some(([t]) => t === k) ? k : 'corp'; };
+function renderGp(k) {
+  viewSet('gp.tab', k);
+  PAGE.innerHTML = `<div class="page-head"><h1>GP 등록</h1></div>
+    <div class="deal-seg gp-seg" role="tablist">${GP_TABS.map(([t, n, i]) => `<button type="button" role="tab" data-dt="#${t}" aria-selected="${t === k}" class="${t === k ? 'on' : ''}">${ico(i)}${n}</button>`).join('')}</div>
+    <div id="gp-host" class="gp-host"></div>`;
+  PAGE.querySelectorAll('.gp-seg [data-dt]').forEach((b) => b.addEventListener('click', () => { if (!b.classList.contains('on')) location.hash = b.dataset.dt; })); // 쓰던 메모가 있으면 prep.js가 먼저 묻는다
+  const host = $('#gp-host');
+  if (k !== 'comp') renderPrep(host, k);
+  else if (typeof renderComp === 'function') renderComp(host);
+}
+/* 사이드바 '개발' 묶음(프로그램, 홈페이지): 탁지원 계정에만, 제목을 눌러 접고 펴며 기본은 접힘. 펼침은 이 기기에 기억(localStorage works.nav.dev).
+   그 화면에 있을 때는 기억과 상관없이 펼쳐 고른 메뉴가 보이게 */
+function navDev(force) {
+  const b = document.querySelector('.nav [data-grp="dev"]'), body = $('#nav-dev'); if (!b || !body) return;
+  let open = false; try { open = localStorage.getItem('works.nav.dev') === '1'; } catch { /* 기억 못 해도 된다 */ }
+  open = open || !!force;
+  b.setAttribute('aria-expanded', String(open)); body.hidden = !open;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.nav [data-grp="dev"]'); if (!b) return;
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  try { localStorage.setItem('works.nav.dev', open ? '1' : '0'); } catch { /* 기억 못 해도 된다 */ }
+  b.setAttribute('aria-expanded', String(open)); $('#nav-dev').hidden = !open;
+});
 window.addEventListener('hashchange', () => { if (!updReload()) render(); }); // 새 버전이 받아져 있으면 메뉴를 옮길 때 새로 고침
 // '메일' 메뉴: 다른 메뉴에서 오면 받은편지함부터(mailInboxReset). 메일 화면에서 다시 누르면 주소가 같아 hashchange가 안 오니 직접 받은편지함으로
 document.addEventListener('click', (e) => {
@@ -825,12 +858,10 @@ function renderHomeMobile() {
     ['#valuation', 'calc', '가치평가', ''],
     ['#weekly', 'week', '주간회의', ''],
     ['#files', 'folder', '공용 폴더', ''],
-    ['#corp', 'home', '법인 설립', ''],
-    ['#fss', 'flag', '금감원 면담', ''],
-    ['#comp', 'alert', '컴플 및 법률', ''],
+    ['#gp', 'flag', 'GP 등록', ''],
     ...(typeof slAllowed === 'function' && slAllowed() ? [['#seal', 'pen', '전자서명', '<i class="mh-n" id="mh-seal" hidden></i>']] : []),
     ...(typeof csAllowed === 'function' && csAllowed() ? [['#cash', 'wallet', '자금', '']] : []),
-    ['#programs', 'box', '프로그램', prog ? `<i class="mh-n grey">${prog}</i>` : ''],
+    ...(G.isOwner ? [['#programs', 'box', '프로그램', prog ? `<i class="mh-n grey">${prog}</i>` : '']] : []),
     ['', 'spark', 'AI 브리핑', ''],
   ].filter(([h]) => h || S.briefing.text || G.isOwner);
   PAGE.innerHTML = `<div class="mhome">

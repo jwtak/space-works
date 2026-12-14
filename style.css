@@ -82,6 +82,12 @@ svg.i.lg { width: 22px; height: 22px; }
 .nav a.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: var(--r-full); background: var(--primary); }
 .nav a .cnt { margin-left: auto; font-size: var(--fs-md); color: var(--text3); font-weight: 500; }
 .nav a.on .cnt { color: var(--primary); }
+/* 12/14 메뉴 정리: 숨긴 메뉴는 실제로 숨기고(.nav a의 display가 hidden을 덮었음), '개발' 묶음은 제목을 눌러 접고 편다(app.js navDev) */
+.nav [hidden] { display: none; }
+.nav .grp-tgl { width: calc(100% - 16px); height: 24px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; }
+.nav .grp-tgl:hover { color: var(--text2); }
+.nav .grp-tgl svg.i { order: 1; transition: transform .15s; }
+.nav .grp-tgl[aria-expanded="true"] svg.i { transform: rotate(90deg); }
 .side-foot { margin-top: auto; padding: 16px 24px 20px; border-top: 1px solid var(--line); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .side-guide { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; margin: 0 0 14px; padding: 0 14px; border: 1px solid #D6E2FB; border-radius: var(--r); background: var(--primary-soft); color: var(--primary); font-size: var(--fs-base); font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(37, 99, 235, .08), 0 4px 12px rgba(37, 99, 235, .10); transition: box-shadow .15s, transform .15s; }
 .side-guide:hover { box-shadow: 0 2px 4px rgba(37, 99, 235, .12), 0 8px 20px rgba(37, 99, 235, .16); transform: translateY(-1px); }
@@ -905,6 +911,8 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
     mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent) 0 0 / 100% calc(100% - 1px) no-repeat, linear-gradient(#000, #000) 0 100% / 100% 1px no-repeat; }
 }
 #deal-host.deal-heir .pe-grp, #deal-host.deal-dup .pe-grp { display: none; }
+/* GP 등록(12/14): 탭 화면(법인 설립, 금감원 면담, 컴플 및 법률)의 제목은 위 'GP 등록'이 대신하고, D-day와 도구 줄만 남김 */
+.gp-host .page-head h1 { display: none; }
 /* 폰: 하위 탭은 박스 없이 화면 폭 밑줄 탭. 다 들어가면 고르게 펴고, 넘칠 때만(app.js segFit → .ovf) 옆으로 밀기 + 가장자리 흐림 */
 @media (max-width: 760px) {
   .deal-sub { gap: 12px; margin: 0 0 12px; padding: 0 16px; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--line); scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 16px; }
