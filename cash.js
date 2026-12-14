@@ -637,7 +637,7 @@ function csCheckHTML(f) {
     '현금성 자산에서 GP 출자 약정, 보증금, 미지급금을 빼고 향후 12개월 월평균 순유출로 나눔. 18개월과 12개월은 스타트업 회계법인 Kruze의 투자자 점수표, 12개월은 감사기준의 계속기업 평가 기간');
   const fst = P.wc.filter((w) => w.type === '출자 약정' && w.due).map((w) => csYm(w.due)).sort()[0];
   const mg = rw != null && fst ? rw - csYmDiff(ym0, fst) : null;
-  add('결성 여유', !fst ? '출자 약정 없음' : mg == null ? '흑자' : `${mg.toFixed(1)}개월`, '12개월 이상 좋음, 6개월 미만 위험', !fst ? '' : mg == null ? '좋음' : lv(mg, 12, 6),
+  add('결성 여유', !fst ? '출자 약정 없음' : mg == null ? '흑자' : `${mg >= 100 ? '100+' : mg.toFixed(1)}개월`, '12개월 이상 좋음, 6개월 미만 위험', !fst ? '' : mg == null ? '좋음' : lv(mg, 12, 6),
     `런웨이에서 첫 GP 출자 약정월(${fst ? csYmTxt(fst) : '없음'})까지 남은 개월을 뺀 값. 첫 출자 약정월을 1호 결성과 첫 관리보수 시점으로 봄. 런웨이가 10～12개월 남았을 때 조달을 준비하고(Kruze) 조달에 3～6개월이 걸린다는(CRV) 기준을 GP에 옮김. 결성이 1년 늦으면 결손이 약 3억 더 쌓임`);
   let loss = 0;
   for (const r of f.rows.slice(0, 12)) for (const [k, a] of r.by) { if (k.startsWith('w:')) continue; loss += P.items.find((x) => `p:${x.id}` === k)?.type === '수입' ? -a : a; }
@@ -647,16 +647,17 @@ function csCheckHTML(f) {
   const mons = [...new Set(CS.f.tx.d.items.map((x) => csYm(x.date)))].filter((m) => m < ym0).sort().slice(-3);
   let sp = null;
   if (opex && mons.length) { let a = 0; for (const m of mons) for (const [k, v] of csActual(m)) if (csCatType(k) === '지출') a += v; sp = a / (opex * mons.length) * 100; }
-  add('계획 대비 소진 속도', sp == null ? '첫 달 마감 뒤' : `${sp.toFixed(0)}%`, '100% 이하 좋음, 110% 넘으면 위험', sp == null ? '' : lv(sp, 100, 110, false),
+  // 월 운영비 계획이 0이면(2026-12-14 대표님 요청으로 '인건비 등 기타 운영비' 뺌) 그 값으로 나누는 네 지표는 숨김. 기준 고치기에서 다시 넣으면 살아남
+  if (opex) add('계획 대비 소진 속도', sp == null ? '첫 달 마감 뒤' : `${sp.toFixed(0)}%`, '100% 이하 좋음, 110% 넘으면 위험', sp == null ? '' : lv(sp, 100, 110, false),
     '최근 3개월(마감한 달) 실제 지출 ÷ 같은 기간 월 운영비 계획. 예산 차이는 10%부터 원인을 따지는 것이 관행(관리회계 교재, CFO 자문사). 보증금, GP 출자처럼 자산으로 가는 돈은 수입·지출 탭에서 제외 분류로 둠');
   const pp = opex && heads ? opex * 12 / heads : null;
-  add('1인당 운영비(연)', pp == null ? '입력 필요' : `${(pp / 1e8).toFixed(2)}억 원`, '1.44억 이하 좋음, 2.03억 넘으면 위험', pp == null ? '' : lv(pp, 1.44e8, 2.03e8, false),
+  if (opex) add('1인당 운영비(연)', pp == null ? '입력 필요' : `${(pp / 1e8).toFixed(2)}억 원`, '1.44억 이하 좋음, 2.03억 넘으면 위험', pp == null ? '' : lv(pp, 1.44e8, 2.03e8, false),
     '설립 2022～2024, 자본금 30억 이하 창투사 26곳(DIVA 2025 재무)의 1인당 영업비용 중앙값 0.95억, 상위 4분의 1 경계 1.44억. 창투사 전체 중앙값 2.03억');
   const rent = P.items.filter((p) => p.type !== '수입' && /임차|관리비/.test(p.cat || '') && (p.freq || '매월') === '매월' && csOccurs(p, ym0)).reduce((s, p) => s + (Number(p.amt) || 0), 0), rr = opex ? rent / opex * 100 : null;
-  add('임차 비용 비중', rr == null ? '입력 필요' : `${rr.toFixed(1)}%`, '10% 이하 좋음, 15% 넘으면 위험', rr == null ? '' : lv(rr, 10, 15, false),
+  if (opex) add('임차 비용 비중', rr == null ? '입력 필요' : `${rr.toFixed(1)}%`, '10% 이하 좋음, 15% 넘으면 위험', rr == null ? '' : lv(rr, 10, 15, false),
     `분류가 임차료, 관리비인 매월 항목 ${csWon(rent)}원 ÷ 월 운영비 계획. 신생 소형 창투사 감사보고서 21곳 중앙값 10%(사분위 7.5～15%), 국내 소기업 판관비 중 임차료 4.1～4.4%(한국은행 기업경영분석 2025)`);
   const op = (P.alloc || []).filter((a) => a.bm === 'op').reduce((s, a) => s + (Number(a.amt) || 0), 0), om = opex && op ? op / opex : null;
-  add('결제 통장 잔액', om == null ? '입력 필요' : `${om.toFixed(1)}개월치`, '2개월치 이상 좋음, 1개월치 미만 위험', om == null ? '' : lv(om, 2, 1),
+  if (opex) add('결제 통장 잔액', om == null ? '입력 필요' : `${om.toFixed(1)}개월치`, '2개월치 이상 좋음, 1개월치 미만 위험', om == null ? '' : lv(om, 2, 1),
     `운용 배분에서 결제 통장으로 정한 돈 ${csWon(op)}원 ÷ 월 운영비 계획. 2개월치는 자금 운용 노트 4절 규칙. 미국 소기업 실제 보유 중앙값은 27일(JPMorgan Chase Institute)`);
   const ev = (P.alloc || []).filter((a) => CS_BM[a.bm] && bm[a.bm] != null && csRate(a.rate) != null).map((a) => {
     const r = csRate(a.rate), b = Number(bm[a.bm]), over = a.bm === 'cd' && bm.cp != null && r > Number(bm.cp);
@@ -811,15 +812,30 @@ function csPlanHTML() {
   const tiles = `<div class="tiles cs-tiles">${tot || !csCap() ? csTile('계좌 잔고', csV(tot), 'blue', lastAt ? `${yymd(lastAt)} 기준` : '') : csTile('현금성 자산', csV(csCap()), 'blue', '계좌 등록 전, 운용 배분 합계')}${csTile('월평균 지출', csV(f.aOut), 'red', '향후 12개월')}${csTile('월평균 수입', csV(f.aIn), 'green', '향후 12개월')}
     ${csTile('런웨이', f.runway == null ? (P.items.length ? '흑자' : '-') : `${f.runway >= 100 ? '100+' : f.runway.toFixed(1)}<small>개월</small>`, f.runway != null && f.runway < 6 ? 'red' : 'violet', f.short ? `현금 부족 ${csYmTxt(f.short)}` : P.wc.length ? '출자 약정, 보증금 뺀 기준' : '')}</div>`;
   const plan = `<section class="card"><div class="card-head"><h2>고정비·수입 계획<span class="n">${P.items.length}</span></h2><div class="act"><button type="button" class="btn primary sm" data-padd>${ico('plus', 'sm')}항목 추가</button></div></div>
-    ${P.items.length ? `<table class="tbl cs-tbl cs-fold cs-plan"><thead><tr><th>항목</th><th>구분</th><th>분류</th><th>금액</th><th>주기</th><th>기간</th></tr></thead><tbody>
-      ${P.items.map((p) => `<tr class="row" data-prow="${esc(p.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(p.name.replace(/\s*\S+$/, ''))}${/\s/.test(p.name) ? ' ' : ''}<span class="cs-tail">${esc(p.name.match(/\S+$/)?.[0] || p.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(p.type))}${csTd('분류', esc(p.cat || ''))}${csTd('금액', `<span class="cs-n ${p.type === '수입' ? 'cs-in' : ''}">${csWon(p.amt)}</span>`)}${csTd('주기', esc(p.freq || '매월'))}${csTd('기간', `<span class="cs-n">${esc(p.freq === '한 번' ? (p.start ? csYmTxt(p.start) : '') : `${p.start ? csYmTxt(p.start) : ''} ～ ${p.end ? csYmTxt(p.end) : ''}`.trim())}</span>`)}</tr>
-      <tr class="cs-adet" data-pdet="${esc(p.id)}" hidden><td colspan="6"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(p.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-pedit="${esc(p.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">계획 항목 없음</div>'}</section>`;
+    ${P.items.length ? `<table class="tbl cs-tbl cs-fold cs-plan"><thead><tr><th>항목</th><th>구분</th><th>분류</th><th>금액</th><th>결제 수단</th><th>주기</th><th>기간</th></tr></thead><tbody>
+      ${P.items.map((p) => `<tr class="row" data-prow="${esc(p.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(p.name.replace(/\s*\S+$/, ''))}${/\s/.test(p.name) ? ' ' : ''}<span class="cs-tail">${esc(p.name.match(/\S+$/)?.[0] || p.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(p.type))}${csTd('분류', esc(p.cat || ''))}${csTd('금액', `<span class="cs-n ${p.type === '수입' ? 'cs-in' : ''}">${csWon(p.amt)}</span>`)}${csTd('결제 수단', esc(p.type === '수입' ? '' : p.pay || ''))}${csTd('주기', esc(p.freq || '매월'))}${csTd('기간', `<span class="cs-n">${esc(p.freq === '한 번' ? (p.start ? csYmTxt(p.start) : '') : `${p.start ? csYmTxt(p.start) : ''} ～ ${p.end ? csYmTxt(p.end) : ''}`.trim())}</span>`)}</tr>
+      <tr class="cs-adet" data-pdet="${esc(p.id)}" hidden><td colspan="7"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(p.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-pedit="${esc(p.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">계획 항목 없음</div>'}</section>`;
   const wc = `<section class="card"><div class="card-head"><h2>운전자본, 출자 약정, 보증금</h2><div class="act"><button type="button" class="btn sm" data-wadd>${ico('plus', 'sm')}항목 추가</button></div></div>
     <div class="cs-wc">${[['현금성 자산', csStart()], ['미수금', recv], ['미지급금', pay], ['순운전자본', csStart() + recv - pay], ['출자 약정', cmt], ['보증금', dep]].map(([k, v]) => `<div><span>${k}</span><b class="cs-n ${v < 0 ? 'cs-neg' : ''}">${csWon(v)}</b></div>`).join('')}</div>
     ${W.length ? `<table class="tbl cs-tbl cs-fold cs-wct"><thead><tr><th>항목</th><th>구분</th><th>금액</th><th>예정일</th></tr></thead><tbody>
       ${W.map((w) => w.inv ? `<tr class="row" data-ivgo="${esc(w.inv)}">${csTd('항목', `<span class="name">${esc(w.name)}</span>`)}${csTd('구분', '미지급금')}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}</tr>` : `<tr class="row" data-wrow="${esc(w.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(w.name.replace(/\s*\S+$/, ''))}${/\s/.test(w.name) ? ' ' : ''}<span class="cs-tail">${esc(w.name.match(/\S+$/)?.[0] || w.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(CS_WC_LBL[w.type] || w.type))}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}</tr>
       <tr class="cs-adet" data-wdet="${esc(w.id)}" hidden><td colspan="4"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(w.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-wedit="${esc(w.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
-  return tiles + csCheckHTML(f) + csSheetHTML() + csAllocHTML() + plan + csPvaHTML() + wc + csSaveHTML();
+  return tiles + csCheckHTML(f) + csSheetHTML() + csAllocHTML() + plan + csPayHTML() + csPvaHTML() + wc + csSaveHTML();
+}
+/* 결제 수단별 월 지출(2026-12-14 대표님 "임차료, 인건비는 계좌이체지? 그거 제외하고 합산 한번 해볼래?"): 매월 지출 항목만 결제 수단(plan.items pay: '카드'|'계좌이체', 없으면 미정)별로.
+   기준 달 = 매월 지출 항목이 모두 시작된 달(이번 달보다 앞이면 이번 달), 그 달에 나가는 항목만. 월세(분류 임차료 중 이름에 월세)와 인건비(분류 급여, 4대보험 또는 이름에 인건비, 급여)는 셋째 칸에서 뺌. 관리비는 대표님 목록대로 비용에 둠 */
+const CS_PAY = ['카드', '계좌이체'];
+const csNoPay = (p) => (p.cat === '임차료' && /월세/.test(p.name)) || ['급여', '4대보험'].includes(p.cat) || /인건비|급여/.test(p.name);
+function csPayHTML() {
+  const ym0 = csThisYm(), M = (CS.f.plan.d.items || []).filter((p) => p.type !== '수입' && (p.freq || '매월') === '매월' && !(p.end && p.end < ym0));
+  if (!M.length) return '';
+  const ym = M.reduce((m, p) => (p.start && p.start > m ? p.start : m), ym0), L = M.filter((p) => csOccurs(p, ym));
+  const keys = [...CS_PAY, ...(L.some((p) => !CS_PAY.includes(p.pay)) ? [''] : [])], sum = (A) => A.reduce((t, p) => t + (Number(p.amt) || 0), 0);
+  const cut = L.filter(csNoPay).map((p) => p.name).join(', ');
+  const row = (name, A, tot) => { const w = (v) => (tot ? `<b class="cs-n">${csWon(v)}</b>` : `<span class="cs-n">${csWon(v)}</span>`); return `<tr${tot ? ' class="cs-totr"' : ''}>${csTd('결제 수단', name)}${csTd('월 합계', w(sum(A)))}${csTd('월세, 인건비 제외', w(sum(A.filter((p) => !csNoPay(p)))))}${csTd('항목', tot ? '' : `<span class="desc">${esc(A.map((p) => p.name.replace(/\s*\(.*?\)/g, '').trim()).join(', '))}</span>`)}</tr>`; };
+  return `<section class="card"><div class="card-head"><h2>결제 수단별 월 지출<span class="cs-cardsum" title="매월 나가는 지출 항목이 모두 시작된 달">${csYmTxt(ym)} 기준</span></h2><div class="act"><span class="cs-unit">단위: 원</span></div></div>
+    <table class="tbl cs-tbl cs-pays"><thead><tr><th>결제 수단</th><th>월 합계</th><th${cut ? ` title="뺀 항목: ${esc(cut)}"` : ''}>월세, 인건비 제외</th><th>항목</th></tr></thead><tbody>
+    ${keys.map((k) => row(k || '미정', L.filter((p) => (k ? p.pay === k : !CS_PAY.includes(p.pay))))).join('')}${row('합계', L, 1)}</tbody></table></section>`;
 }
 function csPvaHTML() {
   const P = CS.f.plan.d, mons = [...new Set(CS.f.tx.d.items.map((x) => csYm(x.date)))].filter((m) => m <= csThisYm()).sort().reverse();
@@ -843,6 +859,7 @@ function csPlanEdit(id) {
       <div class="field"><label>분류</label><select class="select" name="cat">${csCatOpts(x.cat).replace('>미분류<', '>없음<')}</select></div></div>
     <div class="cs-pair"><div class="field"><label>금액</label><input class="input cs-money" name="amt" value="${x.amt === '' ? '' : csWon(x.amt)}" inputmode="numeric" required autocomplete="off"></div>
       <div class="field"><label>주기</label><select class="select" name="freq">${CS_FREQ.map((t) => `<option ${t === (x.freq || '매월') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <div class="cs-pair"><div class="field"><label>결제 수단</label><select class="select" name="pay"><option value="">미정</option>${CS_PAY.map((t) => `<option ${t === x.pay ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     <div class="cs-pair"><div class="field"><label>시작 월</label><input class="input" type="month" name="start" value="${esc(x.start || '')}"></div>
       <div class="field"><label>끝 월</label><input class="input" type="month" name="end" value="${esc(x.end || '')}"></div></div>
     <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off"></div>
@@ -855,7 +872,7 @@ function csPlanEdit(id) {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f));
       if (v.end && v.start && v.end < v.start) { toast('끝 월이 시작 월보다 앞입니다'); return; }
-      const rec = { id: x.id || uid(), name: v.name.trim(), type: v.type, cat: v.cat, amt: csNum(v.amt), freq: v.freq, start: v.start || csThisYm(), end: v.end || '', memo: v.memo.trim() };
+      const rec = { id: x.id || uid(), name: v.name.trim(), type: v.type, cat: v.cat, amt: csNum(v.amt), freq: v.freq, start: v.start || csThisYm(), end: v.end || '', memo: v.memo.trim(), ...(v.pay && v.type !== '수입' ? { pay: v.pay } : {}) };
       close(); csAct('plan', (d) => { const i = d.items.findIndex((p) => p.id === rec.id); if (i >= 0) d.items[i] = rec; else d.items.push(rec); });
     });
   });

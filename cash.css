@@ -113,11 +113,13 @@
 #cs-body .card > .empty, #cs-body .cs-savebody > .empty { padding-left: var(--pad-card); padding-right: var(--pad-card); }
 .cs-alloc th:nth-child(1) { width: 22%; } .cs-alloc th:nth-child(3) { width: 15%; } .cs-alloc th:nth-child(4) { width: 14%; }
 .cs-plan th:nth-child(1) { width: 26%; }
+.cs-pays th:nth-child(1) { width: 16%; } .cs-pays th:nth-child(2), .cs-pays th:nth-child(3) { width: 18%; }
 .cs-wct th:nth-child(1) { width: 34%; }
 .cs-save th:nth-child(1) { width: 15%; } .cs-save th:nth-child(2) { width: 19%; } .cs-save th:nth-child(3) { width: 23%; } .cs-save th:nth-child(4) { width: 11%; } .cs-save th:nth-child(5) { width: 22%; } .cs-save th:nth-child(6) { width: 10%; }
 @media (max-width: 760px) {
   #cs-body .card > .empty, #cs-body .cs-savebody > .empty { padding-left: 16px; padding-right: 16px; }
   .cs-sheet th:first-child, .cs-sheet td:first-child { width: 168px; }
+  .cs-pays td[data-h]::before { flex-basis: 120px; } /* '월세, 인건비 제외'가 두 줄로 꺾이지 않게 */
   .cs-tbl tr[hidden] { display: none; } /* 행을 카드로 쌓는 규칙이 접힌 근거, 메모 줄까지 펼쳐 보이던 것 막음 */
 }
 
