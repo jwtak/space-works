@@ -707,10 +707,14 @@ function csSheetHTML() {
     (c.iv ||= new Set()); for (const id of r.iv || []) c.iv.add(id);
   }
   const live = (id) => all.some((r) => r.by.has(id));
-  const line = (key, attr, name) => (live(key) ? `<tr class="row" ${attr}><td class="cs-ind" title="${esc(name)}">${esc(name)}</td>${cols.map((c) => `<td><span class="cs-n">${csAmt(c.by.get(key))}</span>${c.iv?.has(key) ? '<span class="ci-dot" title="세금계산서 금액" aria-label="세금계산서 금액"></span>' : ''}</td>`).join('')}<td><span class="cs-n">${csAmt(cols.reduce((s, c) => s + (c.by.get(key) || 0), 0))}</span></td></tr>` : '');
-  const group = (pt, wt) => P.items.filter((p) => (p.type === '수입') === (pt === '수입')).map((p) => line(`p:${p.id}`, `data-pid="${esc(p.id)}"`, p.name)).join('')
-    + (pt === '지출' ? line('x:gap', 'data-cedit', '인건비 등 기타 운영비') : '')
-    + csWcAll().filter((w) => (w.type === '받을 돈') === (wt === '받을 돈')).map((w) => line(`w:${w.id}`, w.inv ? `data-ivgo="${esc(w.inv)}"` : `data-wid="${esc(w.id)}"`, w.name)).join('');
+  const line = (key, attr, name, ind = 'cs-ind') => (live(key) ? `<tr class="row" ${attr}><td class="${ind}" title="${esc(name)}">${esc(name)}</td>${cols.map((c) => `<td><span class="cs-n">${csAmt(c.by.get(key))}</span>${c.iv?.has(key) ? '<span class="ci-dot" title="세금계산서 금액" aria-label="세금계산서 금액"></span>' : ''}</td>`).join('')}<td><span class="cs-n">${csAmt(cols.reduce((s, c) => s + (c.by.get(key) || 0), 0))}</span></td></tr>` : '');
+  const pL = (p) => [`p:${p.id}`, `data-pid="${esc(p.id)}"`, p.name], wL = (w) => [`w:${w.id}`, w.inv ? `data-ivgo="${esc(w.inv)}"` : `data-wid="${esc(w.id)}"`, w.name];
+  const inc = P.items.filter((p) => p.type === '수입').map((p) => line(...pL(p))).join('') + csWcAll().filter((w) => w.type === '받을 돈').map((w) => line(...wL(w))).join('');
+  // 현금 유출은 결제 수단별 소계 줄 아래에 한 단계 더 들여 넣음(2026-12-14 사용자). 운전자본(보증금, GP 출자, 미지급금)과 기타 운영비(x:gap)는 계좌이체, pay 없는 지출은 맨 끝 미정
+  const ex = P.items.filter((p) => p.type !== '수입'), tot = (ks, c) => ks.reduce((t, k) => t + (c.by.get(k) || 0), 0);
+  const outG = [['카드', ex.filter((p) => p.pay === '카드').map(pL)], ['계좌이체', [...ex.filter((p) => p.pay === '계좌이체').map(pL), ['x:gap', 'data-cedit', '인건비 등 기타 운영비'], ...csWcAll().filter((w) => w.type !== '받을 돈').map(wL)]], ['미정', ex.filter((p) => !CS_PAY.includes(p.pay)).map(pL)]];
+  const out = outG.map(([g, L]) => { const ks = L.map((x) => x[0]).filter(live); if (!ks.length) return ''; const v = (n) => `<td><b class="cs-n">${csWon(n)}</b></td>`;
+    return `<tr class="cs-payr"><td class="cs-ind">${g}</td>${cols.map((c) => v(tot(ks, c))).join('')}${v(cols.reduce((t, c) => t + tot(ks, c), 0))}</tr>${L.map((x) => line(...x, 'cs-ind cs-ind2')).join('')}`; }).join('');
   const sum = (name, get, o = {}) => { const v = (n) => `<td><b class="cs-n ${n < 0 ? 'cs-neg' : ''}">${csWon(n)}</b></td>`; return `<tr class="cs-sumr"><td>${name}</td>${cols.map((c) => v(get(c))).join('')}${o.bal ? '<td></td>' : v(cols.reduce((s, c) => s + get(c), 0))}</tr>`; };
   const u = qtr ? '분기' : '월';
   // 용어(2026-12-06 사용자 "들어올 돈, 나갈 돈 등 너무 언프로페셔널"): 현금흐름표 말로. 자본금 대비 두 줄은 운용 배분 합계 기준
@@ -719,7 +723,7 @@ function csSheetHTML() {
     <tr class="cs-sumr"><td title="${capT}">자본금 잔존율</td>${cols.map((c) => `<td><b class="cs-n">${(c.bal / cap * 100).toFixed(1)}%</b></td>`).join('')}<td></td></tr>` : '';
   return `<section class="card"><div class="card-head"><h2>${qtr ? '분기별' : '월별'} 자금계획</h2><div class="act"><span class="cs-unit">단위: 원</span><div class="seg cs-seg">${[['mon', '월별'], ['qtr', '분기별']].map(([k, t]) => `<button type="button" data-pg="${k}" aria-pressed="${qtr === (k === 'qtr')}" class="${qtr === (k === 'qtr') ? 'on' : ''}">${t}</button>`).join('')}</div></div></div>
     <div class="cs-wide" tabindex="0" role="region" aria-label="${u}별 자금계획 표"><table class="tbl cs-sheet" style="min-width:${272 + (cols.length + 1) * 128}px"><thead><tr><th>항목</th>${cols.map((c, i) => `<th class="cs-n"${i ? '' : ` title="이번 ${qtr ? '분기' : '달'} 남은 계획"`}>${c.k}</th>`).join('')}<th>합계</th></tr></thead><tbody>
-    ${sum('기초 현금', (c) => c.open, { bal: 1 })}${sum('현금 유입', (c) => c.inn)}${group('수입', '받을 돈')}${sum('현금 유출', (c) => c.out)}${group('지출', '줄 돈')}${sum('순현금흐름', (c) => c.inn - c.out)}${sum('기말 현금', (c) => c.bal, { bal: 1 })}${capRows}</tbody></table></div></section>`;
+    ${sum('기초 현금', (c) => c.open, { bal: 1 })}${sum('현금 유입', (c) => c.inn)}${inc}${sum('현금 유출', (c) => c.out)}${out}${sum('순현금흐름', (c) => c.inn - c.out)}${sum('기말 현금', (c) => c.bal, { bal: 1 })}${capRows}</tbody></table></div></section>`;
 }
 /* 운용 배분(2026-12-04 사용자 "합리적인 부분만 표로 만들어서 자금 탭에"): 자본금을 어느 통장, 상품에 얼마 둘지.
    계좌 탭은 실제 잔고, 여기는 계획. 세금은 이자소득 원천징수 15.4%(법인세 14% + 지방소득세 1.4%)로 계산 */
