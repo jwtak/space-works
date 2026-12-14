@@ -632,6 +632,11 @@ function render() {
   if (solo) { document.body.dataset.route = 'facts'; renderFactsSolo(PAGE, r.slice(6)); return; }
   if (ppSolo) { document.body.dataset.route = 'pipeline'; renderPipelineSolo(PAGE, r.slice(9)); return; }
   if (r === 'news' || r === 'pipeline') { r = `deals/${r}`; history.replaceState(null, '', `#${r}`); } // 주소에 #pipeline, #news만 쳐도 그 화면으로(전엔 고른 탭이 없어 멈춤)
+  const nwHash = /^(?:deals\/)?news\/(\w+)$/.exec(r); // #deals/news/ours → 딜 뉴스의 그 분류로(알림 메일 '전체 N건 보기', 12/14). 고른 분류는 nwFilter에 남기고 주소는 #deals/news로 되돌려 탭 전환과 뒤로 가기는 그대로
+  if (nwHash) {
+    if (typeof nwS === 'object' && typeof NW_CATS !== 'undefined' && NW_CATS.some(([k]) => k === nwHash[1])) { nwS.lock = ''; nwS.cat = nwHash[1]; nwSave(); }
+    r = 'deals/news'; history.replaceState(history.state, '', `#${r}`); hRoute = r;
+  }
   if (r === 'spacetech' || r === 'deals/spacetech') { r = `deals/${dealSub('spacetech')}`; history.replaceState(null, '', `#${r}`); } // 사이드바 스페이스테크 → 마지막으로 본 탭 주소로
   if (r === 'deals' || r.startsWith('deals/')) { ui.dealTab = dealSub(r.slice(6)); r = DEAL_PAGE[ui.dealTab] || 'deals'; } // #deals/ipo → 딜소싱 > 상장 > 신규상장, #deals/news → 뉴스
   if (r.startsWith('valuation/')) r = 'valuation'; // 가치평가 > 상대가치평가(뒤에 DCF)
