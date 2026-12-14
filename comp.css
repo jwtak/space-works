@@ -7,6 +7,14 @@
 .cc-tbl col.cc-b { width: 260px; }
 .cc-tbl tr.cc-undec td { background: var(--danger-soft); }
 .cc-tbl tr.cc-undec td.cc-st { color: var(--danger); font-weight: 600; }
+/* 설립 후 결의·서류(12/14): 시점 묶음 머리는 radar.css .rd-grp와 같은 띠 */
+.cc-tbl tr.cc-grp td { padding: var(--sp-3) var(--pad-card); background: var(--fill); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cc-tbl tr.cc-grp:first-child td { border-top: 0; }
+.cc-grp b { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; color: var(--ink); }
+.cc-grp span { margin-left: var(--sp-2); font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; }
+.cc-path { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0 var(--pad-card) var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+.cc-path span { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; word-break: break-all; }
+.cc-path .i { flex: none; }
 .cc-basis { margin: 0 var(--pad-card) var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
 .cc-txt { font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
 .cc-txt p { margin: 0 0 var(--sp-3); }
@@ -61,5 +69,10 @@
   .cc-months { padding: 0 var(--sp-4) var(--sp-4); }
   .cc-val { width: 100%; }
   .cc-basis { margin: 0 var(--sp-4) var(--sp-3); }
+  .cc-path { margin: 0 var(--sp-4) var(--sp-3); }
+  .cc-tbl tr.cc-grp { padding: 0; border-bottom: 0; }
+  .cc-tbl tr.cc-grp td { padding: var(--sp-3) var(--sp-4); }
+  .cc-ag { min-width: 0; }
+  .cc-ag .cc-sub { margin-top: 2px; }
   .cc-rep li { flex-direction: column; align-items: flex-start; }
 }

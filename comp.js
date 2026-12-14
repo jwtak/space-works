@@ -1,6 +1,6 @@
 /* 컴플 및 법률(#comp, 2026-12-11): 공통업무 > 금감원 면담 아래. 처음엔 '컴플 점검' 한 화면(사용자 12/11 "추천대로, 웍스로 받을게", 메일 알림 없이 화면으로만),
    같은 날 사용자 "컴플 및 법률(리스크) 탭 하나 만들어서 사모펀드 운용사 표기 목록이랑 내부통제, 펀드관리 등 내용을 넣어두자"로 탭 묶음이 됨.
-   탭: 오늘 점검, GP 등록 전 외부 표기, 내부통제, 펀드 관리, 리스크 판정선, 기한표, 월간 리포트(마지막 탭은 viewGet cc.tab).
+   탭: 오늘 점검, GP 등록 전 외부 표기, 내부통제, 펀드 관리, 리스크 판정선, 설립 후 결의·서류(12/14), 기한표, 월간 리포트(마지막 탭은 viewGet cc.tab).
    데이터는 팀 파일함 '_웍스/컴플 점검/'. 이 PC 예약 작업 '유니버스 컴플 점검'(평일 08:00, compliance\comp_check.py)이
    latest.json(오늘 점검 결과, 기한표, 국회 법안, 서류, 감독기관 소식, 월간 목록)과 월간/YYYY-MM.json을 쓰고,
    compliance\risk_tab.json(외부 표기, 내부통제, 펀드 관리, 리스크 판정선. 컴플 및 법률 세션이 고치는 원본, 문구 그대로 보여 줌)을 같이 복사한다.
@@ -8,7 +8,7 @@
    저장은 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용한다(prep.js prSave와 같은 방식). 기준은 규정 노트 5-2절, 7-4절 */
 const CC_DIR = '_웍스/컴플 점검';
 const CC = { d: null, r: null, rErr: null, at: 0, err: '', months: {}, ok: null, okTag: null };
-const CC_TABS = [['today', '오늘 점검', 'check'], ['label', 'GP 등록 전 외부 표기', 'send'], ['ic', '내부통제', 'flag'], ['fund', '펀드 관리', 'wallet'], ['risk', '리스크 판정선', 'alert'], ['dl', '기한표', 'cal'], ['month', '월간 리포트', 'file']];
+const CC_TABS = [['today', '오늘 점검', 'check'], ['label', 'GP 등록 전 외부 표기', 'send'], ['ic', '내부통제', 'flag'], ['fund', '펀드 관리', 'wallet'], ['risk', '리스크 판정선', 'alert'], ['res', '설립 후 결의·서류', 'pen'], ['dl', '기한표', 'cal'], ['month', '월간 리포트', 'file']];
 const ccUrl = (rel) => `/drives/${CFG.teamDrive}/root:/${`${CC_DIR}/${rel}`.split('/').map(encodeURIComponent).join('/')}:`;
 const ccGet = async (rel) => JSON.parse((await G.get(`${ccUrl(rel)}/content`, { type: 'text' })) || '{}');
 const ccMD = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : '-');
@@ -18,6 +18,9 @@ const ccChip = (s) => `<span class="chip ${CC_TONE[s] || 'line'}">${esc(s)}</spa
 const ccLeft = (n) => (n == null ? '' : n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `${n}일 남음`);
 const ccLink = (t, url) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
 const ccV = (s) => esc(s || '-');
+// 설립 후 결의·서류 상태 표시
+const CC_RES_TONE = { 완료: 'green', 초안: 'blue', 양식만: 'amber', 예정: 'line', '해당 시': 'line' };
+const ccResChip = (s) => (s ? `<span class="chip ${CC_RES_TONE[s] || 'line'}">${esc(s)}</span>` : '-');
 // 외부 표기 보낸 기록 비고 칸: note, 첨부 파일명, Outlook 웹 메일 링크(있는 것만)
 const ccSentNote = (x) => {
   const parts = [x.note ? `<div>${esc(x.note)}</div>` : '', x.file ? `<div class="cc-file">${esc(x.file)}</div>` : '',
@@ -33,7 +36,8 @@ TAB_INFO.comp = {
     ['키워드', '사모, PEF, 기관전용, 업무집행사원, GP, 내부통제, 집합투자, 운용사'],
     ['분류', { table: [['분류', '처리'], ['확정 개정', '중요'], ['개정안', '검토'], ['제재 공시', 'GP·PEF 운용 건 중요, 관련 업무 검토'], ['보도자료', '참고'], ['보도자료 중 제목에 사모, PEF, 기관전용, 업무집행사원, GP', '검토']] }],
     ['기한 상태', ['지남, 30일 안, 60일 안, 90일 안, 모름, 기산 전 순서', '모름은 날짜를 추정하지 않고 확인처만 표시']],
-    ['외부 표기, 내부통제, 펀드 관리, 리스크 판정선', '규정 노트 기준. 컴플 및 법률 담당이 고침'],
+    ['외부 표기, 내부통제, 펀드 관리, 리스크 판정선, 설립 후 결의·서류', '규정 노트 기준. 컴플 및 법률 담당이 고침'],
+    ['설립 후 결의·서류', ['시점별로 묶음', '상태: 완료, 초안, 양식만, 예정, 해당 시', '안건 아래 작은 글씨는 결의요건과 근거']],
     ['월간 리포트', '매월 첫 영업일 생성. 확인 세 줄은 직접 체크'],
   ],
 };
@@ -155,6 +159,24 @@ function ccDraw(body, d, tab) {
     ${basis(X.basis)}
     <table class="tbl cc-tbl">${ccCols('cc-n', '', 'cc-b')}<thead><tr><th>판정선</th><th>의미</th><th>근거</th></tr></thead><tbody>${(X.items || []).map((x) => `
       <tr><td data-h="판정선"><div class="name">${ccV(x.line)}</div></td><td data-h="의미">${ccV(x.meaning)}</td><td data-h="근거">${ccV(x.basis)}</td></tr>`).join('')}</tbody></table>
+  </section>`;
+  } else if (tab === 'res') {
+    const X = R.resolutions;
+    if (!X) { body.innerHTML = noR; return; }
+    const items = X.items || [], groups = new Map();
+    [...items].sort((a, b) => String(a.when).localeCompare(String(b.when), 'ko', { numeric: true }) || (a.no || 0) - (b.no || 0))
+      .forEach((x) => { const k = x.when || '기타'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+    const grpName = (k) => k.replace(/^\d+\.\s*/, '');
+    body.innerHTML = `
+  <section class="card cc-card">
+    <div class="card-head"><h2>${esc(X.title || '설립 후 결의·서류')}</h2><span class="meta">${items.length}건</span></div>
+    ${basis(X.basis)}
+    ${X.folder || X.list_file ? `<div class="cc-path">${X.folder ? `<span>${ico('folder', 'sm')}${esc(X.folder)}</span>` : ''}${X.list_file ? `<span>${ico('file', 'sm')}${esc(X.list_file)}</span>` : ''}</div>` : ''}
+    <table class="tbl cc-tbl cc-res">${ccCols('cc-v', '', 'cc-v', 'cc-v', 'cc-n', 'cc-n')}<thead><tr><th>회의</th><th>안건</th><th>구분</th><th class="chip-col">상태</th><th>만들 서류</th><th>확인할 점</th></tr></thead><tbody>${[...groups].map(([k, rows]) => `
+      <tr class="cc-grp"><td colspan="6"><b>${esc(grpName(k))}</b><span>${rows.length}건</span></td></tr>${rows.map((x) => `
+      <tr><td data-h="회의"><div class="cc-mt">${ccV(x.meeting)}</div>${x.session ? `<div class="cc-sub">${esc(x.session)}</div>` : ''}</td>
+        <td data-h="안건"><div class="cc-ag"><div class="name"${x.source ? ` title="출처 ${esc(x.source)}"` : ''}>${ccV(x.agenda)}</div>${x.vote ? `<div class="cc-sub">결의 ${esc(x.vote)}</div>` : ''}${x.basis ? `<div class="cc-sub">근거 ${esc(x.basis)}</div>` : ''}</div></td>
+        <td data-h="구분">${ccV(x.kind)}</td><td data-h="상태">${ccResChip(x.status)}</td><td data-h="만들 서류">${ccV(x.docs)}</td><td data-h="확인할 점">${ccV(x.note)}</td></tr>`).join('')}`).join('')}</tbody></table>
   </section>`;
   } else if (tab === 'dl') {
     const showAll = viewGet('cc.allDl', false);
