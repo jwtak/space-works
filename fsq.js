@@ -121,7 +121,9 @@ function fqInner(ref, nameLink = '', head = false) {
   else { msg = []; btn = fqBtn('팩트시트 요청', false, ref); }
   msg = msg.filter(Boolean);
   if (head) { if (!msg.length && !fs) return ''; btn = ''; }
-  const bar = `<div class="fq-bar"><span class="fq-t">팩트시트</span>${msg.map((m) => `<span class="muted">${m}</span>`).join('')}${nameLink}${btn}</div>`;
+  // 엑셀(fsx.js, 2026-12-15): 이 회사 하나를 팀 파일함 팩트시트 엑셀과 같은 양식으로
+  const xls = fs && typeof fsxRef === 'function' ? `<button type="button" class="btn ghost sm fq-xls" data-fq-xlsx>${ico('file', 'sm')}엑셀</button>` : '';
+  const bar = `<div class="fq-bar"><span class="fq-t">팩트시트</span>${msg.map((m) => `<span class="muted">${m}</span>`).join('')}${nameLink}${xls}${btn}</div>`;
   if (!fs) return bar;
   // K-Beauty 팩트시트와 같은 탭 화면(facts.js fsReqBody, 11/16 사용자). 다른 화면 칸이면 아래 회사 정보와 나누는 머리를 붙인다
   const body = typeof fsReqBody === 'function' ? fsReqBody(ref, fs, c.name) : '';
@@ -232,6 +234,8 @@ document.addEventListener('click', (ev) => {
   }
   const pb = t.closest('[data-fq-pipe]');
   if (pb) { fqPipeAdd(pb); return; }
+  const xb = t.closest('[data-fq-xlsx]');
+  if (xb) { const box = xb.closest('[data-fq]'); if (box && typeof fsxRef === 'function') fsxRef(box.dataset.fq, xb); return; }
   const go = t.closest('[data-fq-go]');
   if (go) { if (typeof ppGoTab === 'function') ppGoTab(go.dataset.fqGo); return; } // 이동은 링크 주소로
 });

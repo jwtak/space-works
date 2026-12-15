@@ -41,7 +41,7 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
     '회사 이름 옆 \'PDF n\'은 회사 홈페이지에서 받은 회사소개서·브로슈어·카탈로그가 있다는 표시이고, 팩트시트의 \'투자유치·컨택\' 칸에서 엽니다. 엑스포 목록 40곳의 회사별 엑셀은 팀 파일함 05. 딜소싱/02. 행사·IR/01. K-Beauty Expo 2026에 있습니다.',
     '재무는 DART 감사보고서, 사람인(NICE), IR 값이고 단위는 억원입니다. \'확인 필요\'는 공개 자료로 확인하지 못한 칸입니다.',
     '글 끝의 출처를 누르면 그 기사나 자료가 새 탭으로 열립니다. 사업 칸의 매출 구성은 사업영역별 매출과 비중입니다.',
-    '엑셀 다운로드는 지금 거른 목록을 보이는 순서대로 받습니다.',
+    '엑셀 다운로드는 지금 거른 목록을 보이는 순서대로 팀 파일함 팩트시트 엑셀과 같은 양식(요약 시트와 회사별 시트)으로 받습니다. 요청자를 고르면 파일 이름에 요청자가 붙고, 아직 만들어지지 않은 팩트시트는 빠집니다. 회사 하나만 받을 때는 팩트시트 화면 위 엑셀을 누릅니다.',
   ]],
   ['그래서 할 일', [
     '볼 회사는 \'파이프라인에 올리기\'로 넘겨 단계와 다음 할 일을 관리합니다.',
@@ -473,22 +473,6 @@ const fsFKey = (root) => {
   return ae.tagName.toLowerCase() + (ds || [...ae.classList].map((c) => `.${CSS.escape(c)}`).join(''));
 };
 
-/* 엑셀(CSV): 지금 거른 목록을 보이는 순서대로(tgt.js tgCsv와 같은 방식) */
-function fsCsv() {
-  const a = fsListItems(); if (!a.length) { toast('받을 회사가 없습니다.'); return; }
-  const cell = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const r1 = (v) => (v == null ? '' : Math.round(v * 10) / 10), pc = (v) => (v == null ? '' : Math.round(v * 1000) / 10);
-  const head = ['번호', '회사', '테마', '요청자', '요청일', '요청 화면', '업종', '매출 연도', '매출(억)', '영업이익(억)', 'OPM(%)', '매출 성장(%)', '현재 투자 단계', '누적 투자(억)', '처리 상태'];
-  const rows = a.map((x, i) => [i + 1, x.name, x.theme, x.by, x.at.slice(0, 10), x.kind === 'req' ? x.src : FS_EXPO, x.overview?.['산업군 / 섹터'] || x.biz || '', x.r25 != null ? x.fy : '',
-    r1(x.r25), r1(x.o25), pc(x.opm), pc(x.cagr), x.stage, x.total, x.kind === 'req' ? (x.st?.failed ? '만들지 못함' : x.st?.wait ? '처리 대기' : '작성') : '작성']);
-  const csv = '﻿' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
-  const el = document.createElement('a');
-  el.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  el.download = `팩트시트_${today().replace(/-/g, '').slice(2)}.csv`;
-  document.body.appendChild(el); el.click(); el.remove();
-  setTimeout(() => URL.revokeObjectURL(el.href), 4000);
-}
-
 async function fsPipeAdd(btn) {
   const k = btn.closest('[data-fs]')?.dataset.fs, x = k && fsFind(k);
   if (!x || btn.disabled || typeof pipeAdd !== 'function') return;
@@ -510,7 +494,7 @@ function fsBind(root) {
     const fb = t.closest('[data-fs-fl]');
     if (fb) { fsS.fl[fb.dataset.fsFl] = fb.dataset.v; viewSet('fs.fl', fsS.fl); fsDraw(); return; }
     if (t.closest('#fs-ref')) { Promise.all([fsLoad(true), fqLoad(true)]).then(fsDraw).catch((e) => toast(e.message)); return; }
-    if (t.closest('#fs-xlsx')) { fsCsv(); return; }
+    const xb = t.closest('#fs-xlsx'); if (xb) { if (typeof fsxList === 'function') fsxList(xb); return; } // 엑셀: fsx.js(fs_xlsx.py와 같은 양식)
   });
   let qt = 0; const qGo = () => { clearTimeout(qt); qt = setTimeout(fsDraw, 150); }; // 검색: 150ms 모아서, 한글 조합 중엔 compositionend 때
   root.addEventListener('input', (ev) => { if (ev.target.id === 'fs-q') { fsS.q = ev.target.value; viewSet('fs.q', fsS.q); if (!ev.isComposing) qGo(); } });
@@ -554,6 +538,8 @@ async function renderFactsSolo(host, key) {
     if (irb) { fsIrOpen(irb.dataset.fsIr); return; }
     const pb = t.closest('[data-fs-pipe]');
     if (pb) { fsPipeAdd(pb); return; }
+    const xb = t.closest('[data-fsx]');
+    if (xb) { const x = fsFind(root.dataset.fs); if (x && typeof fsxOne === 'function') fsxOne(x, xb); return; }
     const tc = t.closest('[data-fs-toc]');
     if (tc) root.querySelector(`#fs-sec-${tc.dataset.fsToc}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -618,15 +604,17 @@ function fsSoloBody(x) {
 function fsSoloHead(x) {
   const sec = fsNoSrc(x.overview?.['산업군 / 섹터'] || x.biz || '');
   let meta = [], acts = '';
+  // 엑셀(fsx.js): 팩트시트가 있을 때만
+  const xls = typeof fsxOne === 'function' && (x.kind !== 'req' || x.st?.fs) ? `<button type="button" class="btn ghost sm" data-fsx>${ico('file', 'sm')}엑셀</button>` : '';
   if (x.kind === 'req') {
     if (!fqS.ctx.has(x.key)) fqS.ctx.set(x.key, { name: x.name, label: x.src, legacy: null, hint: () => fqS.req.find((y) => y.key === x.key)?.hint || '' });
     const { fs, r, wait, failed } = fqState(x.key, null), who = r ? [r.by, fqWhen(r.at)].filter(Boolean).join(' ') : '';
     meta = failed ? ['만들지 못했습니다'] : wait ? [`${fs ? '다시 요청됨' : '요청됨'} ${who}`, `${fqNext()} 처리`] : [fs?.made && `작성 ${fs.made}`, x.src && `${x.src}에서 요청`, r?.by && r.by];
     const tab = typeof ppTabOf === 'function' ? ppTabOf(x.key) : null;
-    acts = `${tab ? `<a class="ipo-a" href="${tab[0]}" data-fq-go="${esc(x.key)}">${esc(x.src || tab[1])}에서 보기${ico('right', 'sm')}</a>` : ''}${fqBtn(failed || !wait ? (fs ? '다시 요청' : '팩트시트 요청') : '요청 취소', wait && !failed, x.key)}${typeof fqPipe === 'function' ? fqPipe(x) : ''}`;
+    acts = `${tab ? `<a class="ipo-a" href="${tab[0]}" data-fq-go="${esc(x.key)}">${esc(x.src || tab[1])}에서 보기${ico('right', 'sm')}</a>` : ''}${fqBtn(failed || !wait ? (fs ? '다시 요청' : '팩트시트 요청') : '요청 취소', wait && !failed, x.key)}${xls}${typeof fqPipe === 'function' ? fqPipe(x) : ''}`;
   } else {
     meta = [x.made && `작성 ${x.made}`, FS_EXPO];
-    acts = fsPipe(x);
+    acts = `${xls}${fsPipe(x)}`;
   }
   const fav = typeof fvHead === 'function' ? fvHead(fsRef(x), x) : '';
   return `<header class="fs-sh"><div class="fs-sh-t"><h1>${esc(x.name)}</h1>${sec ? `<p class="fs-sh-sub">${esc(sec)}</p>` : ''}${meta.filter(Boolean).length ? `<p class="fs-sh-meta">${meta.filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('')}</p>` : ''}</div>

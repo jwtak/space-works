@@ -93,6 +93,8 @@
 .fq-bar .ipo-a + .btn { margin-left: 0; }
 .fq-bar > .btn:last-child { margin-left: auto; }
 .fq-bar .ipo-a ~ .btn:last-child { margin-left: 0; }
+.fq-bar > .fq-xls { margin-left: auto; } /* 엑셀(fsx.js)이 오른쪽 묶음 맨 앞 */
+.fq-bar > .fq-xls + .btn:last-child, .fq-bar .ipo-a ~ .fq-xls { margin-left: 0; }
 /* 팩트시트 탭 요청한 회사 처리 상태(facts.js fsReqState) */
 .fq-wait { color: var(--primary); }
 .fq-bad { color: var(--danger); }
