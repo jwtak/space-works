@@ -1,6 +1,7 @@
 /* UNIVERSE WORKS — 팩트시트 엑셀 받기 (2026-12-15 사용자 "팩트시트에 엑셀로 다운받기 기능 만들어줘")
    딜레이더 fs_xlsx.py가 팀 파일함 05. 딜소싱/06. 팩트시트에 만드는 엑셀과 같은 양식: 요약 시트 + 회사별 시트, 같은 열과 칸, 같은 서식.
    fs_xlsx.py를 고치면 여기도 같이 고친다(칸 이름과 순서, 서식, fxClean·fxNosrc 규칙, 행 높이 계산).
+   제품 사진(images, 2026-12-15 사용자 "팩트시트 라인업에 제품 사진 최대한 넣어두면 좋을 듯"): 2-1절 표 뒤 3장씩, 그림은 drawing xml을 직접 써서 넣는다.
    SheetJS 무료판은 글꼴, 칸 색, 테두리를 못 쓰므로 시트 xml을 직접 쓰고 zip만 XLSX.CFB(vendor/xlsx.full.min.js)로 묶는다.
    진입: fsxList(btn) 팩트시트 탭 목록(facts.js fsListItems 순서), fsxOne(x, btn) 한 회사(facts.js 단독 화면), fsxRef(ref, btn) 다른 화면에 끼운 칸(fsq.js).
    x = facts.js fsAll 줄(요청 팩트시트는 fsFromReq로 옮긴 것, 엑스포 목록은 factsheets.json 그대로). 우주·방산 후보(data/space_cands.json)에 있는 회사만 0절과 갈래 등 칸을 채운다. */
@@ -56,7 +57,7 @@ function fxLines(text, w) {
 const FXS = { base: 1, num: 2, int: 3, head: 4, link: 5, title: 6, note: 7, sec: 8, secFill: 9, lab: 10, box: 11, th: 12, back: 13 };
 const fxCol = (c) => { let s = ''; for (let n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
 class FxSheet {
-  constructor(name) { this.name = name; this.cells = new Map(); this.merges = []; this.hts = new Map(); this.links = []; this.cols = []; this.r = 1; this.grid = true; this.freeze = ''; this.filter = ''; }
+  constructor(name) { this.name = name; this.cells = new Map(); this.merges = []; this.hts = new Map(); this.links = []; this.cols = []; this.r = 1; this.grid = true; this.freeze = ''; this.filter = ''; this.pics = []; }
   set(r, c, v, st) { this.cells.set(`${r},${c}`, { r, c, v, st }); }
   merge(r1, c1, r2, c2) { this.merges.push(`${fxCol(c1)}${r1}:${fxCol(c2)}${r2}`); }
 }
@@ -148,10 +149,28 @@ class FxCo extends FxSheet {
       this.r += 1;
     });
   }
+  // 제품 사진 3장씩: 사진 줄(높이 147) + 캡션 줄. 그림은 fxBook이 받아 넣는다(pics: 파일, 0 기준 열과 줄)
+  photos(imgs) {
+    for (let i = 0; i < imgs.length; i += 3) {
+      const pr = this.r, cr = this.r + 1;
+      let lines = 1;
+      this.hts.set(pr, 147);
+      imgs.slice(i, i + 3).forEach((im, j) => {
+        const c = FX_PIC[j], cap = fxClean(im.caption);
+        this.pics.push({ file: im.file, col: c - 1, row: pr - 1 });
+        this.set(cr, c, cap, FXS.note); this.merge(cr, c, cr, c + 1);
+        lines = Math.max(lines, fxLines(cap, FX_WID[fxCol(c)] + FX_WID[fxCol(c + 1)] - 2));
+      });
+      this.hts.set(cr, Math.max(18, 13.5 * lines + 4));
+      this.r += 2;
+    }
+  }
   gap() { this.r += 1; }
 }
+const FX_PIC = [1, 3, 5];   // 사진 칸 자리 A:B, C:D, E:F
+const FX_PIC_BOX = 180, FX_PIC_PAD = 4, FX_EMU = 9525;
 
-function fxCompany(sheet, x, v) {
+function fxCompany(sheet, x, v, pics = new Map()) {
   const s = new FxCo(sheet);
   const [ov, bz, sh, inv, ct, km, vf, df] = ['overview', 'business', 'shareholders', 'invest', 'contact', 'keyman', 'verification', 'defense'].map((k) => fxObj(v[k]));
   const space = !!x._space, fins = fxArr(v.fin).filter((f) => f && typeof f === 'object');
@@ -176,10 +195,12 @@ function fxCompany(sheet, x, v) {
   s.sec('2. 사업 개요 · 경쟁력');
   ['사업 정의', '주요 제품', '핵심 경쟁력 / 차별점', '시장 전망'].forEach((k) => s.kv(k, bz[k]));
   const prods = fxArr(v.products).filter((p) => p && typeof p === 'object');
-  if (prods.length) {
+  const imgs = fxImgList(v).filter((im) => pics.has(im.file));   // 못 받은 그림은 캡션까지 뺌(fs_xlsx.py pic_data와 같게)
+  if (prods.length || imgs.length) {
     s.gap();
     s.sec('2-1. 대표 제품 라인업');
-    s.table(['제품명', '구분', '규격', '가격', '특징 / 비고', ''], prods.map((p) => [p.name, p.category, p.size || '-', p.price || '-', p.note, '']));
+    if (prods.length) s.table(['제품명', '구분', '규격', '가격', '특징 / 비고', ''], prods.map((p) => [p.name, p.category, p.size || '-', p.price || '-', p.note, '']));
+    s.photos(imgs);
   }
   s.gap();
 
@@ -287,14 +308,37 @@ function fxSheetXml(s, first) {
     + (s.filter ? `<autoFilter ref="${s.filter}"/>` : '')
     + (s.merges.length ? `<mergeCells count="${s.merges.length}">${s.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
     + (s.links.length ? `<hyperlinks>${s.links.map(([ref, loc]) => `<hyperlink ref="${ref}" location="${fxEsc(loc)}" display="${fxEsc(loc)}"/>`).join('')}</hyperlinks>` : '')
-    + '<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/></worksheet>';
+    + '<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/>'
+    + (s.drawing ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
 }
-// sheets → xlsx 바이트(Uint8Array). XLSX.CFB로 zip만 묶는다
-function fxBook(sheets) {
+// 사진 한 장: 180x180 상자에 비율 맞춤, 칸 왼쪽 위에서 4px 안쪽(fs_xlsx.py와 같은 oneCellAnchor)
+function fxAnchor(p, id) {
+  const sc = Math.min(FX_PIC_BOX / p.w, FX_PIC_BOX / p.h), cx = Math.trunc(p.w * sc) * FX_EMU, cy = Math.trunc(p.h * sc) * FX_EMU;
+  const off = FX_PIC_PAD * FX_EMU;
+  return `<xdr:oneCellAnchor><xdr:from><xdr:col>${p.col}</xdr:col><xdr:colOff>${off}</xdr:colOff><xdr:row>${p.row}</xdr:row><xdr:rowOff>${off}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/>`
+    + `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id + 1}" name="Image ${id}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>`
+    + `<xdr:blipFill><a:blip r:embed="rId${id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>`
+    + `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+}
+// sheets → xlsx 바이트(Uint8Array). XLSX.CFB로 zip만 묶는다. imgs: 파일 → {bytes, w, h, ext}(fxImgs)
+function fxBook(sheets, imgs = new Map()) {
   const CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const RELS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const media = [], draws = [];
+  sheets.forEach((s, i) => {
+    const ps = s.pics.filter((p) => imgs.get(p.file)).map((p) => ({ ...p, ...imgs.get(p.file) }));
+    if (!ps.length) return;
+    const n = draws.length + 1;
+    s.drawing = n;
+    const rels = ps.map((p, k) => { media.push(p); return `<Relationship Id="rId${k + 1}" Type="${R}/image" Target="../media/image${media.length}.${p.ext}"/>`; });
+    draws.push({ n, sheet: i + 1,
+      xml: `${XML}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${R}">${ps.map((p, k) => fxAnchor(p, k + 1)).join('')}</xdr:wsDr>`,
+      rels: `${XML}<Relationships xmlns="${RELS}">${rels.join('')}</Relationships>` });
+  });
   const files = {
-    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${CT}.worksheet+xml"/>`).join('')}</Types>`,
+    '[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${[...new Set(media.map((p) => p.ext))].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}<Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${CT}.worksheet+xml"/>`).join('')}${draws.map((d) => `<Override PartName="/xl/drawings/drawing${d.n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`,
     '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${fxEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>`
       + `${sheets[0]?.filter ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${fxEsc(sheets[0].name)}'!${sheets[0].filter.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName></definedNames>` : ''}</workbook>`,
@@ -302,8 +346,14 @@ function fxBook(sheets) {
     'xl/styles.xml': fxStyles(),
   };
   sheets.forEach((s, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = fxSheetXml(s, i === 0); });
+  draws.forEach((d) => {
+    files[`xl/drawings/drawing${d.n}.xml`] = d.xml;
+    files[`xl/drawings/_rels/drawing${d.n}.xml.rels`] = d.rels;
+    files[`xl/worksheets/_rels/sheet${d.sheet}.xml.rels`] = `${XML}<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${R}/drawing" Target="../drawings/drawing${d.n}.xml"/></Relationships>`;
+  });
   const CFB = XLSX.CFB, z = CFB.utils.cfb_new(), enc = new TextEncoder();
   Object.entries(files).forEach(([p, t]) => CFB.utils.cfb_add(z, p, enc.encode(t)));
+  media.forEach((p, i) => CFB.utils.cfb_add(z, `xl/media/image${i + 1}.${p.ext}`, p.bytes));
   return new Uint8Array(CFB.write(z, { fileType: 'zip', type: 'array', compression: true }));
 }
 
@@ -330,15 +380,34 @@ function fxV(x) {
 const fxHas = (x) => !!x && ['overview', 'business', 'invest', 'shareholders'].some((k) => typeof fsHas === 'function' && fsHas(x[k])) || fxArr(x?.finList).length > 0;
 async function fxBuild(list) {
   const cands = await fxCands();
+  const vs = list.map(fxV);
+  const pics = await fxImgs(vs.flatMap((v) => fxImgList(v).map((im) => im.file)));
   const rows = [], cos = [];
   list.forEach((x, i) => {
     const no = i + 1, c = cands.get(x.name);
     const cx = c ? { ...c, _space: true } : { name: x.name, br: '-', nara: '-', angle: '-', why: '-' };
-    const v = fxV(x), sheet = `${no}. ${x.name}`.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31);
+    const v = vs[i], sheet = `${no}. ${x.name}`.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31);
     rows.push([fxSumRow(no, cx, v), sheet]);
-    cos.push(fxCompany(sheet, cx, v));
+    cos.push(fxCompany(sheet, cx, v, pics));
   });
-  return fxBook([fxSummary(rows), ...cos]);
+  return fxBook([fxSummary(rows), ...cos], pics);
+}
+const fxImgList = (v) => fxArr(v.images).filter((im) => im && typeof im === 'object' && im.file).map((im) => ({ ...im, file: String(im.file) }));
+// 제품 사진 바이트와 크기(facts.js fsPaintImgs와 같은 자리). 6장씩 동시에, 못 받은 그림은 빼고 엑셀은 그대로 만든다
+async function fxImgs(files) {
+  const out = new Map(), todo = [...new Set(files)];
+  const one = async (f) => {
+    try {
+      const b = await G.get(`${fsUrl(`${FS_DIR}/${f}`)}/content`, { type: 'blob' });
+      const bytes = new Uint8Array(await b.arrayBuffer());
+      const bm = await createImageBitmap(b, { imageOrientation: 'none' }), w = bm.width, h = bm.height;   // 원본 픽셀(PIL .size와 같게)
+      bm.close?.();
+      if (w > 0 && h > 0) out.set(f, { bytes, w, h, ext: bytes[0] === 0x89 && bytes[1] === 0x50 ? 'png' : 'jpeg' });
+    } catch { /* 이 그림은 캡션까지 뺌 */ }
+  };
+  const run = async () => { while (todo.length) await one(todo.shift()); };
+  await Promise.all(Array.from({ length: Math.min(6, todo.length) }, run));
+  return out;
 }
 
 /* ---------- 받기 ---------- */
@@ -356,6 +425,7 @@ async function fxSave(list, name, btn) {
   if (btn) btn.disabled = true;
   try {
     await fxLoadXlsx();
+    if (a.length > 1 && a.some((x) => fxArr(x.images).length)) toast('제품 사진을 받아 엑셀을 만드는 중입니다.');
     const bytes = await fxBuild(a);
     const el = document.createElement('a');
     el.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

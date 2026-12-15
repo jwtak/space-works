@@ -41,6 +41,7 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
     '회사 이름 옆 \'PDF n\'은 회사 홈페이지에서 받은 회사소개서·브로슈어·카탈로그가 있다는 표시이고, 팩트시트의 \'투자유치·컨택\' 칸에서 엽니다. 엑스포 목록 40곳의 회사별 엑셀은 팀 파일함 05. 딜소싱/02. 행사·IR/01. K-Beauty Expo 2026에 있습니다.',
     '재무는 DART 감사보고서, 사람인(NICE), IR 값이고 단위는 억원입니다. \'확인 필요\'는 공개 자료로 확인하지 못한 칸입니다.',
     '글 끝의 출처를 누르면 그 기사나 자료가 새 탭으로 열립니다. 사업 칸의 매출 구성은 사업영역별 매출과 비중입니다.',
+    '제품 칸의 사진은 회사 홈페이지에서 먼저 찾고, 없으면 올리브영, 무신사, 쿠팡 같은 판매처 사진을 씁니다. 사진 아래 괄호가 출처입니다. 엑셀에도 같은 사진이 들어갑니다.',
     '엑셀 다운로드는 지금 거른 목록을 보이는 순서대로 팀 파일함 팩트시트 엑셀과 같은 양식(요약 시트와 회사별 시트)으로 받습니다. 요청자를 고르면 파일 이름에 요청자가 붙고, 아직 만들어지지 않은 팩트시트는 빠집니다. 회사 하나만 받을 때는 팩트시트 화면 위 엑셀을 누릅니다.',
   ]],
   ['그래서 할 일', [
@@ -352,7 +353,7 @@ function fsPaneProd(x) {
   const pics = !Array.isArray(x.images) ? '' : imgs.length ? `<div class="fs-pics">${imgs.map((im) => `<figure class="fs-pic"><div class="fs-img" data-fs-img="${esc(im.file)}"></div><figcaption>${esc(im.caption || '')}</figcaption></figure>`).join('')}</div>` : '<p class="ipo-p muted">확보한 제품 이미지가 없습니다.</p>';
   const ps = x.products || [];
   const tbl = ps.length ? fsTable('fs-prod', [['제품명', (p) => p.name], ['카테고리', (p) => p.category, 1], ['용량', (p) => p.size, 1], ['가격', (p) => p.price, 1], ['특징', (p) => p.note, 1]], ps) : '<p class="ipo-p muted">없음</p>';
-  return `<div class="ipo-stack">${pics ? fsBox('제품 · 브랜드 이미지', pics, '공식 홈페이지·공식몰, 내부 검토용') : ''}${fsBox('대표 제품 라인업', `<div class="fs-scroll">${tbl}</div>`)}</div>`;
+  return `<div class="ipo-stack">${pics ? fsBox('제품 · 브랜드 이미지', pics, '내부 검토용') : ''}${fsBox('대표 제품 라인업', `<div class="fs-scroll">${tbl}</div>`)}</div>`;
 }
 
 function fsPaneFin(x) {
@@ -401,6 +402,12 @@ async function fsIrOpen(f) {
 
 /* 제품 이미지: 팀 파일함에서 받아 blob 주소로(한 번 받은 것은 다시 받지 않음) */
 document.addEventListener('more:add', (e) => { if (e.detail.key === 'facts') fsPaintImgs(e.detail.box); }); // 더 보기로 붙인 줄의 그림
+/* 요청 팩트시트 제품 사진(fs_img.py images, 2026-12-15): 다른 화면에 끼운 팩트시트 칸(fsq.js)은 각 탭이 그려 넣으므로, 새로 붙은 빈 그림 칸이 보이면 한 프레임 뒤 채운다 */
+let fsImgRaf = 0;
+new MutationObserver(() => {
+  if (fsImgRaf) return;
+  fsImgRaf = requestAnimationFrame(() => { fsImgRaf = 0; if (document.querySelector('[data-fs-img]:empty:not(.fs-noimg)')) fsPaintImgs(document); });
+}).observe(document.documentElement, { childList: true, subtree: true });
 function fsPaintImgs(root) {
   root.querySelectorAll('[data-fs-img]').forEach((el) => {
     const f = el.dataset.fsImg; if (el.firstChild) return;
