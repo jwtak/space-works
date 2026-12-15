@@ -1,0 +1,22 @@
+/* 아침 브리핑 카드(mbrief.js, 2026-12-15). 홈 카드 틀(.card, .list, .sec-label)은 style.css 그대로, 여기는 묶음 접기와 줄바꿈만 */
+.mb-home .mb-at { margin-left: auto; }
+.mb-home .mb-sec + .mb-sec { margin-top: var(--sp-2); }
+.mb-home .mb-sec > summary { display: flex; align-items: center; gap: var(--sp-1); min-height: 32px; margin: 0; list-style: none; cursor: pointer; }
+.mb-home .mb-sec > summary::-webkit-details-marker { display: none; }
+.mb-home .mb-sec > summary b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mb-home .mb-sec > summary .i { color: var(--text3); transition: transform .15s; }
+.mb-home .mb-sec[open] > summary .i { transform: rotate(90deg); }
+.mb-home .mb-sec > summary:hover { color: var(--ink); }
+.mb-home .list li { align-items: flex-start; }
+.mb-home .list .time { width: 72px; padding-top: 1px; }
+.mb-home .mb-w { line-height: var(--lh-md); overflow-wrap: anywhere; }
+.mb-home .list .meta { margin-top: 2px; white-space: normal; overflow-wrap: anywhere; }
+.mb-home .mb-m { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); }
+.mb-home .list .mb-u { color: var(--t-amber-c); }
+.mb-home .mb-tag { flex: none; margin-top: 0; }
+.mb-home .mb-tag + .mb-tag { margin-left: calc(-1 * var(--sp-2)); }
+.mb-home .mb-h { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--row); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+@media (max-width: 760px) {
+  .mhome .mb-home { border-bottom: 8px solid var(--row); }
+  .mb-home .mb-sec > summary { min-height: var(--h-lg); }
+}

@@ -797,6 +797,7 @@ function renderHome() {
             ${ms.map((m) => `<a class="kv" href="#calendar"><span class="k">${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><span class="v">D-${diffDays(m.date, td)}</span><span class="s">${mdw(m.date)}</span></a>`).join('')}
           </div>
         </section>
+        <div id="home-mb" hidden></div>
         <section class="card sec-today">
           <div class="card-head"><h2>오늘·내일 일정</h2><a class="btn sm act" href="#calendar">일정</a></div>
           <div class="card-body" id="home-cal"><div class="empty">불러오는 중…</div></div>
@@ -829,6 +830,7 @@ function renderHome() {
   if (typeof newsHomeBlock === 'function') newsHomeBlock().then((h) => { const box = $('#home-news'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
   if (typeof pipeHomeBlock === 'function') pipeHomeBlock().then((h) => { const box = $('#home-pp'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
   homePrenew();
+  if (typeof mbMount === 'function') mbMount(); // 아침 브리핑(mbrief.js, 탁지원만)
 }
 // 이번 주 새로 걸린 후보(round.js prenewHomeBlock, 2026-11-18): PC 홈 왼쪽 위, 폰 홈 '오늘' 아래
 function homePrenew() {
@@ -877,6 +879,7 @@ function renderHomeMobile() {
         <li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="mh-tt">${esc(t.title)}</span><span class="mh-due ${t.due < td ? 'red' : 'blue'}">${t.due < td ? `${diffDays(td, t.due)}일 지남` : '오늘'}</span></li>`).join('')}</ul>
         ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}` : ''}
     </section>
+    <div id="home-mb" hidden></div>
     <nav class="mh-grid">${menu.map(([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`).join('')}</nav>
     <div id="home-pn"></div>
   </div>`;
@@ -898,6 +901,7 @@ function renderHomeMobile() {
     box.querySelectorAll('[data-ev]').forEach((li) => li.addEventListener('click', () => openEventModal(li.dataset.ev, r.events, () => { delete CALC[`${ymd(s0)}|${ymd(addDays(s0, 1))}`]; renderHome(); })));
   }).catch((e) => { const box = $('#mh-ev'); if (box) box.innerHTML = `<li class="mh-empty">${esc(errShow(e.message))}</li>`; });
   homePrenew();
+  if (typeof mbMount === 'function') mbMount();
   G.get('/me/mailFolders/inbox?$select=unreadItemCount').then((j) => { const n = $('#mh-mail'); if (n && j.unreadItemCount) { n.textContent = j.unreadItemCount > 99 ? '99+' : j.unreadItemCount; n.hidden = false; } }).catch(() => {});
 }
 // 폰↔PC 폭이 바뀌면 홈을 그 폭에 맞는 구성으로 다시 그린다
