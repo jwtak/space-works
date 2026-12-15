@@ -996,11 +996,19 @@ function dealDeepGo(p) {
     if (dealDeep !== d) return;
     const host = $('#deal-host');
     if (!host || Date.now() - d.at > 20000) { dealDeep = null; return; }
-    if (host.querySelector('.ipo-ttl[aria-expanded="true"]')) { dealDeep = null; return; } // 펼쳐짐(자리 맞춤은 탭이 focus로)
+    const nm = (b) => b.textContent.replace(/\s+/g, '');
+    const mine = (b) => !q || nm(b).includes(q.replace(/\s+/g, '')); // 전에 펼쳐 둔 다른 회사 행과 섞이지 않게 이름까지 맞춤
+    const hit = [...host.querySelectorAll('.ipo-ttl[aria-expanded="true"]')].find(mine);
+    if (hit) { dealDeep = null; hit.scrollIntoView({ block: 'center' }); return; } // 펼쳐짐
     const inp = host.querySelector('input[id$="-q"]');
-    if (host.querySelector('.ipo-ttl') && inp && Date.now() - d.at > 800) { // 목록은 그려졌는데 그 회사 행이 없음
+    if (host.querySelector('.ipo-ttl') && inp && Date.now() - d.at > 800) { // 목록은 그려졌는데 그 회사 행이 펼쳐져 있지 않음
       dealDeep = null;
-      if (q) { inp.value = q; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      const row = [...host.querySelectorAll('.ipo-ttl')].find(mine);
+      if (row && row.getAttribute('aria-expanded') === 'false') { row.click(); setTimeout(() => row.isConnected && row.scrollIntoView({ block: 'center' }), 100); return; } // 키가 달라도 같은 이름 행이 보이면 그 행을 펼침
+      if (q) {
+        inp.value = q; inp.dispatchEvent(new Event('input', { bubbles: true }));
+        setTimeout(() => { const rs = [...host.querySelectorAll('.ipo-ttl')].filter(mine); if (rs.length === 1 && rs[0].getAttribute('aria-expanded') === 'false') rs[0].click(); }, 600); // 걸러서 한 줄이면 펼침
+      }
       return;
     }
     setTimeout(tick, 200);
