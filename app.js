@@ -639,6 +639,8 @@ function render() {
     if (typeof nwS === 'object' && typeof NW_CATS !== 'undefined' && NW_CATS.some(([k]) => k === nwHash[1])) { nwS.lock = ''; nwS.cat = nwHash[1]; nwSave(); }
     r = 'deals/news'; history.replaceState(history.state, '', `#${r}`); hRoute = r;
   }
+  const dq = /^deals\/(\w+)\?(.*)$/.exec(r); // #deals/<탭>?co=<키>&q=<이름> → 그 탭에서 그 회사를 펼침(dealDeepGo). 주소는 #deals/<탭>으로 되돌려 탭 전환과 뒤로 가기는 그대로
+  if (dq) { r = `deals/${dq[1]}`; history.replaceState(history.state, '', `#${r}`); hRoute = r; dealDeepGo(new URLSearchParams(dq[2])); }
   if (r === 'spacetech' || r === 'deals/spacetech') { r = `deals/${dealSub('spacetech')}`; history.replaceState(null, '', `#${r}`); } // 사이드바 스페이스테크 → 마지막으로 본 탭 주소로
   if (r === 'deals' || r.startsWith('deals/')) { ui.dealTab = dealSub(r.slice(6)); r = DEAL_PAGE[ui.dealTab] || 'deals'; } // #deals/ipo → 딜소싱 > 상장 > 신규상장, #deals/news → 뉴스
   if (r.startsWith('valuation/')) r = 'valuation'; // 가치평가 > 상대가치평가(뒤에 DCF)
@@ -980,6 +982,30 @@ function dealSub(s) {
   if (DEAL_SCREENS[s]) return s;
   const g = [...DEAL_GROUPS, ...SPACE_GROUPS].find(([k]) => k === s) || DEAL_GROUPS[0], last = viewGet(`deal.${g[0]}`, null);
   return g[3].includes(last) ? last : g[3][0];
+}
+/* 딜소싱 깊은 링크(12/15, 딜 뉴스 메일 '오늘 볼 만한 회사' 사용자 "그 기업이 보여야"): #deals/<탭>?co=<키>&q=<이름>
+   키는 관심 없음과 파이프라인 ref와 같은 꼴(yesim:<id>, ipo:<종목코드>, pe:heir:<고유번호>, pe:dup:<이름>, bids:<id>, sell:<id>, kmx:<id>,
+   cons:<id>, deep:<id>, delist:<종목코드>, round:<이름>). 탭을 그리기 전에 ppGoTab(탭마다 *Focus: 필터를 풀고 그 행을 펼침)을 부르고,
+   목록이 그려졌는데 펼친 행(.ipo-ttl[aria-expanded=true])이 없으면 검색창에 q(회사 이름)를 넣어 걸러 둔다. 로그인 전에 열면 worksNext로 이어짐 */
+let dealDeep = null;
+function dealDeepGo(p) {
+  const co = p.get('co') || '', q = p.get('q') || '';
+  if (co && typeof ppGoTab === 'function') { try { ppGoTab(co); } catch { /* 못 펼치면 검색으로 */ } }
+  const d = (dealDeep = { q, at: Date.now() });
+  const tick = () => {
+    if (dealDeep !== d) return;
+    const host = $('#deal-host');
+    if (!host || Date.now() - d.at > 20000) { dealDeep = null; return; }
+    if (host.querySelector('.ipo-ttl[aria-expanded="true"]')) { dealDeep = null; return; } // 펼쳐짐(자리 맞춤은 탭이 focus로)
+    const inp = host.querySelector('input[id$="-q"]');
+    if (host.querySelector('.ipo-ttl') && inp && Date.now() - d.at > 800) { // 목록은 그려졌는데 그 회사 행이 없음
+      dealDeep = null;
+      if (q) { inp.value = q; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      return;
+    }
+    setTimeout(tick, 200);
+  };
+  setTimeout(tick, 200);
 }
 function dealPe(g) {
   if (typeof renderPe !== 'function') return null;
