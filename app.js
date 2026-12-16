@@ -31,6 +31,8 @@ const md = (s) => { const d = parse(s); return `${d.getMonth() + 1}/${d.getDate(
 // 목록 날짜(예심청구·신규상장·파이프라인 등): 해에 따라 형식이 달라지지 않게 늘 26.07.31
 const yymd = (s) => `${s.slice(2, 4)}.${s.slice(5, 7)}.${s.slice(8, 10)}`;
 const mdw = (s) => { const d = parse(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
+const holName = (k) => (typeof HOLIDAYS !== 'undefined' && HOLIDAYS[k]) || ''; // 공휴일 이름(holidays.js 공용 목록)
+const dayCls = (d, k) => (holName(k) ? 'sun hol' : d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''); // 공휴일은 토요일이어도 빨간색
 const uid = () => Math.random().toString(16).slice(2, 10);
 // 날짜 칸에 월·일만 치면 연도가 2000처럼 엉뚱하게 들어갈 수 있다: 올해 앞뒤 범위를 벗어나면 올해로 고친다
 const fixYmd = (v) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return v; const y = +v.slice(0, 4), now = new Date().getFullYear(); return y < now - 1 || y > now + 5 ? `${now}${v.slice(4)}` : v; };
@@ -1796,8 +1798,8 @@ function weekRowsHTML(start, n, events, first, td) {
     let bg = '';
     for (let c = 0; c < 7; c++) {
       const d = addDays(start, w * 7 + c), k = ymd(d);
-      const cls = [d.getMonth() !== first.getMonth() ? 'other' : '', k === td ? 'today' : '', k === ui.selDay ? 'sel' : '', d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''].join(' ');
-      bg += `<div class="wbg ${cls}" data-day="${k}" style="grid-column:${c + 1}"><span class="n">${d.getDate()}</span></div>`;
+      const cls = [d.getMonth() !== first.getMonth() ? 'other' : '', k === td ? 'today' : '', k === ui.selDay ? 'sel' : '', dayCls(d, k)].join(' ');
+      bg += `<div class="wbg ${cls}" data-day="${k}" style="grid-column:${c + 1}"><span class="n">${d.getDate()}</span>${holName(k) ? `<span class="hn">${holName(k)}</span>` : ''}</div>`;
     }
     const shown = segs.filter((sg) => {
       if (sg.l < MAXL) return true;
@@ -1853,8 +1855,8 @@ async function mountMonth(el) {
     let cells = '';
     for (let i = from; i < to; i++) {
       const d = addDays(start, i), k = ymd(d), items = dayItems(k, events);
-      const cls = [d.getMonth() !== first.getMonth() ? 'other' : '', k === td ? 'today' : '', k === ui.selDay ? 'sel' : '', d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''].join(' ');
-      cells += `<div class="c ${cls}" data-day="${k}"><div class="n ${k === ui.selDay && k !== td ? 'ring' : ''}">${d.getDate()}</div>${items.slice(0, 3).map((it) =>
+      const cls = [d.getMonth() !== first.getMonth() ? 'other' : '', k === td ? 'today' : '', k === ui.selDay ? 'sel' : '', dayCls(d, k)].join(' ');
+      cells += `<div class="c ${cls}" data-day="${k}"><div class="n ${k === ui.selDay && k !== td ? 'ring' : ''}">${d.getDate()}</div>${holName(k) ? `<div class="hn">${holName(k)}</div>` : ''}${items.slice(0, 3).map((it) =>
         `<span class="it c-${calKey(it)}${it.over ? ' over' : ''}" data-item="${it.type}|${esc(it.id)}" data-d="${k}" title="${esc(it.title)}">${it.type === 'ev' && /\d/.test(it.time) ? it.time + ' ' : ''}${esc(it.title)}</span>`).join('')}${items.length > 3 ? `<span class="it more">+${items.length - 3}</span>` : ''}</div>`;
     }
     const sel = dayItems(ui.selDay, events), ed = ui.calEdit;
@@ -1872,7 +1874,7 @@ async function mountMonth(el) {
     if (isMobile() && el.id === 'cal-month') {
       for (let i = 1; i <= 7; i++) {
         const k = ymd(addDays(parse(ui.selDay), i)), its = dayItems(k, events);
-        if (its.length) upcoming += `<div class="up-d">${mdw(k)}</div><ul class="list">${its.map((it) => {
+        if (its.length) upcoming += `<div class="up-d">${mdw(k)}${holName(k) ? ` <span class="hn">${holName(k)}</span>` : ''}</div><ul class="list">${its.map((it) => {
           const click = it.editable || it.type === 'ev';
           return `<li class="${click ? 'click' : ''}" ${click ? `data-item="${it.type}|${esc(it.id)}" data-d="${k}"` : ''}><span class="k c-${calKey(it)}"><i class="cdot"></i>${it.time}</span><div class="t"><div class="ttl">${esc(it.title)}</div></div></li>`;
         }).join('')}</ul>`;
@@ -1890,7 +1892,7 @@ async function mountMonth(el) {
         ? `<div class="mcal">${WD.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${cells}</div>`
         : `<div class="mcal bars"><div class="mwd">${WD.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}</div>${weekRowsHTML(start, n, events, first, td)}</div>`}
       <div class="mcal-day">
-        <div class="day-head"><span class="hd">${mdw(ui.selDay)}</span><div class="tools">
+        <div class="day-head"><span class="hd">${mdw(ui.selDay)}${holName(ui.selDay) ? ` <span class="hn">${holName(ui.selDay)}</span>` : ''}</span><div class="tools">
           ${S.auth.connected ? `<button class="btn sm" data-new="ev">${ico('plus', 'sm')}일정</button>` : ''}
           <button class="btn sm" data-new="td">${ico('plus', 'sm')}할 일</button></div></div>
         ${newForm}
@@ -2083,7 +2085,7 @@ async function renderCalendar(force) {
       const we = d.getDay() % 6 === 0;
       if (we && !list.length) continue; // 일정 없는 주말은 접는다
       html += `<div class="cal-day ${k === td ? 'today' : ''} ${we ? 'weekend' : ''}">
-        <div class="d ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''}">${d.getMonth() + 1}/${d.getDate()} (${WD[d.getDay()]})<small>${k === td ? '오늘' : ''}</small></div>
+        <div class="d ${dayCls(d, k)}">${d.getMonth() + 1}/${d.getDate()} (${WD[d.getDay()]})${holName(k) ? `<span class="hn">${holName(k)}</span>` : ''}<small>${k === td ? '오늘' : ''}</small></div>
         <div>${list.length ? list.map((ev) => `<div class="ev">
           <span class="tm">${ev.allDay ? '종일' : `${ev.start.slice(11, 16)} – ${ev.end.slice(11, 16)}`}</span>
           <div><div class="s ${ev.cancelled ? 'cx' : ''}">${esc(ev.subject)}</div>${ev.location ? `<div class="m">${esc(ev.location)}</div>` : ''}</div>
