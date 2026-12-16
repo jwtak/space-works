@@ -14,7 +14,8 @@ const RQ_HINT = {
   homepage: '예: 투자전략 페이지 첫 문장을 더 짧게 바꾸면 좋겠습니다',
 };
 // loaded: 한 번이라도 제대로 읽었는지(또는 파일이 없음을 확인했는지). gen: 저장이 시작·끝날 때마다 올려, 그 사이 끝난 읽기는 버린다
-const rqS = { items: [], etag: null, at: 0, scope: viewGet('rq.scope', 'page'), open: null, reply: null, replyDraft: '', edit: null, editDraft: '', busy: false, loaded: false, gen: 0 };
+// scope·showDone: 칸을 열 때마다 '전체'와 반영 완료 접힘으로 시작하고, 닫기 전까지만 고른 것을 유지(12/16 사용자 「전체가 왼쪽으로 와서 디폴트로」, 「반영완료는 접어서」)
+const rqS = { items: [], etag: null, at: 0, scope: 'all', showDone: false, open: null, reply: null, replyDraft: '', edit: null, editDraft: '', busy: false, loaded: false, gen: 0 };
 const rqUrl = () => `/drives/${CFG.teamDrive}/root:/${RQ_PATH.split('/').map(encodeURIComponent).join('/')}:`;
 const rqPage = () => (document.body.dataset.route || 'home');
 const RQ_MQ = '(min-width: 761px)'; // PC = 붙여 두기
@@ -119,14 +120,17 @@ function rqDraw() {
   const box = $('#req'); if (!box || box.hidden) return;
   const page = rqPage();
   const list = rqS.items.filter((x) => rqS.scope === 'all' || x.page === page)
-    .sort((a, b) => (a.status === 'done') - (b.status === 'done') || String(b.at || '').localeCompare(String(a.at || '')));
+    .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const open = list.filter((x) => x.status !== 'done'), done = list.filter((x) => x.status === 'done');
   const draft = $('#rq-t')?.value || '';
   box.innerHTML = `<div class="rq-hd"><h2>요청사항</h2>
-      <div class="rq-seg">${[['page', CRUMB[page] || '이 화면'], ['all', '전체']].map(([k, t]) => `<button type="button" data-scope="${k}" class="${rqS.scope === k ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
+      <div class="rq-seg">${[['all', '전체'], ['page', CRUMB[page] || '이 화면']].map(([k, t]) => `<button type="button" data-scope="${k}" class="${rqS.scope === k ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
       <button type="button" class="iconbtn rq-x" data-rqx aria-label="닫기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <form class="rq-new" id="rq-new"><textarea class="area" id="rq-t" rows="3" aria-label="요청사항" placeholder="${esc(RQ_HINT[page] || '예: 이런 기능이 있으면 좋겠습니다')}" required>${esc(draft)}</textarea>
       <div class="rq-act"><button class="btn sm primary" ${rqS.busy ? 'disabled' : ''}>등록</button></div></form>
-    <ul class="rq-list">${list.length ? list.map(rqItemHTML).join('') : '<li class="rq-none">아직 요청이 없습니다</li>'}</ul>`;
+    <ul class="rq-list">${list.length ? open.map(rqItemHTML).join('') : '<li class="rq-none">아직 요청이 없습니다</li>'}</ul>
+    ${done.length ? `<button type="button" class="rq-fold" data-rqdone aria-expanded="${rqS.showDone}" aria-controls="rq-done">반영 완료 ${done.length}건<svg class="i sm" aria-hidden="true"><use href="#i-right"/></svg></button>
+    <ul class="rq-list" id="rq-done"${rqS.showDone ? '' : ' hidden'}>${rqS.showDone ? done.map(rqItemHTML).join('') : ''}</ul>` : ''}`;
 }
 
 // 알림(12/09 사용자 「달릴 때마다 메일 or 폰알림」): 새 요청과 의견만, 받는 사람은 works-api rq-notify가 정함.
@@ -163,7 +167,8 @@ async function rqAct(fn, msg) {
 function rqBind(box) {
   box.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.scope) { rqS.scope = t.dataset.scope; viewSet('rq.scope', rqS.scope); rqDraw(); return; }
+    if (t.dataset.scope) { rqS.scope = t.dataset.scope; rqDraw(); return; }
+    if ('rqdone' in t.dataset) { rqS.showDone = !rqS.showDone; rqDraw(); return; }
     if ('rqx' in t.dataset) { rqClose(); return; }
     if (t.dataset.reply) { rqS.reply = rqS.reply === t.dataset.reply ? null : t.dataset.reply; rqS.replyDraft = ''; rqDraw(); box.querySelector('.rq-rf textarea')?.focus(); return; }
     if ('rcancel' in t.dataset) { rqS.reply = null; rqS.replyDraft = ''; rqDraw(); return; }
@@ -177,7 +182,7 @@ function rqBind(box) {
     if ('ecancel' in t.dataset) { rqS.edit = null; rqS.editDraft = ''; rqDraw(); return; }
     if (t.dataset.done) {
       const id = t.dataset.done, to = rqS.items.find((i) => i.id === id)?.status === 'done' ? 'open' : 'done'; // 누른 순간 보이던 상태 기준
-      rqAct((items) => { items.forEach((x) => { if (x.id === id) x.status = to; }); }); return;
+      rqAct((items) => { items.forEach((x) => { if (x.id === id) x.status = to; }); }, to === 'done' && !rqS.showDone ? '반영 완료 목록으로 옮겼습니다' : ''); return;
     }
     if (t.dataset.del) {
       if (!confirm('이 요청을 삭제할까요?')) return;
@@ -223,6 +228,7 @@ function rqBind(box) {
 let rqOff = null;
 function rqOpen() {
   const box = $('#req'); if (!box) return;
+  if (box.hidden) { rqS.scope = 'all'; rqS.showDone = false; } // 새로 열 때만 처음 상태로
   box.hidden = false; document.body.classList.add('req-on'); rqAlignSoon(); rqBtn(true);
   if (rqWide()) { try { localStorage.setItem('reqDock2', '1'); } catch { /* 기억 못 해도 됨 */ } } else if (!rqOff) rqOff = pushLayer(() => { rqOff = null; rqClose(true); }, () => { rqOff = null; rqClose(true); });
   rqDraw();

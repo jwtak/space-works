@@ -26,6 +26,11 @@
 .rq-list { list-style: none; margin: 0; padding: 0; }
 .rq-it { padding: var(--sp-5); border-bottom: 1px solid var(--row); }
 .rq-it.done > .rq-txt { color: var(--text3); }
+/* 반영 완료 접기 줄: 열린 요청 아래, 기본 접힘(사이드바 '개발' 묶음처럼 › 가 돌아감) */
+.rq-fold { display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: var(--h-lg); padding: 0 var(--sp-5); border: 0; border-bottom: 1px solid var(--row); background: none; color: var(--text2); font: inherit; font-size: var(--fs-md); font-weight: 600; text-align: left; cursor: pointer; flex: none; }
+.rq-fold:hover { background: var(--hover); color: var(--ink); }
+.rq-fold svg.i { transition: transform .15s; }
+.rq-fold[aria-expanded="true"] svg.i { transform: rotate(90deg); }
 .rq-none { padding: 32px 20px; text-align: center; color: var(--text3); font-size: var(--fs-md); }
 .rq-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
 .rq-meta b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
@@ -60,6 +65,7 @@
   .rq-txt { font-size: var(--fs-lg); line-height: 24px; }
   .rq-redit { min-height: 32px; font-size: var(--fs-md); }
   .rq-none { font-size: var(--fs-base); }
+  .rq-fold { padding: 0 16px; font-size: var(--fs-base); }
 }
 /* 761～1199px: 사이드바(248)와 요청사항 칸(304)을 빼면 본문이 200px 안팎까지 줄어 요청사항을 본문 아래로 내림(2026-11-17) */
 @media (min-width: 761px) and (max-width: 1199.98px) {
