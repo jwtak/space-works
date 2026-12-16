@@ -41,6 +41,8 @@ const CFG = {
       'data/sector_pe.json': '012DPUXZSJSMCLO52GF5C32Q5X43PEM3WI', 'data/sector_map.json': '012DPUXZRZ4KSMVLV4PFHYW6ICCMVXGA65',
       'data/ma.json': '012DPUXZVVWOQ4QWXD7RDZ6RBUMUVLDIII', 'data/ma.xlsx': '012DPUXZW3QDQDHYF4KVGKALEWDJGHNRO6',
       'data/exit_cases.json': '012DPUXZRQAD6CDVRXPREYBKMZ2GSDAGGZ', // 시장동향 › 회수 사례와 홈 카드(2026-12-16)
+      'data/exit_insights.json': '012DPUXZWI6X2S62DDJZAJYMYTE2PAKH57', // 회수 사례 › 시사점(2026-12-16)
+      'data/exit_cands.json': '012DPUXZWEPAMYYXKJFNCIPIH4N3OWOLLI', // 회수 사례 › 후보(2026-12-16)
       'data/valuation.json': '012DPUXZTZUD3SWKGSUZG3GPIDXX2CH6JA', 'data/valuation_market.json': '012DPUXZVY6OSBOPWUEFDYQOCQWAEYZM6Y',
       'data/valuation_per_hist.json': '012DPUXZX74MCL552JGJH2TFDBTY25OOAZ', 'data/valuation_dcf.json': '012DPUXZTPVPA2IAKCA5FLG7EAHMSZUXBD',
       'data/valuation_v3.json': '012DPUXZRW4QPHTTTK4JFYSMZPAVU5SQRC', 'data/valuation_fin.json': '012DPUXZTLSKH76PO5MNDLLJBNZ5P6OKBK', 'data/valuation_ind_hist.json': '012DPUXZTSD3M67ZOBWBE3VQEVUEEE6WCG',

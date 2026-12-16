@@ -2,7 +2,9 @@
    짧게 들고 크게 판 회수 사례(2023년 이후 투자, 보유 4년 이하, MOIC 3배 이상. 10배 이상은 보유 기간 무관)를 MOIC 높은 순으로.
    자료는 시장동향 담당 수집기가 회사 OneDrive SPACE WORKS/data/exit_cases.json 에 올린다(이 화면은 읽기만, 형식은 아래 exNorm).
    진입: renderExit(host) — market.js 탭 줄 아래 #mk-host 안에만 그린다. 홈 카드는 exitHomeBlock()(app.js가 #home-exit 자리에 끼움).
-   ma.js와 같은 틀: ipo.css(요약 줄·필터·펼친 행·상자), radar.css(.rd-fing·.rd-finl·.rd-link), pe.css(.pe-ds), ma.css(.ma-src) */
+   ma.js와 같은 틀: ipo.css(요약 줄·필터·펼친 행·상자), radar.css(.rd-fing·.rd-finl·.rd-link), pe.css(.pe-ds), ma.css(.ma-src)
+   위쪽 '시사점'·'후보' 칸(2026-12-16 대표님 요청 후속): 시장동향 담당이 만든 insights.json, 후보.json을 exit_cases_publish.py가
+   data/exit_insights.json, data/exit_cands.json으로 올린다. 원문 pdf는 팀 파일함 _웍스/회수 사례/. 파일이 없으면 칸만 안 보인다. */
 
 const EX_FILE = 'data/exit_cases.json';
 const EX_TTL = 5 * 60000;
@@ -10,17 +12,20 @@ const EX_STALE = 8; // 주 1회 갱신이라 기준일이 8일 넘게 지나면 
 const EX_TYPES = ['상장사', 'PE', 'VC', 'CVC', '개인', '기타'];
 const EX_SORTS = [['moic', 'MOIC 높은 순'], ['recent', '최근 회수 순'], ['hold', '보유 짧은 순'], ['amt', '회수 금액 큰 순']];
 const EX_HOME_N = 5;
+const EX_INS = 'data/exit_insights.json', EX_CAND = 'data/exit_cands.json';
+const EX_PDF = { ins: '_웍스/회수 사례/회수 사례 시사점.pdf', cand: '_웍스/회수 사례/회수 사례형 후보.pdf' };
 
 const exS = (() => {
   const v = viewGet('exit', null) || {};
   const s = (k) => (typeof v[k] === 'string' ? v[k] : '');
   return {
-    data: null, err: '', at: 0, loading: null, host: null,
+    data: null, err: '', at: 0, loading: null, host: null, ins: null, cands: null, focus: '',
+    fold: { ins: v.insOpen !== false, cand: v.candOpen !== false },
     f: { short: v.short === true, ten: v.ten === true, type: s('type'), route: s('route'), year: /^\d{4}$/.test(v.year) ? v.year : '', sort: EX_SORTS.some(([k]) => k === v.sort) ? v.sort : 'moic', q: s('q') },
     open: new Set(Array.isArray(v.open) ? v.open : []),
   };
 })();
-const exViewSave = () => viewSet('exit', { ...exS.f, open: [...exS.open] });
+const exViewSave = () => viewSet('exit', { ...exS.f, open: [...exS.open], insOpen: exS.fold.ins, candOpen: exS.fold.cand });
 
 /* ---------- 데이터 ---------- */
 const exStr = (v) => (v == null || typeof v === 'object' ? '' : String(v).trim());
@@ -48,6 +53,7 @@ function exNorm(raw) {
       investor: exStr(x.investor), type: exStr(x.investor_type), inv, invAmt, out, outAmt,
       route: exStr(x.exit_route), buyer: exStr(x.buyer), stake: stakeN != null ? `${stakeN.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}%` : exStr(x.stake),
       hold: exNum(x.hold_years) ?? exHold(inv, out), moic, basis: exStr(x.moic_basis), irr: exNum(x.irr), status: exStr(x.status),
+      unv: x.exit_date_verified === false, // 회수 달을 원문으로 확인하지 못함(수집 쪽 표시)
       note: exStr(x.note),
       sources: exArr(x.sources).filter((n) => exStr(n.title) || exHttp(n.url))
         .map((n) => ({ outlet: exStr(n.outlet), title: exStr(n.title), date: exDay(n.date), url: exHttp(n.url) })).sort((a, b) => b.date.localeCompare(a.date)),
@@ -59,11 +65,34 @@ function exNorm(raw) {
   return { updated: exStr(raw.updated), checked: exDay(raw.updated), criteria: { since: exYm(c.since), maxHold: exNum(c.max_hold_years), minMoic: exNum(c.min_moic), always: exNum(c.always_moic) }, items };
 }
 
+// 시사점: patterns[name, summary, count, examples(사례 id), signals], common, how_to_find, caveats, basis
+const exStrs = (v) => (Array.isArray(v) ? v.map(exStr).filter(Boolean) : []);
+function exInsNorm(raw) {
+  const b = raw.basis && typeof raw.basis === 'object' ? raw.basis : {};
+  const pats = exArr(raw.patterns).map((p) => ({ name: exStr(p.name), summary: exStr(p.summary), count: exNum(p.count), ex: exStrs(p.examples), sig: exStrs(p.signals) })).filter((p) => p.name);
+  return { updated: exDay(raw.updated), core: exNum(b.core), note: exStr(b.note), pats, common: exStrs(raw.common), how: exStrs(raw.how_to_find), cav: exStrs(raw.caveats) };
+}
+// 후보: items[name, tab, pattern('유형 N 이름'), why, numbers, structure, risk, link(웍스 탭 주소나 DART 원문), theme]
+function exCandNorm(raw) {
+  const items = exArr(raw.items).map((x) => ({ name: exStr(x.name), tab: exStr(x.tab), pattern: exStr(x.pattern), why: exStr(x.why), numbers: exStr(x.numbers),
+    structure: exStr(x.structure), risk: exStr(x.risk), link: exHttp(x.link), theme: exStr(x.theme) })).filter((x) => x.name);
+  return { updated: exDay(raw.updated), items };
+}
+// 시사점·후보는 없거나 못 읽어도 사례 표는 그대로(칸만 숨김)
+async function exReadOpt(rel, norm) {
+  try {
+    const r = await STORE.readText(rel); if (!r.text) return null;
+    const raw = JSON.parse(r.text);
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? norm(raw) : null;
+  } catch { return null; }
+}
+
 // 파일이 아직 없으면(첫 실행 전) 오류가 아니라 '자료 없음'
 function exLoad(force) {
   if (!force && exS.at && Date.now() - exS.at < EX_TTL) return Promise.resolve();
   exS.loading ||= (async () => {
     let d = null, err = '';
+    const opt = Promise.all([exReadOpt(EX_INS, exInsNorm), exReadOpt(EX_CAND, exCandNorm)]);
     try {
       const r = await STORE.readText(EX_FILE);
       if (r.text) {
@@ -73,6 +102,7 @@ function exLoad(force) {
         else if (!err) err = '회수 사례 자료 형식이 올바르지 않습니다';
       }
     } catch (e) { if (e.status !== 404) err = e.message || '자료를 읽지 못했습니다'; }
+    [exS.ins, exS.cands] = await opt;
     exS.data = d; exS.err = err; exS.at = Date.now();
     TAB_INFO['market/exit'] = exInfo();
   })().finally(() => { exS.loading = null; });
@@ -117,7 +147,7 @@ function exRow(x) {
       <div class="ex-c-tgt"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.target)}</button>${x.desc ? `<div class="ipo-sub">${esc(x.desc)}</div>` : ''}</div>
       <div class="ex-c-inv"><span class="ex-invn">${x.investor ? esc(x.investor) : EX_NA}</span>${x.type ? `<span class="pe-ds ex-type">${esc(x.type)}</span>` : ''}</div>
       ${exCell('ex-n-in', '투자', x.invAmt != null ? exEok(x.invAmt) : '', x.inv ? exYmTxt(x.inv) : '')}
-      ${exCell('ex-n-out', '회수', x.outAmt != null ? exEok(x.outAmt) : '', `${x.out ? exYmTxt(x.out) : ''}${x.status && x.status !== '확정' ? ` ${esc(x.status)}` : ''}`)}
+      ${exCell('ex-n-out', '회수', x.outAmt != null ? exEok(x.outAmt) : '', `${x.out ? exYmTxt(x.out) : ''}${x.status && x.status !== '확정' ? ` ${esc(x.status)}` : ''}${x.unv ? ' <span class="ex-unv">시점 미확인</span>' : ''}`)}
       ${exCell('ex-n-hold', '보유 기간', x.hold != null ? exYr(x.hold) : '')}
       ${exCell('ex-n-moic', 'MOIC', x.moic != null ? `<b>${exX(x.moic)}</b>` : '', x.irr != null ? `IRR ${exPct(x.irr)}` : '')}
       <div class="ex-c-route">${x.route ? esc(x.route) : EX_NA}${x.buyer ? `<div class="ipo-sub">${esc(x.buyer)}</div>` : ''}</div>
@@ -134,7 +164,7 @@ function exDetail(x) {
     exKv('업종', esc(x.sector)),
     exKv('투자자', x.investor ? `${esc(x.investor)}${x.type ? ` <span class="muted">${esc(x.type)}</span>` : ''}` : ''),
     exKv('투자', [x.inv ? exYmTxt(x.inv) : '', x.invAmt != null ? exEok(x.invAmt) : ''].filter(Boolean).join(' ')),
-    exKv('회수', [x.out ? exYmTxt(x.out) : '', x.outAmt != null ? exEok(x.outAmt) : '', x.status ? `<span class="muted">${esc(x.status)}</span>` : ''].filter(Boolean).join(' ')),
+    exKv('회수', [x.out ? exYmTxt(x.out) : '', x.outAmt != null ? exEok(x.outAmt) : '', x.status ? `<span class="muted">${esc(x.status)}</span>` : '', x.unv ? '<span class="ex-unv">시점 미확인</span>' : ''].filter(Boolean).join(' ')),
     exKv('회수 방식', esc(x.route)), exKv('매수자', esc(x.buyer)), exKv('지분', esc(x.stake)),
     exKv('MOIC', x.moic != null ? `${exX(x.moic)}${x.basis ? ` <span class="muted">${esc(exBasis(x.basis))}</span>` : ''}` : ''),
     exKv('IRR', x.irr != null ? exPct(x.irr) : ''), exKv('보유 기간', x.hold != null ? exYr(x.hold) : ''),
@@ -153,7 +183,8 @@ function exBody() {
   if (!d || !d.items.length) return '<div class="empty">아직 모은 회수 사례가 없습니다.</div>';
   const list = exList();
   if (!list.length) return '<div class="empty">조건에 맞는 사례가 없습니다.</div>';
-  return `${EX_HEAD}${moreList('exit', list, (x) => exRow(x), { sig: JSON.stringify(exS.f) })}`;
+  const fid = exS.focus; // 시사점 대표 사례를 누르면 그 줄이 뒤쪽이어도 거기까지 펼침
+  return `${EX_HEAD}${moreList('exit', list, (x) => exRow(x), { sig: JSON.stringify(exS.f), focus: fid ? (x) => x.id === fid : null })}`;
 }
 
 /* ---------- 요약 줄·필터 ---------- */
@@ -188,6 +219,93 @@ function exFilterHtml() {
     </div>`;
 }
 
+/* ---------- 시사점·후보 칸 ---------- */
+const exFoldHead = (k, title, extra, pdfLabel = '전체 보기') => `<div class="card-head"><h2><button type="button" class="cs-cardtog ex-tog" data-ex-fold="${k}" aria-expanded="${exS.fold[k]}" aria-controls="ex-${k}-b">${title}</button>${extra}</h2>
+    <div class="act"><button type="button" class="btn sm" data-ex-pdf="${k}">${ico('file', 'sm')}${pdfLabel}</button></div></div>`;
+const exPatNo = (s) => { const m = /^유형\s*(\d+)\s*(.*)$/.exec(s); return m ? { no: m[1], name: m[2] } : { no: '', name: s }; };
+const exUl = (a) => `<ul class="ex-ul">${a.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+
+function exCaseBtn(id) {
+  const x = exS.data?.items.find((d) => d.id === id);
+  if (!x) return `<span class="ex-case off">${esc(id.split('-')[0])}</span>`; // 사례 표에서 빠진 건은 이름만
+  return `<button type="button" class="ex-case" data-ex-case="${esc(id)}">${esc(x.target)}${x.moic != null ? `<span class="ex-case-x">${exX(x.moic)}</span>` : ''}</button>`;
+}
+
+function exInsHtml() {
+  const s = exS.ins; if (!s || !(s.pats.length || s.common.length)) return '';
+  const sum = [s.core != null ? `${s.core.toLocaleString('ko-KR')}건 기준` : '', s.updated ? yymd(s.updated) : ''].filter(Boolean).join(', ');
+  const pats = s.pats.map((p, i) => `<article class="ex-pat">
+      <div class="ex-pat-top"><span class="pe-ds on">유형 ${i + 1}</span>${p.count != null ? `<span class="ex-pat-n"><b>${p.count.toLocaleString('ko-KR')}</b>건</span>` : ''}</div>
+      <h3 class="ex-pat-t">${esc(p.name)}</h3>
+      ${p.summary ? `<p class="ex-pat-s" data-ex-more title="${esc(p.summary)}">${esc(p.summary)}</p>` : ''}
+      ${p.ex.length ? `<div class="ex-pat-k">대표 사례</div><div class="ex-cases">${p.ex.map(exCaseBtn).join('')}</div>` : ''}
+      ${p.sig.length ? `<div class="ex-pat-k">찾는 신호</div>${exUl(p.sig)}` : ''}
+    </article>`).join('');
+  return `<section class="card ex-fold" id="ex-ins">${exFoldHead('ins', '시사점', sum ? `<span class="cs-cardsum"${s.note ? ` title="${esc(s.note)}"` : ''}>${esc(sum)}</span>` : '')}
+    <div class="card-body ex-fold-b" id="ex-ins-b"${exS.fold.ins ? '' : ' hidden'}>
+      <div class="ex-two">${s.common.length ? `<div><h3 class="ex-h3">공통점</h3>${exUl(s.common)}</div>` : ''}${s.how.length ? `<div><h3 class="ex-h3">찾는 법</h3>${exUl(s.how)}</div>` : ''}</div>
+      ${pats ? `<h3 class="ex-h3">성공 유형</h3><div class="ex-pats">${pats}</div>` : ''}
+    </div></section>`;
+}
+
+const EX_WORKS = 'https://jwtak.github.io/space-works/';
+// 웍스 탭 주소면 앱 안에서 그 탭을 회사 이름으로 찾아 열고(dealDeepGo), 아니면 원문 새 창
+function exCandLink(x) {
+  if (!x.link) return EX_NA;
+  if (x.link.startsWith(`${EX_WORKS}#`)) {
+    const tab = x.tab.split(',')[0].replace(/\(.*?\)/g, '').trim() || '웍스';
+    const q = x.name.replace(/\(.*?\)/g, '').trim();
+    return `<a class="rd-link" href="${esc(`${x.link.slice(EX_WORKS.length)}?q=${encodeURIComponent(q)}`)}">${esc(tab)}</a>`;
+  }
+  return `<a class="rd-link" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${/dart\.fss\.or\.kr/.test(x.link) ? 'DART 원문' : '원문'}</a>`;
+}
+const exSrcMuted = (t) => esc(t).replace(/\[([^\]]+)\]/g, '<span class="muted">[$1]</span>'); // 숫자 뒤 [출처]는 흐리게
+const EX_CHEAD = '<div class="ex-chead ex-ccols"><div>회사</div><div>닮은 유형</div><div>근거</div><div>숫자</div><div>들어갈 구조</div><div>막히는 점</div><div>링크</div></div>';
+const exCc = (k, v, cls = '') => `<div class="ex-cc ${cls}"><span class="ex-k">${k}</span>${v || EX_NA}</div>`;
+function exCandRow(x) {
+  const p = exPatNo(x.pattern);
+  return `<div class="ex-crow ex-ccols">
+    <div class="ex-cc ex-cc-name"><b>${esc(x.name)}</b>${x.theme ? `<div class="ipo-sub">${esc(x.theme)}</div>` : ''}</div>
+    <div class="ex-cc ex-cc-pat">${p.no ? `<b class="ex-cc-no">유형 ${p.no}</b>` : ''}${p.name ? `<div class="ex-cc-pn">${esc(p.name)}</div>` : ''}</div>
+    ${exCc('근거', esc(x.why))}${exCc('숫자', exSrcMuted(x.numbers))}${exCc('들어갈 구조', esc(x.structure))}${exCc('막히는 점', esc(x.risk))}
+    <div class="ex-cc ex-cc-link">${exCandLink(x)}</div>
+  </div>`;
+}
+function exCandHtml() {
+  const c = exS.cands; if (!c || !c.items.length) return '';
+  const cav = exS.ins?.cav || [];
+  return `<section class="card ex-fold" id="ex-cand">${exFoldHead('cand', `후보<span class="n">${c.items.length}</span>`, c.updated ? `<span class="cs-cardsum">${yymd(c.updated)}</span>` : '')}
+    <div class="ex-fold-b ex-cbody" id="ex-cand-b"${exS.fold.cand ? '' : ' hidden'}>
+      ${EX_CHEAD}${c.items.map(exCandRow).join('')}
+      ${cav.length ? `<div class="ex-cav"><div class="ex-cav-h">유의할 점</div>${exUl(cav)}</div>` : ''}
+    </div></section>`;
+}
+function exDrawTop() {
+  const h = exS.host; if (!h || !h.isConnected) return;
+  const el = h.querySelector('#ex-top'); if (el) el.innerHTML = exInsHtml() + exCandHtml();
+}
+
+// 원문 pdf는 팀 파일함. SharePoint 보기 화면으로(받기 전에 창을 먼저 열어 팝업 차단을 피함, si.js siReport와 같음)
+async function exPdf(k) {
+  const path = EX_PDF[k]; if (!path) return;
+  const w = window.open('', '_blank');
+  try {
+    const j = await G.get(`/drives/${CFG.teamDrive}/root:/${path.split('/').map(encodeURIComponent).join('/')}:?$select=webUrl`);
+    if (w) w.location = j.webUrl; else window.open(j.webUrl, '_blank', 'noopener');
+  } catch (e) { if (w) w.close(); toast(e.status === 404 ? '원문 파일을 찾지 못했습니다' : e.message); }
+}
+
+// 대표 사례: 거르기를 풀고 그 줄을 펼쳐 보여 줌
+function exGoCase(id) {
+  const h = exS.host, root = h?.querySelector('#ex-root'); if (!root) return;
+  Object.assign(exS.f, { short: false, ten: false, type: '', route: '', year: '', q: '' });
+  exS.open.add(id); exS.focus = id;
+  const f = root.querySelector('#ex-filter'); if (f) f.innerHTML = exFilterHtml();
+  exDraw(); exS.focus = '';
+  const row = [...root.querySelectorAll('.ex-row[data-id]')].find((r) => r.dataset.id === id);
+  if (row) row.scrollIntoView({ block: 'start', behavior: SMOOTH() });
+}
+
 /* ---------- 그리기 ---------- */
 function exDraw() {
   const h = exS.host; if (!h || !h.isConnected) return;
@@ -200,12 +318,23 @@ function exDraw() {
 function exBind(root) {
   root.addEventListener('click', (ev) => {
     const t = ev.target;
+    const fb = t.closest('[data-ex-fold]');
+    if (fb) {
+      const k = fb.dataset.exFold, open = !exS.fold[k]; exS.fold[k] = open;
+      fb.setAttribute('aria-expanded', String(open));
+      const b = root.querySelector(`#ex-${k}-b`); if (b) b.hidden = !open;
+      exViewSave(); return;
+    }
+    const pb = t.closest('[data-ex-pdf]'); if (pb) { exPdf(pb.dataset.exPdf); return; }
+    const cb = t.closest('[data-ex-case]'); if (cb) { exGoCase(cb.dataset.exCase); return; }
+    const mo = t.closest('[data-ex-more]'); if (mo) { mo.classList.toggle('full'); return; }
+    if (t.closest('#ex-top')) return;
     const tg = t.closest('[data-ex-tgl]');
     if (tg) { const k = tg.dataset.exTgl; exS.f[k] = !exS.f[k]; tg.classList.toggle('on', exS.f[k]); tg.setAttribute('aria-pressed', exS.f[k]); exDraw(); return; }
     const kb = t.closest('[data-ex-type]');
     if (kb) { exS.f.type = kb.dataset.exType; root.querySelectorAll('[data-ex-type]').forEach((b) => { b.classList.toggle('on', b === kb); b.setAttribute('aria-pressed', b === kb); }); exDraw(); return; }
     if (t.closest('#ex-ref')) {
-      exLoad(true).then(() => { const f = root.querySelector('#ex-filter'); if (f) f.innerHTML = exFilterHtml(); exDraw(); }).catch((e) => toast(e.message));
+      exLoad(true).then(() => { const f = root.querySelector('#ex-filter'); if (f) f.innerHTML = exFilterHtml(); exDrawTop(); exDraw(); }).catch((e) => toast(e.message));
       return;
     }
     if (t.closest('a, input, select, .ipo-detail')) return;
@@ -228,6 +357,7 @@ async function renderExit(host) {
     <div class="ipo-top"><div class="ipo-sumrow" id="ex-sum">${exSummary()}</div>
       ${infoBtn('market/exit')}
       <button class="btn ghost" type="button" id="ex-ref">${ico('refresh', 'sm')}새로고침</button></div>
+    <div class="ex-top" id="ex-top">${exInsHtml()}${exCandHtml()}</div>
     <section class="card ipo-card">
       <div id="ex-filter">${exFilterHtml()}</div>
       <div class="ex-body" id="ex-body"><div class="empty">불러오는 중…</div></div>
@@ -242,6 +372,7 @@ async function renderExit(host) {
   }
   if (exS.host !== host || !host.isConnected) return;
   root.querySelector('#ex-filter').innerHTML = exFilterHtml(); // 회수 방식·연도 목록은 자료를 읽은 뒤에
+  exDrawTop();
   exDraw();
   const o = root.querySelector('.ex-row.open'); if (o && exS.jump) { exS.jump = false; o.scrollIntoView({ block: 'center' }); }
 }
@@ -289,9 +420,14 @@ function exInfo() {
         '기본은 MOIC 높은 순입니다. 2～3년 내는 보유 기간 3.0년 이하, 10배 이상은 MOIC 10.0배 이상만 남깁니다.',
         'MOIC는 회수 금액을 투자 금액으로 나눈 값이고, 기사에 배수만 나온 사례는 기사 값을 씁니다. 근거는 행을 펼치면 보입니다.',
         '보유 기간은 첫 투자 달부터 회수 달까지입니다. 나눠 투자한 사례는 첫 투자 달을 씁니다.',
-        '회수 아래 계약, 진행은 아직 대금을 다 받지 않은 거래입니다.',
+        '회수 아래 계약, 진행은 아직 대금을 다 받지 않은 거래입니다. 시점 미확인은 회수 달을 공시나 기사 원문으로 확인하지 못한 사례입니다.',
         '행을 누르면 매수자, 지분, 메모와 출처 기사가 나옵니다.',
         '자료는 일주일에 한 번 새로 만듭니다. 기준일이 8일 넘게 지나면 빨간 글씨로 표시합니다.',
+      ]],
+      ['시사점과 후보', [
+        '시사점은 모은 사례를 같은 거래끼리 묶고 해외 회사와 보유 20년 이상을 뺀 뒤 공통점과 성공 유형으로 나눈 것입니다. 대표 사례를 누르면 아래 표에서 그 사례를 펼칩니다.',
+        '후보는 지금 웍스 딜소싱 탭과 DART 타법인출자 현황에서 성공 유형과 닮은 회사를 고른 것입니다. 링크는 그 회사가 있는 웍스 탭이나 공시 원문으로 갑니다.',
+        '전체 보기는 팀 파일함 _웍스/회수 사례의 원문 노트 pdf를 엽니다. 시사점과 후보는 시장동향 담당이 새로 만들 때 바뀝니다.',
       ]],
     ],
   };
