@@ -722,6 +722,9 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .card-head .meta { font-size: var(--fs-md); }
   .empty { font-size: var(--fs-base); }
   .card > .empty { padding-left: 16px; padding-right: 16px; }
+  /* 12/16 사용자 "폰에서 불러오는 중이 너무 왼쪽": 폰은 #page 좌우 여백이 0이라 카드 밖 문구가 화면 끝에 붙었음. 첫 화면 전체 로딩은 가운데, 메일 목록·본문 등 카드 밖 칸은 카드와 같은 16 */
+  #page > .empty { padding: var(--sp-12) 16px; text-align: center; }
+  .mail-items > .empty, .mail-pane > .empty, #cal-body > .empty, .ev-list > .empty, #cc-body > .empty, #sl-body > .empty { padding-left: 16px; padding-right: 16px; }
   .toast { left: 16px; right: 16px; max-width: none; justify-content: center; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; padding: 12px 16px; font-size: var(--fs-base); line-height: 22px; text-align: center; }
   .toast.err, .toast.act { text-align: left; padding-right: 8px; }
   .toast.err .toast-t, .toast.act .toast-t { flex: 1; }
@@ -877,7 +880,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .mhome .mh-today { border-bottom: 8px solid var(--row); }
-  .mhome .mh-grid { padding-top: var(--sp-6); }
+  .mhome .mh-grid { padding-top: var(--sp-2); } /* 12/16 메뉴가 인사 바로 아래로 올라와 위 여백을 줄임 */
 }
 
 @media (max-width: 760px) {

@@ -842,7 +842,7 @@ function homePrenew() {
   prenewHomeBlock().then((h) => { const box = $('#home-pn'); if (!box) return; if (h) { box.outerHTML = h; prenewBind($('#home-pn')); } else box.remove(); }).catch(() => { $('#home-pn')?.remove(); });
 }
 
-// ---------- 폰 첫 화면: 오늘 한 묶음 + 하이웍스 앱처럼 메뉴 모음(12/06 '첫눈에 오늘 할 것'으로 오늘을 위로) ----------
+// ---------- 폰 첫 화면: 인사 → 메뉴 모음(하이웍스 앱처럼) → 오늘 한 묶음. 12/06 오늘을 위로 올렸다가 12/16 사용자 "일정이 메일 등 네모 박스보다 위에 보이지 않게"로 메뉴를 다시 위로 ----------
 function renderHomeMobile() {
   const td = today(), d = new Date();
   const open = tmTodos();
@@ -876,6 +876,7 @@ function renderHomeMobile() {
       <div class="sub">${greet(d.getHours())}</div>
       ${ms.length ? `<div class="mh-dd">${ms.map((m) => `<a class="mh-ddc" href="#calendar"><span>${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><b>D-${diffDays(m.date, td)}</b></a>`).join('')}</div>` : ''}
     </section>
+    <nav class="mh-grid">${menu.map(([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`).join('')}</nav>
     <section class="mh-today">
       <div class="mh-head"><h2>오늘</h2></div>
       <ul class="mh-list" id="mh-ev"><li class="mh-empty">불러오는 중…</li></ul>
@@ -884,7 +885,6 @@ function renderHomeMobile() {
         ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}` : ''}
     </section>
     <div id="home-mb" hidden></div>
-    <nav class="mh-grid">${menu.map(([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`).join('')}</nav>
     <div id="home-pn"></div>
   </div>`;
   PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
