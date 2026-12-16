@@ -129,7 +129,7 @@ function rqDraw() {
     <form class="rq-new" id="rq-new"><textarea class="area" id="rq-t" rows="3" aria-label="요청사항" placeholder="${esc(RQ_HINT[page] || '예: 이런 기능이 있으면 좋겠습니다')}" required>${esc(draft)}</textarea>
       <div class="rq-act"><button class="btn sm primary" ${rqS.busy ? 'disabled' : ''}>등록</button></div></form>
     <ul class="rq-list">${list.length ? open.map(rqItemHTML).join('') : '<li class="rq-none">아직 요청이 없습니다</li>'}</ul>
-    ${done.length ? `<button type="button" class="rq-fold" data-rqdone aria-expanded="${rqS.showDone}" aria-controls="rq-done">반영 완료 ${done.length}건<svg class="i sm" aria-hidden="true"><use href="#i-right"/></svg></button>
+    ${done.length ? `<button type="button" class="rq-fold" data-rqdone aria-expanded="${rqS.showDone}" aria-controls="rq-done">${ico('right', 'sm')}반영 완료<span class="n">${done.length}건</span></button>
     <ul class="rq-list" id="rq-done"${rqS.showDone ? '' : ' hidden'}>${rqS.showDone ? done.map(rqItemHTML).join('') : ''}</ul>` : ''}`;
 }
 
