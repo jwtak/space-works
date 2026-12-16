@@ -127,7 +127,7 @@
 }
 
 /* 대표님 보기 전용(2026-12-10, cash.js csRO): 고치는 버튼은 숨기고 편집이 열리던 줄은 손가락 모양 없앰 */
-.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit], [data-ipair], [data-iunpair], [data-ipid], [data-noev], [data-noev-undo]) { display: none; }
+.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit], [data-ipair], [data-iunpair], [data-ipid], [data-noev], [data-noev-undo], [data-xdraft], [data-xmail], [data-xadd], [data-xedit], [data-xoff]) { display: none; }
 .cs-ro tr:is([data-acc], [data-pid], [data-wid], [data-cedit]) { cursor: default; }
 
 /* 세금계산서 탭(2026-12-11, cashinv.js): 공급자 열은 내용에 맞게, 값 열은 같은 폭 */
@@ -154,3 +154,19 @@
 .ci-psel { height: 28px; width: auto; max-width: 240px; font-size: var(--fs-md); }
 .cs-sheet td .ci-dot { display: inline-block; width: 4px; height: 4px; margin-left: 4px; border-radius: 50%; background: var(--primary); vertical-align: 2px; }
 .cs-ro .ci-psel { display: none; }
+
+/* 이체 요청 탭(2026-12-16, cashxfer.js): 받는 곳, 내용, 근거는 내용에 맞게 넓게, 값 열(은행, 계좌, 금액, 상태)은 같은 폭 */
+.xf-mon { display: flex; align-items: center; gap: 8px; }
+.xf-mon b { font-size: var(--fs-lg); min-width: 104px; text-align: center; font-variant-numeric: tabular-nums; }
+.xf-tbl th:nth-child(1) { width: 18%; } .xf-tbl th:nth-child(5) { width: 14%; } .xf-tbl th:nth-child(6) { width: 25%; } .xf-tbl th:nth-child(3) { width: 13%; }
+.xf-tbl th:nth-child(2), .xf-tbl th:nth-child(4), .xf-tbl th:nth-child(7) { width: 10%; }
+.xf-tbl tr.xf-off > td { color: var(--text3); }
+.xf-tbl tr.xf-off b { font-weight: 400; text-decoration: line-through; }
+.xf-card h2 { white-space: nowrap; }
+#xf-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 760px) {
+  .xf-card .card-head { flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
+  .xf-card #xf-meta { order: 3; flex-basis: 100%; }
+  .xf-card .cs-unit { display: none; }
+  .xf-card .card-head .act { flex-wrap: wrap; justify-content: flex-start; order: 4; flex-basis: 100%; }
+}
