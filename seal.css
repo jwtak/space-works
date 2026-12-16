@@ -255,7 +255,7 @@
   body:has(.sl-dv) .sl-prnote { display: block; margin: var(--sp-4) 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
 }
 
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   /* 폰: 왼쪽 메뉴를 위쪽 작성하기 단추와 가로로 밀리는 메뉴 줄로 */
   .sl-shell { display: block; min-height: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
   .sl-side { gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); background: none; border: 0; }
@@ -301,7 +301,7 @@
   .sl-ft, .sl-ft > tbody { display: block; }
   .sl-ft > tbody > tr { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
   .sl-ft > tbody > tr > th, .sl-ft > tbody > tr > td { width: auto; padding: var(--sp-2); border-bottom: 1px solid var(--line); }
-  .sl-lt > tbody > tr, .sl-dline { grid-template-columns: 1fr; }
+  .sl-lt > tbody > tr, .sl-dline { grid-template-columns: minmax(0, 1fr); } /* 12/16: 결재란 표가 폰 폭을 밀지 않게 */
   .sl-lt > tbody > tr > th, .sl-dline > th { display: flex; align-items: center; justify-content: space-between; }
   .sl-lh2 .sl-add { position: static; }
   .sl-dtitle { margin-bottom: var(--sp-4); font-size: var(--fs-2xl); line-height: var(--lh-2xl); }
@@ -347,12 +347,12 @@
 .sl-dv .sl-dbody { padding: var(--sp-6) var(--sp-1) var(--sp-6); }
 .sl-dv .sl-rtitle { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0 0 var(--sp-5); font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 400; color: var(--ink); }
 .sl-star { flex: none; width: 16px; height: 16px; margin-top: 6px; color: #C3C7CD; }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .sl-dv .sl-dhead > tbody > tr > th { width: auto; }
   .sl-dv .sl-dhead > tbody > tr.sl-dline > th { justify-content: center; }
   .sl-dv .sl-dtitle { font-size: var(--fs-2xl); line-height: var(--lh-2xl); }
 }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .sl-dv .sl-dhead > tbody > tr > th, .sl-dv .sl-dhead > tbody > tr > td { height: auto; min-height: 36px; border: 0; border-bottom: 1px solid var(--sl-hw-line); }
   .sl-dv .sl-dhead > tbody > tr > th { display: flex; align-items: center; justify-content: center; }
 }
@@ -369,4 +369,64 @@
 .sl-bx-list button:hover { background: var(--fill); }
 .sl-bx-list button span { overflow-wrap: anywhere; }
 .sl-bx-none { padding: var(--sp-4) var(--sp-3); font-size: var(--fs-md); color: var(--text3); }
-@media (max-width: 760px) { .sl-boxin { flex-wrap: wrap; } .sl-boxin .btn { width: 100%; } }
+@media screen and (max-width: 760px) { .sl-boxin { flex-wrap: wrap; } .sl-boxin .btn { width: 100%; } }
+
+/* 12/16 법인카드 지출결의서: 작성 화면 카드 칸과 구매 내역, 문서 보기 요약 표와 본문 */
+.sl-wr [hidden] { display: none !important; }
+.sl-cf + .sl-ft2 { border-top: 0; }
+.sl-items { border-top: 1px solid var(--line2); }
+.sl-ir { display: grid; grid-template-columns: minmax(0, 1fr) 88px 128px 128px 32px; gap: var(--sp-2); align-items: center; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.sl-ir .input { width: 100%; min-width: 0; }
+.sl-ih { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 600; color: var(--text2); }
+.sl-ih span, .sl-iam { padding-left: calc(var(--sp-3) + 1px); }
+.sl-iam { font-size: var(--fs-base); line-height: var(--lh-base); }
+.sl-ir .sl-x { justify-self: center; }
+.sl-itot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding-top: var(--sp-3); }
+.sl-itot .btn { gap: var(--sp-1); }
+.sl-isum { margin-left: auto; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; }
+.sl-ctop { width: 100%; margin: 0 0 var(--sp-6); border-collapse: collapse; table-layout: fixed; border: 1px solid var(--sl-hw-out, var(--line2)); }
+.sl-ctop th, .sl-ctop td { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--sl-hw-line, var(--line)); font-size: var(--fs-md); line-height: var(--lh-md); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.sl-ctop th { background: var(--sl-hw-th, var(--fill)); font-weight: 400; color: var(--text2); }
+.sl-ctop td { color: var(--ink); }
+.sl-dbody .sl-cbody p { margin: 0 0 var(--sp-1); font-size: var(--fs-base); line-height: var(--lh-base); }
+.sl-dbody .sl-cbody p.sl-cl0 { margin-bottom: var(--sp-2); }
+.sl-dbody .sl-cbody p.sl-cl0:last-child { margin: var(--sp-4) 0 0; }
+.sl-cl1 { padding-left: var(--sp-4); }
+.sl-cl2 { padding-left: var(--sp-8); }
+.sl-cl3 { padding-left: var(--sp-12); }
+.sl-cit { width: calc(100% - var(--sp-12)); margin: var(--sp-2) 0 var(--sp-2) var(--sp-12); border-collapse: collapse; }
+.sl-cit th, .sl-cit td { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--sl-hw-line, var(--line)); font-size: var(--fs-md); line-height: var(--lh-md); text-align: left; overflow-wrap: anywhere; }
+.sl-cit th { background: var(--sl-hw-th, var(--fill)); font-weight: 400; color: var(--text2); }
+.sl-cit th:not(:first-child), .sl-cit td:not(:first-child) { width: 120px; }
+@media screen and (max-width: 760px) {
+  .sl-ih { display: none; }
+  .sl-ir { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "n n n n" "q p a x"; }
+  .sl-ir [data-f="n"] { grid-area: n; }
+  .sl-ir [data-f="q"] { grid-area: q; }
+  .sl-ir [data-f="p"] { grid-area: p; }
+  .sl-ir .sl-iam { grid-area: a; }
+  .sl-ir .sl-x { grid-area: x; }
+  .sl-ir .input { height: var(--h-lg); }
+  .sl-isum { flex-basis: 100%; margin-left: 0; }
+  .sl-ctop thead { display: none; }
+  .sl-ctop, .sl-ctop tbody, .sl-ctop tr { display: block; }
+  .sl-ctop td { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--sp-3); border-width: 0 0 1px; }
+  .sl-ctop td::before { content: attr(data-h); color: var(--text3); }
+  .sl-ctop td:last-child { border-bottom: 0; }
+  .sl-cl1 { padding-left: var(--sp-2); }
+  .sl-cl2 { padding-left: var(--sp-4); }
+  .sl-cl3 { padding-left: var(--sp-6); }
+  .sl-cit { width: 100%; margin-left: 0; }
+  .sl-cit th:not(:first-child), .sl-cit td:not(:first-child) { width: 72px; }
+}
+/* 인쇄: A4 폭이 760px보다 좁아 폰 배치가 걸리지 않게 위 폰 규칙은 screen만(12/16). 화면 틀의 100vh 스크롤 칸을 풀어 한 장에 다 나오게 */
+@media print {
+  @page { size: A4; margin: 12mm 12mm 14mm; }
+  body:has(.sl-dv) .app, body:has(.sl-dv) .main { display: block; height: auto; }
+  body:has(.sl-dv) .scroll { overflow: visible; }
+  body:has(.sl-dv) .sl-nfail { display: none !important; }
+  body:has(.sl-cardv) .sl-recbox, body:has(.sl-cardv) .sl-att { display: none !important; }
+  .sl-cardv .sl-dtitle { margin-bottom: var(--sp-3); }
+  .sl-cardv .sl-dbody { padding: var(--sp-5) 0 0; }
+  .sl-cardv .sl-ctop { margin-bottom: var(--sp-4); }
+}
