@@ -166,6 +166,7 @@ svg.i.lg { width: 22px; height: 22px; }
 .card-head h2 .n { color: var(--primary); font-weight: 600; margin-left: 2px; }
 .card-head .meta { font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
 .card-head .act { margin-left: auto; }
+.card-head > div.act:not(.cal-filter) { display: flex; align-items: center; gap: var(--sp-2); }
 .card-body { padding: 0 24px 20px; }
 .card-sep { height: 1px; background: var(--line); margin: 0 24px; }
 
