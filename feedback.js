@@ -92,13 +92,19 @@ function rqCount() {
   document.querySelectorAll('[data-cnt=req]').forEach((el) => { el.textContent = n || ''; });
 }
 
+// 글 안 주소는 링크로(12/16). 웍스 주소는 해시만 남겨 이 창에서 열고, 밖 주소는 새 탭
+const RQ_APP = location.origin + location.pathname;
+const rqText = (s) => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,)'"]/g, (u) => {
+  const raw = u.replace(/&amp;/g, '&'), own = raw.startsWith(RQ_APP) && /^#[\w/-]*$/.test(raw.slice(RQ_APP.length));
+  return own ? `<a href="${raw.slice(RQ_APP.length)}">${u}</a>` : `<a href="${u}" target="_blank" rel="noopener">${u}</a>`;
+});
 function rqItemHTML(x) {
   const mine = rqMine(x.email), done = x.status === 'done', ed = (rid) => rqS.edit === `${x.id}|${rid}`;
   return `<li class="rq-it${done ? ' done' : ''}" data-id="${esc(x.id)}">
     <div class="rq-meta"><b>${esc(x.by)}</b><span>${rqWhen(x.at)}</span>${x.edited ? '<span>수정됨</span>' : ''}${rqS.scope === 'all' ? `<span>${esc(CRUMB[x.page] || x.page)}</span>` : ''}
       <span class="chip ${done ? 'green' : 'blue'} rq-st">${done ? '반영 완료' : '요청'}</span></div>
-    ${ed('') ? rqEditForm(x.id, '') : `<p class="rq-txt">${esc(x.text)}</p>`}
-    ${(Array.isArray(x.replies) ? x.replies : []).filter(Boolean).map((r) => `<div class="rq-re"><div class="rq-meta"><b>${esc(r.by)}</b><span>${rqWhen(r.at)}</span>${r.edited ? '<span>수정됨</span>' : ''}${r.id && rqMine(r.email) && !ed(r.id) ? `<button type="button" class="rq-redit" data-edit="${esc(x.id)}" data-rid="${esc(r.id)}">수정</button>` : ''}</div>${ed(r.id) ? rqEditForm(x.id, r.id) : `<p class="rq-txt">${esc(r.text)}</p>`}</div>`).join('')}
+    ${ed('') ? rqEditForm(x.id, '') : `<p class="rq-txt">${rqText(x.text)}</p>`}
+    ${(Array.isArray(x.replies) ? x.replies : []).filter(Boolean).map((r) => `<div class="rq-re"><div class="rq-meta"><b>${esc(r.by)}</b><span>${rqWhen(r.at)}</span>${r.edited ? '<span>수정됨</span>' : ''}${r.id && rqMine(r.email) && !ed(r.id) ? `<button type="button" class="rq-redit" data-edit="${esc(x.id)}" data-rid="${esc(r.id)}">수정</button>` : ''}</div>${ed(r.id) ? rqEditForm(x.id, r.id) : `<p class="rq-txt">${rqText(r.text)}</p>`}</div>`).join('')}
     ${rqS.reply === x.id ? `<form class="rq-rf" data-rf="${esc(x.id)}"><textarea class="area" name="t" rows="2" placeholder="의견을 입력하세요" required aria-label="의견">${esc(rqS.replyDraft)}</textarea>
       <div class="rq-act"><button type="button" class="btn sm grey" data-rcancel>취소</button><button class="btn sm primary" ${rqS.busy ? 'disabled' : ''}>등록</button></div></form>` : ''}
     <div class="rq-tools">
@@ -124,7 +130,7 @@ function rqDraw() {
 }
 
 // 알림(12/09 사용자 「달릴 때마다 메일 or 폰알림」): 새 요청과 의견만, 받는 사람은 works-api rq-notify가 정함.
-// 새 요청은 쓴 사람별(탁지원 글은 없음, 배청준은 탁지원과 유선열, 그 밖은 탁지원), 의견은 그 요청을 처음 쓴 사람에게만. 기다리지 않고, 실패하면 알림만
+// 새 요청은 쓴 사람별(탁지원 글은 없음, 배청준은 탁지원과 유선열, 그 밖은 탁지원), 의견은 요청자와 대표님 두 분(의견 단 사람 본인은 뺌, 12/16). 기다리지 않고, 실패하면 알림만
 function rqNotify(id, rid = '') {
   if (typeof worksApi !== 'function' || !WORKS_API) return;
   const x = rqS.items.find((i) => i.id === id);

@@ -33,6 +33,7 @@
 .rq-txt { margin: var(--sp-2) 0 0; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); white-space: pre-wrap; }
 .rq-re { margin-top: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--hover); border-left: 2px solid var(--primary); }
 .rq-re .rq-txt { margin-top: 4px; }
+.rq-txt a { color: var(--primary); overflow-wrap: anywhere; }
 .rq-rf { margin-top: 12px; }
 .rq-ef { margin-top: 6px; }
 .rq-redit { margin-left: auto; padding: 0; border: 0; background: none; font-size: var(--fs-md); color: var(--text3); cursor: pointer; }
