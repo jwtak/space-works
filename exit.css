@@ -1,0 +1,58 @@
+/* 시장동향 › 회수 사례 (exit.js) — 요약 줄·필터·펼친 행·상자는 ipo.css, 필터 이름표·링크는 radar.css, 칩은 pe.css, 출처 목록과 seg 필터 모양은 ma.css(.ma-page)를 그대로 쓰고 여기엔 새로 필요한 것만.
+   표는 왼쪽 정렬, 머리글과 값 시작선 일치. 이름 칸 둘은 넓게, 값 칸 넷(투자, 회수, 보유 기간, MOIC)은 같은 폭. 간격 4·8·12·16·24 */
+
+/* 표: 피투자회사 | 투자자 | 투자 | 회수 | 보유 기간 | MOIC | 회수 방식 | 출처 | 펼침 */
+.ex-cols { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr) minmax(0, 1fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
+.ex-head { min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); word-break: keep-all; }
+.ex-head + .ex-row { border-top: 0; }
+.ex-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+.ex-line:hover { background: var(--hover); }
+.ipo-row.open > .ex-line { padding: 12px 11px; background: var(--primary-soft); } /* 펼친 행은 ipo.css가 상자(바깥 여백 12 + 선 1)로 감싸므로 좌우 24에서 13을 뺀다(ma.css와 같음) */
+.ipo-row.open > .ex-line .pe-ds { background: var(--card); }
+.ex-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.ex-line .ipo-sub { white-space: normal; }
+.ex-line .ipo-ttl { font-size: inherit; line-height: inherit; color: var(--ink); text-align: left; }
+.ex-line:hover .ipo-ttl, .ipo-row.open > .ex-line .ipo-ttl { color: var(--primary); }
+.ex-c-inv { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.ex-type { height: 20px; padding: 0 6px; }
+.ex-c-route .ipo-sub, .ex-c-src { color: var(--text2); }
+.ex-k { display: none; }
+.ex-v { display: block; }
+.ex-v b { font-weight: 700; }
+.ex-c-chev { display: flex; justify-content: flex-end; }
+
+/* 조건 버튼 둘은 각각 켜고 끔 */
+.ex-page .ex-finf { padding-top: var(--sp-3); padding-bottom: var(--sp-3); gap: 8px 24px; }
+.ex-sel { min-width: 132px; }
+
+/* 홈 카드 */
+.ex-home .list li { align-items: center; }
+.ex-home .ex-hm { flex: none; margin-left: var(--sp-3); font-size: var(--fs-lg); font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+.ex-sep { display: inline-block; width: 1px; height: 10px; margin: 0 6px; background: var(--line2); vertical-align: 0; }
+
+/* 카드가 900보다 좁으면 출처 칸은 펼친 행으로 */
+@container (max-width: 899px) {
+  .ex-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.2fr) 16px; gap: 12px; }
+  .ex-c-src { display: none; }
+}
+
+/* 760보다 좁으면(폰 포함) 한 사례를 카드처럼: 회사·펼침 / 투자자 / 투자·회수·보유 기간·MOIC 한 줄(회수 방식과 출처는 펼친 행) */
+@container (max-width: 760px) {
+  .ex-head { display: none; }
+  .ex-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 0 16px; align-items: start; }
+  .ex-line { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+  .ipo-row.open > .ex-line { padding: 16px 7px; }
+  .ex-c-tgt { grid-column: 1 / 4; grid-row: 1; font-size: var(--fs-lg); }
+  .ex-c-tgt .ipo-sub { font-size: var(--fs-md); }
+  .ex-c-chev { grid-column: 4; grid-row: 1; }
+  .ex-c-inv { grid-column: 1 / -1; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+  .ex-c-route { display: none; }
+  .ex-n { padding-top: var(--sp-1); }
+  .ex-k { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+  .ex-n .ipo-sub { font-size: var(--fs-md); }
+}
+
+@media (max-width: 760px) {
+  .ex-page .ex-finf { gap: 12px; }
+  .ex-sel { flex: 1 1 0; min-width: 0; }
+}

@@ -787,6 +787,7 @@ function renderHome() {
         <div id="home-ev"></div>
         <div id="home-ipo"></div>
         <div id="home-news"></div>
+        <div id="home-exit"></div>
         <section class="card sec-brief" ${!b.text && !G.isOwner ? 'hidden' : ''}>
           <div class="card-head"><h2>AI 브리핑</h2><span class="meta">${bt ? `${bt.getMonth() + 1}/${bt.getDate()} ${pad(bt.getHours())}:${pad(bt.getMinutes())} 갱신` : ''}</span></div>
           <div class="card-body brief">${b.text ? mdRender(b.text) : '<div class="empty">브리핑 없음</div>'}</div>
@@ -834,7 +835,13 @@ function renderHome() {
   if (typeof newsHomeBlock === 'function') newsHomeBlock().then((h) => { const box = $('#home-news'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
   if (typeof pipeHomeBlock === 'function') pipeHomeBlock().then((h) => { const box = $('#home-pp'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
   homePrenew();
+  homeExit();
   if (typeof mbMount === 'function') mbMount(); // 아침 브리핑(mbrief.js, 탁지원만)
+}
+// 회수 사례(exit.js exitHomeBlock, 2026-12-16 배청준 대표님 요청): PC 홈 왼쪽 딜 뉴스 아래, 폰 홈 맨 아래
+function homeExit() {
+  if (typeof exitHomeBlock !== 'function') { $('#home-exit')?.remove(); return; }
+  exitHomeBlock().then((h) => { const box = $('#home-exit'); if (!box) return; if (h) { box.outerHTML = h; exitHomeBind($('#home-exit')); } else box.remove(); }).catch(() => { $('#home-exit')?.remove(); });
 }
 // 이번 주 새로 걸린 후보(round.js prenewHomeBlock, 2026-11-18): PC 홈 왼쪽 위, 폰 홈 '오늘' 아래
 function homePrenew() {
@@ -886,6 +893,7 @@ function renderHomeMobile() {
     </section>
     <div id="home-mb" hidden></div>
     <div id="home-pn"></div>
+    <div id="home-exit"></div>
   </div>`;
   PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
   PAGE.querySelector('[data-brief]')?.addEventListener('click', (e) => {
@@ -905,6 +913,7 @@ function renderHomeMobile() {
     box.querySelectorAll('[data-ev]').forEach((li) => li.addEventListener('click', () => openEventModal(li.dataset.ev, r.events, () => { delete CALC[`${ymd(s0)}|${ymd(addDays(s0, 1))}`]; renderHome(); })));
   }).catch((e) => { const box = $('#mh-ev'); if (box) box.innerHTML = `<li class="mh-empty">${esc(errShow(e.message))}</li>`; });
   homePrenew();
+  homeExit();
   if (typeof mbMount === 'function') mbMount();
   G.get('/me/mailFolders/inbox?$select=unreadItemCount').then((j) => { const n = $('#mh-mail'); if (n && j.unreadItemCount) { n.textContent = j.unreadItemCount > 99 ? '99+' : j.unreadItemCount; n.hidden = false; } }).catch(() => {});
 }
