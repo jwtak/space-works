@@ -1480,9 +1480,9 @@ async function mailSaveAll(x, atts, btn, big = []) {
   finally { if (btn) btn.disabled = false; if (bad.length) toast(`받지 못한 첨부: ${bad.join(', ')}`); }
 }
 
-/* 미리보기 창: 이미지 <img>, PDF <iframe src=blob:>, 텍스트 <pre>. 미리보기 되는 첨부끼리 ←/→ */
+/* 미리보기 창: 이미지 <img>, PDF는 pdfShow(PC 내장 뷰어, 폰 pdf.js), 텍스트 <pre>. 미리보기 되는 첨부끼리 ←/→ */
 function mailPreviewAtt(x, list, start) {
-  let i = start, url = null;
+  let i = start, url = null, pdfOff = null;
   const w = mailModal(`<div class="mail-pv-head"><h3 class="mail-apv-n"></h3>
       <button class="btn sm" type="button" data-save>저장</button>
       <button class="iconbtn" type="button" data-close aria-label="닫기">${mi('close')}</button></div>
@@ -1494,6 +1494,7 @@ function mailPreviewAtt(x, list, start) {
     title.textContent = list.length > 1 ? `${a.name}  (${i + 1}/${list.length})` : a.name;
     body.innerHTML = '<div class="empty">불러오는 중…</div>';
     if (url) { URL.revokeObjectURL(url); url = null; }
+    pdfOff?.(); pdfOff = null;
     try {
       const blob = await mailAttBlob(x, a);
       if (my !== i || !w.isConnected) return;
@@ -1504,8 +1505,9 @@ function mailPreviewAtt(x, list, start) {
         return;
       }
       // 첨부의 contentType을 그대로 쓰지 않고 정해 둔 그림·PDF 형식으로만 연다 (HTML 등이 앱 출처에서 열리지 않게)
-      url = URL.createObjectURL(new Blob([blob], { type: kind === 'pdf' ? 'application/pdf' : mailPvImgType(a) }));
-      body.innerHTML = kind === 'pdf' ? `<iframe class="mail-apv-pdf" src="${url}" title="${esc(a.name)}"></iframe>` : `<img class="mail-apv-img" src="${url}" alt="${esc(a.name)}">`;
+      if (kind === 'pdf') { pdfOff = pdfShow(body, blob, a.name); return; }
+      url = URL.createObjectURL(new Blob([blob], { type: mailPvImgType(a) }));
+      body.innerHTML = `<img class="mail-apv-img" src="${url}" alt="${esc(a.name)}">`;
     } catch (e) { if (my === i) body.innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; }
   };
   const go = (d) => { if (list.length < 2) return; i = (i + d + list.length) % list.length; show(); };
@@ -1514,7 +1516,7 @@ function mailPreviewAtt(x, list, start) {
   const onKey = (e) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
   document.addEventListener('keydown', onKey);
   const close = w.close;
-  w.close = () => { document.removeEventListener('keydown', onKey); if (url) URL.revokeObjectURL(url); close(); };
+  w.close = () => { document.removeEventListener('keydown', onKey); if (url) URL.revokeObjectURL(url); pdfOff?.(); close(); };
   show();
 }
 

@@ -364,15 +364,8 @@ function slReauthStart(id) {
 }
 
 // ---------- 외부 도구(필요할 때만 불러옴) ----------
-let SL_PDFJS = null, SL_LIB = null;
-async function slPdfjs() {
-  if (SL_PDFJS) return SL_PDFJS;
-  const base = new URL('vendor/pdfjs/', location.href).href;
-  const m = await import(`${base}pdf.min.mjs`);
-  m.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
-  SL_PDFJS = { m, opt: { cMapUrl: `${base}cmaps/`, cMapPacked: true, standardFontDataUrl: `${base}standard_fonts/`, wasmUrl: `${base}wasm/`, enableScripting: false, isEvalSupported: false } };
-  return SL_PDFJS;
-}
+let SL_LIB = null;
+const slPdfjs = () => pdfjsLoad(); // pdf.js 불러오기는 app.js 공용(PDF 미리보기와 같이 씀)
 async function slPdfLib() {
   if (SL_LIB || window.PDFLib) return (SL_LIB = window.PDFLib);
   await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/pdf-lib.min.js'; s.onload = res; s.onerror = () => rej(new Error('PDF 도구를 불러오지 못했습니다')); document.head.appendChild(s); });
@@ -1686,15 +1679,15 @@ async function slSign(r0, my0, mail, note) {
 // 최종 날인 전 날인본 미리보기(확정해야 올라감)
 function slPreview(bytes, r) {
   return new Promise((res) => {
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    let done = false;
+    let done = false, off = null;
     const close = openSheet(`<h3>날인본 확인</h3><div class="sl-kv"><span>문서</span><b>${esc(r.title)}</b><span>쪽수</span><b>${r.file.pages + 1}쪽</b></div>
-      <iframe class="sl-pv" src="${url}" title="날인본 미리보기"></iframe>
+      <div class="sl-pv"></div>
       <div class="sl-foot"><button type="button" class="btn" data-no>취소</button><button type="button" class="btn primary" data-yes>확정</button></div>`, (el, cl) => {
       el.querySelector('[data-no]').onclick = () => { done = true; cl(); res(false); };
       el.querySelector('[data-yes]').onclick = () => { done = true; cl(); res(true); };
+      off = pdfShow(el.querySelector('.sl-pv'), bytes, '날인본 미리보기');
     }, 'sl-wide');
-    const obs = new MutationObserver(() => { if (!document.querySelector('.sl-pv')) { obs.disconnect(); URL.revokeObjectURL(url); if (!done) res(false); } });
+    const obs = new MutationObserver(() => { if (!document.querySelector('.sl-pv')) { obs.disconnect(); off?.(); if (!done) res(false); } });
     obs.observe(document.body, { childList: true });
     void close;
   });

@@ -285,6 +285,76 @@ const mailId = (s) => String(s || '').toLowerCase().split('@')[0]; // 옛 주소
 const isMe = (email) => !!email && mailId(email) === mailId(G.account?.username);
 const personName = (email) => Object.keys(PEOPLE_MAIL).find((n) => mailId(PEOPLE_MAIL[n]) === mailId(email)) || mailId(email);
 
+/* ---------- PDF 미리보기 공용(2026-12-17 사용자 "폰에서 PDF 미리보기가 안 뜸") ----------
+   파일함, 메일 첨부, 파이프라인 자료(파일함 미리보기), 전자서명 날인본 확인이 같이 쓴다.
+   PC는 브라우저 내장 뷰어(iframe blob:). 폰과 터치 기기, 내장 뷰어가 없는 브라우저는 iframe 안 PDF를 못 그려서
+   (안드로이드 Chrome 빈 칸, 아이폰 Safari 첫 쪽만) vendor/pdfjs로 쪽마다 canvas에 그려 세로로 넘긴다.
+   pdf.js는 처음 미리보기를 열 때만 불러오고, 화면 근처 쪽만 그리고 멀어진 쪽은 지워 큰 파일도 메모리가 차지 않게 한다.
+   pdfShow(host, blob|bytes, name) → 닫을 때 부르는 정리 함수. ?pdfjs=1 이면 PC에서도 pdf.js(시험용) */
+let PDFJS = null;
+async function pdfjsLoad() {
+  if (PDFJS) return PDFJS;
+  const base = new URL('vendor/pdfjs/', location.href).href;
+  const m = await import(`${base}pdf.min.mjs`);
+  m.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+  PDFJS = { m, opt: { cMapUrl: `${base}cmaps/`, cMapPacked: true, standardFontDataUrl: `${base}standard_fonts/`, wasmUrl: `${base}wasm/`, enableScripting: false, isEvalSupported: false } };
+  return PDFJS;
+}
+const pdfNative = () => !/[?&]pdfjs=1/.test(location.search) && !isMobile() && !matchMedia('(pointer: coarse)').matches && navigator.pdfViewerEnabled !== false;
+function pdfShow(host, data, name = '') {
+  if (pdfNative()) {
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+    host.innerHTML = `<iframe class="pdf-frame" src="${url}" title="${esc(name)}"></iframe>`;
+    return () => URL.revokeObjectURL(url);
+  }
+  let dead = false, doc = null, task = null, io = null, ro = null;
+  host.innerHTML = '<div class="pdfv"><div class="empty">불러오는 중…</div></div>';
+  const box = host.firstChild;
+  (async () => {
+    const { m, opt } = await pdfjsLoad();
+    const bytes = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : new Uint8Array(data).slice();
+    if (dead) return;
+    task = m.getDocument({ data: bytes, ...opt });
+    doc = await task.promise;
+    if (dead) return;
+    const n = doc.numPages, p1 = (await doc.getPage(1)).getViewport({ scale: 1 });
+    let W = 0;
+    const width = () => Math.max(200, Math.min(box.clientWidth - 16, 1000));
+    box.innerHTML = '';
+    const pages = Array.from({ length: n }, (_, i) => {
+      const el = document.createElement('div');
+      el.className = 'pdfv-pg';
+      el.innerHTML = `<span class="pdfv-no">${i + 1} / ${n}</span>`;
+      box.appendChild(el);
+      return { i, el, ar: p1.height / p1.width, cv: null, job: null, vis: false };
+    });
+    const size = () => { W = width(); pages.forEach((pg) => { pg.el.style.width = `${W}px`; pg.el.style.height = `${Math.round(W * pg.ar)}px`; }); };
+    const drop = (pg) => { pg.job?.cancel(); pg.job = null; if (pg.cv) { pg.cv.width = pg.cv.height = 0; pg.cv.remove(); pg.cv = null; } };
+    async function draw(pg) {
+      if (pg.cv || dead || !pg.vis) return;
+      const page = await doc.getPage(pg.i + 1);
+      if (dead || pg.cv || !pg.vis) return;
+      const v1 = page.getViewport({ scale: 1 });
+      if (Math.abs(v1.height / v1.width - pg.ar) > 0.001) { pg.ar = v1.height / v1.width; pg.el.style.height = `${Math.round(W * pg.ar)}px`; }
+      const vp = page.getViewport({ scale: W / v1.width });
+      const dpr = Math.min(window.devicePixelRatio || 1, 3, 2400 / vp.width); // 폰 화면 배율만큼 선명하게, 쪽 하나 가로 2400px 안
+      const cv = document.createElement('canvas');
+      cv.width = Math.floor(vp.width * dpr); cv.height = Math.floor(vp.height * dpr);
+      cv.style.width = `${vp.width}px`; cv.style.height = `${vp.height}px`; cv.setAttribute('aria-hidden', 'true');
+      pg.cv = cv; pg.el.prepend(cv);
+      pg.job = page.render({ canvasContext: cv.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null, canvas: cv });
+      try { await pg.job.promise; } catch { if (pg.cv === cv) drop(pg); } finally { if (pg.cv === cv) pg.job = null; }
+    }
+    size();
+    io = new IntersectionObserver((es) => es.forEach((e) => { const pg = pages[+e.target.dataset.i]; pg.vis = e.isIntersecting; if (pg.vis) draw(pg); else drop(pg); }), { root: box, rootMargin: '150% 0px' });
+    pages.forEach((pg) => { pg.el.dataset.i = pg.i; io.observe(pg.el); });
+    // 폰을 돌리거나 창 폭이 바뀌면 그 폭으로 다시
+    ro = new ResizeObserver(() => { if (dead || Math.abs(width() - W) < 8) return; size(); pages.forEach((pg) => { if (pg.cv) { drop(pg); draw(pg); } }); });
+    ro.observe(box);
+  })().catch(() => { if (!dead) box.innerHTML = '<div class="empty">PDF를 열지 못했습니다</div>'; });
+  return () => { dead = true; io?.disconnect(); ro?.disconnect(); task?.destroy(); };
+}
+
 /* ---------- 할 일 메모(2026-12-10 사용자 "메모장 기능처럼(우리 업무일지처럼) 쓸 수 있게") ----------
    각자 OneDrive SPACE WORKS/data/todo.txt 한 장(나만 보는 메모, 맡기기 없음). 편집은 업무일지 편집기(openNote, 이름 TM_NAME)를 그대로 쓴다.
    줄 규칙: 맨 앞 [ ] 또는 [] = 체크 칸, [x] = 끝냄(회색 취소선). 줄 안 M/D(또는 YYYY-MM-DD) = 기한, '매월 N일' = 매달 반복.

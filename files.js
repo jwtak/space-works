@@ -288,8 +288,8 @@ async function flPreview(it) {
         <button type="button" class="iconbtn" data-pv="x" aria-label="닫기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <div class="fl-pv-body"><div class="empty">불러오는 중…</div></div></div>`;
   document.body.appendChild(wrap);
-  let url = null;
-  const close = (viaBack) => { if (!wrap.isConnected) return; wrap.remove(); if (url) URL.revokeObjectURL(url); document.removeEventListener('keydown', onKey); if (viaBack !== true) off(); };
+  let url = null, pdfOff = null;
+  const close = (viaBack) => { if (!wrap.isConnected) return; wrap.remove(); if (url) URL.revokeObjectURL(url); pdfOff?.(); document.removeEventListener('keydown', onKey); if (viaBack !== true) off(); };
   const off = pushLayer(() => close(true), () => close(true));
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
@@ -308,8 +308,9 @@ async function flPreview(it) {
       if (!wrap.isConnected) return;
       body.innerHTML = '<pre class="fl-pv-txt"></pre>'; body.firstChild.textContent = t.slice(0, 400000); return;
     }
-    url = URL.createObjectURL(kind === 'pdf' ? new Blob([blob], { type: 'application/pdf' }) : blob);
-    body.innerHTML = kind === 'pdf' ? `<iframe class="fl-pv-frame" src="${url}" title="${esc(it.name)}"></iframe>` : `<img class="fl-pv-img" src="${url}" alt="${esc(it.name)}">`;
+    if (kind === 'pdf') { pdfOff = pdfShow(body, blob, it.name); return; }
+    url = URL.createObjectURL(blob);
+    body.innerHTML = `<img class="fl-pv-img" src="${url}" alt="${esc(it.name)}">`;
   } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 

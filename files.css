@@ -75,7 +75,6 @@
 .fl-pv-head { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 12px 8px 24px; border-bottom: 1px solid var(--line); }
 .fl-pv-head h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-xl); line-height: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-pv-body { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--page); overflow: auto; overscroll-behavior: contain; }
-.fl-pv-frame { width: 100%; height: 100%; border: 0; background: #fff; }
 .fl-pv-img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .fl-pv-txt { align-self: start; justify-self: stretch; margin: 0; padding: 20px 24px; font: 13px/1.6 ui-monospace, Consolas, 'D2Coding', monospace; white-space: pre-wrap; word-break: break-all; background: #fff; min-height: 100%; }
 
