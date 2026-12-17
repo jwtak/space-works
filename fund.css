@@ -126,3 +126,46 @@
   .fc-cg .rd-pair { flex-wrap: wrap; }
   .fc-cg .rd-pair > span, .fc-cg .rd-pair a { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* 분야 전체 공고(12/17): 펼친 행의 공고문 근거 문장 */
+.fc-quote { color: var(--text2); }
+
+/* Co-GP 첫 블라인드 사례(12/17): 회수 사례 시사점 칸(exit.css .ex-two, .ex-h3, .ex-ul, .ex-cav)과 같은 모양, 접기는 cash.css .cs-cardtog.
+   표: GP | 짝 | 역할 | 펀드 | 출자기관·사업 | 연도 | 규모 | PEF | 출처. 글 칸(출처 포함)은 넓게, 짧은 값 칸 넷(역할, 연도, 규모, PEF)은 같은 폭(72) */
+.fc-cs { margin-bottom: var(--sp-4); }
+.fc-cs .card-body:has(+ .fc-cs-tbl) .ex-two { margin-bottom: 0; }
+.fc-cs-b { padding-bottom: var(--sp-5); }
+.fc-cs-cols { display: grid; grid-template-columns: minmax(184px, 1.4fr) minmax(0, 1.1fr) 72px minmax(0, 1.6fr) minmax(0, 1.6fr) 72px 72px 72px minmax(0, 1fr); gap: 16px; align-items: start; padding: 0 24px; }
+.fc-cs-head { align-items: center; min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); }
+.fc-cs-row { padding-top: var(--pad-td); padding-bottom: var(--pad-td); border-bottom: 1px solid var(--line); font-size: var(--fs-md); line-height: 22px; color: var(--ink); }
+.fc-cs-row > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.fc-cc-gp b { font-size: var(--fs-td); font-weight: 600; }
+.fc-cc-gp .ipo-sub, .fc-cc .ipo-sub { white-space: normal; }
+.fc-ck { display: none; }
+.fc-cc-src { display: flex; gap: 4px; }
+.fc-cc-src .rd-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-cc-src .muted { flex: none; }
+.fc-cs-note { grid-column: 1 / -1; color: var(--text3); }
+.rd-fs-tag.fc-first { background: var(--primary-soft); color: var(--primary); }
+.rd-fs-tag.fc-fb-u { background: var(--fill); color: var(--text3); }
+.fc-cs-cmp, .fc-cs-cmp .ipo-sub { color: var(--text3); }
+.fc-cs-cmp .fc-cc-gp b { font-weight: 500; }
+.fc-cs .ex-cav { margin: var(--sp-4) 24px 0; }
+
+@container (max-width: 760px) {
+  .fc-cs-head { display: none; }
+  .fc-cs-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 0 16px; }
+  .fc-cs-row { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+  .fc-cc-gp, .fc-cc-w, .fc-cc-src { grid-column: 1 / -1; }
+  .fc-cc-gp b { font-size: var(--fs-lg); }
+  .fc-cc-src { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
+  .fc-cc-src .fc-ck { flex: 0 0 100%; }
+  .fc-cc-src .rd-link { flex: 0 1 auto; max-width: calc(100% - 48px); }
+  .fc-ck { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+  .fc-cs .ex-cav { margin: var(--sp-4) 16px 0; }
+  .fc-cs-at { display: none; }
+}
+
+/* 딜소싱 머리 줄의 출자사업 바로가기(app.js renderDeals, 12/17). 폰은 오른쪽 끝 */
+.deal-jump svg.i:last-child { margin-left: -2px; }
+@media (max-width: 760px) { .page-head .tools:has(> .deal-jump) { justify-content: flex-end; } }

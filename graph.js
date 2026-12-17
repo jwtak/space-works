@@ -58,6 +58,7 @@ const CFG = {
       'data/space_cands.json': '012DPUXZW5ALVCHXAVWNDJMVZVODLS4YKG', // 스페이스테크 › 기업 › 우주·방산 후보, 다른 탭 우주·방산 표시(2026-11-25)
       'data/space_funds.json': '012DPUXZW5AKT7CHMPYZFKG6CM2AGCWFHP', // 스페이스테크 › 펀드·출자 › 우주 펀드(2026-12-05)
       'data/space_report.json': '012DPUXZWYXYX2MVGEBVEZCA5GRF3USAOM', // 스페이스테크 › 동향 › 리포트 초안(2026-12-06, 도구\works_push.py)
+      'data/cogp_cases.json': '012DPUXZRMY6W4J72COBFIKRVSQHNDC5XL', // 출자사업 › Co-GP 첫 블라인드 사례(2026-12-17, 시장동향 담당)
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 매물 › 펀드 만기 › PE 앵글(2026-11-25)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
     },

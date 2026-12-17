@@ -1115,8 +1115,13 @@ function renderDeals() {
     const side = [DEAL_PIPE].find((l) => l.includes(k));
     if (side) segs = `<div class="deal-sub" role="tablist">${side.map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
   }
-  PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1></div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
-  PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => { if (!b.classList.contains('on')) location.hash = b.dataset.dt; })); // 주소에 남겨 뒤로 가기로 전환
+  // 딜소싱 → 스페이스테크 출자사업(분야 전체) 바로가기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시", 메뉴 구조는 그대로)
+  const jump = page === 'deals' ? `<div class="tools"><button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" data-fld="all" title="스페이스테크 출자사업, 분야 전체">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>` : '';
+  PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1>${jump}</div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
+  PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.fld && typeof fcS === 'object') { fcS.fld = b.dataset.fld; fcSave(); } // 출자사업 바로가기는 분야 전체로 엶
+    if (!b.classList.contains('on')) location.hash = b.dataset.dt;
+  })); // 주소에 남겨 뒤로 가기로 전환
   const host = $('#deal-host'), fn = DEAL_SCREENS[k][2]();
   if (!fn) { host.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>'; return; }
   Promise.resolve(fn(host)).catch((e) => { host.innerHTML = `<div class="card"><div class="empty">${esc(errShow(e.message))}</div></div>`; });
