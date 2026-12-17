@@ -208,7 +208,7 @@ function lpBody() {
 
 /* ---------- 요약 줄·필터 ---------- */
 function lpSummary() {
-  const d = lpS.data; if (!d) return '';
+  const d = lpS.data; if (!d || !d.deals.length) return '';
   const list = lpList(), amt = list.reduce((a, x) => a + (x.amt || 0), 0);
   return `${d.day ? `<span>기준일 ${yymd(d.day)}</span>` : ''}<span>${lpS.f.listed ? '투자' : '비상장 투자'} <b>${list.length.toLocaleString('ko-KR')}</b>건</span><span>기관 <b>${new Set(list.map((x) => x.lp).filter(Boolean)).size}</b>곳</span>${amt ? `<span>금액 <b>${lpAmt(amt)}</b></span>` : ''}`;
 }
