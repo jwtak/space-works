@@ -5,6 +5,8 @@
    - country: '국내'·'한국'·'KR'이면 국내, 그 밖은 해외(값은 그대로 보여 줌). aum·amt: 숫자면 억 원, 글자면 원문 그대로. exits·invCount3y: 숫자면 n건
    - cogp: true 또는 이력 문장(문장은 툴팁과 펼친 칸). portfolio.cvc: CVC id(또는 이름, 여러 곳이면 배열)
    - ours: true, 글자, 글자 배열, 또는 우주 펀드와 같은 [{k, id, key, st}](k = pipeline·fav·fs·deep·space·si·cons·round)
+   - 12/17 첫 판이 더 붙인 키: cvcs의 techFit·techFitWhy(기술 연관), follow(후속 투자 비율 0～1), pfKr·pfN(국내·전체 포트폴리오 수), parts(점수 항목별), aumNote·invNote·exitNote·cogpNote(툴팁),
+     portfolio의 amtNote(금액 칸 툴팁), 최상위 excluded[{name, why}](기준 칸 '뺀 곳'). oursN, inRounds, auto, lp, pfUrl, sources, cost, basis는 안 씀
    보기 둘: CVC 목록(점수순, 누르면 그 CVC 포트폴리오) | 투자 기업(회사 한 줄, 여러 CVC가 함께 투자한 회사 먼저, 누르면 CVC별 투자 건)
    ipo.css(목록·펼친 행), space.css(.sp-vt 숫자 타일), sfund.css(.uf-tbl 표, .uf-lnk·.uf-src 링크), filt.css(필터 줄)를 쓰고 새것만 cvc.css. 접두어 cv */
 
@@ -13,6 +15,10 @@ const CV_TTL = 5 * 60000;
 const CV_REG = [['', '전체'], ['dom', '국내'], ['abr', '해외']];
 const CV_OURS = [['', '전체'], ['1', '겹침만']];
 const CV_OURS_L = { pipeline: '파이프라인', fav: '관심 기업', fs: '팩트시트', deep: '딥테크', space: '우주·방산 후보', si: 'SI 타깃', cons: '소비재', round: '투자 라운드' };
+const CV_OURS_AL = { deeptech: 'deep', factsheet: 'fs' }; // 딜소싱 담당 cvc.json 첫 판(12/17)이 쓰는 이름
+const CV_CTRY = { KR: '한국', US: '미국', DE: '독일', SA: '사우디', CH: '스위스', JP: '일본', TW: '대만', CN: '중국', GB: '영국', UK: '영국', FR: '프랑스', IL: '이스라엘', SG: '싱가포르', NL: '네덜란드', CA: '캐나다', IN: '인도' };
+const CV_PART_MAX = { 규모: 15, 투자: 20, 회수: 20, 기술: 15, 후속: 10, 국내: 10, 짝: 10 }; // criteria 점수 100점 배분
+const CV_PART_L = { 짝: 'Co-GP' };
 const CV_KEYS = ['view', 'q', 'reg', 'sec', 'st', 'ours'];
 
 const cvS = (() => {
@@ -35,17 +41,20 @@ const cvKey = (s) => s.toLowerCase().replace(/\(주\)|㈜|주식회사|\s+/g, ''
 const cvDom = (c) => /^(국내|한국|대한민국|kr|kor|korea|south korea)$/i.test(c);
 function cvOursOf(v) {
   if (v === true) return [{ k: '', t: '있음' }];
-  if (typeof v === 'string') return v.trim() ? [{ k: '', t: v.trim() }] : [];
-  if (!Array.isArray(v)) return [];
-  return v.map((o) => (typeof o === 'string' ? (o.trim() ? { k: CV_OURS_L[o] ? o : '', t: CV_OURS_L[o] || o.trim() } : null)
-    : o && typeof o === 'object' ? { k: cvStr(o.k), id: cvStr(o.id), key: cvStr(o.key), st: cvStr(o.st), t: CV_OURS_L[o.k] || cvStr(o.label || o.t || o.k) } : null)).filter((o) => o?.t);
+  if (typeof v !== 'string' && !Array.isArray(v)) return [];
+  const k1 = (k) => CV_OURS_AL[k] || k;
+  return (Array.isArray(v) ? v : [v]).map((o) => (typeof o === 'string' ? (o.trim() ? { k: CV_OURS_L[k1(o)] ? k1(o) : '', t: CV_OURS_L[k1(o)] || o.trim() } : null)
+    : o && typeof o === 'object' ? { k: k1(cvStr(o.k)), id: cvStr(o.id), key: cvStr(o.key), st: cvStr(o.st), t: CV_OURS_L[k1(cvStr(o.k))] || cvStr(o.label || o.t || o.k) } : null)).filter((o) => o?.t);
 }
 function cvNorm(raw) {
   const cvcs = cvArr(raw.cvcs).filter((c) => cvStr(c.name)).map((c, i) => {
     const country = cvStr(c.country), cogp = c.cogp === true ? true : cvStr(c.cogp);
     return { id: cvStr(c.id) || `cvc${i}`, name: cvStr(c.name), nameEn: cvStr(c.nameEn), parent: cvStr(c.parent), country, dom: cvDom(country), type: cvStr(c.type), sectors: cvList(c.sectors),
       since: cvStr(c.since), aum: cvVal(c.aum), inv3: cvVal(c.invCount3y), exits: cvVal(c.exits), score: cvNum(c.score), why: cvStr(c.why), cogp: cogp === 'false' ? '' : cogp,
-      site: /^https?:\/\/\S+$/i.test(cvStr(c.site)) ? cvStr(c.site) : '', src: cvSrcs(c.src), deals: [] };
+      site: /^https?:\/\/\S+$/i.test(cvStr(c.site)) ? cvStr(c.site) : '', src: cvSrcs(c.src), deals: [],
+      fit: cvStr(c.techFit), fitWhy: cvStr(c.techFitWhy), follow: cvNum(c.follow), pfKr: cvNum(c.pfKr), pfN: cvNum(c.pfN),
+      parts: c.parts && typeof c.parts === 'object' && !Array.isArray(c.parts) ? Object.entries(c.parts).filter(([, n]) => cvNum(n) != null) : [],
+      note: { aum: cvStr(c.aumNote), inv: cvStr(c.invNote), exit: cvStr(c.exitNote), cogp: cvStr(c.cogpNote) } };
   });
   const byRef = new Map();
   cvcs.forEach((c) => [c.id, c.name, c.nameEn].filter(Boolean).forEach((k) => { if (!byRef.has(cvKey(k))) byRef.set(cvKey(k), c); }));
@@ -59,7 +68,7 @@ function cvNorm(raw) {
     const x = cos.get(k);
     if (!x.coEn) x.coEn = cvStr(p.coEn);
     refs.forEach((c) => {
-      const d = { c, x, sector: cvStr(p.sector), round: cvStr(p.round), date: cvStr(p.date), amt: cvVal(p.amt), coInv: cvList(p.coInvestors), status: cvStr(p.status), ours: cvOursOf(p.ours), src: cvSrcs(p.src) };
+      const d = { c, x, sector: cvStr(p.sector), round: cvStr(p.round), date: cvStr(p.date), amt: cvVal(p.amt), amtNote: cvStr(p.amtNote), coInv: cvList(p.coInvestors), status: cvStr(p.status), ours: cvOursOf(p.ours), src: cvSrcs(p.src) };
       x.deals.push(d); c.deals.push(d);
     });
   });
@@ -76,7 +85,8 @@ function cvNorm(raw) {
     c.deals.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.x.co.localeCompare(b.x.co, 'ko'));
     c.q = [c.name, c.nameEn, c.parent, c.country, c.type, ...c.sectors, c.why, ...c.deals.flatMap((d) => [d.x.co, d.x.coEn, ...d.coInv])].join(' ').toLowerCase();
   });
-  return { generated: cvStr(raw.generated), criteria: cvList(raw.criteria), cvcs, items };
+  const excluded = cvArr(raw.excluded).map((e) => [cvStr(e.name), cvStr(e.why)]).filter(([n]) => n);
+  return { generated: cvStr(raw.generated), criteria: cvList(raw.criteria), excluded, cvcs, items };
 }
 function cvLoad(force) {
   if (!force && cvS.at && Date.now() - cvS.at < CV_TTL) return Promise.resolve();
@@ -138,7 +148,10 @@ const cvKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div c
 const cvBox = (t, body, cls = '') => (body ? `<section class="ipo-box"><div class="ipo-box-h">${t}</div><div class="ipo-box-b${cls}">${body}</div></section>` : '');
 const cvTag = (t, cls = '', tip = '') => `<span class="rd-fs-tag${cls ? ` ${cls}` : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`;
 const cvCogp = (c) => (c.cogp ? cvTag('Co-GP', 'cv-cogp', c.cogp === true ? 'Co-GP 이력' : c.cogp) : '');
-const cvReg = (c) => (c.country ? (c.dom ? '국내' : /^(해외|global|overseas)$/i.test(c.country) ? '해외' : c.country) : '');
+const cvCtry = (c) => CV_CTRY[c.toUpperCase()] || c;
+const cvReg = (c) => (c.country ? (c.dom ? '국내' : /^(해외|global|overseas)$/i.test(c.country) ? '해외' : cvCtry(c.country)) : '');
+const cvTip = (v, tip) => (v && tip ? `<span title="${esc(tip)}">${v}</span>` : v);
+const cvAmtTd = (d) => `<td${d.amtNote ? ` title="${esc(d.amtNote)}"` : ''}>${cvEok(d.amt) ? esc(cvEok(d.amt)) : CV_NA}</td>`;
 const cvSrcHtml = (l) => (l.length ? l.map((s) => (s.url ? `<a class="uf-src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.label || s.url)}">${esc(s.label || s.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>` : `<span class="uf-src">${esc(s.label)}</span>`)).join('') : CV_NA);
 const cvTable = (heads, rows) => `<div class="uf-tw"><table class="uf-tbl" style="--uf-n:${heads.length}"><thead><tr>${heads.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const cvOursTxt = (l) => l.map((o) => o.t).join(', ');
@@ -167,11 +180,15 @@ function cvCvcRow(c) {
 const cvCoBtn = (x) => `<button type="button" class="uf-lnk" data-cv-co="${esc(x.id)}">${esc(x.co)}</button>${cvDup(cvCoN(x))}`;
 function cvCvcDetail(c) {
   const rows = c.deals.map((d) => `<tr><td>${cvCoBtn(d.x)}${d.x.coEn && d.x.coEn !== d.x.co ? `<div class="uf-sub">${esc(d.x.coEn)}</div>` : ''}${d.x.ours.length ? `<div class="uf-sub cv-ours">${esc(cvOursTxt(d.x.ours))}</div>` : ''}</td>
-    <td>${d.sector ? esc(d.sector) : CV_NA}</td><td>${d.round ? esc(d.round) : CV_NA}</td><td>${cvYmd(d.date) ? esc(cvYmd(d.date)) : CV_NA}</td><td>${cvEok(d.amt) ? esc(cvEok(d.amt)) : CV_NA}</td>
+    <td>${d.sector ? esc(d.sector) : CV_NA}</td><td>${d.round ? esc(d.round) : CV_NA}</td><td>${cvYmd(d.date) ? esc(cvYmd(d.date)) : CV_NA}</td>${cvAmtTd(d)}
     <td>${d.coInv.length ? esc(d.coInv.join(', ')) : CV_NA}</td><td>${d.status ? esc(d.status) : CV_NA}</td><td>${cvSrcHtml(d.src)}</td></tr>`);
   const tbl = rows.length ? cvTable(['회사', '분야', '라운드', '시기', '금액', '공동 투자자', '상태', '출처'], rows) : '<div class="empty">확인된 투자 기업이 없습니다.</div>';
-  const a = `${cvKv('영문명', esc(c.nameEn))}${cvKv('모회사', esc(c.parent))}${cvKv('국가', esc(c.country))}${cvKv('유형', esc(c.type))}${cvKv('분야', esc(c.sectors.join(', ')))}${cvKv('설립', esc(cvYmd(c.since)))}${cvKv('규모', esc(cvEok(c.aum)))}`;
-  const b = `${cvKv('최근 3년 투자', esc(cvCnt(c.inv3)))}${cvKv('회수', esc(cvCnt(c.exits)))}${cvKv('점수', esc(cvScore(c.score)))}${cvKv('Co-GP', c.cogp ? esc(c.cogp === true ? '있음' : c.cogp) : '')}${cvKv('홈페이지', c.site ? `<a class="uf-src" href="${esc(c.site)}" target="_blank" rel="noopener noreferrer">${esc(c.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '')}${cvKv('출처', c.src.length ? `<div class="uf-srcs">${cvSrcHtml(c.src)}</div>` : '')}`;
+  const a = `${cvKv('영문명', esc(c.nameEn))}${cvKv('모회사', esc(c.parent))}${cvKv('국가', esc(cvCtry(c.country)))}${cvKv('유형', esc(c.type))}${cvKv('분야', esc(c.sectors.join(', ')))}${cvKv('설립', esc(cvYmd(c.since)))}${cvKv('규모', cvTip(esc(cvEok(c.aum)), c.note.aum))}`;
+  const parts = c.parts.map(([k, n]) => `${CV_PART_L[k] || k} ${cvScore(n)}${CV_PART_MAX[k] ? `/${CV_PART_MAX[k]}` : ''}`).join(', ');
+  const pf = c.pfKr != null ? `${c.pfKr.toLocaleString('ko-KR')}곳${c.pfN != null ? ` <span class="muted">전체 ${c.pfN.toLocaleString('ko-KR')}</span>` : ''}` : '';
+  const b = `${cvKv('최근 3년 투자', cvTip(esc(cvCnt(c.inv3)), c.note.inv))}${cvKv('회수', cvTip(esc(cvCnt(c.exits)), c.note.exit))}${cvKv('후속 투자', c.follow != null ? `${Math.round(c.follow * 100)}%` : '')}${cvKv('국내 포트폴리오', pf)}
+    ${cvKv('기술 연관', c.fit ? `${esc(c.fit)}${c.fitWhy ? `<div class="uf-sub">${esc(c.fitWhy)}</div>` : ''}` : '')}${cvKv('점수', esc(cvScore(c.score)))}${cvKv('점수 구성', esc(parts))}
+    ${cvKv('Co-GP', c.cogp ? cvTip(esc(c.cogp === true ? '있음' : c.cogp), c.note.cogp) : '')}${cvKv('홈페이지', c.site ? `<a class="uf-src" href="${esc(c.site)}" target="_blank" rel="noopener noreferrer">${esc(c.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '')}${cvKv('출처', c.src.length ? `<div class="uf-srcs">${cvSrcHtml(c.src)}</div>` : '')}`;
   return `<div class="ipo-detail"><div class="ipo-pane cv-pane"><div class="ipo-stack">${cvBox(`포트폴리오${c.deals.length ? ` <span class="muted">${new Set(c.deals.map((d) => d.x)).size}곳</span>` : ''}`, tbl, ' uf-tb')}
     <div class="ipo-two-col"><div class="ipo-stack">${cvBox('CVC', a)}</div><div class="ipo-stack">${cvBox('실적과 출처', b)}</div></div></div></div></div>`;
 }
@@ -206,7 +223,7 @@ function cvOursLinks(l) {
 function cvCoDetail(c) {
   const x = c.x;
   const rows = c.ds.map((d) => `<tr><td><button type="button" class="uf-lnk" data-cv-cvc="${esc(d.c.id)}">${esc(d.c.name)}</button>${cvCogp(d.c)}${d.c.parent ? `<div class="uf-sub">${esc(d.c.parent)}</div>` : ''}</td>
-    <td>${d.round ? esc(d.round) : CV_NA}</td><td>${cvYmd(d.date) ? esc(cvYmd(d.date)) : CV_NA}</td><td>${cvEok(d.amt) ? esc(cvEok(d.amt)) : CV_NA}</td>
+    <td>${d.round ? esc(d.round) : CV_NA}</td><td>${cvYmd(d.date) ? esc(cvYmd(d.date)) : CV_NA}</td>${cvAmtTd(d)}
     <td>${d.coInv.length ? esc(d.coInv.join(', ')) : CV_NA}</td><td>${d.status ? esc(d.status) : CV_NA}</td><td>${cvSrcHtml(d.src)}</td></tr>`);
   const ours = x.ours.length ? `<div class="uf-srcs uf-row">${cvOursLinks(x.ours)}</div>` : '';
   const info = [x.coEn && x.coEn !== x.co ? x.coEn : '', c.sector].filter(Boolean).join(', ');
@@ -236,9 +253,10 @@ function cvSummary() {
 }
 // 기준: 접힌 한 줄, 누르면 전체
 function cvCritHtml() {
-  const l = cvS.data?.criteria || [];
+  const l = cvS.data?.criteria || [], ex = cvS.data?.excluded || [];
   if (!l.length) return '';
-  return `<details class="cv-crit"><summary><span class="cv-crit-k">기준</span><span class="cv-crit-1">${esc(l[0])}</span></summary><ul>${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>`;
+  const exh = ex.length ? `<div class="cv-crit-x">뺀 곳 ${ex.length}</div><ul>${ex.map(([n, w]) => `<li>${esc(n)}${w ? ` <span class="muted">${esc(w)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  return `<details class="cv-crit"><summary><span class="cv-crit-k">기준</span><span class="cv-crit-1">${esc(l[0])}</span></summary><ul>${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${exh}</details>`;
 }
 const cvSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 function cvFilterHtml() {

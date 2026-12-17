@@ -28,6 +28,7 @@
 .cv-crit[open] .cv-crit-1 { display: none; }
 .cv-crit > ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
 .cv-crit li + li { margin-top: var(--sp-1); }
+.cv-crit-x { margin-top: var(--sp-3); font-weight: 600; color: var(--ink); }
 
 @container (max-width: 760px) {
   .cv-page .ipo-top { flex-wrap: wrap; row-gap: var(--sp-1); }
