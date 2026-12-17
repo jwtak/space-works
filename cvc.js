@@ -6,7 +6,7 @@
    - cogp: true 또는 이력 문장(문장은 툴팁과 펼친 칸). portfolio.cvc: CVC id(또는 이름, 여러 곳이면 배열)
    - ours: true, 글자, 글자 배열, 또는 우주 펀드와 같은 [{k, id, key, st}](k = pipeline·fav·fs·deep·space·si·cons·round)
    - 12/17 첫 판이 더 붙인 키: cvcs의 techFit·techFitWhy(기술 연관), follow(후속 투자 비율 0～1), pfKr·pfN(국내·전체 포트폴리오 수), parts(점수 항목별), aumNote·invNote·exitNote·cogpNote(툴팁),
-     portfolio의 amtNote(금액 칸 툴팁), 최상위 excluded[{name, why}](기준 칸 '뺀 곳'). oursN, inRounds, auto, lp, pfUrl, sources, cost, basis는 안 씀
+     portfolio의 amtNote(금액 칸 툴팁), auto('홈페이지'는 기본 숨김, 필터 '홈페이지 목록'), kr(국내 회사, 없으면 한글 이름으로 가름), 최상위 excluded[{name, why}](기준 칸 '뺀 곳'). oursN, inRounds, auto, lp, pfUrl, sources, cost, basis는 안 씀
    보기 둘: CVC 목록(점수순, 누르면 그 CVC 포트폴리오) | 투자 기업(회사 한 줄, 여러 CVC가 함께 투자한 회사 먼저, 누르면 CVC별 투자 건)
    ipo.css(목록·펼친 행), space.css(.sp-vt 숫자 타일), sfund.css(.uf-tbl 표, .uf-lnk·.uf-src 링크), filt.css(필터 줄)를 쓰고 새것만 cvc.css. 접두어 cv */
 
@@ -19,11 +19,13 @@ const CV_OURS_AL = { deeptech: 'deep', factsheet: 'fs' }; // 딜소싱 담당 cv
 const CV_CTRY = { KR: '한국', US: '미국', DE: '독일', SA: '사우디', CH: '스위스', JP: '일본', TW: '대만', CN: '중국', GB: '영국', UK: '영국', FR: '프랑스', IL: '이스라엘', SG: '싱가포르', NL: '네덜란드', CA: '캐나다', IN: '인도' };
 const CV_PART_MAX = { 규모: 15, 투자: 20, 회수: 20, 기술: 15, 후속: 10, 국내: 10, 짝: 10 }; // criteria 점수 100점 배분
 const CV_PART_L = { 짝: 'Co-GP' };
-const CV_KEYS = ['view', 'q', 'reg', 'sec', 'st', 'ours'];
+const CV_KR = [['', '전체'], ['1', '국내 회사만']];
+const CV_HP = [['x', '제외'], ['', '포함']]; // 홈페이지 목록에서 자동으로 더한 줄(auto '홈페이지', 해외 CVC는 라운드·시기 없음). 기본 제외
+const CV_KEYS = ['view', 'q', 'reg', 'sec', 'st', 'ours', 'kr', 'hp'];
 
 const cvS = (() => {
   const v = viewGet('cvc', null) || {};
-  const s = { view: 'cvc', q: '', reg: '', sec: '', st: '', ours: '', data: null, at: 0, loading: null, host: null, err: '', copen: new Set(), open: new Set(), jump: '' };
+  const s = { view: 'cvc', q: '', reg: '', sec: '', st: '', ours: '', kr: '', hp: 'x', data: null, at: 0, loading: null, host: null, err: '', copen: new Set(), open: new Set(), jump: '' };
   CV_KEYS.forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; });
   if (!['cvc', 'co'].includes(s.view)) s.view = 'cvc';
   return s;
@@ -68,7 +70,7 @@ function cvNorm(raw) {
     const x = cos.get(k);
     if (!x.coEn) x.coEn = cvStr(p.coEn);
     refs.forEach((c) => {
-      const d = { c, x, sector: cvStr(p.sector), round: cvStr(p.round), date: cvStr(p.date), amt: cvVal(p.amt), amtNote: cvStr(p.amtNote), coInv: cvList(p.coInvestors), status: cvStr(p.status), ours: cvOursOf(p.ours), src: cvSrcs(p.src) };
+      const d = { c, x, sector: cvStr(p.sector), round: cvStr(p.round), date: cvStr(p.date), amt: cvVal(p.amt), amtNote: cvStr(p.amtNote), auto: cvStr(p.auto), kr: typeof p.kr === 'boolean' ? p.kr : /[가-힣]/.test(co), coInv: cvList(p.coInvestors), status: cvStr(p.status), ours: cvOursOf(p.ours), src: cvSrcs(p.src) };
       x.deals.push(d); c.deals.push(d);
     });
   });
@@ -104,9 +106,11 @@ function cvLoad(force) {
 
 /* ---------- 거르기 ---------- */
 const cvRegOk = (c) => !cvS.reg || (cvS.reg === 'dom' ? c.dom : !c.dom);
+// 투자 건 거르기: 국내 회사만(kr 키, 없으면 한글 이름), 홈페이지 목록 제외
+const cvDealOk = (d) => (!cvS.kr || d.kr) && (cvS.hp !== 'x' || d.auto !== '홈페이지');
 // 회사 하나: 지역 필터에 맞는 CVC의 투자 건만. n = 투자한 CVC 수
 function cvCoOf(x) {
-  const ds = x.deals.filter((d) => cvRegOk(d.c)), cs = [...new Set(ds.map((d) => d.c))];
+  const ds = x.deals.filter((d) => cvRegOk(d.c) && cvDealOk(d)), cs = [...new Set(ds.map((d) => d.c))];
   const last = ds[0], sector = ds.find((d) => d.sector)?.sector || '', status = ds.find((d) => d.status)?.status || '';
   return { x, id: x.id, ds, cs, n: cs.length, last, sector, status, coInv: [...new Set(ds.flatMap((d) => d.coInv))] };
 }
@@ -127,7 +131,7 @@ function cvStOpts() {
 }
 function cvCvcList() {
   const q = cvS.q.trim().toLowerCase();
-  return (cvS.data?.cvcs || []).filter((c) => cvRegOk(c) && (!cvS.sec || c.sectors.includes(cvS.sec)) && (!q || c.q.includes(q)) && (!cvS.ours || c.deals.some((d) => d.x.ours.length)))
+  return (cvS.data?.cvcs || []).filter((c) => cvRegOk(c) && (!cvS.sec || c.sectors.includes(cvS.sec)) && (!q || c.q.includes(q)) && (!cvS.ours || c.deals.some((d) => cvDealOk(d) && d.x.ours.length)))
     .sort((a, b) => (b.score ?? -1e9) - (a.score ?? -1e9) || (cvNum(b.inv3) ?? -1) - (cvNum(a.inv3) ?? -1) || a.name.localeCompare(b.name, 'ko'));
 }
 function cvCoList() {
@@ -179,17 +183,18 @@ function cvCvcRow(c) {
 }
 const cvCoBtn = (x) => `<button type="button" class="uf-lnk" data-cv-co="${esc(x.id)}">${esc(x.co)}</button>${cvDup(cvCoN(x))}`;
 function cvCvcDetail(c) {
-  const rows = c.deals.map((d) => `<tr><td>${cvCoBtn(d.x)}${d.x.coEn && d.x.coEn !== d.x.co ? `<div class="uf-sub">${esc(d.x.coEn)}</div>` : ''}${d.x.ours.length ? `<div class="uf-sub cv-ours">${esc(cvOursTxt(d.x.ours))}</div>` : ''}</td>
+  const ds = c.deals.filter(cvDealOk);
+  const rows = ds.map((d) => `<tr><td>${cvCoBtn(d.x)}${d.x.coEn && d.x.coEn !== d.x.co ? `<div class="uf-sub">${esc(d.x.coEn)}</div>` : ''}${d.x.ours.length ? `<div class="uf-sub cv-ours">${esc(cvOursTxt(d.x.ours))}</div>` : ''}</td>
     <td>${d.sector ? esc(d.sector) : CV_NA}</td><td>${d.round ? esc(d.round) : CV_NA}</td><td>${cvYmd(d.date) ? esc(cvYmd(d.date)) : CV_NA}</td>${cvAmtTd(d)}
     <td>${d.coInv.length ? esc(d.coInv.join(', ')) : CV_NA}</td><td>${d.status ? esc(d.status) : CV_NA}</td><td>${cvSrcHtml(d.src)}</td></tr>`);
-  const tbl = rows.length ? cvTable(['회사', '분야', '라운드', '시기', '금액', '공동 투자자', '상태', '출처'], rows) : '<div class="empty">확인된 투자 기업이 없습니다.</div>';
+  const tbl = rows.length ? cvTable(['회사', '분야', '라운드', '시기', '금액', '공동 투자자', '상태', '출처'], rows) : `<div class="empty">${c.deals.length ? '조건에 맞는 투자 기업이 없습니다.' : '확인된 투자 기업이 없습니다.'}</div>`;
   const a = `${cvKv('영문명', esc(c.nameEn))}${cvKv('모회사', esc(c.parent))}${cvKv('국가', esc(cvCtry(c.country)))}${cvKv('유형', esc(c.type))}${cvKv('분야', esc(c.sectors.join(', ')))}${cvKv('설립', esc(cvYmd(c.since)))}${cvKv('규모', cvTip(esc(cvEok(c.aum)), c.note.aum))}`;
   const parts = c.parts.map(([k, n]) => `${CV_PART_L[k] || k} ${cvScore(n)}${CV_PART_MAX[k] ? `/${CV_PART_MAX[k]}` : ''}`).join(', ');
   const pf = c.pfKr != null ? `${c.pfKr.toLocaleString('ko-KR')}곳${c.pfN != null ? ` <span class="muted">전체 ${c.pfN.toLocaleString('ko-KR')}</span>` : ''}` : '';
   const b = `${cvKv('최근 3년 투자', cvTip(esc(cvCnt(c.inv3)), c.note.inv))}${cvKv('회수', cvTip(esc(cvCnt(c.exits)), c.note.exit))}${cvKv('후속 투자', c.follow != null ? `${Math.round(c.follow * 100)}%` : '')}${cvKv('국내 포트폴리오', pf)}
     ${cvKv('기술 연관', c.fit ? `${esc(c.fit)}${c.fitWhy ? `<div class="uf-sub">${esc(c.fitWhy)}</div>` : ''}` : '')}${cvKv('점수', esc(cvScore(c.score)))}${cvKv('점수 구성', esc(parts))}
     ${cvKv('Co-GP', c.cogp ? cvTip(esc(c.cogp === true ? '있음' : c.cogp), c.note.cogp) : '')}${cvKv('홈페이지', c.site ? `<a class="uf-src" href="${esc(c.site)}" target="_blank" rel="noopener noreferrer">${esc(c.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '')}${cvKv('출처', c.src.length ? `<div class="uf-srcs">${cvSrcHtml(c.src)}</div>` : '')}`;
-  return `<div class="ipo-detail"><div class="ipo-pane cv-pane"><div class="ipo-stack">${cvBox(`포트폴리오${c.deals.length ? ` <span class="muted">${new Set(c.deals.map((d) => d.x)).size}곳</span>` : ''}`, tbl, ' uf-tb')}
+  return `<div class="ipo-detail"><div class="ipo-pane cv-pane"><div class="ipo-stack">${cvBox(`포트폴리오${ds.length ? ` <span class="muted">${new Set(ds.map((d) => d.x)).size}곳</span>` : ''}`, tbl, ' uf-tb')}
     <div class="ipo-two-col"><div class="ipo-stack">${cvBox('CVC', a)}</div><div class="ipo-stack">${cvBox('실적과 출처', b)}</div></div></div></div></div>`;
 }
 
@@ -265,12 +270,14 @@ function cvFilterHtml() {
     <div class="ipo-filter rd-finf"><div class="rd-fing"><span class="rd-finl">지역</span>${cvSeg('cv-reg', CV_REG, s.reg)}</div>
       ${secs.length ? `<div class="rd-fing"><span class="rd-finl">분야</span>${cvSeg('cv-sec', [['', '전체'], ...secs.map((x) => [x, x])], s.sec)}</div>` : ''}
       ${sts.length ? `<div class="rd-fing"><span class="rd-finl">상태</span>${cvSeg('cv-st', [['', '전체'], ...sts.map((x) => [x, x])], s.st)}</div>` : ''}
-      <div class="rd-fing"><span class="rd-finl">우리와 겹침</span>${cvSeg('cv-ours', CV_OURS, s.ours)}</div></div>`;
+      <div class="rd-fing"><span class="rd-finl">우리와 겹침</span>${cvSeg('cv-ours', CV_OURS, s.ours)}</div>
+      <div class="rd-fing"><span class="rd-finl">투자 기업</span>${cvSeg('cv-kr', CV_KR, s.kr)}</div>
+      <div class="rd-fing"><span class="rd-finl">홈페이지 목록</span>${cvSeg('cv-hp', CV_HP, s.hp)}</div></div>`;
 }
 // 보기 고르기 = 숫자 타일(우주 펀드와 같은 모양). 셋째 '우리와 겹침'은 투자 기업 보기 + 겹침만
 function cvViewHtml() {
-  const d = cvS.data, ours = cvS.view === 'co' && cvS.ours === '1';
-  const ts = [['cvc', 'CVC 목록', d?.cvcs.length, cvS.view === 'cvc'], ['co', '투자 기업', d?.items.length, cvS.view === 'co' && !ours], ['ours', '우리와 겹침', d?.items.filter((x) => x.ours.length).length, ours]];
+  const d = cvS.data, ours = cvS.view === 'co' && cvS.ours === '1', cos = d ? cvAllCos() : [];
+  const ts = [['cvc', 'CVC 목록', d?.cvcs.length, cvS.view === 'cvc'], ['co', '투자 기업', cos.length, cvS.view === 'co' && !ours], ['ours', '우리와 겹침', cos.filter((c) => c.x.ours.length).length, ours]];
   return `<div class="sp-vt" role="tablist" style="--sp-vt-n:${ts.length}">${ts.map(([k, l, n, on]) => `<button type="button" role="tab" data-cv-view="${k}" class="${on ? 'on' : ''}" aria-selected="${on}"><span class="l">${l}</span><b class="v">${d ? n ?? 0 : '–'}</b></button>`).join('')}</div>`;
 }
 function cvDraw(full) {
@@ -306,9 +313,9 @@ function cvBind(root) {
       if (cvS.view !== view || cvS.ours !== ours) { cvSetView(view, ours); cvDraw(true); }
       return;
     }
-    const fb = t.closest('[data-cv-reg], [data-cv-sec], [data-cv-st], [data-cv-ours]');
+    const fb = t.closest('[data-cv-reg], [data-cv-sec], [data-cv-st], [data-cv-ours], [data-cv-kr], [data-cv-hp]');
     if (fb) {
-      const k = ['reg', 'sec', 'st', 'ours'].find((y) => `cv${y[0].toUpperCase()}${y.slice(1)}` in fb.dataset);
+      const k = ['reg', 'sec', 'st', 'ours', 'kr', 'hp'].find((y) => `cv${y[0].toUpperCase()}${y.slice(1)}` in fb.dataset);
       cvS[k] = fb.dataset[`cv${k[0].toUpperCase()}${k.slice(1)}`];
       root.querySelectorAll(`[data-cv-${k}]`).forEach((b) => { b.classList.toggle('on', b === fb); b.setAttribute('aria-pressed', b === fb); });
       cvDraw(); return;
@@ -353,8 +360,8 @@ async function cvXlsx() {
       rows: cvcs.map((c) => [c.name, c.nameEn, c.parent, c.country, c.country ? (c.dom ? '국내' : '해외') : '', c.type, c.sectors.join(', '), c.since, c.aum, c.inv3, c.exits, c.score, c.why, c.cogp === true ? '있음' : c.cogp,
         c.site ? { text: c.site, url: c.site } : '', new Set(c.deals.map((x) => x.x)).size || null, ...xoSrcVals(c.src, cn)]) },
     { name: '투자 기업', cols: [{ h: '회사', w: 22 }, { h: '영문명', w: 20 }, { h: 'CVC', w: 26 }, { h: 'CVC 모회사', w: 18 }, { h: '투자한 CVC 수', w: 12, t: 'n' }, { h: '분야', w: 18 }, { h: '라운드', w: 14 }, { h: '시기', w: 11, t: 'd' },
-      { h: '금액(억)', w: 12, t: 'n' }, { h: '공동 투자자', w: 36 }, { h: '상태', w: 10 }, { h: '우리와 겹침', w: 20 }, ...xoSrcCols(dn)],
-      rows: deals.map((e) => [e.x.co, e.x.coEn, e.c.name, e.c.parent, cvCoN(e.x), e.sector, e.round, e.date, e.amt, e.coInv.join(', '), e.status, cvOursTxt(e.x.ours), ...xoSrcVals(e.src, dn)]) },
+      { h: '금액(억)', w: 12, t: 'n' }, { h: '공동 투자자', w: 36 }, { h: '상태', w: 10 }, { h: '우리와 겹침', w: 20 }, { h: '자동 수집', w: 14 }, ...xoSrcCols(dn)],
+      rows: deals.map((e) => [e.x.co, e.x.coEn, e.c.name, e.c.parent, cvCoN(e.x), e.sector, e.round, e.date, e.amt, e.coInv.join(', '), e.status, cvOursTxt(e.x.ours), e.auto, ...xoSrcVals(e.src, dn)]) },
   ]);
 }
 
@@ -383,6 +390,7 @@ TAB_INFO['deals/cvc'] = {
     ['어떻게 보나', [
       'CVC 목록은 점수 높은 순입니다. CVC를 누르면 포트폴리오가 펼쳐지고, 회사 이름을 누르면 투자 기업 보기의 그 회사로 갑니다.',
       '투자 기업은 회사마다 한 줄이고 여러 CVC가 함께 투자한 회사가 위에 옵니다. 회사를 누르면 CVC별 라운드, 시기, 금액, 공동 투자자, 출처가 펼쳐집니다.',
+      '홈페이지 목록은 CVC 홈페이지 포트폴리오에서 자동으로 더한 회사입니다. 라운드와 시기가 비어 있는 줄이 많아 처음에는 뺀 채로 보입니다. 국내 회사는 이름이 한글인 회사입니다.',
       'Co-GP 표시는 그 CVC가 다른 운용사와 펀드를 같이 만든 이력이 있다는 뜻입니다. 우리와 겹침은 파이프라인, 팩트시트 등에 이미 있는 회사입니다.',
     ]],
     ['엑셀', ['화면 필터와 상관없이 전체를 받습니다. 시트는 CVC와 투자 기업(투자 건마다 한 줄)입니다.']],
