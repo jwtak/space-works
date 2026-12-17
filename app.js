@@ -1071,6 +1071,8 @@ function dealSub(s) {
    목록이 그려졌는데 펼친 행(.ipo-ttl[aria-expanded=true])이 없으면 검색창에 q(회사 이름)를 넣어 걸러 둔다. 로그인 전에 열면 worksNext로 이어짐 */
 let dealDeep = null;
 function dealDeepGo(p) {
+  const fld = p.get('fld'); // #deals/fund?fld=all → 출자사업 공고 목록을 분야 전체로(12/17 대표님 요청 의견 링크), 사례 칸은 펼침
+  if (fld && typeof fcS === 'object') { Object.assign(fcS, { view: 'list', fld: fld === 'all' ? 'all' : 'sp', csFold: false }); fcSave(); if (!p.get('co') && !p.get('q')) return; }
   const co = p.get('co') || '', q = p.get('q') || '';
   if (co && typeof ppGoTab === 'function') { try { ppGoTab(co); } catch { /* 못 펼치면 검색으로 */ } }
   const d = (dealDeep = { q, at: Date.now() });
