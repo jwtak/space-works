@@ -93,10 +93,10 @@ function rqCount() {
   document.querySelectorAll('[data-cnt=req]').forEach((el) => { el.textContent = n || ''; });
 }
 
-// 글 안 주소는 링크로(12/16). 웍스 주소는 해시만 남겨 이 창에서 열고, 밖 주소는 새 탭
+// 글 안 주소는 링크로(12/16). 웍스 주소는 해시만 남겨 이 창에서 열고(#deals/fund?fld=all 같은 깊은 링크 포함, 12/17), 밖 주소는 새 탭
 const RQ_APP = location.origin + location.pathname;
 const rqText = (s) => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,)'"]/g, (u) => {
-  const raw = u.replace(/&amp;/g, '&'), own = raw.startsWith(RQ_APP) && /^#[\w/-]*$/.test(raw.slice(RQ_APP.length));
+  const raw = u.replace(/&amp;/g, '&'), own = raw.startsWith(RQ_APP) && /^#[\w/-]*(\?[\w=&%.-]*)?$/.test(raw.slice(RQ_APP.length));
   return own ? `<a href="${raw.slice(RQ_APP.length)}">${u}</a>` : `<a href="${u}" target="_blank" rel="noopener">${u}</a>`;
 });
 function rqItemHTML(x) {
