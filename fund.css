@@ -134,6 +134,7 @@
    표: GP | 짝 | 역할 | 펀드 | 출자기관·사업 | 연도 | 규모 | PEF | 출처. 글 칸(출처 포함)은 넓게, 짧은 값 칸 넷(역할, 연도, 규모, PEF)은 같은 폭(72) */
 .fc-cs { margin-bottom: var(--sp-4); }
 .fc-cs .card-body:has(+ .fc-cs-tbl) .ex-two { margin-bottom: 0; }
+.fc-cs-two + .fc-cs-con { margin-top: var(--sp-6); }
 .fc-cs-b { padding-bottom: var(--sp-5); }
 .fc-cs-cols { display: grid; grid-template-columns: minmax(184px, 1.4fr) minmax(0, 1.1fr) 72px minmax(0, 1.6fr) minmax(0, 1.6fr) 72px 72px 72px minmax(0, 1fr); gap: 16px; align-items: start; padding: 0 24px; }
 .fc-cs-head { align-items: center; min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); }

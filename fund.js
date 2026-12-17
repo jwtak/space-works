@@ -559,8 +559,8 @@ function fcCgHtml() {
 }
 
 /* ---------- Co-GP 첫 블라인드 사례(12/17, 자료는 시장동향 담당 data/cogp_cases.json) ----------
-   회수 사례 시사점 칸(exit.js exInsHtml)과 같은 모양: 접는 카드, 공통점과 우리가 쓸 방법 두 칸, 그 아래 사례 표, 유의할 점.
-   파일이 없거나 비면 칸을 숨김. 형식 {generated, insights: {common, how, caveats}, cases: [{id, gp, gpType, partner, role, fund, org, program, year, size, firstBlind, pef, result, note, src: [{t, u}]}]} */
+   회수 사례 시사점 칸(exit.js exInsHtml)과 같은 모양: 접는 카드, 공통점과 우리가 쓸 방법 두 칸, 그 아래 고려할 점, 사례 표, 유의할 점.
+   파일이 없거나 비면 칸을 숨김. 형식 {generated, insights: {common, how, consider, caveats}, cases: [{id, gp, gpType, partner, role, fund, org, program, year, size, firstBlind, pef, result, note, src: [{t, u}]}]} */
 const FC_CS_FILE = 'data/cogp_cases.json';
 const fcStrs = (v) => (Array.isArray(v) ? v.map(fcStr).filter(Boolean) : []);
 const FC_CS_PDF = '_웍스/Co-GP 사례/Co-GP 첫 블라인드 결성 사례.pdf';
@@ -581,7 +581,7 @@ function fcCaseNorm(raw) {
     return o;
   }).filter((o) => o.gp);
   cases.sort((a, b) => a.cmp - b.cmp); // 비교용 단독 사례는 맨 아래(나머지 순서는 파일 그대로)
-  return { at: fcStr(raw.generated).slice(0, 10), common: fcStrs(ins.common), how: fcStrs(ins.how), cav: fcStrs(ins.caveats), cases };
+  return { at: fcStr(raw.generated).slice(0, 10), common: fcStrs(ins.common), how: fcStrs(ins.how), con: fcStrs(ins.consider), cav: fcStrs(ins.caveats), cases };
 }
 async function fcCaseRead() {
   try {
@@ -612,10 +612,12 @@ async function fcCasePdf() {
   } catch (e) { if (w) w.close(); toast(e.status === 404 ? '원문 파일을 찾지 못했습니다' : e.message); }
 }
 function fcCaseHtml() {
-  const c = fcS.cases; if (!c || !(c.cases.length || c.common.length || c.how.length)) return '';
+  const c = fcS.cases; if (!c || !(c.cases.length || c.common.length || c.how.length || c.con.length)) return '';
   const open = !fcS.csFold, sum = `${c.cases.length ? `${c.cases.length}건` : ''}${c.at ? `<span class="fc-cs-at">${c.cases.length ? ', ' : ''}${esc(yymd(c.at))}</span>` : ''}`;
   const ul = (a) => `<ul class="ex-ul">${a.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const two = c.common.length || c.how.length ? `<div class="card-body"><div class="ex-two fc-cs-two">${c.common.length ? `<div><h3 class="ex-h3">공통점</h3>${ul(c.common)}</div>` : ''}${c.how.length ? `<div><h3 class="ex-h3">우리가 쓸 방법</h3>${ul(c.how)}</div>` : ''}</div></div>` : '';
+  const two2 = c.common.length || c.how.length ? `<div class="ex-two fc-cs-two">${c.common.length ? `<div><h3 class="ex-h3">공통점</h3>${ul(c.common)}</div>` : ''}${c.how.length ? `<div><h3 class="ex-h3">우리가 쓸 방법</h3>${ul(c.how)}</div>` : ''}</div>` : '';
+  const con = c.con.length ? `<div class="fc-cs-con"><h3 class="ex-h3">고려할 점</h3>${ul(c.con)}</div>` : '';
+  const two = two2 || con ? `<div class="card-body">${two2}${con}</div>` : '';
   const tbl = c.cases.length ? `<div class="fc-cs-tbl">${FC_CS_HEAD}${c.cases.map(fcCaseRow).join('')}</div>` : '';
   const cav = c.cav.length ? `<div class="ex-cav"><div class="ex-cav-h">유의할 점</div>${ul(c.cav)}</div>` : '';
   return `<section class="card fc-cs" id="fc-cs"><div class="card-head"><h2><button type="button" class="cs-cardtog" data-fc-csfold aria-expanded="${open}" aria-controls="fc-cs-b">Co-GP 첫 블라인드 사례</button>${sum ? `<span class="cs-cardsum">${sum}</span>` : ''}</h2>
