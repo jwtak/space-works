@@ -1,0 +1,46 @@
+/* 딜소싱 › 타깃 › CVC(cvc.js). 목록·펼친 행은 ipo.css, 숫자 타일은 space.css(.sp-vt), 펼친 칸 표와 링크는 sfund.css(.uf-tbl·.uf-lnk·.uf-src), 필터 줄은 radar.css·filt.css.
+   표는 이름 칸만 넓게, 값 칸끼리 같은 폭, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4·8·12·16 */
+.cv-page { container-type: inline-size; }
+/* CVC 목록: CVC | 모회사 | 지역 | 분야 | 규모 | 3년 투자 | 회수 | 점수 | 이유 | 펼침 */
+.cv-page .ipo-cols.cv-cvc { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, .7fr) minmax(0, 1.2fr) repeat(4, minmax(0, .7fr)) minmax(0, 2fr) 16px; }
+/* 투자 기업: 회사 | 투자한 CVC | 분야 | 라운드 | 시기 | 금액 | 공동 투자자 | 상태 | 우리와 겹침 | 펼침 */
+.cv-page .ipo-cols.cv-co { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) repeat(3, minmax(0, .7fr)) minmax(0, 1.4fr) repeat(2, minmax(0, .7fr)) 16px; }
+.cv-page .rd-pair { display: none; }
+.cv-page .ipo-line { font-variant-numeric: tabular-nums; }
+.cv-page .ipo-c-name > .ipo-ttl, .cv-page .uf-tbl .uf-lnk { margin-right: var(--sp-2); }
+.cv-page .ipo-c-name > .rd-fs-tag, .cv-page .uf-tbl .rd-fs-tag { margin-left: 0; margin-right: var(--sp-1); }
+.cv-page .rd-fs-tag[title] { cursor: help; }
+.rd-fs-tag.cv-cogp { background: var(--t-violet); color: var(--t-violet-c); }
+.rd-fs-tag.cv-dup { background: var(--t-blue); color: var(--t-blue-c); }
+.cv-en { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); overflow-wrap: anywhere; }
+.cv-page .cv-score { font-weight: 600; color: var(--ink); }
+.cv-page .cv-ours { color: var(--primary); font-weight: 500; }
+.cv-pane { max-width: none; }
+
+/* 기준: 접힌 한 줄, 누르면 전부 */
+.cv-crit { margin-bottom: var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
+.cv-crit > summary { display: flex; gap: var(--sp-2); align-items: baseline; min-width: 0; cursor: pointer; list-style: none; }
+.cv-crit > summary::-webkit-details-marker { display: none; }
+.cv-crit > summary::after { content: '펼치기'; flex: none; color: var(--primary); }
+.cv-crit[open] > summary::after { content: '접기'; }
+.cv-crit-k { flex: none; font-weight: 600; color: var(--ink); }
+.cv-crit-1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-crit[open] .cv-crit-1 { display: none; }
+.cv-crit > ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
+.cv-crit li + li { margin-top: var(--sp-1); }
+
+@container (max-width: 760px) {
+  .cv-page .ipo-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .cv-page .ipo-sumrow { flex: 1 1 100%; }
+  .cv-page .ipo-head { display: none; }
+  .cv-page .ipo-cols.cv-cvc, .cv-page .ipo-cols.cv-co { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); }
+  .cv-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
+  .cv-page .ipo-line > .rd-mh { display: none; }
+  .cv-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
+  .cv-page .rd-pair { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+  .cv-page .rd-pair > .cv-w1 { flex: none; width: 72px; }
+  .cv-page .rd-pair.cv-ours { color: var(--primary); }
+  .cv-page .rd-pair.cv-whym > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cv-page .ipo-row.open .rd-pair.cv-whym > span { display: block; }
+}
+@media (max-width: 760px) { .cv-crit { margin: 0 var(--sp-4) var(--sp-3); } }
