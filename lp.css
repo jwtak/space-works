@@ -1,0 +1,83 @@
+/* 시장동향 › 큰손 투자 (lp.js) — 요약 줄·필터·펼친 행·상자는 ipo.css, 필터 이름표·링크는 radar.css, 칩은 pe.css, seg와 출처 목록은 ma.css(.ma-page),
+   시사점 칸은 exit.css(.ex-top·.ex-ul)를 그대로 쓰고 여기엔 새로 필요한 것만.
+   표는 왼쪽 정렬, 머리글과 값 시작선 일치, 숫자 tabular-nums. 이름 칸은 넓게, 값 칸은 같은 폭. 간격 4·8·12·16·24 */
+
+.lp-page .lp-finf { padding-top: var(--sp-3); padding-bottom: var(--sp-3); gap: 8px 24px; }
+.lp-sel { min-width: 132px; }
+.lp-h { border-top: 1px solid var(--line); }
+.lp-h2 { margin-top: var(--sp-4); }
+#lp-filter + .lp-h { border-top: 0; }
+.lp-sec, .lp-body { container-type: inline-size; }
+
+/* 섹터 표: 섹터 | 건수 | 금액 | 연도 셋 | 방향 | 이유 | 펼침. 값 칸 여섯은 같은 폭 */
+.lp-scols { display: grid; grid-template-columns: minmax(0, 2fr) repeat(6, minmax(0, 1fr)) minmax(0, 3fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
+.lp-shead, .lp-head { min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); word-break: keep-all; }
+.lp-gh { display: flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-4) 24px var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); font-variant-numeric: tabular-nums; }
+.lp-gh b { font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
+.lp-gh + .lp-srow { border-top: 0; }
+.lp-sline, .lp-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+.lp-sline:hover, .lp-line:hover { background: var(--hover); }
+.ipo-row.open > .lp-sline, .ipo-row.open > .lp-line { padding: 12px 11px; background: var(--primary-soft); } /* 펼친 행 상자(바깥 12 + 선 1)만큼 좌우 24에서 뺌, exit.css와 같음 */
+.ipo-row.open > .lp-line .pe-ds { background: var(--card); }
+.lp-sline > div, .lp-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.lp-sline .ipo-ttl, .lp-line .ipo-ttl { font-size: inherit; line-height: inherit; color: var(--ink); text-align: left; }
+.lp-sline:hover .ipo-ttl, .lp-line:hover .ipo-ttl, .ipo-row.open > .lp-sline .ipo-ttl, .ipo-row.open > .lp-line .ipo-ttl { color: var(--primary); }
+.lp-s-why { color: var(--text2); font-size: var(--fs-md); line-height: 22px; }
+.lp-shead .lp-s-why { color: var(--text3); font-size: var(--fs-th); }
+.lp-k { display: none; }
+.lp-v { display: block; }
+.lp-v b { font-weight: 700; }
+.lp-v .up { color: var(--danger); font-weight: 600; }
+.lp-v .dn { color: var(--primary); font-weight: 600; }
+.lp-chev { display: flex; justify-content: flex-end; }
+.lp-ls { height: 20px; margin-left: 8px; padding: 0 6px; vertical-align: 1px; }
+
+/* 섹터 펼침 안 투자 건: 날짜 | 기관 | 자산 | 지역 | 금액 | 출처 */
+.lp-sdetail { padding-top: var(--sp-2); padding-bottom: var(--sp-4); }
+.lp-subcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: baseline; }
+.lp-subhead { min-height: 36px; align-items: center; font-size: var(--fs-th); font-weight: 600; color: var(--text3); border-bottom: 1px solid var(--line2); }
+.lp-sub { padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-md); line-height: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lp-sub:last-child { border-bottom: 0; }
+.lp-sub > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.lp-go { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.lp-go:hover { color: var(--primary); text-decoration: underline; }
+
+/* 투자 건: 자산 | 기관 | 섹터 | 날짜 | 지역 | 방식 | 금액 | 파트너 | 출처 | 펼침. 값 칸 넷(날짜, 지역, 방식, 금액)은 같은 폭 */
+.lp-cols { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr) minmax(0, 1.2fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
+.lp-head + .lp-row { border-top: 0; }
+.lp-c-sec .ipo-sub { white-space: normal; }
+.lp-c-pt, .lp-c-src { color: var(--text2); }
+.lp-row { scroll-margin-top: var(--sp-4); }
+
+/* 카드가 1000보다 좁으면 파트너·출처 칸은 펼친 행으로, 섹터 이유 칸은 좁게 */
+@container (max-width: 999px) {
+  .lp-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)) 16px; gap: 12px; }
+  .lp-c-pt, .lp-c-src { display: none; }
+  .lp-scols { grid-template-columns: minmax(0, 1.6fr) repeat(6, minmax(0, 1fr)) minmax(0, 2fr) 16px; gap: 12px; }
+}
+
+/* 760보다 좁으면(폰 포함) 줄 하나를 카드처럼: 이름·펼침 / 값 넷씩 / 이유 */
+@container (max-width: 760px) {
+  .lp-shead, .lp-head { display: none; }
+  .lp-scols, .lp-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 0 16px; align-items: start; }
+  .lp-gh { padding: var(--sp-4) 16px var(--sp-1); }
+  .lp-sline, .lp-line { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+  .ipo-row.open > .lp-sline, .ipo-row.open > .lp-line { padding: 16px 7px; }
+  .lp-s-name, .lp-c-as { grid-column: 1 / 4; grid-row: 1; font-size: var(--fs-lg); }
+  .lp-chev { grid-column: 4; grid-row: 1; }
+  .lp-s-why { grid-column: 1 / -1; }
+  .lp-c-lp, .lp-c-sec { grid-column: span 2; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+  .lp-c-sec .ipo-sub { display: inline; margin-left: 6px; }
+  .lp-k { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+  .lp-c { padding-top: var(--sp-1); }
+  .lp-subhead { display: none; }
+  .lp-subcols { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .lp-sub-as { grid-column: 1 / -1; grid-row: 1; }
+  .lp-sub-dt, .lp-sub-lp, .lp-sub-rg { color: var(--text2); }
+  .lp-sub-src { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .lp-page .lp-finf { gap: 12px; }
+  .lp-sel { flex: 1 1 0; min-width: 0; }
+}

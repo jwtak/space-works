@@ -180,7 +180,7 @@ document.addEventListener('click', (ev) => {
   if (!c) return;
   ev.stopPropagation();
   if (c.dataset.ffClr !== '*') { ffClear(c.dataset.ffClr); return; }
-  JSON.parse(box.querySelector(':scope > .ff-on')?.dataset.sig || '[]').forEach(([, k]) => ffClear(k));
+  (JSON.parse(box.querySelector(':scope > .ff-on')?.dataset.sig || '[]')[1] || []).forEach(([, k]) => ffClear(k)); // sig = [펼침, 칩 목록, 앞 줄 유무]
 }, true);
 
 let ffQ = 0;
