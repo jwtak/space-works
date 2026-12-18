@@ -334,6 +334,12 @@
   .mail-tok-in.edit { min-width: 80px; height: 32px; padding: 0 var(--sp-3); }
   .mail-ccf { display: none; }
   .mail-compose.cc-open .mail-ccf { display: grid; }
+  /* 받는 사람·참조·숨은참조(2026-12-18): 세로 flex에 눌려 칩이 아래 칸과 겹치던 것. 칸은 칩 줄만큼 늘고, 라벨과 주소록 버튼은 첫 칩 줄에, 칩 시작선은 세 칸이 같게 */
+  .mail-compose > .mail-field { flex-shrink: 0; }
+  .mail-addrf { grid-template-columns: minmax(max-content, 84px) minmax(0, 1fr) auto; align-items: start; }
+  .mail-addrf .mail-flbl { height: 63px; }
+  .mail-addrf .mail-book { margin-top: 10px; }
+  .mail-addrf .mail-tok { align-content: flex-start; padding: 12px 0 11px; }
   .mail-subjf { grid-template-columns: minmax(0, 1fr); }
   .mail-subjf .mail-flbl { display: none; }
   .mail-subjf .input { height: 63px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--fs-xl); font-weight: 600; box-shadow: none !important; }
