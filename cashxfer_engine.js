@@ -1,8 +1,10 @@
 /* 자금 › 이체 요청 공통 엔진(2026-12-16 사용자 "매월 25일 1주일 전에 우리가 이체 필요한 상황 파악하고 메일 쓸 수 있도록 웍스 탭이랑 자동화 만들어주고(임시메일 저장까지만)").
    웍스 화면(cashxfer.js)과 이 PC 예약 작업(00. 대시보드\cash-xfer\run.mjs)이 같은 코드로 목록을 모으고 메일 초안을 만든다. 브라우저 API를 쓰지 않는다.
-   배경: 법인카드 자동이체를 뺀 계좌이체는 매월 모회사 자금 일정(25일)에 나라스페이스 재무팀이 이체하고, 우리는 1주일 전까지 재무팀에 목록을 보냄(12/16 메일 6번).
+   배경: 법인카드 자동이체를 뺀 계좌이체는 매월 모회사 자금 일정(25일)에 나라스페이스 자금팀이 이체함(12/16 메일 6번).
+   2026-12-18부터 1주일 전 유선열 대표님께 비용집계표 엑셀(대표님 양식)을 붙여 보내고 대표님이 모회사 자금팀에 전달. 그 전에는 모회사 팀장 앞으로 직접 보냈음.
+   비용집계표의 급여 줄은 대표님과 회계법인이 채움(보수 금액은 웍스에 두지 않음).
    지출일 = 그 달 25일, 주말·공휴일이면 전 영업일. 요청일 = 18일, 주말·공휴일이면 전 영업일(01. 법인 설립\자금 운용 노트 8-1).
-   xfer.json { mail{ to[], cc[] }, acct{ <받는 곳 열쇠>: { to, bank, no, basis } }, mons{ 'YYYY-MM': { rows{ <ref>: { amt, off, st, desc, basis, memo } },
+   xfer.json { mail{ to[], cc[], greet(첫 인사, 없으면 '팀장님, 매니저님, 안녕하세요.'), note }, acct{ <받는 곳 열쇠>: { to, bank, no, basis } }, mons{ 'YYYY-MM': { rows{ <ref>: { amt, off, st, desc, basis, memo } },
              add[{ id, to, bank, no, amt, desc, basis, st, memo }], draft{ id, conv, at, by: 'auto'|'hand', n, tot, sent }, auto(자동 실행한 시각) } } }
    ref: 'i:'세금계산서 id, 'p:'계획 항목 id, 'w:'운전자본 id, 'a:'직접 더한 줄. 받는 곳 열쇠: 세금계산서는 'n:'공급자 이름, 계획 'p:'id, 운전자본 'w:'id. 계좌는 한 번 넣으면 다음 달에도 씀
    공개 저장소라 이름, 계좌, 금액은 코드에 두지 않는다(xfer.json에만) */
@@ -94,9 +96,83 @@ const XFE = (() => {
     return '';
   }
 
-  /* 초안 내용. opt: { sig(서명 HTML), att[](첨부 이름) } */
+  /* 비용집계표 엑셀(대표님 양식 '[유니버스] 비용집계표_26년 11,12월.xlsx'과 같은 모양). 시트 1 이름과 B2는 지출일, 3행 머리글(B:H), 4행부터 한 줄씩,
+     시트 2 '지출일 증빙'은 빈 시트(개인지출 증빙용). 합계 줄과 급여 줄 없음. 우리가 채운 칸(D:H)은 양식처럼 노란 칸.
+     라이브러리 없이 xml을 무압축 zip으로 묶음(브라우저, node 공용). 돌려줌 Uint8Array */
+  const XNS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const xe = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const xlName = (m) => `[유니버스] 비용집계표_${m.slice(2, 4)}년 ${Number(m.slice(5))}월.xlsx`;
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u) => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], cen = [], now = new Date();
+    const tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), dd = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    let off = 0;
+    for (const [name, txt] of files) {
+      const nm = enc.encode(name), data = enc.encode(txt), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, tm, 2], [12, dd, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nm.length, 2], [28, 0, 2]]
+        .forEach(([o, v, n]) => (n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true)));
+      const c = new DataView(new ArrayBuffer(46));
+      [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, tm, 2], [14, dd, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, nm.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
+        .forEach(([o, v, n]) => (n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true)));
+      parts.push(new Uint8Array(h.buffer), nm, data); cen.push(new Uint8Array(c.buffer), nm);
+      off += 30 + nm.length + data.length;
+    }
+    const cs = cen.reduce((t, u) => t + u.length, 0), e = new DataView(new ArrayBuffer(22));
+    [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cs, 4], [16, off, 4], [20, 0, 2]]
+      .forEach(([o, v, n]) => (n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true)));
+    const all = [...parts, ...cen, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((t, u) => t + u.length, 0));
+    let p = 0; for (const u of all) { out.set(u, p); p += u.length; }
+    return out;
+  }
+  const b64 = (u) => {
+    if (typeof Buffer !== 'undefined') return Buffer.from(u).toString('base64');
+    let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  function costSheet(m, rows) {
+    const L = sendRows(rows), pd = payDay(m), serial = Math.round((Date.UTC(+pd.slice(0, 4), +pd.slice(5, 7) - 1, +pd.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
+    // 스타일 번호: 1 기본(10), 2 지출일, 3 머리글, 4 항목, 5 번호, 6 금액(노란 칸), 7 글자(노란 칸)
+    const S = (ref, st, v) => (v === '' || v === undefined || v === null ? `<c r="${ref}" s="${st}"/>`
+      : typeof v === 'number' ? `<c r="${ref}" s="${st}"><v>${v}</v></c>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`);
+    const head = ['번호', '항목', '금액(원)', '비고', '수신인', '수신인 계좌 은행', '수신인 계좌번호'];
+    const body = L.map((r, i) => {
+      const n = i + 4, amt = Math.round(Number(r.amt) || 0), note = [r.basis, r.memo].map((t) => String(t || '').trim()).filter(Boolean).join(', ');
+      return `<row r="${n}">${S(`B${n}`, 5, i + 1)}${S(`C${n}`, 4, r.desc || '')}${S(`D${n}`, 6, amt || '')}${S(`E${n}`, 7, note)}${S(`F${n}`, 7, r.to || '')}${S(`G${n}`, 7, r.bank || '')}${S(`H${n}`, 7, r.no || '')}</row>`;
+    }).join('');
+    const W = [5.75, 11.5, 21.625, 18.75, 35.75, 17.25, 14.375, 28.625];
+    const sh1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet ${XNS}><sheetPr><tabColor rgb="FF000000"/></sheetPr><dimension ref="B2:H${Math.max(3, L.length + 3)}"/>`
+      + '<sheetViews><sheetView showGridLines="0" tabSelected="1" zoomScale="115" zoomScaleNormal="115" workbookViewId="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="B1" sqref="B1"/><selection pane="bottomLeft" activeCell="A4" sqref="A4"/><selection pane="bottomRight" activeCell="B4" sqref="B4"/></sheetView></sheetViews>'
+      + '<sheetFormatPr defaultColWidth="8.625" defaultRowHeight="13.5"/>'
+      + `<cols>${W.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" style="1" customWidth="1"/>`).join('')}<col min="9" max="16384" width="8.625" style="1"/></cols>`
+      + `<sheetData><row r="2">${S('B2', 2, serial)}</row><row r="3">${head.map((t, i) => S(`${'BCDEFGH'[i]}3`, 3, t)).join('')}</row>${body}</sheetData>`
+      + '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+    const sh2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet ${XNS}><dimension ref="A1"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="16.5"/><sheetData/><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+    const font = (b, sz, rgb) => `<font>${b ? '<b/>' : ''}<sz val="${sz}"/><color rgb="${rgb}"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font>`;
+    const hair = '<border><left/><right/><top/><bottom style="hair"><color indexed="64"/></bottom><diagonal/></border>';
+    const xf = (o) => `<xf numFmtId="${o.n || 0}" fontId="${o.f || 0}" fillId="${o.fill || 0}" borderId="${o.b || 0}" xfId="0"${o.n ? ' applyNumberFormat="1"' : ''} applyFont="1"${o.fill ? ' applyFill="1"' : ''}${o.b ? ' applyBorder="1"' : ''} applyAlignment="1"><alignment${o.c ? ' horizontal="center"' : ''} vertical="center"/></xf>`;
+    const sty = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+      + '<numFmts count="1"><numFmt numFmtId="41" formatCode="_-* #,##0_-;\\-* #,##0_-;_-* &quot;-&quot;_-;_-@_-"/></numFmts>'
+      + `<fonts count="4">${font(false, 11, 'FF000000')}${font(false, 10, 'FF000000')}${font(true, 10, 'FF000000')}${font(true, 10, 'FFFFFFFF')}</fonts>`
+      + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill></fills>'
+      + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${hair}</borders>`
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"><alignment vertical="center"/></xf></cellStyleXfs>'
+      + `<cellXfs count="8">${[{}, { f: 1 }, { n: 14, f: 2, c: 1 }, { f: 3, fill: 2, c: 1 }, { f: 1, b: 1 }, { f: 1, b: 1, c: 1 }, { n: 41, f: 1, fill: 3, b: 1 }, { f: 1, fill: 3, b: 1 }].map(xf).join('')}</cellXfs>`
+      + '<cellStyles count="1"><cellStyle name="표준" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>';
+    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+    return zip([
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CT}.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${CT}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/></Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook ${XNS}><bookViews><workbookView/></bookViews><sheets><sheet name="${xe(pd)}" sheetId="1" r:id="rId1"/><sheet name="${xe(`${pd} 증빙`)}" sheetId="2" r:id="rId2"/></sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/worksheets/sheet1.xml', sh1], ['xl/worksheets/sheet2.xml', sh2], ['xl/styles.xml', sty],
+    ]);
+  }
+
+  /* 초안 내용. opt: { sig(서명 HTML), att[](첨부 이름, 비용집계표 먼저), inv(세금계산서 첨부 수) }. 첫 인사는 xfer.json mail.greet */
   function mail(D, m, rows, opt = {}) {
-    const L = sendRows(rows), pd = payDay(m), sh = pd !== `${m}-25`, tot = L.reduce((s, r) => s + Number(r.amt || 0), 0);
+    const L = sendRows(rows), pd = payDay(m), sh = pd !== `${m}-25`, tot = L.reduce((s, r) => s + Number(r.amt || 0), 0), greet = D.xf?.mail?.greet;
     const F = "font-family:Pretendard,'Malgun Gothic','맑은 고딕',sans-serif; font-size:14px; line-height:1.6; color:#111827";
     const th = 'border:1px solid #D1D5DB; padding:6px 10px; background:#F3F4F6; text-align:left; font-weight:600; white-space:nowrap';
     const td = 'border:1px solid #D1D5DB; padding:6px 10px; text-align:left; vertical-align:top';
@@ -105,14 +181,14 @@ const XFE = (() => {
     const tbl = `<table border="1" cellpadding="0" cellspacing="0" style="border-collapse:collapse; ${F}; margin:8px 0"><thead><tr>${['받는 곳', '은행', '계좌번호', '금액(원)', '내용', '근거'].map((t) => `<th style="${th}">${t}</th>`).join('')}</tr></thead><tbody>
 ${L.map((r) => `<tr>${cell(r.to ? esc(r.to) : miss)}${cell(r.bank ? esc(r.bank) : miss)}${cell(r.no ? esc(r.no) : miss, '; white-space:nowrap')}${cell(won(r.amt), '; white-space:nowrap; font-variant-numeric:tabular-nums')}${cell(esc(r.desc))}${cell(esc(r.basis))}</tr>`).join('\n')}
 <tr>${cell('<b>합계</b>')}${cell('')}${cell('')}${cell(`<b>${won(tot)}</b>`, '; white-space:nowrap; font-variant-numeric:tabular-nums')}${cell(`${L.length}건`)}${cell('')}</tr></tbody></table>`;
+    const what = '이체가 필요한 건을 첨부한 비용집계표와 같이 정리하여 송부 드립니다.';
     const lines = [
-      '팀장님, 매니저님, 안녕하세요.', '유니버스인베스트먼트 탁지원 대리입니다.', '',
-      sh ? `${Number(m.slice(5))}월 25일이 휴일이라, 전 영업일인 ${md(pd)} 자금 집행일에 이체가 필요한 건을 아래와 같이 송부 드립니다.`
-        : `${md(pd)} 자금 집행일에 이체가 필요한 건을 아래와 같이 송부 드립니다.`,
+      greet || '팀장님, 매니저님, 안녕하세요.', greet ? '탁지원 대리입니다.' : '유니버스인베스트먼트 탁지원 대리입니다.', '',
+      sh ? `${Number(m.slice(5))}월 25일이 휴일이라, 전 영업일인 ${md(pd)} 자금 집행일에 ${what}` : `${md(pd)} 자금 집행일에 ${what}`,
     ];
     const after = [
-      ...(opt.att?.length ? ['세금계산서는 첨부한 파일과 같이 송부 드리며, 열람 비밀번호는 당사 사업자등록번호입니다.'] : []),
-      '확인 후 이체 부탁드리겠습니다.', '', '감사합니다.', '탁지원 드림',
+      ...(opt.inv ? ['세금계산서도 첨부한 파일과 같이 송부 드리며, 열람 비밀번호는 당사 사업자등록번호입니다.'] : []),
+      '확인 후 자금팀에 전달 부탁드리겠습니다.', '', '감사합니다.', '탁지원 드림',
       ...(opt.att?.length ? ['', '* 첨부', ...opt.att.map((n, i) => `${i + 1}. ${n}`)] : []),
     ];
     const div = (t) => `<div>${t ? esc(t) : '<br>'}</div>`;
@@ -122,7 +198,7 @@ ${L.map((r) => `<tr>${cell(r.to ? esc(r.to) : miss)}${cell(r.bank ? esc(r.bank) 
   }
 
   /* 초안 만들기(화면, 예약 작업 공용). api = { get(path), post(path, body), del(path) }(Graph 상대 경로, JSON).
-     첨부: 세금계산서 원본 메일의 첨부(홈택스 NTS_eTaxInvoice.html 등 html, pdf, xml)를 붙임. 못 받으면 목록만.
+     첨부: 비용집계표 엑셀(costSheet)과 세금계산서 원본 메일의 첨부(홈택스 NTS_eTaxInvoice.html 등 html, pdf, xml)를 붙임. 못 받으면 목록만.
      이미 만든 초안이 임시보관함에 있으면 그것을 먼저 지우고 새로 만듦(두 초안이 같이 있지 않게). 돌려줌 { id, conv, web, subject, n, tot, miss, att[] } */
   const BOX = { me: '/me', tax: '/users/tax@universeinvest.co.kr' };
   async function draft(api, D, m, today, opt = {}) {
@@ -135,7 +211,7 @@ ${L.map((r) => `<tr>${cell(r.to ? esc(r.to) : miss)}${cell(r.bank ? esc(r.bank) 
       const r = await api.get("/me/mailFolders('sentitems')/messages?$top=10&$orderby=sentDateTime desc&$select=body");
       for (const x of r.value || []) { sig = sigFrom(x.body?.content); if (sig) break; }
     } catch { /* 서명 없이 */ }
-    const atts = [], names = [];
+    const xn = xlName(m), atts = [{ '@odata.type': '#microsoft.graph.fileAttachment', name: xn, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', contentBytes: b64(costSheet(m, rows)) }], names = [xn];
     let size = 0;
     for (const r of L.filter((y) => y.src === 'inv')) {
       const b = Object.keys(BOX).find((k) => r.mid?.[k]); if (!b) continue;
@@ -151,7 +227,7 @@ ${L.map((r) => `<tr>${cell(r.to ? esc(r.to) : miss)}${cell(r.bank ? esc(r.bank) 
         }
       } catch { /* 첨부 없이 */ }
     }
-    const M = mail(D, m, rows, { sig, att: names });
+    const M = mail(D, m, rows, { sig, att: names, inv: names.length - 1 });
     const old = X.mons?.[m]?.draft?.id;
     if (old) {
       let isDraft = false;
@@ -164,6 +240,6 @@ ${L.map((r) => `<tr>${cell(r.to ? esc(r.to) : miss)}${cell(r.bank ? esc(r.bank) 
     return { id: r.id, conv: r.conversationId || '', web: r.webLink || '', subject: M.subject, html: M.html, text: M.text, n: M.n, tot: M.tot, miss: M.miss, att: names, to, cc };
   }
 
-  return { ST, HOLI, isBiz, prevBiz, payDay, reqDay, target, md, won, norm, occurs, planSkip, gather, sendRows, sigFrom, mail, draft, ymAdd };
+  return { ST, HOLI, isBiz, prevBiz, payDay, reqDay, target, md, won, norm, occurs, planSkip, gather, sendRows, sigFrom, mail, draft, ymAdd, costSheet, xlName };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = XFE;

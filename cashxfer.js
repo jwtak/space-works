@@ -3,7 +3,7 @@
    한 달 표: 세금계산서 탭의 미지급, 지급 예정 건 + 자금계획의 계좌이체 고정비(법인카드, 월세 자동이체, 급여, 세금 제외) + 운전자본(보증금, 미지급금, 출자 약정) 예정일이 그 달인 것 + 직접 더한 줄.
    줄마다 금액, 내용, 근거를 그 달만 고치거나 뺄 수 있고, 받는 곳, 은행, 계좌는 받는 곳 장부(xfer.json acct)에 남아 다음 달에도 씀.
    상태: 요청 전 → 요청함(초안을 보내면 보낸편지함에서 찾아 자동으로) → 이체 완료. 세금계산서 줄을 이체 완료로 바꾸면 세금계산서 탭도 지급 완료.
-   메일 초안: '메일 초안'을 누르면 xfer.json mail의 받는 사람, 참조 앞 초안을 내 임시보관함에 저장(보내지 않음). 매월 요청일 아침에는 이 PC 예약 작업 '유니버스 이체 요청 초안'이 같은 초안을 만듦 */
+   메일 초안: '메일 초안'을 누르면 xfer.json mail의 받는 사람, 참조(2026-12-18부터 유선열 대표님, 배청준 대표님) 앞 초안을 비용집계표 엑셀과 함께 내 임시보관함에 저장(보내지 않음). 매월 요청일 아침에는 이 PC 예약 작업 '유니버스 이체 요청 초안'이 같은 초안을 만듦 */
 const XF = { m: viewGet('cash.xfm', ''), busy: false, op: new Set(), syncAt: 0 };
 const XF_SRC = { inv: '세금계산서', plan: '자금계획 고정비', wc: '운전자본', add: '직접 추가' };
 const xfD = () => ({ plan: CS.f.plan.d, inv: CS.f.inv.d, xf: CS.f.xf.d });
@@ -93,7 +93,7 @@ function xfMailEdit() {
     const f = el.querySelector('form'); csSheetGuard(el, close);
     f.querySelector('[data-close]').onclick = () => close();
     const parse = (s) => s.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean).map((t) => { const mt = t.match(/^(.*?)\s*<([^>]+)>$/); return mt ? { name: mt[1].trim(), address: mt[2].trim() } : { address: t }; }).filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.address));
-    f.addEventListener('submit', (e) => { e.preventDefault(); const to = parse(f.to.value), cc = parse(f.cc.value); if (!to.length) { toast('받는 사람 주소를 넣어 주세요'); return; } close(); csAct('xf', (d) => { d.mail = { to, cc }; }); });
+    f.addEventListener('submit', (e) => { e.preventDefault(); const to = parse(f.to.value), cc = parse(f.cc.value); if (!to.length) { toast('받는 사람 주소를 넣어 주세요'); return; } close(); csAct('xf', (d) => { d.mail = { ...(d.mail || {}), to, cc }; }); });
   });
 }
 async function xfDraft() {
