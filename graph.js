@@ -53,6 +53,7 @@ const CFG = {
       'data/deeptech.json': '012DPUXZWNZKHMU42RDNC2CULHR547V3PI', // 딜소싱 › 타깃 › 딥테크(2026-11-16)
       'data/vc_trend.json': '012DPUXZVERNQZAJLLA5G3RWOAT7QVAI3O', // 시장동향 › 벤처투자(DIVA, 2026-11-17)
       'data/lp_deals.json': '012DPUXZURVLIX4ZNRB5GYW3EOSXQ5IU3I', // 시장동향 › 큰손 투자(2026-12-17, 시장동향 담당이 같은 경로 덮어쓰기)
+      'data/policy_news.json': '012DPUXZQM2JLOEZ7SKJCJTKA7LDA76BW6', // 시장동향 › 정부 발표(2026-12-18, 시장동향 담당이 같은 경로 덮어쓰기)
       'data/policy_fund.json': '012DPUXZSFBWNCMHTJSNG2ET3BTMYHNRZP', 'data/fund_maturity.json': '012DPUXZQAF5SAVTDGO5HKP4NAD4Y2HVVD', 'data/kosdaq_factcheck.json': '012DPUXZWZ6JLGHPBZUBF2P6DOUXFHIFKC', // 시장동향 › 정책자금(2026-11-27)
       'data/si_targets.json': '012DPUXZXFEUXZ22JC3NG3DFKAUMJMJZPE', // 딜소싱 › 타깃 › SI 타깃(2026-11-18)
       'data/fund_calls.json': '012DPUXZSOSPROT2AYJ5HYWND6GKAEXVQQ', // 스페이스테크 › 펀드·출자 › 출자사업(2026-11-25, 12/06 딜소싱에서 옮김)

@@ -1,0 +1,48 @@
+/* 시장동향 › 정부 발표 (gov.js) — 요약 줄·필터·펼친 행은 ipo.css, 필터 이름표는 radar.css, 칩은 pe.css, 핵심 숫자 목록과 위 칸 자리는 exit.css(.ex-top·.ex-ul)를 그대로 쓰고 여기엔 새로 필요한 것만.
+   목록은 왼쪽 정렬, 머리글과 값 시작선 일치. 값 칸 둘(날짜, 부처)은 같은 폭, 발표 칸이 나머지. 간격 4·8·12·16·24 */
+
+.gv-page .gv-finf { padding-top: var(--sp-3); padding-bottom: var(--sp-3); gap: 8px 24px; }
+.gv-body { container-type: inline-size; }
+
+/* 위 칸: 중요 발표 카드 */
+.gv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); padding: 0 var(--pad-card) var(--pad-card); }
+.gv-card { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.gv-meta { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); font-variant-numeric: tabular-nums; }
+.gv-ct { font-size: var(--fs-lg); line-height: var(--lh-base); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gv-card .gv-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 목록: 날짜 | 부처 | 발표(제목, 우리에게 뜻) | 펼침 */
+.gv-cols { display: grid; grid-template-columns: repeat(2, 136px) minmax(0, 1fr) 32px; gap: 16px; align-items: start; padding: 0 24px; }
+.gv-head { min-height: var(--h-lg); align-items: center; font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); }
+.gv-head + .gv-row { border-top: 0; }
+.gv-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+.gv-nopt > .gv-line { cursor: default; }
+.gv-line:hover { background: var(--hover); }
+.ipo-row.open > .gv-line { padding: 12px 11px; background: var(--primary-soft); } /* 펼친 행 상자(바깥 12 + 선 1)만큼 좌우 24에서 뺌, lp.css와 같음 */
+.gv-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.gv-dt, .gv-min { color: var(--text2); }
+.gv-tt { font-weight: 600; color: var(--ink); text-decoration: none; }
+a.gv-tt:hover { color: var(--primary); text-decoration: underline; }
+.gv-imp { height: 20px; margin-left: 8px; padding: 0 6px; vertical-align: 1px; }
+.ipo-row.open > .gv-line .gv-imp { background: var(--card); }
+.gv-why { margin: var(--sp-1) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
+.gv-chev { display: flex; justify-content: flex-end; }
+.gv-tog { display: flex; align-items: center; justify-content: center; width: 32px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.gv-detail { padding-left: calc(11px + 2 * 136px + 2 * 16px); } /* 핵심 숫자 목록을 발표 칸 시작선(펼친 머리 좌우 11)에 맞춤 */
+.gv-areas { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.gv-row { scroll-margin-top: var(--sp-4); }
+
+/* 760보다 좁으면(폰 포함): 날짜와 부처 한 줄, 그 아래 발표 */
+@container (max-width: 760px) {
+  .gv-head { display: none; }
+  .gv-cols { grid-template-columns: auto minmax(0, 1fr) 32px; gap: 4px 12px; padding: 0 16px; }
+  .gv-line { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+  .ipo-row.open > .gv-line { padding: 16px 7px; }
+  .gv-dt, .gv-min { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+  .gv-chev { grid-column: 3; grid-row: 1; }
+  .gv-main { grid-column: 1 / -1; grid-row: 2; }
+  .gv-detail { padding-left: 7px; }
+}
+@media (max-width: 760px) {
+  .gv-cards { grid-template-columns: minmax(0, 1fr); padding: 0 var(--sp-4) var(--sp-4); }
+}
