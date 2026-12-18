@@ -15,7 +15,7 @@ const PP_TYPES = ['바이아웃', 'Pre-IPO', 'Growth Cap', '상장 딜'];
 const PP_TYPE_OLD = { 경영권: '바이아웃', 프리IPO: 'Pre-IPO' };
 const PP_NOCLS = '미분류';
 const ppType = (x) => { const t = PP_TYPE_OLD[x?.type] || x?.type; return PP_TYPES.includes(t) ? t : ''; };
-// 구분(kind) = 주간회의 '진행중인 딜' 회사 옆 칸 값. 딜 폴더 이름 '번호. 회사명(구분)'에 들어간다(2026-11-20)
+// 구분(kind) = 주간회의 '진행중인 딜' 회사 옆 칸 값. 딜 폴더 이름 '번호. 회사명(구분)'에 들어간다(2026-11-20, 12/18부터 '01. 진행중인 딜' 아래)
 const PP_KINDS = ['Buyout', 'Bolt-on', 'Growth Cap.', 'Pre-IPO', 'Series-A', 'Series-B', 'Series-C'];
 const ppKindsEl = () => { if (!document.getElementById('pp-kinds')) document.body.insertAdjacentHTML('beforeend', `<datalist id="pp-kinds">${PP_KINDS.map((k) => `<option value="${k}">`).join('')}</datalist>`); };
 const PP_SORTS = [['next', '다음 연락일순'], ['at', '최근 수정순'], ['created', '등록일순']];
@@ -33,7 +33,8 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '단계는 목록의 단계 칸을 눌러 바꿉니다.',
     '회사를 누르면 그 딜 화면이 브라우저 새 탭으로 열립니다. 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료가 위에서 아래로 이어집니다.',
     '검토 노트, 딜 노트, 자료는 공용 폴더 06. 진행중인 딜 안의 딜 폴더 하나에 모입니다.',
-    '딜 폴더 이름은 \'번호. 회사명(구분)\'이고 번호는 주간회의 진행중인 딜 순서입니다. 주간회의에 아직 없는 딜은 발굴 단계 폴더에 번호 없이 있습니다.',
+    '주간회의 진행중인 딜은 01. 진행중인 딜 폴더에 \'번호. 회사명(구분)\'으로 있고, 번호는 주간회의 순서입니다. 주간회의에 아직 없는 딜은 00. 발굴 단계, 그만 본 딜은 99. DROP 폴더에 번호 없이 있습니다.',
+    '딜 폴더 번호와 자리는 매주 화요일 오후 1시에 자동으로 정리됩니다.',
     '딜 노트는 그 폴더의 02. 작성자료에 저장되고 업무일지·회의록 목록에도 \'딜\' 표시로 함께 보입니다.',
     '파이프라인에 올린 딜은 팩트시트를 자동으로 요청합니다. 오전 11시와 오후 4시에 만들어집니다.',
     '새로 올린 딜은 PC가 첫 검토를 자동으로 합니다. 공개정보 조사, 검토 노트와 미팅 질문지, 1차 RFI, 기업분석보고서가 공용 폴더 05. 딜소싱의 07. 파이프라인 검토에 쌓이고, 딜 화면 자료 묶음에 진행 상태와 함께 보입니다. 딜 폴더를 만들면 그 폴더로 옮겨집니다.',
@@ -76,7 +77,8 @@ const PP_BAD = '파이프라인 자료 형식이 올바르지 않습니다';
 // 옛 출처 이름은 읽을 때 새 이름으로(다음 저장 때 파일에도 반영).
 // 출처: 11/17 매각희망 → FI 회수, 11/18 FI 회수 → 구주 매물, 11/25 구주 매물 → 펀드 만기, 예심청구 → 상장 준비, 옛 PE 앵글 탭 → 오너기업·중복상장.
 // 펀드 만기 안의 새 'PE 앵글' 보기(ref sell:pe:…)는 출처를 '펀드 만기'로 저장하므로 옛 'PE 앵글' 출처 고침(ppFixOld)과 겹치지 않는다.
-// 딜 폴더(folder): 11/20 공용 06. 진행중인 딜로 옮기며 pipeline.json 값을 바로 고침. 번호와 구분은 deal_order.py(05. 딜소싱 _자동화 딜 폴더 순서)가 주간회의 순서로 맞춘다
+// 딜 폴더(folder): 11/20 공용 06. 진행중인 딜로 옮기며 pipeline.json 값을 바로 고침. 12/18부터 그 아래 00. 발굴 단계, 01. 진행중인 딜(번호), 99. DROP 세 갈래.
+// 번호, 구분, 갈래 옮기기는 deal_order.py(05. 딜소싱 _자동화 딜 폴더 순서)가 매주 화요일 13:00 예약 작업 '유니버스 딜 폴더 정리'로 맞추고 folder 값도 고친다
 const PP_SRC_OLD = { 매각희망: '펀드 만기', 'FI 회수': '펀드 만기', '구주 매물': '펀드 만기', 예심청구: '상장 준비' };
 function ppFixOld(x) {
   if (!x) return;
@@ -381,12 +383,13 @@ function ppRunInner(x) {
 }
 
 /* ---------- 딜 상세 탭: 진행 · 검토 노트 · 자료 (2026-11-16 사용자: 딜 자료를 어디서 볼지 애매) ----------
-   딜 폴더 = 팀 파일함 경로 x.folder(예 '06. 진행중인 딜/07. TCMS(Series-C)'). 경로는 늘 이 값으로 찾는다(번호가 주마다 바뀔 수 있음).
-   폴더 이름 규칙(11/20 사용자): '번호. 회사명(구분)', 번호는 주간회의 진행중인 딜 순서, 주간회의에 없는 딜은 '발굴 단계' 아래 '회사명(구분)'.
-   폴더가 없으면 '폴더 만들기'로 PP_DEAL_DIR/<회사명(구분)>과 빈 검토 노트를 만든다. 번호 붙이기와 옮기기는 deal_order.py 몫.
+   딜 폴더 = 팀 파일함 경로 x.folder(예 '06. 진행중인 딜/01. 진행중인 딜/07. TCMS(Series-C)'). 경로는 늘 이 값으로 찾는다(번호와 갈래가 주마다 바뀔 수 있음).
+   폴더 이름 규칙(11/20 사용자, 12/18 세 갈래): 주간회의 진행중인 딜은 '01. 진행중인 딜/번호. 회사명(구분)'(번호 = 주간회의 순서),
+   주간회의에 없는 딜은 '00. 발굴 단계/회사명(구분)', 그만 본 딜은 '99. DROP/회사명(구분)'.
+   폴더가 없으면 '폴더 만들기'로 PP_DEAL_DIR/<회사명(구분)>과 빈 검토 노트를 만든다. 번호 붙이기와 옮기기는 deal_order.py 몫(매주 화요일 13:00 예약).
    검토 노트 = 그 폴더 맨 위에서 이름이 '검토 노트.md'로 끝나는 파일('회사명 검토 노트.md'). 웍스에서 읽고 고친다(eTag로 덮어쓰기 충돌 확인).
    Claude 세션은 PC 동기화 폴더의 같은 파일을 고친다. 노트 원본은 이 파일 하나 */
-const PP_DEAL_DIR = '06. 진행중인 딜/발굴 단계';
+const PP_DEAL_DIR = '06. 진행중인 딜/00. 발굴 단계';
 const PP_NOTE_RE = /검토 노트\.md$/;
 const ppT = { files: new Map(), note: new Map(), edit: null, sec: '' }; // sec: 단독 화면을 열 때 내려갈 묶음(딜 노트 링크 등)
 const ppDtInner = (x, t) => (t === 'run' ? ppRunInner(x) : t === 'cp' ? `<section class="pp-cp" data-cp="${esc(x.id)}">${ppCpInner(x)}</section>` : t === 'fs' ? ppFsInner(x) : t === 'note' ? ppNoteInner(x) : t === 'dn' ? ppDnInner(x) : ppFilesInner(x));
@@ -419,7 +422,7 @@ function ppFsAuto() {
   fqLoad().then(() => fqEnsure(list.map((x) => ({ key: ppFsKey(x), name: x.name, label: ppFsLabel(x), hint: ppFsHint(x) })))).catch(() => {}); // 키는 요청 목록을 읽은 뒤에 정한다(ppFsHas)
 }
 const ppSafe = (v) => String(v || '').replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim();
-// 새 딜 폴더 = 발굴 단계/회사명(구분). 회사명은 딜 이름에서 괄호 부분을 뺀 것(여신티켓(패스트레인) → 여신티켓)
+// 새 딜 폴더 = 00. 발굴 단계/회사명(구분). 회사명은 딜 이름에서 괄호 부분을 뺀 것(여신티켓(패스트레인) → 여신티켓)
 const ppDealDir = (x) => {
   const co = ppSafe(String(x.name || '').replace(/\([^)]*\)/g, ' ')) || ppSafe(x.name), k = ppSafe(x.kind).replace(/[()]/g, '');
   return `${PP_DEAL_DIR}/${co}${k ? `(${k})` : ''}`;
