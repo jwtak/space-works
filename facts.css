@@ -101,6 +101,7 @@
   .fs-c-grow, .fs-c-by, .fs-c-opm { display: none; } /* 요청 칸이 3번째라 ipo.css 폰 규칙(3·4번째 숨김)이 OPM을 못 가린다 */
   .fs-c-stage, .fs-c-total { display: none; }
   .fs-mg { display: grid; }
+  .fs-mg dd { white-space: normal; } /* 12/18 360 폭: '파이프라인 자동' 같은 요청 칸 값이 잘리지 않게 줄바꿈 */
   .fs-c-chev { grid-column: 2; grid-row: 2; }
   .fs-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .fs-inv-pane .ipo-kv { grid-template-columns: 120px minmax(0, 1fr); } /* 12/08: 84→120, 긴 항목 이름 한 줄 */

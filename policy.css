@@ -125,6 +125,9 @@
   .pol-sc { min-width: calc(104px + var(--n) * 56px); }
   .pol-sr { grid-template-columns: 104px repeat(var(--n), minmax(56px, 1fr)); }
   .pol-sn { line-height: var(--lh-sm); font-size: var(--fs-md); }
+  /* 12/18 과거 사례 표: 정책 칸(30%)이 값 칸을 70으로 눌러 날짜·지수가 잘림. 정책 칸 224 고정, 값 칸 84(가로 스크롤 표) */
+  .mk-scroll > .pol-tbl:has(th.pol-wide) { min-width: 832px !important; }
+  .pol-tbl th.pol-wide { width: 224px; }
   .pol-ev li { grid-template-columns: 80px minmax(0, 1fr); }
   .pol-ev small { grid-column: 2; max-width: none; }
   .pol-unk > summary { padding: 0 16px; min-height: 52px; }

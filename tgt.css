@@ -44,6 +44,8 @@
 @media (max-width: 760px) {
   /* 한 건 = 이름(+ 컨택 상태·펼침) / 분류·기술 한 줄 / 수치 칸(이름표 위·값 아래) */
   .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
+  /* 12/18 360 폭: 수치 칸 값(최대주주 이름·지분, 최근 라운드 금액)은 말줄임 대신 줄바꿈 */
+  .tgt-page .ipo-line .pe-mg dd { white-space: normal; }
   .tgt-page .ipo-line > .ipo-c-st { grid-column: 2; grid-row: 1; align-self: start; }
   .tgt-page .ipo-c-name > .ipo-sub.tgt-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
   .tgt-page .ipo-c-name > .rd-alt { display: none; }

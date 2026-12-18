@@ -31,9 +31,14 @@
 
 @media (max-width: 760px) {
   .rn-page .rn-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); font-variant-numeric: tabular-nums; }
+  /* 12/18 360 폭: 상태가 안 들어가면 다음 줄로, 업종·사업 줄은 말줄임 대신 두 줄까지(매각희망과 같다) */
+  .rn-page .rn-pair { flex-wrap: wrap; row-gap: 0; }
+  .rn-page .ipo-c-name > .ipo-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
   .rn-page .ipo-line > .ipo-c-st { grid-column: 2; grid-row: 1; align-self: start; }
   .rn-page .ipo-dhead > .rn-go { height: 44px; }
 }
+/* 360 폭: 날짜·라운드·금액 칸(가장 긴 것 156px)을 160으로 줄여 '진행 중'이 같은 줄에 */
+@media (max-width: 389px) { .rn-page .rn-pair > .rn-p1 { width: 160px; } }
 
 /* 라운드 이력 표: 시기 | 라운드 | 금액 | 투자자 네 칸 같은 폭 */
 @media (min-width: 761px) {
