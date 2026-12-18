@@ -214,7 +214,7 @@ function fxCompany(sheet, x, v, pics = new Map()) {
       const cell = (y, i) => [...fxArr(yrs[y]), null, null, null][i];
       const rows = ['매출액', '영업이익', '당기순이익'].map((lab, i) => [lab, ...ys.map((y) => (fxIsNum(cell(y, i)) ? cell(y, i) : '–')), ...pad(''),
         i === 0 ? `${f.basis || ''} ${f.src || ''}`.trim() : '']);
-      rows.push(['영업이익률 (OPM)', ...ys.map((y) => { const rv = cell(y, 0), op = cell(y, 1); return fxIsNum(rv) && fxIsNum(op) && rv ? `${fxFix(op / rv * 100, 1)}%` : '–'; }), ...pad(''), '']);
+      rows.push(['영업이익률 (OPM)', ...ys.map((y) => { const rv = cell(y, 0), op = cell(y, 1); return fxIsNum(op) && op < 0 ? '적자' : fxIsNum(rv) && fxIsNum(op) && rv ? `${fxFix(op / rv * 100, 1)}%` : '–'; }), ...pad(''), '']);
       s.table(head, rows, [2, 3, 4, 5]);
     });
   } else s.kv('손익', '확인 불가 (DART 감사보고서, 사람인 기업정보(NICE), 기사에서 못 찾음)');

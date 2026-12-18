@@ -83,6 +83,7 @@ function fsNorm(x) {
 /* ---------- 표시 형식 ---------- */
 const fsEok = (v) => (v == null ? '–' : `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
 const fsPct = (r, sign) => (r == null ? '–' : `${sign && r > 0 ? '+' : ''}${(r * 100).toFixed(1)}%`);
+const fsOpm = (x) => (x.o25 != null && x.o25 < 0 ? '적자' : fsPct(x.opm)); // 12/18 사용자: 영업적자면 % 대신 '적자'
 const fsTotal = (v) => (v == null ? '–' : v === 0 ? '없음' : fsEok(v)); // 누적 투자: 0 = 외부 투자 없음
 const fsT = (s, tail = '') => { const v = Array.isArray(s) ? s.filter((x) => x != null && x !== '').join(' ') : s; return fsS.solo ? fsTSolo(v, tail) : fsTLine(v) + tail; };
 /* 출처 링크(2026-12-04 사용자 "기사 있는 거 클릭하면 그 기사로"): 팩트시트 sources [{label, url}](fs_req.py). 한 회사를 그리는 동안 fsS.src에 담고
@@ -258,7 +259,7 @@ function fsRow(x, i) {
         <dl class="fs-mg"><div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(x.r25)}</dd></div><div><dt>요청${day ? ` ${esc(day)}` : ''}</dt><dd>${esc(x.by || '–')}</dd></div></dl></div>
       <div class="fs-c-by">${esc(x.by || '–')}<div class="ipo-sub">${esc(day)}</div></div>
       <div class="fs-c-rev">${fsEok(x.r25)}${x.r25 != null || x.o25 != null ? `<div class="ipo-sub">${fy ? `${fy}년 ` : ''}영업이익 ${fsEok(x.o25)}</div>` : ''}</div>
-      <div class="fs-c-opm">${fsPct(x.opm)}</div>
+      <div class="fs-c-opm">${fsOpm(x)}</div>
       <div class="fs-c-grow"><span class="${x.cagr > 0 ? 'fs-up' : x.cagr < 0 ? 'fs-dn' : ''}">${fsPct(x.cagr, true)}</span></div>
       <div class="fs-c-stage${x.rounds.length ? ' has' : ''}">${x.stage ? fsT(x.stage) : stt ? '' : '<span class="muted">–</span>'}${stt ? `<div class="ipo-sub">${stt}</div>` : ''}</div>
       <div class="fs-c-total">${fsTotal(x.total)}</div>
@@ -347,7 +348,7 @@ function fsPnl(x) {
   const pct = (a, b) => (a == null || !b ? '–' : `${(a / b * 100).toFixed(1)}%`);
   const row = (k, g, cls = '') => `<tr class="${cls}"><td>${k}</td>${ys.map((y) => { const t = g(f[y] || []); return `<td${t.startsWith('-') ? ' class="neg"' : ''}>${t}</td>`; }).join('')}</tr>`;
   return fsBox('주요 손익', `<table class="ipo-pnl"><thead><tr><th>억 원</th>${ys.map((y) => `<th>${y}</th>`).join('')}</tr></thead><tbody>
-    ${row('매출액', (c) => n(c[0]))}${row('영업이익', (c) => n(c[1]))}${row('OPM', (c) => pct(c[1], c[0]), 'r')}${row('당기순이익', (c) => n(c[2]))}${row('NPM', (c) => pct(c[2], c[0]), 'r')}
+    ${row('매출액', (c) => n(c[0]))}${row('영업이익', (c) => n(c[1]))}${row('OPM', (c) => (c[1] != null && c[1] < 0 ? '적자' : pct(c[1], c[0])), 'r')}${row('당기순이익', (c) => n(c[2]))}${row('NPM', (c) => (c[2] != null && c[2] < 0 ? '적자' : pct(c[2], c[0])), 'r')}
     </tbody></table>${x.cagr != null ? fsKv('매출 성장', fsPct(x.cagr, true)) : ''}`, '개별 기준');
 }
 
@@ -624,7 +625,7 @@ function fsSoloKpis(x) {
   const top = x.top && x.top.name && !fsIsNA(x.top.name) ? x.top : null;
   const c = [
     x.r25 != null && [`${x.fy ? `${x.fy}년 ` : ''}매출`, fsEok(x.r25)],
-    x.o25 != null && ['영업이익', fsEok(x.o25), x.opm != null ? `영업이익률 ${fsPct(x.opm)}` : '', x.o25 < 0 ? 'neg' : ''],
+    x.o25 != null && ['영업이익', fsEok(x.o25), x.o25 < 0 ? '영업이익률 적자' : x.opm != null ? `영업이익률 ${fsPct(x.opm)}` : '', x.o25 < 0 ? 'neg' : ''],
     x.cagr != null && ['매출 성장', fsPct(x.cagr, true), '연평균', x.cagr < 0 ? 'neg' : ''],
     x.stage && !fsIsNA(x.stage) && ['투자 단계', fsNoSrc(x.stage), '', 'txt'],
     x.total != null && ['누적 투자', fsTotal(x.total)],
