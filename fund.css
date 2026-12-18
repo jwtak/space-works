@@ -211,7 +211,6 @@
   .fc-cs-det { padding: var(--sp-3) 16px var(--sp-4); }
   .fc-cs-det > div { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
   .fc-cs-line > .fc-cc-pt, .fc-cs-line > .fc-cc-w { grid-template-columns: 88px minmax(0, 1fr); }
-  .fc-cs-cols { padding: 0 16px; }
 }
 
 /* 딜소싱 머리 줄의 출자사업 바로가기(app.js renderDeals, 12/17). 폰은 오른쪽 끝 */
