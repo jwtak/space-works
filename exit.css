@@ -114,89 +114,101 @@
   .ex-sel { flex: 1 1 0; min-width: 0; }
 }
 
-/* 인사이트 칸(#market/exit/insight, exit.js xi*): 결론 → 공통점(접기) → 업종별 신호 표 → 체크리스트 표 → 지금 볼 업종 카드 → 안 뜬 업종·한계(기본 접힘).
-   카드 모양과 대표 사례 단추는 위 시사점 칸(.ex-pat, .ex-case)을 그대로. 표는 왼쪽 정렬, 머리글과 값 시작선 일치, 신호 칸 셋은 같은 폭 */
+/* 인사이트 칸(#market/exit/insight, exit.js xi*). 12/18 다시 짬(사용자 "UI가 너무 별로"): 결론과 지금 볼 업종을 첫 화면에, 나머지는 접는 카드로.
+   글자는 셋: 카드 제목 17(.card-head h2), 결론 16, 표와 목록 15/14. 회색 작은 글자와 상자 겹침을 줄이고, 시장 지표 표(.mk-tbl)처럼 머리글 + 줄 선만.
+   표는 왼쪽 정렬, 머리글과 값 시작선 일치. 카드 폭 900 아래는 쌓은 모양 */
 .xi-body { display: flex; flex-direction: column; gap: var(--sp-4); }
-.xi-ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--fill); font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); word-break: keep-all; }
-.xi-ask-k { flex: none; font-size: var(--fs-md); font-weight: 600; color: var(--text3); }
-.xi-lead-ul { font-size: var(--fs-lg); line-height: 26px; word-break: keep-all; }
-.xi-lead-ul li + li { margin-top: var(--sp-2); }
-.xi-basis { margin: var(--sp-3) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); word-break: keep-all; }
+.xi-lead-ol { margin: 0; padding: 0 0 0 24px; font-size: var(--fs-lg); line-height: 26px; color: var(--ink); word-break: keep-all; max-width: 960px; }
+.xi-lead-ol li + li { margin-top: var(--sp-2); }
+.xi-lead-ol li::marker { color: var(--primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.xi-sec { padding-bottom: var(--sp-2); }
+.xi-sec .card-head h2 .ex-tog { font-weight: 600; }
+.xi-sec:has(> .xi-fb[hidden]) { padding-bottom: 0; }
+.xi-th.xi-ncols > div + div { padding-left: 16px; } /* 값 앞 점(16)만큼 머리글도 들여씀 */
 
-/* 공통점: 제목 줄을 누르면 내용과 근거 */
-.xi-acc { padding: 0 0 var(--sp-2); }
-.xi-ai { border-top: 1px solid var(--line); }
-.xi-ah { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--h-lg); padding: var(--sp-3) 24px; border: 0; background: none; font: inherit; font-size: var(--fs-td); line-height: var(--lh-md); font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; word-break: keep-all; }
-.xi-ah:hover, .xi-ai.open .xi-ah { color: var(--primary); }
-.xi-ah:hover { background: var(--hover); }
-.xi-no { flex: none; width: 20px; color: var(--text3); font-weight: 600; font-variant-numeric: tabular-nums; }
-.xi-ht { flex: 1; min-width: 0; }
-.xi-ai.open .ipo-chev { transform: rotate(90deg); color: var(--primary); }
-.xi-ab { padding: 0 24px var(--sp-4) calc(24px + 20px + var(--sp-3)); word-break: keep-all; }
+/* 표 공통 */
+.xi-th { min-height: var(--h-lg); align-items: center; font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); word-break: keep-all; }
+.xi-th + .ipo-row { border-top: 0; }
+.xi-tr { padding-top: var(--sp-4); padding-bottom: var(--sp-4); border-top: 1px solid var(--row); font-size: var(--fs-md); line-height: 22px; color: var(--ink); }
+.xi-th + .xi-tr, .card-head + .xi-tr { border-top: 0; }
+.xi-tr > div, .xi-srow .ex-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.xi-c-name b { font-size: var(--fs-td); font-weight: 600; line-height: var(--lh-md); }
+.xi-sub { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); font-variant-numeric: tabular-nums; }
+.xi-k { display: none; }
+.xi-v .xi-sg { font-size: var(--fs-md); line-height: 22px; }
+.xi-v .xi-sg + .xi-sg { margin-top: var(--sp-1); }
+.xi-c-sig.none .xi-v { color: var(--text4); }
+
+/* 지금 볼 업종: 업종 | 맞은 신호 | 아직 없는 신호 */
+.xi-ncols { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1.4fr)); gap: 24px; align-items: start; padding-left: 24px; padding-right: 24px; }
+.xi-n-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
+.xi-n-h b { font-size: var(--fs-lg); line-height: var(--lh-lg); }
+.xi-note { margin: var(--sp-2) 0 0; font-size: var(--fs-md); line-height: 22px; color: var(--text2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: pointer; }
+.xi-note.full { display: block; }
+.xi-cos { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.xi-co { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--card); font-size: var(--fs-md); font-weight: 500; line-height: 1; color: var(--ink); text-decoration: none; white-space: nowrap; }
+a.xi-co:hover { border-color: var(--primary); color: var(--primary); }
+.xi-co.ours { border-color: transparent; background: var(--primary-soft); color: var(--primary); }
+.xi-co-l { font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
+.xi-co.ours .xi-co-l { color: var(--primary); opacity: 1; }
+.xi-ck { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: 22px; color: var(--ink); }
+.xi-ck li { position: relative; padding-left: 16px; }
+.xi-ck li + li { margin-top: var(--sp-2); }
+.xi-ck li[title] { cursor: help; }
+.xi-ck li::before { content: ''; position: absolute; left: 1px; top: 8px; width: 6px; height: 6px; border-radius: var(--r-full); }
+.xi-met li::before { background: var(--primary); }
+.xi-mis li { color: var(--text2); }
+.xi-mis li::before { width: 4px; height: 4px; border: 1px solid var(--text3); background: none; } /* 테두리 포함 6 */
+
+/* 업종별 신호: 업종 | 3년 전 | 2년 전 | 1년 전 | 뜬 해 | 펼침. 신호 칸 셋 같은 폭, 뜬 해는 파랑 굵게(타임라인 끝) */
+.xi-scols { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 2fr)) minmax(0, 1fr) 16px; gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
+.xi-srow .ex-c-chev { padding-top: 3px; }
+.xi-c-boom .xi-v { font-size: var(--fs-md); line-height: 22px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.xi-sd + .xi-sd { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--row); }
+.xi-sd:first-child { padding-top: var(--sp-1); }
+.xi-sd-h { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-base); line-height: 22px; color: var(--ink); word-break: keep-all; }
+.xi-sd-h .pe-ds { flex: none; }
+.xi-sd .xi-ev { margin-top: var(--sp-1); }
 .xi-ev { font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
 .xi-ev li + li { margin-top: 2px; }
 .xi-ev .muted { white-space: nowrap; }
 
-/* 표 공통: 머리 줄과 값 줄 같은 칸, 좌우 24 */
-.xi-t { padding-bottom: var(--sp-2); }
-.xi-th { min-height: var(--h-lg); align-items: center; font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); word-break: keep-all; }
-.xi-th + .ipo-row { border-top: 0; }
-.xi-tr { padding-top: var(--pad-td); padding-bottom: var(--pad-td); border-top: 1px solid var(--row); font-size: var(--fs-md); line-height: 22px; color: var(--ink); }
-.xi-th + .xi-tr { border-top: 0; }
-.xi-tr > div, .xi-srow .ex-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
-.xi-c-name b { font-size: var(--fs-td); font-weight: 600; }
-.xi-c-name .ipo-sub { white-space: normal; }
-.xi-k { display: none; }
-.xi-v .xi-sg { font-size: var(--fs-md); line-height: 22px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.xi-v .xi-sg + .xi-sg { margin-top: var(--sp-1); }
-.xi-c-boom .xi-v { font-variant-numeric: tabular-nums; }
-.ipo-row.open > .ex-line .xi-sg { display: block; }
+/* 공통점: 제목 줄, 누르면 내용과 근거 */
+.xi-ai { border-top: 1px solid var(--row); }
+.xi-ai:first-child { border-top: 0; }
+.xi-ah { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--h-lg); padding: var(--sp-3) 24px; border: 0; background: none; font: inherit; font-size: var(--fs-td); line-height: var(--lh-md); font-weight: 500; color: var(--ink); text-align: left; cursor: pointer; word-break: keep-all; }
+.xi-ah:hover { background: var(--hover); }
+.xi-ah:hover, .xi-ai.open .xi-ah { color: var(--primary); }
+.xi-ht { flex: 1; min-width: 0; }
+.xi-ai.open .ipo-chev { transform: rotate(90deg); color: var(--primary); }
+.xi-ab { padding: 0 24px var(--sp-4); word-break: keep-all; }
+.xi-ab .xi-ev { margin-top: var(--sp-2); }
 
-/* 업종 | 3년 전 | 2년 전 | 1년 전 | 뜬 시기 | 펼침 */
-.xi-scols { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 2fr)) minmax(0, 1fr) 16px; gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
-.xi-srow .ex-line { align-items: start; }
-.xi-srow .ex-c-chev { padding-top: 3px; }
-.xi-sd + .xi-sd { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--row); }
-.xi-sd-h { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-base); line-height: 22px; color: var(--ink); word-break: keep-all; }
-.xi-sd-h .pe-ds { flex: none; }
-.xi-sd .xi-ev { margin-top: var(--sp-1); }
-.xi-sd:first-child { padding-top: var(--sp-1); }
+/* 체크리스트: 신호 | 확인법 | 출처 | 웍스 탭, 안 뜬 업종: 업종 | 기대 | 안 뜬 이유 | 교훈 */
+.xi-kcols { display: grid; grid-template-columns: repeat(3, minmax(0, 1.6fr)) minmax(0, 1fr); gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
+.xi-mcols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) repeat(2, minmax(0, 2.4fr)); gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
+.xi-kcols.xi-tr, .xi-mcols.xi-tr { padding-top: var(--pad-td); padding-bottom: var(--pad-td); }
+.xi-sec .card-body .ex-ul { font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
 
-/* 신호 | 확인법 | 출처 | 웍스 탭, 업종 | 기대 | 안 뜬 이유 | 교훈 */
-.xi-kcols { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1.6fr)) minmax(0, 1fr); gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
-.xi-mcols { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 2fr)); gap: 16px; align-items: start; padding-left: 24px; padding-right: 24px; }
-
-/* 지금 볼 업종 카드: 맞은 신호(파랑 점)와 아직 없는 신호(빈 점) */
-.xi-now-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.xi-now-top .ex-pat-t { margin: 0; flex: 1 1 auto; min-width: 0; }
-.xi-cnt { margin-left: 6px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.xi-ck { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: 22px; color: var(--ink); }
-.xi-ck li { position: relative; padding-left: 18px; }
-.xi-ck li + li { margin-top: var(--sp-1); }
-.xi-ck li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 7px; height: 7px; border-radius: var(--r-full); }
-.xi-met li::before { background: var(--primary); }
-.xi-mis li { color: var(--text2); }
-.xi-mis li::before { border: 1.5px solid var(--text4); width: 4px; height: 4px; top: 7px; background: none; } /* 테두리 포함 7 */
-.xi-note { margin: var(--sp-4) 0 0; padding-top: var(--sp-3); border-top: 1px solid var(--row); font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
-
-/* 카드가 900보다 좁으면(요청사항 칸을 연 PC, 폰) 줄 하나를 쌓은 모양으로: 이름 / 라벨 + 값 */
+/* 카드가 900보다 좁으면(요청사항 칸을 연 PC, 폰) 한 줄을 쌓은 모양으로: 이름 / 라벨 + 값 */
 @container (max-width: 900px) {
   .xi-th { display: none; }
-  .xi-scols, .xi-kcols, .xi-mcols { grid-template-columns: minmax(0, 1fr) 16px; gap: 6px 12px; }
-  .xi-c-name { grid-column: 1; grid-row: 1; padding-bottom: 2px; }
-  .xi-tr .xi-c-name { grid-column: 1 / -1; }
+  .xi-scols, .xi-kcols, .xi-mcols, .xi-ncols { grid-template-columns: minmax(0, 1fr) 16px; gap: 8px 12px; }
+  .xi-c-name { grid-column: 1 / -1; grid-row: 1; padding-bottom: 2px; }
+  .xi-srow .xi-c-name { grid-column: 1; }
   .xi-srow .ex-c-chev { grid-column: 2; grid-row: 1; }
-  .xi-c { grid-column: 1 / -1; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+  .xi-c { grid-column: 1 / -1; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
   .xi-k { display: block; font-size: var(--fs-md); line-height: 22px; color: var(--text3); }
-  .xi-c-boom .xi-v { font-size: var(--fs-md); line-height: 22px; }
+  .xi-c-sig.none { display: none; }
 }
 @container (max-width: 760px) {
-  .xi-scols, .xi-kcols, .xi-mcols { padding-left: 16px; padding-right: 16px; }
+  .xi-scols, .xi-kcols, .xi-mcols, .xi-ncols { padding-left: 16px; padding-right: 16px; }
   .xi-ah { padding: var(--sp-3) 16px; }
   .xi-ab { padding: 0 16px var(--sp-4); }
-  .xi-srow .ex-line { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+  .xi-c { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .xi-ncols .xi-c { margin-top: var(--sp-2); }
 }
 @media (max-width: 760px) {
   .xi-body { gap: var(--sp-3); }
-  .xi-lead-ul { font-size: var(--fs-base); line-height: var(--lh-base); }
+  .xi-lead-ol { font-size: var(--fs-base); line-height: var(--lh-base); padding-left: 20px; }
 }

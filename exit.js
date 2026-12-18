@@ -25,7 +25,7 @@ const exS = (() => {
   const ids = (a) => new Set(Array.isArray(a) ? a.filter((k) => typeof k === 'string') : []);
   return {
     data: null, err: '', at: 0, loading: null, host: null, ins: null, cands: null, st: null, focus: '',
-    xi: { c: ids(x.c), s: ids(x.s), fold: { miss: x.miss === true, cav: x.cav === true } },
+    xi: { c: ids(x.c), s: ids(x.s), fold: { sig: x.sig !== false, common: x.common !== false, check: x.check === true, miss: x.miss === true, cav: x.cav === true } },
     fold: { ins: v.insOpen !== false, cand: v.candOpen !== false },
     f: { short: v.short === true, ten: v.ten === true, type: s('type'), route: s('route'), year: /^\d{4}$/.test(v.year) ? v.year : '', sort: EX_SORTS.some(([k]) => k === v.sort) ? v.sort : 'moic', q: s('q') },
     open: new Set(Array.isArray(v.open) ? v.open : []),
@@ -338,11 +338,12 @@ function exStNorm(raw) {
     common: exArr(raw.common).map((c) => ({ head: exStr(c.head), detail: exStr(c.detail), ev: xiEvs(c.evidence) })).filter((c) => c.head),
     misses: exArr(raw.misses).map((m) => ({ sector: exStr(m.sector), hype: exStr(m.hype), why: exStr(m.why), lesson: exStr(m.lesson) })).filter((m) => m.sector),
     check: exArr(raw.checklist).map((c) => ({ signal: exStr(c.signal), how: exStr(c.how), source: exStr(c.source), tab: exStr(c.tab) })).filter((c) => c.signal),
-    now: exArr(raw.now).map((n) => ({ sector: exStr(n.sector), horizon: exStr(n.horizon), met: xiStrs(n.met), missing: xiStrs(n.missing), note: exStr(n.note) })).filter((n) => n.sector),
+    now: exArr(raw.now).map((n) => ({ sector: exStr(n.sector), horizon: exStr(n.horizon), met: xiStrs(n.met), missing: xiStrs(n.missing), note: exStr(n.note),
+      cos: exArr(n.companies).map((c) => ({ name: exStr(c.name), listed: exStr(c.listed), role: exStr(c.role), ours: exStr(c.ours), link: exStr(c.link) })).filter((c) => c.name) })).filter((n) => n.sector),
     cav: xiStrs(raw.caveats),
   };
 }
-const xiSave = () => viewSet('exit.xi', { c: [...exS.xi.c], s: [...exS.xi.s], miss: exS.xi.fold.miss, cav: exS.xi.fold.cav });
+const xiSave = () => viewSet('exit.xi', { c: [...exS.xi.c], s: [...exS.xi.s], ...exS.xi.fold });
 
 // 웍스 탭 이름(예 '벤처투자', '딜소싱 › 상장 준비', '#market/vc') → 그 탭 주소. 쉼표로 여럿이면 링크 여럿
 const XI_MK = { 시장지표: '#market', 'Pre-IPO': '#market/preipo', PE동향: '#market/pe', 'M&A거래': '#market/ma', 회수사례: '#market/exit', 인사이트: '#market/exit/insight', 벤처투자: '#market/vc', 큰손투자: '#market/lp', 정책자금: '#market/policy',
@@ -354,10 +355,19 @@ function xiTabHref(name) {
   const c = Object.keys(CRUMB).find((k) => CRUMB[k].replace(/\s+/g, '') === n);
   return c ? `#${c}` : '';
 }
+// 주소 → 탭 이름(#market → 시장 지표, #deals/sector → 섹터). 못 찾으면 주소 그대로
+function xiTabName(h) {
+  const m = Object.keys(XI_MK).find((k) => XI_MK[k] === h);
+  if (m) return { 시장지표: '시장 지표', PE동향: 'PE 동향', 'M&A거래': 'M&A 거래', 회수사례: '회수 사례', 큰손투자: '큰손 투자', 회수시간: '회수 시간', 심사현황: '심사 현황', 상장후주가: '상장 후 주가' }[m] || m;
+  const d = /^#deals\/(\w+)/.exec(h);
+  if (d && typeof DEAL_SCREENS === 'object' && DEAL_SCREENS[d[1]]) return DEAL_SCREENS[d[1]][0];
+  const c = h.slice(1).split(/[/?]/)[0];
+  return CRUMB[c] || h.slice(1);
+}
 function xiTabs(t) {
   return t.split(/[,，]/).map((p) => p.trim()).filter(Boolean).map((p) => {
-    if (/^#[\w/-]+$/.test(p)) return `<a class="rd-link" href="${esc(p)}">${esc(p.slice(1))}</a>`;
-    if (p.startsWith(`${EX_WORKS}#`)) return `<a class="rd-link" href="${esc(p.slice(EX_WORKS.length))}">${esc(p.slice(EX_WORKS.length + 1))}</a>`;
+    if (p.startsWith(`${EX_WORKS}#`)) p = p.slice(EX_WORKS.length);
+    if (/^#[\w/?=&.-]+$/.test(p)) return `<a class="rd-link" href="${esc(p)}">${esc(xiTabName(p))}</a>`;
     const name = p.split(/[›>]/).map((s) => s.trim()).filter(Boolean).pop() || p, href = xiTabHref(name);
     return href ? `<a class="rd-link" href="${esc(href)}">${esc(name)}</a>` : esc(p);
   }).join('<br>');
@@ -375,36 +385,60 @@ function xiCase(e) {
   return `<button type="button" class="ex-case" data-xi-case="${esc(x.id)}">${esc(x.target)}${x.moic != null ? `<span class="ex-case-x">${exX(x.moic)}</span>` : ''}</button>`;
 }
 const xiFoldHead = (k, title, n) => `<div class="card-head"><h2><button type="button" class="cs-cardtog ex-tog" data-xi-fold="${k}" aria-expanded="${exS.xi.fold[k]}" aria-controls="xi-${k}-b">${title}${n ? `<span class="n">${n}</span>` : ''}</button></h2></div>`;
+const xiFoldSec = (k, title, n, body, cls = '') => `<section class="card xi-sec ${cls}">${xiFoldHead(k, title, n)}<div class="xi-fb" id="xi-${k}-b"${exS.xi.fold[k] ? '' : ' hidden'}>${body}</div></section>`;
 const xiCasesTxt = (s) => [s.cases != null ? `사례 ${s.cases.toLocaleString('ko-KR')}건` : s.casesTxt, s.moic != null ? `MOIC ${exX(s.moic)}` : s.moicTxt].filter(Boolean).join(', ');
+// 글 끝 [출처]는 화면에서 빼고 툴팁으로(빽빽함 줄이기, 12/18 사용자 '글이 많아 가독성 떨어짐')
+const xiPlain = (t) => t.replace(/\s*\[[^\]]*\]/g, '').trim() || t;
+const xiLi = (t) => `<li${xiPlain(t) !== t ? ` title="${esc(t)}"` : ''}>${esc(xiPlain(t))}</li>`;
 
+// 결론: lead 2～3줄만(대표님 말씀 줄은 12/18 사용자 요청으로 뺌, basis는 화면 설명으로)
 function xiLeadHtml(s) {
-  if (!s.ask && !s.lead.length) return '';
+  if (!s.lead.length) return '';
   return `<section class="card xi-lead"><div class="card-head"><h2>결론</h2></div>
-    <div class="card-body">
-      ${s.ask ? `<p class="xi-ask"><span class="xi-ask-k">대표님 말씀</span><span>${esc(s.ask)}</span></p>` : ''}
-      ${s.lead.length ? `<ul class="ex-ul xi-lead-ul">${s.lead.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${s.basis ? `<p class="xi-basis">${esc(s.basis)}</p>` : ''}
-    </div></section>`;
+    <div class="card-body"><ol class="xi-lead-ol">${s.lead.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div></section>`;
 }
-function xiCommonHtml(s) {
-  if (!s.common.length) return '';
-  return `<section class="card"><div class="card-head"><h2>공통점<span class="n">${s.common.length}</span></h2></div>
-    <div class="xi-acc">${s.common.map((c, i) => {
-      const k = String(i), open = exS.xi.c.has(k);
-      return `<div class="xi-ai${open ? ' open' : ''}"><button type="button" class="xi-ah" data-xi-c="${k}" aria-expanded="${open}"><span class="xi-no">${i + 1}</span><span class="xi-ht">${esc(c.head)}</span>${exChev()}</button>
-        <div class="xi-ab"${open ? '' : ' hidden'}>${c.detail ? `<p class="ipo-p">${esc(c.detail)}</p>` : ''}${c.ev.length ? `<div class="ex-pat-k">근거</div>${xiEvHtml(c.ev)}` : ''}</div></div>`;
-    }).join('')}</div></section>`;
+
+// 지금 볼 업종: 업종(기간, 관련 회사) | 맞은 신호 | 아직 없는 신호. 회사는 웍스에 있으면 그 화면으로
+const XI_OURS = { 파이프라인: 'pipeline', 딥테크: 'deep', 소비재: 'cons', 팩트시트: 'facts', 섹터: 'sector', SI타깃: 'si', CVC: 'cvc', 상장준비: 'yesim' };
+function xiCoHref(c) {
+  if (c.link) { const l = c.link.startsWith(`${EX_WORKS}#`) ? c.link.slice(EX_WORKS.length) : c.link; if (/^#[\w/?=&%.-]+$/.test(l) || /^https?:\/\//.test(l)) return l; }
+  const k = XI_OURS[c.ours.replace(/\s+/g, '')];
+  return k ? `#deals/${k}?q=${encodeURIComponent(c.name)}` : '';
 }
-const XI_SHEAD = `<div class="xi-th xi-scols"><div>업종</div>${XI_LEADS.map((l) => `<div>${l}</div>`).join('')}<div>뜬 시기</div><div></div></div>`;
+function xiCo(c) {
+  const href = xiCoHref(c), tip = [c.listed, c.role, c.ours ? `웍스 ${c.ours}` : ''].filter(Boolean).join(', ');
+  const inner = `${esc(c.name)}${c.listed ? `<span class="xi-co-l">${esc(c.listed)}</span>` : ''}`;
+  const cls = `xi-co${c.ours ? ' ours' : ''}`;
+  if (!href) return `<span class="${cls}" title="${esc(tip)}">${inner}</span>`;
+  const ext = /^https?:/.test(href);
+  return `<a class="${cls}" href="${esc(href)}" title="${esc(tip)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>`;
+}
+function xiNowHtml(s) {
+  if (!s.now.length) return '';
+  const list = (a, cls) => (a.length ? `<ul class="xi-ck ${cls}">${a.map(xiLi).join('')}</ul>` : EX_NA);
+  const row = (n) => `<div class="xi-tr xi-ncols">
+      <div class="xi-c-name">
+        <div class="xi-n-h"><b>${esc(n.sector)}</b>${n.horizon ? `<span class="pe-ds on">${esc(n.horizon)}</span>` : ''}</div>
+        ${n.note ? `<p class="xi-note" data-xi-more title="${esc(n.note)}">${esc(xiPlain(n.note))}</p>` : ''}
+        ${n.cos.length ? `<div class="xi-cos">${n.cos.map(xiCo).join('')}</div>` : ''}
+      </div>
+      <div class="xi-c"><span class="xi-k">맞은 신호</span><div class="xi-v">${list(n.met, 'xi-met')}</div></div>
+      <div class="xi-c"><span class="xi-k">아직 없는 신호</span><div class="xi-v">${list(n.missing, 'xi-mis')}</div></div>
+    </div>`;
+  return `<section class="card xi-sec xi-now"><div class="card-head"><h2>지금 볼 업종<span class="n">${s.now.length}</span></h2></div>
+    <div class="xi-th xi-ncols"><div>업종</div><div>맞은 신호</div><div>아직 없는 신호</div></div>${s.now.map(row).join('')}</section>`;
+}
+
+const XI_SHEAD = `<div class="xi-th xi-scols"><div>업종</div>${XI_LEADS.map((l) => `<div>${l}</div>`).join('')}<div>뜬 해</div><div></div></div>`;
 function xiSecRow(s, i) {
   const k = String(i), open = exS.xi.s.has(k);
-  const cell = (l) => { const g = s.sig.filter((x) => x.lead === l); return `<div class="xi-c xi-c-sig"><span class="xi-k">${l}</span><div class="xi-v">${g.length ? g.map((x) => `<div class="xi-sg">${esc(x.signal)}</div>`).join('') : EX_NA}</div></div>`; };
+  const cell = (l) => { const g = s.sig.filter((x) => x.lead === l); return `<div class="xi-c xi-c-sig${g.length ? '' : ' none'}"><span class="xi-k">${l}</span><div class="xi-v">${g.length ? g.map((x) => `<div class="xi-sg">${esc(x.signal)}</div>`).join('') : EX_NA}</div></div>`; };
   const sub = xiCasesTxt(s);
   return `<div class="ipo-row xi-srow${open ? ' open' : ''}" data-xi-s="${k}">
     <div class="ex-line xi-scols">
-      <div class="xi-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(s.sector)}</button>${sub ? `<div class="ipo-sub">${esc(sub)}</div>` : ''}</div>
+      <div class="xi-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(s.sector)}</button>${sub ? `<div class="xi-sub">${esc(sub)}</div>` : ''}</div>
       ${XI_LEADS.map(cell).join('')}
-      <div class="xi-c xi-c-boom"><span class="xi-k">뜬 시기</span><div class="xi-v">${s.boom ? esc(s.boom) : EX_NA}</div></div>
+      <div class="xi-c xi-c-boom"><span class="xi-k">뜬 해</span><div class="xi-v">${s.boom ? esc(s.boom) : EX_NA}</div></div>
       <div class="ex-c-chev">${exChev()}</div>
     </div>${open ? xiSecDetail(s) : ''}</div>`;
 }
@@ -417,52 +451,40 @@ function xiSecDetail(s) {
     <div class="ipo-stack">${s.ex.length ? exBox('대표 사례', `<div class="ex-cases">${s.ex.map(xiCase).join('')}</div>`) : ''}${s.missed.length ? exBox('놓친 점', exUl(s.missed)) : ''}</div>
   </div></div>`;
 }
-function xiSecHtml(s) {
-  if (!s.sectors.length) return '';
-  return `<section class="card xi-t"><div class="card-head"><h2>업종별 신호<span class="n">${s.sectors.length}</span></h2></div>
-    ${XI_SHEAD}${s.sectors.map(xiSecRow).join('')}</section>`;
+const xiSecHtml = (s) => (s.sectors.length ? xiFoldSec('sig', '업종별 신호', s.sectors.length, `${XI_SHEAD}${s.sectors.map(xiSecRow).join('')}`) : '');
+function xiCommonHtml(s) {
+  if (!s.common.length) return '';
+  return xiFoldSec('common', '공통점', s.common.length, `<div class="xi-acc">${s.common.map((c, i) => {
+    const k = String(i), open = exS.xi.c.has(k);
+    return `<div class="xi-ai${open ? ' open' : ''}"><button type="button" class="xi-ah" data-xi-c="${k}" aria-expanded="${open}"><span class="xi-ht">${esc(c.head)}</span>${exChev()}</button>
+      <div class="xi-ab"${open ? '' : ' hidden'}>${c.detail ? `<p class="ipo-p">${esc(c.detail)}</p>` : ''}${xiEvHtml(c.ev)}</div></div>`;
+  }).join('')}</div>`);
 }
 function xiCheckHtml(s) {
   if (!s.check.length) return '';
-  const head = '<div class="xi-th xi-kcols"><div>신호</div><div>확인법</div><div>출처</div><div>웍스 탭</div></div>';
   const row = (c) => `<div class="xi-tr xi-kcols">
       <div class="xi-c-name"><b>${esc(c.signal)}</b></div>
       <div class="xi-c"><span class="xi-k">확인법</span><div class="xi-v">${c.how ? esc(c.how) : EX_NA}</div></div>
-      <div class="xi-c"><span class="xi-k">출처</span><div class="xi-v">${c.source ? exSrcMuted(c.source) : EX_NA}</div></div>
+      <div class="xi-c"><span class="xi-k">출처</span><div class="xi-v">${c.source ? esc(c.source) : EX_NA}</div></div>
       <div class="xi-c"><span class="xi-k">웍스 탭</span><div class="xi-v">${c.tab ? xiTabs(c.tab) : EX_NA}</div></div>
     </div>`;
-  return `<section class="card xi-t"><div class="card-head"><h2>체크리스트<span class="n">${s.check.length}</span></h2></div>${head}${s.check.map(row).join('')}</section>`;
-}
-function xiNowHtml(s) {
-  if (!s.now.length) return '';
-  const card = (n) => `<article class="ex-pat xi-now">
-      <div class="xi-now-top"><h3 class="ex-pat-t">${esc(n.sector)}</h3>${n.horizon ? `<span class="pe-ds on">${esc(n.horizon)}</span>` : ''}</div>
-      ${n.met.length ? `<div class="ex-pat-k">맞은 신호<span class="xi-cnt">${n.met.length}</span></div><ul class="xi-ck xi-met">${n.met.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${n.missing.length ? `<div class="ex-pat-k">아직 없는 신호<span class="xi-cnt">${n.missing.length}</span></div><ul class="xi-ck xi-mis">${n.missing.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${n.note ? `<p class="xi-note">${esc(n.note)}</p>` : ''}
-    </article>`;
-  return `<section class="card"><div class="card-head"><h2>지금 볼 업종<span class="n">${s.now.length}</span></h2></div>
-    <div class="card-body"><div class="ex-pats">${s.now.map(card).join('')}</div></div></section>`;
+  return xiFoldSec('check', '체크리스트', s.check.length, `<div class="xi-th xi-kcols"><div>신호</div><div>확인법</div><div>출처</div><div>웍스 탭</div></div>${s.check.map(row).join('')}`);
 }
 function xiMissHtml(s) {
   if (!s.misses.length) return '';
-  const head = '<div class="xi-th xi-mcols"><div>업종</div><div>기대</div><div>안 뜬 이유</div><div>교훈</div></div>';
   const row = (m) => `<div class="xi-tr xi-mcols">
       <div class="xi-c-name"><b>${esc(m.sector)}</b></div>
       <div class="xi-c"><span class="xi-k">기대</span><div class="xi-v">${m.hype ? esc(m.hype) : EX_NA}</div></div>
       <div class="xi-c"><span class="xi-k">안 뜬 이유</span><div class="xi-v">${m.why ? esc(m.why) : EX_NA}</div></div>
       <div class="xi-c"><span class="xi-k">교훈</span><div class="xi-v">${m.lesson ? esc(m.lesson) : EX_NA}</div></div>
     </div>`;
-  return `<section class="card xi-t">${xiFoldHead('miss', '안 뜬 업종', s.misses.length)}<div id="xi-miss-b"${exS.xi.fold.miss ? '' : ' hidden'}>${head}${s.misses.map(row).join('')}</div></section>`;
+  return xiFoldSec('miss', '안 뜬 업종', s.misses.length, `<div class="xi-th xi-mcols"><div>업종</div><div>기대</div><div>안 뜬 이유</div><div>교훈</div></div>${s.misses.map(row).join('')}`);
 }
-function xiCavHtml(s) {
-  if (!s.cav.length) return '';
-  return `<section class="card">${xiFoldHead('cav', '한계')}<div class="card-body" id="xi-cav-b"${exS.xi.fold.cav ? '' : ' hidden'}>${exUl(s.cav)}</div></section>`;
-}
+const xiCavHtml = (s) => (s.cav.length ? xiFoldSec('cav', '한계', 0, `<div class="card-body">${exUl(s.cav)}</div>`) : '');
 function xiHtml() {
   const s = exS.st;
-  if (!s) return '<section class="card"><div class="empty">준비 중</div></section>';
-  return [xiLeadHtml(s), xiCommonHtml(s), xiSecHtml(s), xiCheckHtml(s), xiNowHtml(s), xiMissHtml(s), xiCavHtml(s)].join('') || '<section class="card"><div class="empty">준비 중</div></section>';
+  const parts = s ? [xiLeadHtml(s), xiNowHtml(s), xiSecHtml(s), xiCommonHtml(s), xiCheckHtml(s), xiMissHtml(s), xiCavHtml(s)].join('') : '';
+  return parts || '<section class="card"><div class="empty">준비 중</div></section>';
 }
 function xiSummary() {
   const s = exS.st; if (!s) return '';
@@ -493,6 +515,7 @@ function xiBind(root) {
       const b = cb.nextElementSibling; if (b) b.hidden = !open;
       xiSave(); return;
     }
+    const mo = t.closest('[data-xi-more]'); if (mo) { mo.classList.toggle('full'); return; }
     const kc = t.closest('[data-xi-case]');
     if (kc) { // 사례 칸으로 가서 그 줄을 펼침(홈 카드와 같은 길)
       const id = kc.dataset.xiCase;
@@ -659,9 +682,10 @@ function exInfo() {
         '전체 보기는 팀 파일함 _웍스/회수 사례의 원문 노트 pdf를 엽니다. 시사점과 후보는 시장동향 담당이 새로 만들 때 바뀝니다.',
       ]],
       ['인사이트', [
-        '회수 사례가 몰린 업종마다 뜨기 3년 전, 2년 전, 1년 전에 보였던 신호를 모은 칸입니다. 업종 줄을 누르면 신호별 근거 기사와 대표 사례가 나오고, 대표 사례를 누르면 사례 칸에서 그 줄을 펼칩니다.',
-        '공통점은 제목을 누르면 내용과 근거가 펼쳐집니다. 체크리스트의 웍스 탭 링크는 그 신호를 확인할 수 있는 탭으로 갑니다.',
-        '지금 볼 업종은 지금 맞은 신호와 아직 없는 신호를 나눠 보여 줍니다. 안 뜬 업종과 한계는 제목을 눌러 펼칩니다. 자료는 시장동향 담당이 새로 만들 때 바뀝니다.',
+        '회수가 몰린 업종마다 뜨기 3년 전, 2년 전, 1년 전에 보였던 신호를 모은 칸입니다. 맨 위 결론 아래에 지금 같은 신호가 보이는 업종과 관련 회사가 있고, 회사 이름은 웍스에 있으면 그 화면으로 갑니다.',
+        '업종별 신호 줄을 누르면 신호별 근거와 대표 사례가 나오고, 대표 사례를 누르면 사례 칸에서 그 줄을 펼칩니다. 신호 끝 출처는 글자에 마우스를 올리면 보입니다.',
+        '체크리스트의 웍스 탭 링크는 그 신호를 확인할 수 있는 탭으로 갑니다. 공통점, 체크리스트, 안 뜬 업종, 한계는 제목을 눌러 접고 폅니다.',
+        ...(exS.st?.basis ? [`기준: ${exS.st.basis}`] : []),
       ]],
     ],
   };
