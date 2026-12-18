@@ -56,7 +56,7 @@ a.uf-g { cursor: pointer; text-decoration: underline; text-underline-offset: 3px
 .uf-mx .uf-weak .uf-lnk, .uf-mx .uf-weak .uf-when { color: var(--text3); font-weight: 500; }
 .uf-mx .uf-weak .uf-g { color: var(--text3); }
 
-@container (max-width: 760px) {
+@container (max-width: 900px) {
   .uf-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
   .uf-page .ipo-sumrow { flex: 1 1 100%; }
   .uf-page .ipo-head { display: none; }
@@ -67,6 +67,9 @@ a.uf-g { cursor: pointer; text-decoration: underline; text-underline-offset: 3px
   .uf-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .uf-page .rd-pair > .uf-w1 { flex: none; width: 112px; }
   .uf-page .rd-pair.uf-ours { color: var(--primary); }
+}
+/* 12/18: 조합 표는 900 아래(요청사항 칸을 연 PC)부터 쌓은 모양. 여백 16과 교차표 최소 폭은 폰 폭만 */
+@container (max-width: 760px) {
   .uf-mx th:first-child { padding-left: 16px; }
   .uf-mx td:last-child, .uf-mx th:last-child { padding-right: 16px; }
   .uf-tbl.uf-mx { min-width: calc(var(--uf-n) * 112px); }
