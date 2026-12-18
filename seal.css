@@ -436,4 +436,5 @@
   .sl-mode button { flex: 1 1 auto; padding: 0 var(--sp-1); white-space: nowrap; }
   .sl-apv .sl-apv-e { display: none; }
   .sl-apv, .sl-dv .sl-apv { min-width: calc(var(--k, var(--n)) * 72px); }
+  .sl-dv .sl-apv-y { display: none; } /* 문서 보기 결재 칸은 230 폭에 셋이 들어가 날짜 10자가 칸을 넘으므로 연도를 뺌 */
 }

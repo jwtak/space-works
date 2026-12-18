@@ -1262,7 +1262,7 @@ const slDone = (s, r) => (s.st === 'rej' ? '반려' : s.st !== 'done' ? '' : s.r
 function slApvHTML(r, my, idx) {
   const c = idx.map((i) => {
     const s = r.line[i], lab0 = slDone(s, r), lab = lab0 === '기안' ? '승인' : lab0, role = s.role === 'sign' && slV2(r) ? '최종 승인' : SL_APV[s.role];
-    const seal = lab ? `<span class="sl-stamp${s.st === 'rej' ? ' rej' : ''}">${lab === '서명' && !slV2(r) ? '날인' : lab}</span><span class="sl-apv-d sl-n">${s.at ? ymd(new Date(s.at)) : ''}</span>` : '';
+    const seal = lab ? `<span class="sl-stamp${s.st === 'rej' ? ' rej' : ''}">${lab === '서명' && !slV2(r) ? '날인' : lab}</span><span class="sl-apv-d sl-n">${s.at ? ymd(new Date(s.at)).replace(/^(\d{4}-)/, '<span class="sl-apv-y">$1</span>') : ''}</span>` : '';
     return [`<th scope="col" title="${esc(role)}">${esc(slPos(s.who) || role)}</th>`,
       `<td class="${s.st === 'rej' ? 'rej' : ''}"${s.at ? ` title="${slWhen(s.at)}"` : ''}>${seal}${s.note ? `<span class="sl-apv-note" title="${esc(s.note)}">${esc(s.note)}</span>` : ''}</td>`,
       `<td>${esc(slName(s.who))}</td>`];
