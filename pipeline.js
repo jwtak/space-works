@@ -39,6 +39,7 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '파이프라인에 올린 딜은 팩트시트를 자동으로 요청합니다. 오전 11시와 오후 4시에 만들어집니다.',
     '새로 올린 딜은 PC가 첫 검토를 자동으로 합니다. 공개정보 조사, 검토 노트와 미팅 질문지, 1차 RFI, 기업분석보고서가 공용 폴더 05. 딜소싱의 07. 파이프라인 검토에 쌓이고, 딜 화면 자료 묶음에 진행 상태와 함께 보입니다. 딜 폴더를 만들면 그 폴더로 옮겨집니다.',
     '자료 묶음 맨 위에는 팩트시트에 쓰인 기사와 자료 링크가 모여 있습니다.',
+    '모회사와 함께 쓰는 텔레그램 방에서 그 회사 얘기가 나오면 딜 화면 팩트시트 아래에 모회사 의견 묶음이 생깁니다. 날짜, 말한 분, 요지가 보이고 원문을 펼쳐 볼 수 있습니다. 매일 아침 정리됩니다.',
   ]],
   ['그래서 할 일', [
     '소개받은 딜은 \'새 딜\'로 바로 넣습니다.',
@@ -1476,10 +1477,11 @@ function ppSoloCounts(x) {
 }
 function ppSoloHtml(x) {
   const n = (k) => (k === 'dn' || k === 'files' ? `<span class="n" data-pp-scount="${k}">${ppSoloN(x, k) || ''}</span>` : '');
-  const secs = PP_SECS.map(([k, t]) => `<section class="fs-sec pp-ssec" id="fs-sec-${k}" data-sec="${k}"><h2>${t}${n(k)}</h2>
-    <div class="pp-sbox"${['note', 'dn', 'files'].includes(k) ? ` data-pp-sbody="${k}"` : ''}${k === 'note' ? ` data-pp-dbody="${esc(x.id)}"` : ''}>${ppDtInner(x, k)}</div></section>`).join('');
+  const SECS = typeof pcoSecs === 'function' ? pcoSecs(PP_SECS, 'fs', x.name) : PP_SECS; // 모회사 의견(pco.js)은 의견이 있을 때만
+  const secs = SECS.map(([k, t]) => `<section class="fs-sec pp-ssec" id="fs-sec-${k}" data-sec="${k}"><h2>${t}${n(k)}</h2>
+    <div class="pp-sbox"${['note', 'dn', 'files'].includes(k) ? ` data-pp-sbody="${k}"` : ''}${k === 'note' ? ` data-pp-dbody="${esc(x.id)}"` : ''}>${k === 'pco' ? pcoHtml(pcoFor(x.name)) : ppDtInner(x, k)}</div></section>`).join('');
   return `<div class="pp-row pp-srow" data-id="${esc(x.id)}">${ppSoloLine(x)}
-    <div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${PP_SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav>
+    <div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav>
       <div class="fs-secs">${secs}<div class="pp-dfoot"><button type="button" class="btn ghost sm pp-del" data-pp-del>${ico('trash', 'sm')}삭제</button></div></div></div></div>`;
 }
 function ppSoloGo(k, smooth) {
@@ -1496,6 +1498,7 @@ function ppSoloDraw() {
   document.title = `${x.name} - UNIVERSE WORKS`;
   ppFsAuto();
   ppRvLoad();
+  if (typeof pcoLoad === 'function') pcoLoad(ppSoloDraw);
   if (ppDir(x)) { if (!ppT.files.has(x.id)) ppFilesLoad(x.id); else ppDtEnsure(x.id); }
   if (typeof fsSoloToc === 'function') fsSoloToc(root);
   if (ppT.sec) { const k = ppT.sec; ppT.sec = ''; setTimeout(() => ppSoloGo(k), 0); }

@@ -42,6 +42,7 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
     '재무는 DART 감사보고서, 사람인(NICE), IR 값이고 단위는 억원입니다. \'확인 필요\'는 공개 자료로 확인하지 못한 칸입니다.',
     '글 끝의 출처를 누르면 그 기사나 자료가 새 탭으로 열립니다. 사업 칸의 매출 구성은 사업영역별 매출과 비중입니다.',
     '제품 칸의 사진은 회사 홈페이지에서 먼저 찾고, 없으면 올리브영, 무신사, 쿠팡 같은 판매처 사진을 씁니다. 사진 아래 괄호가 출처입니다. 엑셀에도 같은 사진이 들어갑니다.',
+    '모회사와 함께 쓰는 텔레그램 방에서 그 회사 얘기가 나오면 투자 판단 아래에 모회사 의견 칸이 생깁니다. 날짜, 말한 분, 요지가 보이고 원문을 펼쳐 볼 수 있습니다.',
     '엑셀 다운로드는 지금 거른 목록을 보이는 순서대로 팀 파일함 팩트시트 엑셀과 같은 양식(요약 시트와 회사별 시트)으로 받습니다. 요청자를 고르면 파일 이름에 요청자가 붙고, 아직 만들어지지 않은 팩트시트는 빠집니다. 회사 하나만 받을 때는 팩트시트 화면 위 엑셀을 누릅니다.',
   ]],
   ['그래서 할 일', [
@@ -642,14 +643,15 @@ function fsSoloOv(x) {
     ${fsV(x.growth) ? fsBox('성장 요약', fsBul(x.growth)) : ''}${fsDefBox(x)}</div>`;
 }
 function fsSoloBody(x) {
-  const pane = { ov: fsSoloOv, biz: fsPaneBiz, prod: fsPaneProd, fin: fsPaneFin, inv: fsPaneInv, view: fsPaneView };
-  const secs = FS_SECS.map(([k, t]) => {
+  const pane = { ov: fsSoloOv, biz: fsPaneBiz, prod: fsPaneProd, fin: fsPaneFin, inv: fsPaneInv, view: fsPaneView, pco: () => `<section class="ipo-box"><div class="ipo-box-b">${pcoHtml(pcoFor(x.name))}</div></section>` };
+  const SECS = typeof pcoSecs === 'function' ? pcoSecs(FS_SECS, 'view', x.name) : FS_SECS; // 모회사 의견(pco.js)은 의견이 있을 때만
+  const secs = SECS.map(([k, t]) => {
     let b;
     try { b = pane[k](x); } catch { b = '<div class="empty">이 회사 자료 형식이 올바르지 않습니다</div>'; }
     const rest = fsSoloTail(); // 상자에 못 붙은 빈 칸·메모
     return `<section class="fs-sec" id="fs-sec-${k}" data-sec="${k}"><h2>${t}</h2>${b}${rest ? `<div class="fs-sec-tail">${rest}</div>` : ''}</section>`;
   }).join('');
-  return `<div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${FS_SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav><div class="fs-secs">${secs}</div></div>`;
+  return `<div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav><div class="fs-secs">${secs}</div></div>`;
 }
 // 머리: 이름, 업종, 작성·요청 상태 / 관심 | 원래 화면, 다시 요청, 파이프라인(주 버튼)
 function fsSoloHead(x) {
@@ -685,6 +687,7 @@ function fsSoloDraw() {
   document.title = `${x.name} 팩트시트 - UNIVERSE WORKS`;
   fsPaintImgs(root);
   fsSoloToc(root);
+  if (typeof pcoLoad === 'function') pcoLoad(fsSoloDraw);
   if (fk) root.querySelector(fk)?.focus({ preventScroll: true });
 }
 

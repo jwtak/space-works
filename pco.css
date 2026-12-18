@@ -1,0 +1,29 @@
+/* 모회사 의견(pco.js, 2026-12-18): 파이프라인 딜 단독 화면과 팩트시트 단독 화면의 묶음 */
+.pco { min-width: 0; }
+.pco-tag { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+.pco-list { margin: 0; padding: 0; list-style: none; }
+.pco-it { padding: var(--sp-4) 0; border-top: 1px solid var(--line); min-width: 0; }
+.pco-it:first-child { padding-top: 0; border-top: 0; }
+.pco-it:last-child { padding-bottom: 0; }
+.pco-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-base); line-height: var(--lh-base); }
+.pco-d { color: var(--text3); font-variant-numeric: tabular-nums; }
+.pco-who { font-weight: 600; color: var(--ink); }
+.pco-co { font-size: var(--fs-sm); color: var(--text3); }
+.pco-pts { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); list-style: disc; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--text2); }
+.pco-pts li + li { margin-top: var(--sp-1); }
+.pco-pts li { overflow-wrap: anywhere; }
+.pco-raw { margin-top: var(--sp-2); }
+.pco-raw > summary { display: inline-flex; align-items: center; min-height: var(--h-sm); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--primary); cursor: pointer; list-style: none; user-select: none; }
+.pco-raw > summary::-webkit-details-marker { display: none; }
+.pco-raw > summary::after { content: ''; width: 6px; height: 6px; margin-left: var(--sp-2); border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.pco-raw[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.pco-raw > summary:hover { color: var(--primary-hover); }
+.pco-msgs { margin-top: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--fill); }
+.pco-m + .pco-m { margin-top: var(--sp-3); }
+.pco-mh { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text3); }
+.pco-mh b { font-weight: 600; color: var(--text2); }
+.pco-m p { margin: var(--sp-1) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .pco-raw > summary { min-height: var(--h-lg); }
+  .pco-msgs { padding: var(--sp-3); }
+}

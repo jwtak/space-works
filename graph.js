@@ -63,6 +63,7 @@ const CFG = {
       'data/space_report.json': '012DPUXZWYXYX2MVGEBVEZCA5GRF3USAOM', // 스페이스테크 › 동향 › 리포트 초안(2026-12-06, 도구\works_push.py)
       'data/cogp_cases.json': '012DPUXZRMY6W4J72COBFIKRVSQHNDC5XL', // 출자사업 › Co-GP 첫 블라인드 사례(2026-12-17, 시장동향 담당)
       'data/cvc.json': '012DPUXZUEMVF2XJ5RRJFL6M72ZS4RS3IU', // 딜소싱 › 타깃 › CVC(2026-12-17, 딜소싱 담당이 같은 경로 덮어쓰기)
+      'data/parent_views.json': '012DPUXZQILGDNCLQ65ZD2PPTANLOPZ2NF', // 파이프라인, 팩트시트 › 모회사 의견(2026-12-18, parent-chat 수집기가 같은 경로 덮어쓰기)
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 매물 › 펀드 만기 › PE 앵글(2026-11-25)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
     },
