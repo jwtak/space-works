@@ -407,8 +407,9 @@ function xiCoHref(c) {
 }
 function xiCo(c) {
   const href = xiCoHref(c), tip = [c.listed, c.role, c.ours ? `웍스 ${c.ours}` : ''].filter(Boolean).join(', ');
-  const inner = `${esc(c.name)}${c.listed ? `<span class="xi-co-l">${esc(c.listed)}</span>` : ''}`;
-  const cls = `xi-co${c.ours ? ' ours' : ''}`;
+  const listed = c.listed === '상장', mine = !!c.ours || href.startsWith('#'); // 웍스 주소가 있으면 우리 데이터에 있는 회사(상장 준비, 오너기업, 투자 라운드 등)
+  const inner = `${esc(c.name)}${listed ? '<span class="xi-co-l">상장</span>' : ''}`; // 비상장이 기본이라 상장만 표시
+  const cls = `xi-co${mine ? ' ours' : listed ? ' listed' : ''}`;
   if (!href) return `<span class="${cls}" title="${esc(tip)}">${inner}</span>`;
   const ext = /^https?:/.test(href);
   return `<a class="${cls}" href="${esc(href)}" title="${esc(tip)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>`;
