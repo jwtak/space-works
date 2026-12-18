@@ -340,6 +340,17 @@
   .mail-addrf .mail-flbl { height: 63px; }
   .mail-addrf .mail-book { margin-top: 10px; }
   .mail-addrf .mail-tok { align-content: flex-start; padding: 12px 0 11px; }
+  /* 칸 밖에서는 칩 두 줄까지, 넘치면 +N(mailTokInit fold). 누르면 펼쳐 입력 */
+  .mail-tok.fold .mail-tok-in { flex: 0 0 0; width: 0; min-width: 0; }
+  .mail-tok.fold .mail-chip { max-width: calc(100% - 56px); }
+  .mail-tok .mail-chip.fold-h { display: none; }
+  .mail-more { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 44px; height: 44px; margin-block: -3px; padding: 0 12px; border: 0; background: none; color: var(--text2); font-size: var(--fs-base); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .mail-more::before { content: ''; position: absolute; inset: 6px 0; z-index: -1; border-radius: var(--r-full); background: var(--fill); }
+  .mail-more[hidden] { display: none; }
+  /* 후보 목록은 좁은 주소 칸 말고 줄 전체 폭으로 */
+  .mail-addrf { position: relative; }
+  .mail-addrf .mail-ac { position: static; }
+  .mail-addrf .mail-sug { left: 8px; right: 8px; top: calc(100% - 4px); max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
   .mail-subjf { grid-template-columns: minmax(0, 1fr); }
   .mail-subjf .mail-flbl { display: none; }
   .mail-subjf .input { height: 63px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--fs-xl); font-weight: 600; box-shadow: none !important; }

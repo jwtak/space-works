@@ -1710,6 +1710,7 @@ const mailTokOk = (t) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test((t.match(/<([^>
 // 칩 고치기(사용자 12/7): PC는 더블클릭, 폰은 탭. 고치는 칩 자리에 입력 칸이 들어가고(앞 칩은 .mail-chips, 뒤 칩은 .mail-chips2),
 // Enter·쉼표·칸 벗어나기로 그 자리에 다시 칩, Esc는 취소, 비우고 확정하면 삭제. 빈 칸에서 Backspace는 마지막 칩을 고치기로 꺼낸다
 const mailTapEdit = () => matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+const MAIL_PHONE = matchMedia('(max-width: 760px)');
 const MAIL_FS = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
 function mailTokInit(box) {
   const hidden = box.querySelector('input[type=hidden]'), inp = box.querySelector('.mail-tok-in'), chips = box.querySelector('.mail-chips'), chips2 = box.querySelector('.mail-chips2');
@@ -1724,11 +1725,30 @@ function mailTokInit(box) {
     const cx = (fit.cx ||= document.createElement('canvas').getContext('2d')); cx.font = getComputedStyle(inp).font;
     inp.style.width = `${Math.ceil(cx.measureText(inp.value).width) + 32}px`;
   };
+  // 폰(사용자 12/18): 칸 밖에서는 칩 두 줄까지만, 넘치면 '+N'(누르면 펼쳐 입력). 입력·고치는 중에는 다 보임
+  const more = document.createElement('button');
+  more.type = 'button'; more.className = 'mail-more'; more.hidden = true;
+  box.insertBefore(more, box.querySelector('.mail-sug'));
+  const fold = () => {
+    const cs = [...box.querySelectorAll('.mail-chip')];
+    cs.forEach((el) => el.classList.remove('fold-h')); more.hidden = true;
+    const on = MAIL_PHONE.matches && !ed && !inp.value && cs.length > 0 && !box.contains(document.activeElement);
+    box.classList.toggle('fold', on);
+    if (!on || !box.offsetWidth) return;
+    const top = (el) => el.getBoundingClientRect().top, lines = [];
+    cs.forEach((el) => { const t = top(el); if (!lines.some((y) => Math.abs(y - t) < 4)) lines.push(t); });
+    if (lines.length <= 2) return;
+    const lim = lines.sort((a, b) => a - b)[1] + 4; // 둘째 줄까지
+    let k = cs.findIndex((el) => top(el) > lim);
+    const cut = () => { cs.forEach((el, i) => el.classList.toggle('fold-h', i >= k)); more.textContent = `+${cs.length - k}`; more.setAttribute('aria-label', `${cs.length - k}명 더 보기`); };
+    more.hidden = false; cut();
+    while (k > 1 && top(more) > lim) { k--; cut(); }
+  };
   const draw = () => {
     const a = toks(), k = ed ? ed.i : a.length;
     chips.innerHTML = a.slice(0, k).map((t, i) => chip(t, i)).join('');
     if (chips2) chips2.innerHTML = ed ? a.slice(k + 1).map((t, j) => chip(t, k + 1 + j)).join('') : '';
-    inp.classList.toggle('edit', !!ed); fit();
+    inp.classList.toggle('edit', !!ed); fit(); fold();
     box.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const n = settle(Number(b.dataset.x)); const a = toks(); a.splice(n, 1); set(a); inp.focus(); }));
     box.querySelectorAll('.mail-chip').forEach((el) => {
       el.addEventListener('dragstart', (e) => { mailDrag = { box, i: Number(el.dataset.i) }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', toks()[mailDrag.i] || ''); el.classList.add('drag'); });
@@ -1778,6 +1798,14 @@ function mailTokInit(box) {
   });
   inp.addEventListener('input', () => { if (/[,;]/.test(inp.value)) commit(); else fit(); });
   inp.addEventListener('blur', () => { clearTimeout(blurT); blurT = setTimeout(() => { if (ed && document.activeElement === inp) return; commit(); }, 160); });
+  more.addEventListener('mousedown', (e) => e.preventDefault());
+  more.addEventListener('click', (e) => { e.preventDefault(); inp.focus(); });
+  box.addEventListener('click', (e) => { if (e.target === box) inp.focus(); });
+  box.closest('.mail-field')?.querySelector('.mail-flbl')?.addEventListener('click', (e) => { if (!e.target.closest('button')) inp.focus(); });
+  box.addEventListener('focusin', fold);
+  box.addEventListener('focusout', () => setTimeout(fold, 200));
+  let foldW = 0;
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (box.offsetWidth !== foldW) { foldW = box.offsetWidth; fold(); } }).observe(box);
   box.mailAdd = (t) => { if (ed) { inp.value = t; commit(); return; } inp.value = ''; set([...toks(), t]); };
   box.mailCommit = commit;
   box.mailToks = toks; box.mailSet = set;
