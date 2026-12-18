@@ -13,6 +13,7 @@ const FX_NUM = '#,##0.0';
 /* ---------- fs_xlsx.py 값 규칙 ---------- */
 // 칸 값: 빈 값이면 '확인 불가', '확인 필요'로 시작하면 '확인 불가'로, 반각 물결표는 전각
 function fxClean(v) {
+  if (Array.isArray(v)) v = v.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n'); // 서술 칸 문장 배열(12/18 fs_req.py LIST_K): 한 줄에 한 문장
   let s = String(v ?? '').replace(/[ \t]+/g, ' ').trim();
   if (!s || s === '-' || s === 'null' || s === 'None') return !s || s === 'null' || s === 'None' ? FX_NA : s;
   if (s.startsWith('확인 필요')) s = FX_NA + s.slice(5);

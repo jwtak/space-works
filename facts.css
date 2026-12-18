@@ -37,7 +37,6 @@
 
 
 
-.fs-inv-sum { font-weight: 600; }
 .fs-rounds { min-width: 720px; margin: 12px 0 8px; }
 .fs-rounds th:nth-child(1) { width: 88px; } .fs-rounds th:nth-child(2) { width: 128px; } .fs-rounds th:nth-child(3) { width: 160px; } .fs-rounds th:nth-child(5) { width: 22%; }
 .fs-inv-pane .ipo-kv { grid-template-columns: 136px minmax(0, 1fr); } /* 상자가 전체 폭이라 항목 이름 칸을 넓힌다. 12/08: 120→136, '기존 투자자 활용'·'RCPS · CB · BW'가 한 줄에 */
@@ -59,7 +58,12 @@
 .fs-prod th:nth-child(2), .fs-prod th:nth-child(3), .fs-prod th:nth-child(4) { width: 14%; }
 .fs-hold th:nth-child(2) { width: 22%; }
 .fs-hold th:nth-child(3), .fs-hold th:nth-child(4), .fs-hold th:nth-child(5) { width: 12%; }
-.fs-page .ipo-kv .v .ipo-ol { padding-left: 18px; }
+.fs-page .ipo-kv .v .ipo-ol, .fs-page .ipo-kv .v .ipo-ul { padding-left: 18px; }
+/* 불릿(12/18 사용자 "팩트시트는 최대한 불렛으로", facts.js fsBul): 문장 사이 4, 끝 꼬리표(판단·추정·회사 설명)는 회색 배지, 6개 이상이면 더 보기 */
+.fs-bul li + li { margin-top: var(--sp-1); }
+.fs-tag { display: inline-block; margin-left: var(--sp-2); padding: 0 var(--sp-1); border-radius: var(--r-xs); background: var(--fill); color: var(--text3); font-size: var(--fs-md); line-height: var(--lh-sm); white-space: nowrap; }
+.fs-more { display: inline-flex; align-items: center; min-height: var(--h-sm); margin-top: var(--sp-1); padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-md); color: var(--text3); cursor: pointer; }
+.fs-more:hover { color: var(--ink); }
 
 @media (min-width: 761px) {
   #fs-root .ipo-tabs { flex-wrap: wrap; row-gap: 0; }
@@ -101,6 +105,7 @@
   .fs-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .fs-inv-pane .ipo-kv { grid-template-columns: 120px minmax(0, 1fr); } /* 12/08: 84→120, 긴 항목 이름 한 줄 */
   .fs-def .ipo-kv { grid-template-columns: 120px minmax(0, 1fr); }
+  .fs-solo .fs-src, .fs-bul .fs-src { white-space: normal; } /* 12/18 불릿 안 긴 출처 이름이 화면 밖으로 나가지 않게 */
 
   /* 목록: 순번은 이름 왼쪽 칸, 업종 한 줄은 두 줄까지, 매출·투자 줄은 본문 크기 */
   .fs-page .fs-cols { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 8px; }
@@ -212,6 +217,8 @@ a.fs-srca:hover { color: var(--primary); text-decoration-color: currentColor; }
 .fs-miss dd { margin: 0; color: var(--text2); }
 .fs-memo { max-width: 720px; margin: 12px 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .fs-memo .k { margin-right: 8px; font-weight: 600; }
+.fs-memo .ipo-ul { margin-top: var(--sp-1); font-size: inherit; line-height: inherit; }
+.fs-sum .ipo-ul { font-size: inherit; line-height: inherit; max-width: none; }
 .fs-sec-tail { margin-top: 8px; }
 /* 표: 열 너비 같게, 전부 왼쪽, 머리글은 글자와 아래 1px 선만(머리글과 값 패딩 같음) */
 @media (min-width: 761px) {
