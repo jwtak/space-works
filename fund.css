@@ -130,41 +130,85 @@
 /* 분야 전체 공고(12/17): 펼친 행의 공고문 근거 문장 */
 .fc-quote { color: var(--text2); }
 
-/* Co-GP 첫 블라인드 사례(12/17): 회수 사례 시사점 칸(exit.css .ex-two, .ex-h3, .ex-ul, .ex-cav)과 같은 모양, 접기는 cash.css .cs-cardtog.
-   표: GP | 짝 | 역할 | 펀드 | 출자기관·사업 | 연도 | 규모 | PEF | 출처. 글 칸(출처 포함)은 넓게, 짧은 값 칸 넷(역할, 연도, 규모, PEF)은 같은 폭(72) */
-.fc-cs { margin-bottom: var(--sp-4); }
-.fc-cs .card-body:has(+ .fc-cs-tbl) .ex-two { margin-bottom: 0; }
-.fc-cs-two + .fc-cs-con { margin-top: var(--sp-6); }
-.fc-cs-b { padding-bottom: var(--sp-5); }
-.fc-cs-cols { display: grid; grid-template-columns: minmax(184px, 1.4fr) minmax(0, 1.1fr) 72px minmax(0, 1.6fr) minmax(0, 1.6fr) 72px 72px 72px minmax(0, 1fr); gap: 16px; align-items: start; padding: 0 24px; }
-.fc-cs-head { align-items: center; min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); }
-.fc-cs-row { padding-top: var(--pad-td); padding-bottom: var(--pad-td); border-bottom: 1px solid var(--line); font-size: var(--fs-md); line-height: 22px; color: var(--ink); }
-.fc-cs-row > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+/* Co-GP 첫 블라인드 사례(12/17, 12/18 가독성 정리): 맨 위 결론(fc-cs-lead), 고려할 점과 우리가 쓸 방법 두 칸은 한 줄 요지(굵게)만, 누르면 원문(회색).
+   공통점과 유의할 점은 접힌 묶음(fc-csx). 접기는 cash.css .cs-cardtog, 두 칸 틀은 exit.css .ex-two, .ex-h3.
+   표: GP | 짝 | 펀드 | 출자기관·사업 | 연도 | 규모 | PEF | 펼침. 글 칸은 넓게, 값 칸 셋은 같은 폭(80). 줄을 누르면 경과, 메모, 출처.
+   카드 폭이 960 아래면(요청사항 칸을 연 PC 포함) 한 줄 표 대신 쌓은 모양 */
+.fc-cs { margin-bottom: var(--sp-4); container-type: inline-size; }
+.fc-cs-b { padding-bottom: var(--sp-2); }
+.fc-cs-top { padding-bottom: var(--sp-5); }
+.fc-cs-lead { margin-bottom: var(--sp-6); padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--primary-soft); }
+.fc-cs-lead p { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 600; color: var(--ink); word-break: keep-all; }
+.fc-cs-lead p + p { margin-top: var(--sp-1); }
+.fc-cs .ex-two { margin-bottom: 0; }
+.fc-cs-n { margin-left: var(--sp-2); font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
+.fc-pts { margin: 0; padding: 0; list-style: none; word-break: keep-all; }
+.fc-pts > li { border-top: 1px solid var(--line); }
+.fc-pts > li:first-child { border-top: 0; }
+.fc-pts summary, .fc-pt1 { display: block; position: relative; padding: var(--sp-2) var(--sp-6) var(--sp-2) 0; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 500; color: var(--ink); }
+.fc-pts summary { cursor: pointer; list-style: none; }
+.fc-pts summary::-webkit-details-marker { display: none; }
+.fc-pts summary::after { content: ''; position: absolute; top: 16px; right: 4px; width: 6px; height: 6px; border-right: 1.5px solid var(--text3); border-bottom: 1.5px solid var(--text3); transform: rotate(45deg); transition: transform .15s; }
+.fc-pts details[open] > summary::after { top: 19px; transform: rotate(-135deg); }
+.fc-pts summary:hover { color: var(--primary); }
+.fc-pts summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.fc-pts details > p { margin: 0 0 var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+.fc-paren { color: var(--text3); }
+.fc-pts .fc-paren { color: inherit; }
+.fc-csxs { display: flex; flex-direction: column; margin-top: var(--sp-5); border-top: 1px solid var(--line); }
+.fc-csx { border-bottom: 1px solid var(--line); }
+.fc-csx-h { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-3) 0; border: 0; background: none; font: inherit; font-size: var(--fs-base); color: var(--ink); text-align: left; cursor: pointer; }
+.fc-csx-h b { font-weight: 600; }
+.fc-csx-h > span:last-child { font-size: var(--fs-md); color: var(--text3); }
+.fc-csx-h:hover b { color: var(--primary); }
+.fc-csx-h:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.fc-csx.open .ipo-chev { transform: rotate(90deg); color: var(--primary); }
+.fc-csx > .fc-pts { padding: 0 0 var(--sp-3) var(--sp-6); }
+.fc-cs-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1.7fr) repeat(3, 80px) 16px; gap: var(--sp-4); align-items: start; padding: 0 24px; }
+.fc-cs-head { align-items: center; min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line2); }
+.fc-cs-row { border-bottom: 1px solid var(--line); }
+.fc-cs-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--ink); cursor: pointer; }
+.fc-cs-line:hover { background: var(--hover); }
+.fc-cs-line:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.fc-cs-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.fc-cs-line > .ipo-chev { align-self: center; }
+.fc-cs-row.open > .fc-cs-line { background: var(--primary-soft); }
+.fc-cs-row.open .ipo-chev { transform: rotate(90deg); color: var(--primary); }
 .fc-cc-gp b { font-size: var(--fs-td); font-weight: 600; }
-.fc-cc-gp .ipo-sub, .fc-cc .ipo-sub { white-space: normal; }
+.fc-cc .ipo-sub { white-space: normal; }
+.fc-cc-v { font-variant-numeric: tabular-nums; }
+.fc-cc .rd-fs-tag { margin-left: var(--sp-1); }
 .fc-ck { display: none; }
-.fc-cc-src { display: flex; gap: 4px; }
-.fc-cc-src .rd-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fc-cc-src .muted { flex: none; }
-.fc-cs-note { grid-column: 1 / -1; color: var(--text3); }
+.fc-cs-det { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) 24px var(--sp-4); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); word-break: keep-all; }
+.fc-cs-det > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-3); }
+.fc-dk { color: var(--text3); font-weight: 600; }
+.fc-cs-src ul { margin: 0; padding: 0; list-style: none; }
+.fc-cs-src li + li { margin-top: var(--sp-1); }
+.fc-cs-src .rd-link { overflow-wrap: anywhere; }
 .rd-fs-tag.fc-first { background: var(--primary-soft); color: var(--primary); }
 .rd-fs-tag.fc-fb-u { background: var(--fill); color: var(--text3); }
-.fc-cs-cmp, .fc-cs-cmp .ipo-sub { color: var(--text3); }
+.fc-cs-cmp .fc-cs-line, .fc-cs-cmp .ipo-sub { color: var(--text3); }
 .fc-cs-cmp .fc-cc-gp b { font-weight: 500; }
-.fc-cs .ex-cav { margin: var(--sp-4) 24px 0; }
 
-@container (max-width: 760px) {
+@container (max-width: 960px) {
   .fc-cs-head { display: none; }
-  .fc-cs-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 0 16px; }
-  .fc-cs-row { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
-  .fc-cc-gp, .fc-cc-w, .fc-cc-src { grid-column: 1 / -1; }
+  .fc-cs-line { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); position: relative; padding: var(--sp-4) 48px var(--sp-4) 24px; border-top: 0; }
+  .fc-cs-line > .fc-cc-gp, .fc-cs-line > .fc-cc-pt, .fc-cs-line > .fc-cc-w { flex: 0 0 100%; }
+  .fc-cs-line > .fc-cc-gp .ipo-sub { display: inline; margin-left: var(--sp-2); }
+  .fc-cs-line > .fc-cc-pt .ipo-sub { display: inline; margin-left: var(--sp-2); }
+  .fc-cs-line > .fc-cc-v { flex: none; }
+  .fc-cs-line > .ipo-chev { position: absolute; top: 20px; right: 24px; }
+  .fc-ck { display: inline-block; min-width: 48px; margin-right: var(--sp-2); color: var(--text3); }
+  .fc-cc-v .fc-ck { min-width: 0; }
   .fc-cc-gp b { font-size: var(--fs-lg); }
-  .fc-cc-src { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
-  .fc-cc-src .fc-ck { flex: 0 0 100%; }
-  .fc-cc-src .rd-link { flex: 0 1 auto; max-width: calc(100% - 48px); }
-  .fc-ck { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
-  .fc-cs .ex-cav { margin: var(--sp-4) 16px 0; }
   .fc-cs-at { display: none; }
+}
+@container (max-width: 600px) {
+  .fc-cs-line { padding: var(--sp-4) 40px var(--sp-4) 16px; }
+  .fc-cs-line > .ipo-chev { right: 16px; }
+  .fc-cs-det { padding: var(--sp-3) 16px var(--sp-4); }
+  .fc-cs-det > div { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+  .fc-cs-cols { padding: 0 16px; }
 }
 
 /* 딜소싱 머리 줄의 출자사업 바로가기(app.js renderDeals, 12/17). 폰은 오른쪽 끝 */

@@ -36,7 +36,7 @@ const FC_FIX = [['gp', '선정 GP'], ['cogp', 'Co-GP'], ['field', '분야·리�
 
 const fcS = (() => {
   const v = viewGet('fund', null) || {};
-  const s = { view: 'list', q: '', st: '', pef: '', cogp: FC_COGP_DEF, path: '', fld: 'sp', cst: '', cases: null, csFold: viewGet('fund_csfold', false) === true, hq: '', horg: '', hroute: '', hkind: '', hsp: '', hchk: '', hord: 'date', hgrp: '', hstg: '', marks: { items: [], version: null }, edit: '', biz: '', bizName: '', data: null, at: 0, loading: null, host: null, open: new Set(), hopen: new Set(viewGet('fund_hopen', [])), hclose: new Set(), hsig: '', err: '', cgMore: false, cgFold: viewGet('fund_cgfold', false) === true };
+  const s = { view: 'list', q: '', st: '', pef: '', cogp: FC_COGP_DEF, path: '', fld: 'sp', cst: '', cases: null, csFold: viewGet('fund_csfold', false) === true, csOpen: new Set(), csx: new Set(viewGet('fund_csx', [])), hq: '', horg: '', hroute: '', hkind: '', hsp: '', hchk: '', hord: 'date', hgrp: '', hstg: '', marks: { items: [], version: null }, edit: '', biz: '', bizName: '', data: null, at: 0, loading: null, host: null, open: new Set(), hopen: new Set(viewGet('fund_hopen', [])), hclose: new Set(), hsig: '', err: '', cgMore: false, cgFold: viewGet('fund_cgfold', false) === true };
   FC_KEYS.forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; });
   if (!FC_VIEWS.some(([k]) => k === s.view)) s.view = 'list';
   if (!FC_HGRP.some(([k]) => k === s.hgrp)) s.hgrp = '';
@@ -44,7 +44,7 @@ const fcS = (() => {
   if (!FC_FLD.some(([k]) => k === s.fld)) s.fld = 'sp';
   return s;
 })();
-const fcSave = () => { viewSet('fund', { ...Object.fromEntries(FC_KEYS.map((k) => [k, fcS[k]])), fv: FC_FV }); viewSet('fund_hopen', fcS.hopen); viewSet('fund_cgfold', fcS.cgFold); viewSet('fund_csfold', fcS.csFold); };
+const fcSave = () => { viewSet('fund', { ...Object.fromEntries(FC_KEYS.map((k) => [k, fcS[k]])), fv: FC_FV }); viewSet('fund_hopen', fcS.hopen); viewSet('fund_cgfold', fcS.cgFold); viewSet('fund_csfold', fcS.csFold); viewSet('fund_csx', fcS.csx); };
 
 /* ---------- 엑셀 내려받기(출자사업과 우주 펀드 sfund.js 공용, 12/08) ----------
    서버에서 만든 파일(M&A 거래 ma.xlsx)이 아니라 브라우저에서 SheetJS(vendor/xlsx.full.min.js, cash.js csLoadXlsx)로 바로 만든다. 화면 자료와 확인 표시가 그대로 들어감.
@@ -559,11 +559,21 @@ function fcCgHtml() {
 }
 
 /* ---------- Co-GP 첫 블라인드 사례(12/17, 자료는 시장동향 담당 data/cogp_cases.json) ----------
-   회수 사례 시사점 칸(exit.js exInsHtml)과 같은 모양: 접는 카드, 공통점과 우리가 쓸 방법 두 칸, 그 아래 고려할 점, 사례 표, 유의할 점.
-   파일이 없거나 비면 칸을 숨김. 형식 {generated, insights: {common, how, consider, caveats}, cases: [{id, gp, gpType, partner, role, fund, org, program, year, size, firstBlind, pef, result, note, src: [{t, u}]}]} */
+   12/18 가독성 정리(사용자 "글이 너무 많다"): 맨 위 결론(insights.lead 한두 줄), 그 아래 고려할 점과 우리가 쓸 방법 두 칸은 한 줄 요지만
+   (insights.head.{consider, how, common, caveats}[i], 없으면 원문 첫 문장에서 괄호를 뺀 것), 줄을 누르면 원문. 공통점과 유의할 점은 접힌 묶음.
+   사례 표는 GP | 짝 | 펀드 | 출자기관·사업 | 연도 | 규모 | PEF 한 줄, 경과와 메모, 출처는 줄을 눌러 펼침.
+   파일이 없거나 비면 칸을 숨김. 형식 {generated, insights: {lead, common, how, consider, caveats, head: {common, how, consider, caveats}}, cases: [{id, gp, gpType, partner, role, fund, org, program, year, size, firstBlind, pef, result, note, src: [{t, u}]}]}
+   cogp_cases.json은 시장동향 담당이 손으로 씀(만드는 스크립트 없음). 원문을 고치면 head 같은 자리도 같이 고침 */
 const FC_CS_FILE = 'data/cogp_cases.json';
 const fcStrs = (v) => (Array.isArray(v) ? v.map(fcStr).filter(Boolean) : []);
 const FC_CS_PDF = '_웍스/Co-GP 사례/Co-GP 첫 블라인드 결성 사례.pdf';
+// 한 줄 요지: head가 없으면 원문 첫 문장(마침표나 쌍점 앞)에서 괄호 부분을 뺌. 요지와 원문이 같으면 펼칠 것 없음
+function fcCsPt(t, head) {
+  const h = head || t.split(/\.\s|:\s/)[0].replace(/\s*\([^()]*\)/g, '').replace(/\.$/, '').trim() || t;
+  return { h, t, more: h !== t };
+}
+// 괄호 속 부연(사례 이름, 표기 출처)은 회색으로
+const fcParen = (t) => esc(t).replace(/\(([^()]*)\)/g, '<span class="fc-paren">($1)</span>');
 function fcCaseNorm(raw) {
   const ins = raw.insights && typeof raw.insights === 'object' ? raw.insights : {};
   const cases = fcArr(raw.cases).map((x) => {
@@ -577,11 +587,14 @@ function fcCaseNorm(raw) {
     o.fb = x.firstBlind === true ? 'y' : x.firstBlind === false ? 'n' : 'u';
     o.pef = x.pef === true ? '예' : x.pef === false ? '아니오' : fcStr(x.pef);
     o.cmp = /비교/.test(o.role);
+    o.key = o.id || `${o.gp}|${o.fund}|${o.year}`;
     o.src = fcArr(x.src).map((y) => ({ t: fcStr(y.t), u: fcHttp(y.u) })).filter((y) => y.u);
     return o;
   }).filter((o) => o.gp);
   cases.sort((a, b) => a.cmp - b.cmp); // 비교용 단독 사례는 맨 아래(나머지 순서는 파일 그대로)
-  return { at: fcStr(raw.generated).slice(0, 10), common: fcStrs(ins.common), how: fcStrs(ins.how), con: fcStrs(ins.consider), cav: fcStrs(ins.caveats), cases };
+  const hd = ins.head && typeof ins.head === 'object' ? ins.head : {};
+  const pts = (k) => fcStrs(ins[k]).map((t, i) => fcCsPt(t, fcStr((Array.isArray(hd[k]) ? hd[k] : [])[i])));
+  return { at: fcStr(raw.generated).slice(0, 10), lead: fcStrs(Array.isArray(ins.lead) ? ins.lead : [ins.lead]), common: pts('common'), how: pts('how'), con: pts('consider'), cav: pts('caveats'), cases };
 }
 async function fcCaseRead() {
   try {
@@ -590,18 +603,19 @@ async function fcCaseRead() {
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? fcCaseNorm(raw) : null;
   } catch { return null; } // 없거나 깨져도 출자사업 화면은 그대로(칸만 숨김)
 }
-const FC_CS_HEAD = '<div class="fc-cs-head fc-cs-cols"><div>GP</div><div>짝</div><div>역할</div><div>펀드</div><div>출자기관·사업</div><div>연도</div><div>규모</div><div>PEF</div><div>출처</div></div>';
+const FC_CS_HEAD = '<div class="fc-cs-head fc-cs-cols"><div>GP</div><div>짝</div><div>펀드</div><div>출자기관·사업</div><div>연도</div><div>규모</div><div>PEF</div><div></div></div>';
 const fcCc = (k, v, cls = '') => `<div class="fc-cc${cls ? ` ${cls}` : ''}"><span class="fc-ck">${k}</span>${v || FC_NA}</div>`;
 function fcCaseRow(x) {
-  const src = x.src.length ? `${fcLinkA(x.src[0].u, x.src[0].t || '출처')}${x.src.length > 1 ? ` <span class="muted" title="${esc(x.src.slice(1).map((y) => y.t || y.u).join(', '))}">외 ${x.src.length - 1}</span>` : ''}` : '';
+  const open = fcS.csOpen.has(x.key);
   const fb = x.fb === 'y' ? '<span class="rd-fs-tag fc-first">첫 블라인드</span>' : x.fb === 'u' ? '<span class="rd-fs-tag fc-fb-u" title="첫 블라인드인지 확인 불가">첫 블라인드 확인 불가</span>' : '';
-  const fund = `${x.fund ? esc(x.fund) : ''}${fb}${x.result ? `<div class="ipo-sub">${esc(x.result)}</div>` : ''}`;
   const size = x.size ? `${esc(x.size)}${x.tgt ? ' <span class="muted">목표</span>' : ''}` : '';
-  return `<div class="fc-cs-row fc-cs-cols${x.cmp ? ' fc-cs-cmp' : ''}">
+  const pt = x.partner ? `${fcParen(x.partner)}${x.role && x.role !== 'Co-GP' ? `<div class="ipo-sub">${esc(x.role)}</div>` : ''}` : esc(x.role);
+  const org = [x.org, x.program].filter(Boolean).map(fcParen).join('<br>');
+  const det = open ? `<div class="fc-cs-det">${x.result ? `<div><span class="fc-dk">경과</span>${esc(x.result)}</div>` : ''}${x.note ? `<div><span class="fc-dk">메모</span>${esc(x.note)}</div>` : ''}${x.src.length ? `<div class="fc-cs-src"><span class="fc-dk">출처 ${x.src.length}</span><ul>${x.src.map((y) => `<li>${fcLinkA(y.u, y.t || y.u)}</li>`).join('')}</ul></div>` : ''}</div>` : '';
+  return `<div class="fc-cs-row${x.cmp ? ' fc-cs-cmp' : ''}${open ? ' open' : ''}"><div class="fc-cs-line fc-cs-cols" role="button" tabindex="0" data-fc-csrow="${esc(x.key)}" aria-expanded="${open}">
     <div class="fc-cc fc-cc-gp"><b>${esc(x.gp)}</b>${x.gpType ? `<div class="ipo-sub">${esc(x.gpType)}</div>` : ''}</div>
-    ${fcCc('짝', esc(x.partner))}${fcCc('역할', esc(x.role))}${fcCc('펀드', fund, 'fc-cc-w')}${fcCc('출자기관·사업', esc([x.org, x.program].filter(Boolean).join(', ')), 'fc-cc-w')}
-    ${fcCc('연도', esc(x.year))}${fcCc('규모', size)}${fcCc('PEF', esc(x.pef))}${fcCc('출처', src, 'fc-cc-src')}
-    ${x.note ? `<div class="fc-cs-note">${esc(x.note)}</div>` : ''}</div>`;
+    ${fcCc('짝', pt, 'fc-cc-pt')}${fcCc('펀드', `${fcParen(x.fund)}${fb}`, 'fc-cc-w')}${fcCc('출자기관·사업', org, 'fc-cc-w fc-cc-org')}
+    ${fcCc('연도', esc(x.year), 'fc-cc-v')}${fcCc('규모', size, 'fc-cc-v')}${fcCc('PEF', esc(x.pef), 'fc-cc-v')}${fcChev()}</div>${det}</div>`;
 }
 // 원문 노트 pdf는 팀 파일함 _웍스/Co-GP 사례(exit.js exPdf와 같은 방식)
 async function fcCasePdf() {
@@ -611,18 +625,24 @@ async function fcCasePdf() {
     if (w) w.location = j.webUrl; else window.open(j.webUrl, '_blank', 'noopener');
   } catch (e) { if (w) w.close(); toast(e.status === 404 ? '원문 파일을 찾지 못했습니다' : e.message); }
 }
+// 요지 목록: 요지만 한 줄, 원문이 더 길면 눌러서 펼침(details)
+const fcPtUl = (a) => `<ul class="fc-pts">${a.map((p) => (p.more ? `<li><details><summary>${esc(p.h)}</summary><p>${fcParen(p.t)}</p></details></li>` : `<li><span class="fc-pt1">${esc(p.h)}</span></li>`)).join('')}</ul>`;
+const FC_CSX = [['common', '공통점'], ['cav', '유의할 점']];
 function fcCaseHtml() {
   const c = fcS.cases; if (!c || !(c.cases.length || c.common.length || c.how.length || c.con.length)) return '';
   const open = !fcS.csFold, sum = `${c.cases.length ? `${c.cases.length}건` : ''}${c.at ? `<span class="fc-cs-at">${c.cases.length ? ', ' : ''}${esc(yymd(c.at))}</span>` : ''}`;
-  const ul = (a) => `<ul class="ex-ul">${a.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const two2 = c.common.length || c.how.length ? `<div class="ex-two fc-cs-two">${c.common.length ? `<div><h3 class="ex-h3">공통점</h3>${ul(c.common)}</div>` : ''}${c.how.length ? `<div><h3 class="ex-h3">우리가 쓸 방법</h3>${ul(c.how)}</div>` : ''}</div>` : '';
-  const con = c.con.length ? `<div class="fc-cs-con"><h3 class="ex-h3">고려할 점</h3>${ul(c.con)}</div>` : '';
-  const two = two2 || con ? `<div class="card-body">${two2}${con}</div>` : '';
+  const lead = c.lead.length ? `<div class="fc-cs-lead">${c.lead.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '';
+  const col = (h, a) => (a.length ? `<div><h3 class="ex-h3">${h}<span class="fc-cs-n">${a.length}</span></h3>${fcPtUl(a)}</div>` : '');
+  const two = c.con.length || c.how.length ? `<div class="ex-two fc-cs-two">${col('고려할 점', c.con)}${col('우리가 쓸 방법', c.how)}</div>` : '';
+  const more = FC_CSX.filter(([k]) => c[k].length).map(([k, h]) => {
+    const on = fcS.csx.has(k);
+    return `<div class="fc-csx${on ? ' open' : ''}"><button type="button" class="fc-csx-h" data-fc-csx="${k}" aria-expanded="${on}">${fcChev()}<b>${h}</b><span>${c[k].length}</span></button>${on ? fcPtUl(c[k]) : ''}</div>`;
+  }).join('');
+  const body = lead || two || more ? `<div class="card-body fc-cs-top">${lead}${two}${more ? `<div class="fc-csxs">${more}</div>` : ''}</div>` : '';
   const tbl = c.cases.length ? `<div class="fc-cs-tbl">${FC_CS_HEAD}${c.cases.map(fcCaseRow).join('')}</div>` : '';
-  const cav = c.cav.length ? `<div class="ex-cav"><div class="ex-cav-h">유의할 점</div>${ul(c.cav)}</div>` : '';
   return `<section class="card fc-cs" id="fc-cs"><div class="card-head"><h2><button type="button" class="cs-cardtog" data-fc-csfold aria-expanded="${open}" aria-controls="fc-cs-b">Co-GP 첫 블라인드 사례</button>${sum ? `<span class="cs-cardsum">${sum}</span>` : ''}</h2>
     <div class="act"><button type="button" class="btn sm" data-fc-cspdf>${ico('file', 'sm')}전체 보기</button></div></div>
-    <div class="fc-cs-b" id="fc-cs-b"${open ? '' : ' hidden'}>${two}${tbl}${cav}</div></section>`;
+    <div class="fc-cs-b" id="fc-cs-b"${open ? '' : ' hidden'}>${body}${tbl}</div></section>`;
 }
 
 function fcBody() {
@@ -703,9 +723,14 @@ function fcDraw(full) {
   fcSave();
 }
 function fcBind(root) {
+  root.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[data-fc-csrow]')) { ev.preventDefault(); ev.target.click(); } });
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     if (t.closest('[data-fc-cspdf]')) { fcCasePdf(); return; }
+    const csr = t.closest('[data-fc-csrow]');
+    if (csr && !t.closest('a')) { const k = csr.dataset.fcCsrow; fcS.csOpen.has(k) ? fcS.csOpen.delete(k) : fcS.csOpen.add(k); root.querySelector('#fc-case').innerHTML = fcCaseHtml(); root.querySelector(`[data-fc-csrow="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); return; }
+    const csx = t.closest('[data-fc-csx]');
+    if (csx) { const k = csx.dataset.fcCsx; fcS.csx.has(k) ? fcS.csx.delete(k) : fcS.csx.add(k); root.querySelector('#fc-case').innerHTML = fcCaseHtml(); fcSave(); root.querySelector(`[data-fc-csx="${k}"]`)?.focus({ preventScroll: true }); return; }
     if (t.closest('[data-fc-csfold]')) { fcS.csFold = !fcS.csFold; root.querySelector('#fc-case').innerHTML = fcCaseHtml(); fcSave(); root.querySelector('[data-fc-csfold]')?.focus({ preventScroll: true }); return; }
     if (t.closest('[data-fc-cgfold]')) { fcS.cgFold = !fcS.cgFold; root.querySelector('#fc-cg').innerHTML = fcCgHtml(); fcSave(); root.querySelector('[data-fc-cgfold]')?.focus({ preventScroll: true }); return; }
     if (t.closest('[data-fc-cgmore]')) { fcS.cgMore = !fcS.cgMore; root.querySelector('#fc-cg').innerHTML = fcCgHtml(); root.querySelector('[data-fc-cgmore]')?.focus({ preventScroll: true }); return; }
