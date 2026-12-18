@@ -197,8 +197,8 @@
   .mk-tl-tabs { gap: var(--sp-5); margin-top: var(--sp-6); }
   #mk-host .mz-subrow.mk-tl-yr { flex-direction: column; align-items: flex-start; }
   /* 폰(12/18): 여섯 칸이 360 폭에서 30px 넘쳐 2022가 가려지던 것. 줄 폭을 꽉 채우고 칸 여백을 줄여 한 줄에 다 보이게 */
-  #mk-host .mk-tl-yr .mk-seg { display: flex; width: 100%; }
-  #mk-host .mk-tl-yr .mk-seg button { flex: 1 1 auto; padding: 0 var(--sp-1); }
+  #mk-host .mz-subrow.mk-tl-yr .mk-seg { display: flex; width: 100%; }
+  #mk-host .mz-subrow.mk-tl-yr .mk-seg button { flex: 1 1 auto; padding: 0 var(--sp-1); } /* 아래 #mk-host .mz-subrow .mk-seg button 보다 앞서게 */
 }
 .mk-ipo-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .mk-ipo-bar .mk-dim { font-size: var(--fs-md); }
