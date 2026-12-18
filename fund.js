@@ -604,7 +604,7 @@ async function fcCaseRead() {
   } catch { return null; } // 없거나 깨져도 출자사업 화면은 그대로(칸만 숨김)
 }
 const FC_CS_HEAD = '<div class="fc-cs-head fc-cs-cols"><div>GP</div><div>짝</div><div>펀드</div><div>출자기관·사업</div><div>연도</div><div>규모</div><div>PEF</div><div></div></div>';
-const fcCc = (k, v, cls = '') => `<div class="fc-cc${cls ? ` ${cls}` : ''}"><span class="fc-ck">${k}</span>${v || FC_NA}</div>`;
+const fcCc = (k, v, cls = '') => `<div class="fc-cc${cls ? ` ${cls}` : ''}"><span class="fc-ck">${k}</span><span class="fc-cv">${v || FC_NA}</span></div>`;
 function fcCaseRow(x) {
   const open = fcS.csOpen.has(x.key);
   const fb = x.fb === 'y' ? '<span class="rd-fs-tag fc-first">첫 블라인드</span>' : x.fb === 'u' ? '<span class="rd-fs-tag fc-fb-u" title="첫 블라인드인지 확인 불가">첫 블라인드 확인 불가</span>' : '';
