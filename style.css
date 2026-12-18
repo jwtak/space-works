@@ -972,9 +972,13 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 }
 @media (min-width: 761px) and (max-width: 959.98px) { .deal-seg { overflow-x: auto; background: var(--seg-edge); } }
 @media (max-width: 760px) {
+  /* 12/18: 다 들어가면 고르게 펴고(자금 다섯 탭은 360에서도 들어감), 넘칠 때만(app.js segFit → .ovf) 옆으로 밀기 + 가장자리 흐림. 하위 탭(.deal-sub)과 같은 방식 */
   .deal-seg:has(> :nth-child(5)) {
-    gap: 20px; margin: 0 0 12px; padding: 0 40px 0 16px; background: none; border-radius: 0; box-shadow: inset 0 -1px 0 var(--line);
-    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 16px 40px;
+    justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 0 16px; background: none; border-radius: 0; box-shadow: inset 0 -1px 0 var(--line);
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 16px;
+  }
+  .deal-seg.ovf:has(> :nth-child(5)) {
+    justify-content: flex-start; gap: 20px; padding-right: 40px; scroll-padding-inline: 16px 40px;
     -webkit-mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent) 0 0 / 100% calc(100% - 2px) no-repeat, linear-gradient(#000, #000) 0 100% / 100% 2px no-repeat;
     mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent) 0 0 / 100% calc(100% - 2px) no-repeat, linear-gradient(#000, #000) 0 100% / 100% 2px no-repeat;
   }

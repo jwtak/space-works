@@ -430,3 +430,10 @@
   .sl-cardv .sl-dbody { padding: var(--sp-5) 0 0; }
   .sl-cardv .sl-ctop { margin-bottom: var(--sp-4); }
 }
+/* 12/18 폰 넘침: 결재 방식 세 칸이 두 줄로 꺾여 잘리던 것, 결재선 표가 빈 칸까지 560px로 깔려 칸 안 가로 스크롤이 생기던 것.
+   폰에서는 빈 칸을 숨기고 사람 수(--k)만큼만 폭을 잡아 셋이면 화면 폭에 맞추고, 사람이 많을 때만 옆으로 민다 */
+@media screen and (max-width: 760px) {
+  .sl-mode button { flex: 1 1 auto; padding: 0 var(--sp-1); white-space: nowrap; }
+  .sl-apv .sl-apv-e { display: none; }
+  .sl-apv, .sl-dv .sl-apv { min-width: calc(var(--k, var(--n)) * 72px); }
+}

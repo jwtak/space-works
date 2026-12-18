@@ -1256,7 +1256,7 @@ const SL_APV = { draft: '기안', review: '승인', cosign: '서명', sign: '최
 // 결재란 표(12/09 하이웍스 맞춤): 칸마다 [머리, 도장 칸, 이름]. 빈 칸으로 6칸까지 채워 줄 끝까지 같은 폭 격자. 작성 화면과 문서 보기가 같이 씀
 const SL_APV_N = 7; // 하이웍스 결재란처럼 표 폭에 7칸 고정(넘치면 늘어남)
 const slApvGrid = (cs) => { const n = Math.max(SL_APV_N, cs.length), all = [...cs, ...Array.from({ length: n - cs.length }, () => ['<th scope="col" class="sl-apv-e" aria-hidden="true"></th>', '<td class="sl-apv-e"></td>', '<td class="sl-apv-e"></td>'])];
-  return `<div class="sl-apvw"><table class="sl-apv" style="--n:${n}"><thead><tr>${all.map((c) => c[0]).join('')}</tr></thead><tbody><tr class="sl-apv-s">${all.map((c) => c[1]).join('')}</tr><tr class="sl-apv-n">${all.map((c) => c[2]).join('')}</tr></tbody></table></div>`; };
+  return `<div class="sl-apvw"><table class="sl-apv" style="--n:${n};--k:${cs.length}"><thead><tr>${all.map((c) => c[0]).join('')}</tr></thead><tbody><tr class="sl-apv-s">${all.map((c) => c[1]).join('')}</tr><tr class="sl-apv-n">${all.map((c) => c[2]).join('')}</tr></tbody></table></div>`; };
 const slDone = (s, r) => (s.st === 'rej' ? '반려' : s.st !== 'done' ? '' : s.role === 'draft' ? '기안' : s.role === 'review' || (s.role === 'sign' && slV2(r)) ? '승인' : s.role === 'cosign' ? '서명' : '날인');
 // 처리한 칸만 원형 도장과 날짜. 대기 칸은 비움(결재 단추는 위 글자 링크 줄). 12/09 하이웍스처럼 머리는 직위(SL_POS), 기안 칸 도장도 '승인'
 function slApvHTML(r, my, idx) {
