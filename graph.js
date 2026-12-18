@@ -251,6 +251,8 @@ const ERRLOG = {
     if (has(/\/messages\/[^/]+\/attachments/)) return method === 'POST' ? '첨부 올리기' : method === 'DELETE' ? '첨부 빼기' : '첨부 읽기';
     if (has(/\/\$value$/)) return '메일 원문 받기';
     if (has(/\/move$/)) return '메일 옮기기';
+    if (has(/\/markAsNotJunk$/)) return '스팸 해제';
+    if (has(/\/markAsJunk$/)) return '스팸 신고';
     if (has(/\/copy$/)) return '메일 복사';
     if (has(/\/messages\/[^/]+$/)) {
       if (method === 'PATCH') return body && typeof body === 'object' && Object.keys(body).every((k) => ['isRead', 'flag'].includes(k)) ? '읽음 표시' : '초안 저장';

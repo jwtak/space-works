@@ -1524,6 +1524,12 @@ function mailPreviewAtt(x, list, start) {
    내 사서함은 왼쪽 폴더 목록(m.tree), contact@는 맨 위 폴더를 한 번 읽고 기억 */
 const MAIL_MOVE_WK = [['inbox', '받은편지함'], ['sentitems', '보낸편지함'], ['junkemail', '스팸 메일함'], ['deleteditems', '지운편지함']];
 const MAIL_HIDE_WK = ['drafts', 'outbox', 'archive', 'conversationhistory', 'syncissues', 'scheduled'];
+/* 스팸함 → 받은편지함은 '정크 아님'(차단 목록에서 뺌), 다른 폴더 → 스팸함은 '정크 신고'(차단 목록에 넣음)로 옮긴다(2026-12-18).
+   Graph v1.0은 moveToInbox·moveToJunk를 400으로 거부해 beta를 쓴다. 내 사서함, contact@ 모두 202. 수신 허용 목록에는 넣지 않으므로(API 없음)
+   다음 메일도 스팸으로 오면 Outlook 웹 설정에서 추가. 내 주소처럼 차단이 안 되는 보낸 사람은 202여도 안 옮겨져 일반 이동으로 물러난다. 웍스 기능 점검 노트 97절 */
+const MAIL_BETA = 'https://graph.microsoft.com/beta';
+const mailJunkOp = (from, to) => (from === 'junkemail' && to === 'inbox' ? { op: 'markAsNotJunk', body: { moveToInbox: true } }
+  : from !== 'junkemail' && to === 'junkemail' ? { op: 'markAsJunk', body: { moveToJunk: true } } : null);
 async function mailMoveTargets(x) {
   const m = ui.mail, box = mailBoxX(x);
   let user = [];
@@ -1556,13 +1562,16 @@ function mailPrint(x, html) {
 }
 
 /* 옮기기·지우기 되돌리기(2026-11-26 규격 점검): move 응답의 새 id로 원래 폴더에 다시 옮긴다. 새 id를 모르면 되돌리기 없이 알림만 */
-const mailUndoItem = (x, moved) => ({ id: moved?.id, box: mailBoxX(x), back: x.parentFolderId || mailFid(mailKeyOf(x)) });
+const mailUndoItem = (x, moved, unjunk) => ({ id: moved?.id, box: mailBoxX(x), back: x.parentFolderId || mailFid(mailKeyOf(x)), unjunk });
 function mailUndoToast(msg, list) {
   const ok = list.length && list.every((u) => u.id && u.back);
   if (!ok) return toast(msg);
   toast(msg, { action: '되돌리기', onAction: async () => {
     try {
-      await Promise.all(list.map((u) => G.post(`${mailMsgP(u.id, u.box)}/move`, { destinationId: u.back })));
+      await Promise.all(list.map(async (u) => {
+        if (u.unjunk) await G.post(`${MAIL_BETA}${mailMsgP(u.id, u.box)}/markAsNotJunk`, { moveToInbox: false }).catch(() => null); // 스팸 신고로 건 차단을 푼다
+        return G.post(`${mailMsgP(u.id, u.box)}/move`, { destinationId: u.back });
+      }));
       toast('되돌렸습니다');
     } catch (e) { toast(e.message); }
     if (route() === 'mail') { mailLoadList(); mailLoadCounts(); }
@@ -1606,11 +1615,17 @@ async function mailAction(act, x, arg) {
       return;
     }
     if (act === 'move') {
-      const moved = await G.post(`${p}/move`, { destinationId: arg.id });
+      const from = mailWkOf(x), j = mailJunkOp(from, arg.id);
+      let moved = null;
+      if (j) moved = await G.post(`${MAIL_BETA}${p}/${j.op}`, j.body).then((r) => (r?.id && r.id !== x.id ? r : null)).catch(() => null); // id가 그대로면 안 옮겨진 것(내 주소 등)
+      const viaJunk = !!moved;
+      if (!moved) moved = await G.post(`${p}/move`, { destinationId: arg.id });
       // 삭제처럼 목록으로 (다음 메일을 저절로 열면 읽음 처리돼 버린다)
       m.list = m.list.filter((i) => i.id !== x.id); m.sel = null; m.msg = null; m.view = 'list';
       mailDrawShell(); mailDrawList(); mailDrawPane(); mailLoadCounts();
-      mailUndoToast(`${arg.name}(으)로 옮겼습니다`, [mailUndoItem(x, moved)]);
+      const msg = !j ? `${arg.name}(으)로 옮겼습니다` : !viaJunk ? `${arg.name}(으)로 옮겼습니다. ${j.op === 'markAsJunk' ? '보낸 사람 차단은' : '스팸 해제는'} 안 됐습니다`
+        : j.op === 'markAsJunk' ? '스팸 메일함으로 옮기고 보낸 사람을 차단했습니다' : '받은편지함으로 옮기고 스팸을 해제했습니다';
+      mailUndoToast(msg, [mailUndoItem(x, moved, viaJunk && j.op === 'markAsJunk')]);
       return;
     }
     if (act === 'unread') {
