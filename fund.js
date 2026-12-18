@@ -614,7 +614,7 @@ function fcCaseRow(x) {
   const det = open ? `<div class="fc-cs-det">${x.result ? `<div><span class="fc-dk">경과</span>${esc(x.result)}</div>` : ''}${x.note ? `<div><span class="fc-dk">메모</span>${esc(x.note)}</div>` : ''}${x.src.length ? `<div class="fc-cs-src"><span class="fc-dk">출처 ${x.src.length}</span><ul>${x.src.map((y) => `<li>${fcLinkA(y.u, y.t || y.u)}</li>`).join('')}</ul></div>` : ''}</div>` : '';
   return `<div class="fc-cs-row${x.cmp ? ' fc-cs-cmp' : ''}${open ? ' open' : ''}"><div class="fc-cs-line fc-cs-cols" role="button" tabindex="0" data-fc-csrow="${esc(x.key)}" aria-expanded="${open}">
     <div class="fc-cc fc-cc-gp"><b>${esc(x.gp)}</b>${x.gpType ? `<div class="ipo-sub">${esc(x.gpType)}</div>` : ''}</div>
-    ${fcCc('짝', pt, 'fc-cc-pt')}${fcCc('펀드', `${fcParen(x.fund)}${fb}`, 'fc-cc-w')}${fcCc('출자기관·사업', org, 'fc-cc-w fc-cc-org')}
+    ${fcCc('짝', pt, 'fc-cc-pt')}${fcCc('펀드', `${fcParen(x.fund)}${fb ? ` ${fb}` : ''}`, 'fc-cc-w')}${fcCc('출자기관·사업', org, 'fc-cc-w fc-cc-org')}
     ${fcCc('연도', esc(x.year), 'fc-cc-v')}${fcCc('규모', size, 'fc-cc-v')}${fcCc('PEF', esc(x.pef), 'fc-cc-v')}${fcChev()}</div>${det}</div>`;
 }
 // 원문 노트 pdf는 팀 파일함 _웍스/Co-GP 사례(exit.js exPdf와 같은 방식)

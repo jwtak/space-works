@@ -178,7 +178,7 @@
 .fc-cc-gp b { font-size: var(--fs-td); font-weight: 600; }
 .fc-cc .ipo-sub { white-space: normal; }
 .fc-cc-v { font-variant-numeric: tabular-nums; }
-.fc-cc .rd-fs-tag { margin-left: var(--sp-1); }
+.fc-cc .rd-fs-tag { margin-left: 0; }
 .fc-ck { display: none; }
 .fc-cs-det { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) 24px var(--sp-4); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); word-break: keep-all; }
 .fc-cs-det > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-3); }
