@@ -4,7 +4,7 @@
      mail     받은편지함 안 읽은 메일(app.js mailUnread가 1분마다 setMailCnt로 넘김)
      cal      오늘 남은 일정(끝나지 않은 것, 종일 포함)
      todos    기한 지남 + 오늘 + 7일 안(app.js todoSoonN), 기한 지남 있으면 빨강
-     seal     전자서명 내 차례 + 진행 중(seal.js slMine, slIsProg, 12/20 사용자). seal.js slBadge가 내 차례만 칠하면 hbSealWatch가 바로 다시 칠함
+     seal     전자서명 진행 중인 문서 대기 + 예정 + 진행(seal.js slMine, slIsPre, slIsProg, 12/20 사용자). seal.js slBadge가 내 차례만 칠하면 hbSealWatch가 바로 다시 칠함
      pipeline 파이프라인 연락 기한 지남 + 7일 안(pipeline.js, 홈 연락 목록과 같은 기준), 지남 있으면 빨강
      facts    내가 요청한 팩트시트 중 마지막으로 팩트시트 탭을 연 뒤 새로 나온 것(기기별 기억 localStorage works.fs.seen, 탭을 열면 사라짐)
      cash     이체 요청 '요청 전' 건수, 요청일 7일 전부터 지출일까지만. 탁지원만(대표님은 보기 전용), 요청일 지나면 빨강 */
@@ -24,8 +24,8 @@ function hbPaint(k) {
   });
 }
 const hbPaintAll = () => Object.keys(HB.n).forEach(hbPaint);
-// 전자서명 숫자 = 내 차례 + 진행 중(내가 올렸거나 이미 처리한 진행 중 문서, seal.js slIsProg). 둘은 겹치지 않지만 같은 문서는 한 번만(사용자 12/20 "현재 진행하고 있는 거 있으면, 숫자 표시")
-const hbSealN = () => new Set([...slMine(), ...SL.d.reqs.filter(slIsProg)]).size;
+// 전자서명 숫자 = 전자서명 화면 '진행 중인 문서'의 대기(내 차례) + 예정(내 차례가 뒤에 옴) + 진행(내가 올렸거나 이미 처리함), 같은 문서는 한 번만(사용자 12/20 "현재 진행하고 있는 거 있으면, 숫자 표시")
+const hbSealN = () => new Set([...slMine(), ...SL.d.reqs.filter(slIsPre), ...SL.d.reqs.filter(slIsProg)]).size;
 /* seal.js slBadge는 사이드바 [data-cnt=seal]에 내 차례만 칠한다(그 파일은 다른 작업이 고치는 중이라 손대지 않음).
    칠한 뒤 바로 같은 칸을 내 차례 + 진행 중으로 다시 칠한다 */
 function hbSealWatch() {
