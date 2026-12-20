@@ -66,13 +66,13 @@ const slKeep = (k) => k.keep || '영구';
    지출 방식 how 'buy' 구매 내역 | 'pp' 단가 × 인원(식대, 회의비). pp { p 단가, n 인원 }, att[{ g 소속, w '이름 직위, 이름 직위' }], 인원은 참석자 수로 자동.
    요약 표는 하이웍스처럼 두 칸(항목, 내용) 세로 표, 본문 '다. 사용카드: 법인(신한) 1234 (공용)'.
    카드 목록은 날인.json cards[{ id, nm 별칭, co 카드사, l4 끝 4자리 }](카드 번호 전체는 저장하지 않음). 요청에는 고른 카드를 ci { nm, co, l4 }로 복사(목록을 고쳐도 옛 문서는 그대로) */
-const SL_CARDS0 = [{ id: 'common', nm: '공용', co: '신한', l4: '' }, { id: 'jw', nm: '탁지원', co: '신한', l4: '' }, { id: 'yu', nm: '유선열', co: '신한', l4: '' }]; // 목록을 아직 안 만들었을 때(신한 법인카드, 01. 법인 설립/07. 법인카드 노트)
+const SL_CARDS0 = [{ id: 'common', nm: '공용', co: '신한', l4: '' }, { id: 'jw', nm: '탁지원', co: '신한', l4: '' }, { id: 'yu', nm: '유선열', co: '신한', l4: '' }]; // ci 없는 12/16 옛 문서 보기용. 12/20 사용자 「법인카드는 지금은 없으니까」로 목록은 비워 둠(카드 0장이면 사용카드는 '법인카드')
 const SL_CARD_COS = ['신한', '국민', '삼성', '현대', '하나', '우리', '롯데', 'BC', 'NH농협', 'IBK기업'];
 const SL_ACCTS = ['소모품비', '복리후생비', '접대비', '여비교통비', '통신비', '도서인쇄비', '지급수수료', '차량유지비', '교육훈련비', '세금과공과', '기타 지출']; // 자금 탭 지출 분류(cash.js CS_CATS0)
 const SL_PP_ACCTS = ['복리후생비', '접대비']; // 이 계정을 고르면 지출 방식이 단가 × 인원으로(구매 내역이 비어 있을 때)
 const slIsCard = (k) => k === 'card';
-const slCards = () => (SL.d?.cards?.length ? SL.d.cards : SL_CARDS0);
-const slCardOf = (c) => c?.ci || slCards().find((x) => x.id === c?.card) || SL_CARDS0.find((x) => x.id === c?.card) || SL_CARDS0[0];
+const slCards = () => SL.d?.cards || [];
+const slCardOf = (c) => c?.ci || slCards().find((x) => x.id === c?.card) || SL_CARDS0.find((x) => x.id === c?.card) || {};
 const slCardName = (x) => `${x.co ? `법인(${x.co})` : '법인카드'}${x.l4 ? ` ${x.l4}` : ''}${x.nm ? ` (${x.nm})` : ''}`;
 const slCardOpt = (x) => [x.nm, x.co, x.l4].filter(Boolean).join(' ');
 const slNum = (v) => Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
@@ -183,6 +183,11 @@ const slImgOf = (r, m) => (r.imgs || []).find((x) => mailId(x.who) === mailId(m.
 const SL = { d: null, etag: null, loaded: false, at: 0, gen: 0, busy: 0, q: Promise.resolve(), err: '', loading: null, img: {}, imgAt: 0 };
 const slUrl = (rel) => `/drives/${CFG.teamDrive}/root:/${rel.split('/').map(encodeURIComponent).join('/')}:`;
 const slMeUrl = (f) => `/me/drive/root:/${encodeURIComponent(CFG.root)}/seal/${f}:`;
+// 12/20 사용자 「유대표님 사용인감은 우리가 등록해두면 될 듯. 어차피 똑같은 사용인감이니까」: 회사 사용인감은 하나라 유선열 대표는 내 도장 대신 팀 파일함 _웍스/날인/회사 사용인감.png(탁지원 내 도장과 같은 그림)를 씀.
+// 남의 OneDrive에는 쓸 수 없어(403) 이 길로 함. 요청 폴더마다 사용인감 사본이 이미 팀 파일함에 있어 새로 열리는 곳은 없음. 되돌리려면 SL_CO_SEAL을 비움
+const SL_CO_SEAL = ['sunyeul.yu'];
+const slCoSeal = (t) => t === 'stamp' && SL_CO_SEAL.includes(mailId(slMe()));
+const slImgUrl = (t) => (slCoSeal(t) ? slUrl(`${SL_DIR}/회사 사용인감.png`) : slMeUrl(SL_IMG[t]));
 const slOn = () => route() === 'seal' || route().startsWith('seal/');
 const slStamp = () => ({ by: (S?.me?.mail || G.account?.username || '').toLowerCase().replace(/@spaceinve\.com$/, '@universeinvest.co.kr'), at: new Date().toISOString() });
 const slMe = () => slStamp().by;
@@ -336,7 +341,7 @@ async function slUpAtts(dir, files, cb) {
 async function slMyImgs() {
   if (SL.imgAt && Date.now() - SL.imgAt < 300000) return SL.img;
   const out = {};
-  await Promise.all(['stamp', 'sign'].map(async (t) => { try { out[t] = URL.createObjectURL(await G.get(`${slMeUrl(SL_IMG[t])}/content`, { type: 'blob' })); } catch { /* 없으면 자리 틀만 */ } }));
+  await Promise.all(['stamp', 'sign'].map(async (t) => { try { out[t] = URL.createObjectURL(await G.get(`${slImgUrl(t)}/content`, { type: 'blob' })); } catch { /* 없으면 자리 틀만 */ } }));
   Object.values(SL.img || {}).forEach((u) => URL.revokeObjectURL(u));
   SL.img = out; SL.imgAt = Date.now();
   return out;
@@ -638,7 +643,7 @@ async function slAuditPdf(r, step, meta) {
   doc.setProducer('UNIVERSE WORKS'); doc.setModificationDate(new Date());
   return doc.save({ useObjectStreams: false });
 }
-async function slImgBytes(t) { return new Uint8Array(await (await G.get(`${slMeUrl(SL_IMG[t])}/content`, { type: 'blob' })).arrayBuffer()); }
+async function slImgBytes(t) { return new Uint8Array(await (await G.get(`${slImgUrl(t)}/content`, { type: 'blob' })).arrayBuffer()); }
 // base: 지금까지 반영된 PDF, my: 얹을 자리, final: 최종이면 감사 기록 쪽을 붙인다. src(m): 새 방식은 요청 폴더에 붙인 이미지(없으면 내 도장)
 async function slStampPdf(r, base, my, step, final, meta, src) {
   const PL = await slPdfLib();
@@ -896,12 +901,12 @@ async function slMineLoad() {
   for (const t of ['stamp', 'sign']) {
     const box = $(`[data-imgbox="${t}"]`), perm = $(`[data-perm="${t}"]`), del = $(`[data-imgdel="${t}"]`);
     try {
-      const meta = await G.get(`${slMeUrl(SL_IMG[t])}?$select=id,lastModifiedDateTime,size`);
-      const blob = await G.get(`${slMeUrl(SL_IMG[t])}/content`, { type: 'blob' });
+      const meta = await G.get(`${slImgUrl(t)}?$select=id,lastModifiedDateTime,size`);
+      const blob = await G.get(`${slImgUrl(t)}/content`, { type: 'blob' });
       if (!box?.isConnected) return;
       box.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="${SL_MK[t]} 이미지"><span class="sl-sub">${slWhen(meta.lastModifiedDateTime)} 등록</span>`;
       if (del) del.hidden = false;
-      const ps = await G.get(`${slMeUrl(SL_IMG[t])}/permissions`).catch(() => null);
+      const ps = slCoSeal(t) ? null : await G.get(`${slImgUrl(t)}/permissions`).catch(() => null);
       const others = (ps?.value || []).filter((p) => !(p.roles || []).includes('owner') && p.link?.scope !== 'existingAccess'); // '이미 권한 있는 사람' 링크는 새로 여는 사람이 없어 공유로 안 셈
       if (perm) perm.innerHTML = ps == null ? '' : others.length ? `<span class="chip red" title="${esc(others.map((p) => p.grantedToV2?.user?.displayName || p.grantedTo?.user?.displayName || p.link?.scope || '').join(', '))}">공유됨 ${others.length}</span>` : '<span class="chip green">나만 보기</span>';
     } catch (e) {
@@ -945,7 +950,7 @@ function slImgSave(t, srcUrl, drawn) {
     el.querySelector('[data-close]').onclick = () => close();
     el.querySelector('[data-save]').onclick = async (e) => {
       e.target.disabled = true;
-      try { await G.put(`${slMeUrl(SL_IMG[t])}/content`, blob, { headers: { 'Content-Type': 'image/png' } }); SL.imgAt = 0; close(); toast('저장했습니다'); if (slOn()) slDraw(); }
+      try { await G.put(`${slImgUrl(t)}/content`, blob, { headers: { 'Content-Type': 'image/png' } }); SL.imgAt = 0; close(); toast('저장했습니다'); if (slOn()) slDraw(); }
       catch (er) { e.target.disabled = false; toast(errShow(er.message)); }
     };
   });
@@ -985,6 +990,7 @@ function slPick(anchor, opts, onPick) { // 결재선 칸에서 사람 고르기(
 // 12/20 법인카드 목록(날인.json cards). 별칭, 카드사, 끝 4자리만(카드 번호 전체는 받지 않음). 세 분 누구나 고침
 function slCardEdit(after) {
   const rows = slCards().map((x) => ({ ...x }));
+  if (!rows.length) rows.push({ id: uid(), nm: '', co: '신한', l4: '' });
   openSheet(`<h3>법인카드</h3><datalist id="sl-cos">${SL_CARD_COS.map((c) => `<option value="${c}">`).join('')}</datalist><div class="sl-cards" data-rows></div>
     <div class="sl-itot"><button type="button" class="btn sm" data-cadd>${ico('plus', 'sm')}카드 추가</button></div>
     <div class="sl-foot"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn primary" data-save>저장</button></div>`, (el, close) => {
@@ -1010,7 +1016,7 @@ function slWrite(host) {
   const pre = SL.pre || null; SL.pre = null;
   const me = slMe();
   const F = { kind: 'internal', party: '', purpose: '', memo: '', title: '', parent: false, mode: 'seq', noseal: false, reviewer: '', cos: [], cc: [], mail: true, box: '', ...(pre || {}) };
-  F.card = { card: slCards()[0].id, date: today(), vendor: '', acct: SL_ACCTS[0], use: '', tax: 'tax', how: 'buy', ...(pre?.card || {}) };
+  F.card = { card: slCards()[0]?.id || '', date: today(), vendor: '', acct: SL_ACCTS[0], use: '', tax: 'tax', how: 'buy', ...(pre?.card || {}) };
   F.card.items = (pre?.card?.items?.length && pre.card.how !== 'pp' ? pre.card.items : [{ n: '', q: 1, p: '' }]).map((x) => ({ ...x }));
   F.card.pp = { p: '', n: '', ...(pre?.card?.pp || {}) };
   F.card.att = (pre?.card?.att?.length ? pre.card.att : [{ g: '유니버스인베스트먼트', w: '' }]).map((x) => ({ ...x }));
@@ -1128,8 +1134,8 @@ function slWrite(host) {
   // 12/20 카드 고르기: 목록(날인.json cards)에서 지운 카드로 쓴 임시저장이면 그 카드를 맨 앞에 그대로 둠
   const ccDraw = () => {
     const list = slCards(), gone = !list.some((x) => x.id === F.card.card) && F.card.ci ? [{ id: F.card.card, ...F.card.ci }] : [];
-    if (!gone.length && !list.some((x) => x.id === F.card.card)) F.card.card = list[0].id;
-    form.elements.cc.innerHTML = [...gone, ...list].map((x) => `<option value="${esc(x.id)}" ${x.id === F.card.card ? 'selected' : ''}>${esc(slCardOpt(x))}</option>`).join('');
+    if (!gone.length && !list.some((x) => x.id === F.card.card)) F.card.card = list[0]?.id || '';
+    form.elements.cc.innerHTML = [...gone, ...list].map((x) => `<option value="${esc(x.id)}" ${x.id === F.card.card ? 'selected' : ''}>${esc(slCardOpt(x))}</option>`).join('') || '<option value="">없음</option>';
   };
   const ciOf = () => { const x = slCards().find((y) => y.id === F.card.card) || slCardOf(F.card); return { nm: x.nm || '', co: x.co || '', l4: x.l4 || '' }; };
   // 12/20 지출 방식: 구매 내역 | 단가 × 인원(참석자 수가 인원으로). 참석자 칩은 우리 회사 줄에 이름 직위를 넣고 뺌
@@ -1567,7 +1573,7 @@ function slDecide(r, my, pre = {}) {
     const ic = $e('[data-imgchk]');
     if (ic) {
       const need = [...new Set(r.marks.filter((m) => isMe(m.who)).map((m) => m.t))];
-      Promise.all(need.map((t) => G.get(`${slMeUrl(SL_IMG[t])}?$select=id`).then(() => null, (e) => (e.status === 404 ? t : null)))).then((x) => {
+      Promise.all(need.map((t) => G.get(`${slImgUrl(t)}?$select=id`).then(() => null, (e) => (e.status === 404 ? t : null)))).then((x) => {
         const miss = x.filter(Boolean); if (!miss.length || !ic.isConnected) return;
         ic.innerHTML = `<span class="chip red">${miss.map((t) => (t === 'stamp' ? '사용인감' : '서명')).join(', ')} 이미지 없음</span> <a href="#seal/mine" data-gomine>내 도장에서 등록</a>`;
       });
@@ -1808,7 +1814,7 @@ function slBind(b) {
   b.querySelector('[data-imgdraw]')?.addEventListener('click', slDrawPad);
   b.querySelectorAll('[data-imgdel]').forEach((x) => x.addEventListener('click', async () => {
     if (!confirm('이미지를 지울까요?')) return;
-    try { await G.del(slMeUrl(SL_IMG[x.dataset.imgdel])); SL.imgAt = 0; slDraw(); toast('지웠습니다'); } catch (e) { toast(errShow(e.message)); }
+    try { await G.del(slImgUrl(x.dataset.imgdel)); SL.imgAt = 0; slDraw(); toast('지웠습니다'); } catch (e) { toast(errShow(e.message)); }
   }));
 }
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'go' && typeof e.data.hash === 'string' && /^#seal(\/[A-Za-z0-9-]+)?$/.test(e.data.hash)) location.hash = e.data.hash; });
@@ -1824,7 +1830,7 @@ TAB_INFO.seal = {
     ['승인만', ['최종 승인 때 날인본, 송부용 없이 감사 기록 한 쪽(감사기록.pdf)만 저장, 대장 번호 부여', '원본은 그대로, 문서함을 따로 골랐으면 원본과 감사 기록을 그 폴더에도 한 부씩', '대장 날인 칸 승인만, 해시는 원본', '기안자에게 메일과 폰 알림']],
     ['법인카드 지출결의서', ['문서 종류에서 고르면 PDF 대신 카드, 사용일, 사용처, 계정과목, 사용 목적, 지출 내역 칸', '카드: 목록에서 고르면 본문에 사용카드 법인(카드사) 끝 4자리', '카드 관리: 별칭, 카드사, 끝 4자리만 저장, 세 분 누구나 고침', '지출 내역: 구매 내역 또는 단가 × 인원, 복리후생비와 접대비를 고르면 단가 × 인원으로', '단가 × 인원: 참석자 이름을 넣으면 인원과 금액 자동, 이름 단추로 우리 회사 참석자 넣고 빼기, 소속 추가로 외부 참석자', '구매 내역: 품명, 수량, 단가, 금액은 자동 계산, 과세면 공급가액과 부가세를 합계에서 나눔', '증빙: 영수증, 카드 전표 첨부', '결재 방식은 승인만 고정, 임시저장과 결재 요청 때 칸 내용으로 원본 PDF 한 쪽을 만듦', '보존 연한 5년, 최종 승인해도 날인 대장에는 안 올라감']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
-    ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
+    ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '유선열 대표 사용인감: 팀 파일함 _웍스/날인/회사 사용인감.png', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
   ],
 };
