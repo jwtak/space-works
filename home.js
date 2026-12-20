@@ -22,6 +22,7 @@ function hbPaint(k) {
     el.textContent = txt; el.classList.toggle('red', !!HB.red[k]);
     if (el.hasAttribute('data-hb')) el.hidden = !n;
   });
+  if (k === 'seal' && typeof hmSealPaint === 'function') hmSealPaint();
 }
 const hbPaintAll = () => Object.keys(HB.n).forEach(hbPaint);
 
@@ -48,7 +49,9 @@ const HB_CALC = {
   seal: async () => {
     if (typeof slAllowed !== 'function' || !slAllowed()) return null;
     if (!(SL.loaded && Date.now() - SL.at < HB_TTL)) await slLoad();
-    return SL.loaded ? [slMine().length] : null;
+    if (!SL.loaded) return null;
+    HB.sealProg = SL.d.reqs.filter(slIsProg).length;
+    return [slMine().length];
   },
   pipeline: async () => {
     if (typeof pipeLoad !== 'function') return null;
@@ -95,3 +98,199 @@ function hbRoute() {
 }
 setInterval(() => { if (!document.hidden) hbAll(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) hbAll(); });
+
+/* ---------- PC 홈(2026-12-20 개편): 맨 위 바로가기 줄 → 왼쪽 좁은 칸(인사, 미니 달력과 고른 날 일정, 전자서명, 업무일지·회의록) / 가운데 넓은 칸(오늘 처리, 아침 브리핑, 딜 피드)
+   큰 월 달력은 사이드바 '일정'(#calendar)으로 옮김. 할 일 숫자 네 칸은 배지와 겹쳐 뺌. 폭 1280 아래는 왼쪽 칸 300, 760 아래는 폰 홈 ---------- */
+const HM = { m: viewGet('home.m', ''), day: viewGet('home.day', ''), feed: viewGet('home.feed', 'news'), ev: [] };
+// 바로가기 7개: [키, 주소, 아이콘, 이름, 보이는 조건]. 권한 없는 칸은 숨김
+const HM_QUICK = [
+  ['mail', '#mail', 'mail', '메일'],
+  ['cal', '#calendar', 'cal', '일정'],
+  ['todos', '#todos', 'check', '할 일'],
+  ['seal', '#seal', 'pen', '전자서명', () => typeof slAllowed === 'function' && slAllowed()],
+  ['pipeline', '#deals/pipeline', 'inbox', '파이프라인'],
+  ['facts', '#deals/facts', 'file', '팩트시트'],
+  ['cash', '#cash', 'wallet', '자금', () => typeof csAllowed === 'function' && csAllowed()],
+];
+const hmQuick = () => HM_QUICK.filter((q) => !q[4] || q[4]());
+const hmQuickHTML = (cls = 'hm-q') => hmQuick().map(([k, h, i, t]) => `<a href="${h}" class="${cls}"><span class="hm-qi">${ico(i)}<i class="mh-n" data-hb="${k}" hidden></i></span><span class="hm-qt">${t}</span></a>`).join('');
+
+function hmRender() {
+  const td = today(), d = new Date();
+  const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
+  const sl = typeof slAllowed === 'function' && slAllowed();
+  PAGE.innerHTML = `<div class="hm">
+    <nav class="hm-quick" aria-label="바로가기">${hmQuickHTML()}</nav>
+    <div class="hm-body">
+      <div class="hm-col hm-left">
+        <section class="card hm-me">
+          <div class="hm-nm">${esc(myName())} 님</div><div class="hm-dp">${esc(myRole())}</div>
+          <div class="hp-kv">
+            <div class="kv"><span class="k">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</span><span class="v blue" id="live-time">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</span></div>
+            ${G.isOwner ? `<div class="kv"><span class="k">입사 후</span><span class="v">Day-${workDay(td)}</span></div>` : ''}
+            ${ms.map((m) => `<a class="kv" href="#calendar" data-hm-day="${m.date}"><span class="k">${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><span class="v">D-${diffDays(m.date, td)}</span></a>`).join('')}
+          </div>
+        </section>
+        <section class="card hm-cal" id="hm-cal"></section>
+        ${sl ? `<section class="card hm-seal"><div class="card-head"><h2>전자서명</h2><a class="btn sm act" href="#seal">전체 보기</a></div>
+          <div class="hm-seal2"><a href="#seal/wait"><span>내 차례</span><b data-sl="wait">${HB.n.seal || 0}</b></a><a href="#seal/prog"><span>진행 중</span><b data-sl="prog">${HB.sealProg || 0}</b></a></div></section>` : ''}
+        <section class="card sec-notes">
+          <div class="card-head"><h2>업무일지·회의록</h2><a class="btn sm act" href="#notes">전체 보기</a></div>
+          <div class="card-body"><ul class="list">${homeNotesHtml()}</ul></div>
+        </section>
+      </div>
+      <div class="hm-col hm-main">
+        <section class="card hm-today" id="hm-today">${hmTodayHTML()}</section>
+        <div id="home-mb" hidden></div>
+        <section class="card hm-feed" id="hm-feed"></section>
+      </div>
+    </div>
+  </div>`;
+  homeNotesBind(PAGE);
+  hmTodayBind();
+  hmCalMount();
+  hmFeedMount($('#hm-feed'));
+  if (typeof mbMount === 'function') mbMount(); // 아침 브리핑(mbrief.js, 탁지원만)
+  hbPaintAll(); hmSealPaint();
+}
+
+// 오늘 처리: 할 일(기한 지남, 오늘)과 파이프라인 연락(지남, 오늘)을 한 목록에, 그 아래 7일 안. 줄 머리 = 할 일은 체크 칸, 연락은 파이프라인 아이콘
+function hmTodayHTML() {
+  const td = today(), lim = ymd(addDays(new Date(), 7)), open = tmTodos();
+  const pp = typeof ppS === 'object' && typeof ppOk === 'function' ? ppS.items.filter((x) => ppOk(x) && ppLive(x) && ppNext(x) && ppNext(x) <= lim) : [];
+  const rows = [
+    ...open.filter((t) => t.due && t.due <= lim).map((t) => ({ due: t.due, html: hmTdRow(t) })),
+    ...pp.map((x) => ({ due: ppNext(x), html: hmPpRow(x) })),
+  ].sort((a, b) => a.due.localeCompare(b.due));
+  const now = rows.filter((r) => r.due <= td), soon = rows.filter((r) => r.due > td);
+  const n = now.length + soon.length;
+  return `<div class="card-head"><h2>오늘 처리${n ? ` <span class="n">${n}</span>` : ''}</h2><a class="btn sm act" href="#todos">할 일</a></div>
+    <div class="card-body">${now.length ? `<ul class="list">${now.map((r) => r.html).join('')}</ul>` : '<div class="hm-none">오늘 처리할 일 없음</div>'}
+    ${soon.length ? `<div class="sec-label">7일 안</div><ul class="list">${soon.map((r) => r.html).join('')}</ul>` : ''}</div>`;
+}
+const hmWhen = (due) => { const n = diffDays(due, today()); return n < 0 ? [`${-n}일 지남`, 'over'] : n === 0 ? ['오늘', 'today'] : n === 1 ? ['내일', ''] : [mdw(due), '']; };
+function hmTdRow(t) {
+  const [w, c] = hmWhen(t.due);
+  return `<li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="time hm-w ${c}">${w}</span><div class="t"><div class="ttl">${esc(t.title)}</div></div><span class="hm-kind">할 일</span></li>`;
+}
+function hmPpRow(x) {
+  const [w, c] = hmWhen(ppNext(x));
+  return `<li class="click" data-pp-go="${esc(x.id)}"><span class="hm-lead">${ico('inbox', 'sm')}</span><span class="time hm-w ${c}">${w}</span><div class="t"><div class="ttl">${esc(x.name)}</div>${x.action ? `<div class="meta">${esc(x.action)}</div>` : ''}</div><span class="hm-kind">연락</span></li>`;
+}
+function hmTodayBind() {
+  PAGE.querySelectorAll('#hm-today [data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
+}
+
+// 전자서명 두 칸: 내 차례(배지와 같은 값), 진행 중(내가 올렸거나 이미 처리한 진행 중 문서)
+function hmSealPaint() {
+  const w = document.querySelector('[data-sl="wait"]'), p = document.querySelector('[data-sl="prog"]');
+  if (w) { w.textContent = HB.n.seal || 0; w.classList.toggle('on', !!HB.n.seal); }
+  if (p) p.textContent = HB.sealProg || 0;
+}
+
+/* 미니 달력: 일정·할 일·D-day 있는 날 점. 날을 누르면 아래에 그날 것, 처음(고른 날 없음)은 오늘과 내일. 보던 달과 고른 날은 viewSet */
+async function hmCalMount() {
+  const box = $('#hm-cal'); if (!box) return;
+  const now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth(), 1);
+  const mon = /^\d{4}-\d{2}$/.test(HM.m) ? new Date(+HM.m.slice(0, 4), +HM.m.slice(5, 7) - 1, 1) : m0;
+  const { start, end } = monthGrid(mon);
+  hmCalDraw(box, mon);
+  try {
+    const s = new Date(); s.setHours(0, 0, 0, 0);
+    const lo = start < s ? start : s, hi = end > addDays(s, 2) ? end : addDays(s, 2);
+    const r = await fetchCal(ymd(lo), ymd(hi));
+    if (!box.isConnected) return;
+    HM.ev = r.events || []; HM.stale = r.stale;
+    hmCalDraw(box, mon);
+  } catch (e) { HM.err = errShow(e.message); hmCalDraw(box, mon); }
+}
+function hmCalDraw(box, mon) {
+  const { first, start, n } = monthGrid(mon), td = today();
+  let cells = '';
+  for (let i = 0; i < n; i++) {
+    const d = addDays(start, i), k = ymd(d), has = dayItems(k, HM.ev, true).length;
+    const cls = ['hm-d', d.getMonth() !== first.getMonth() ? 'other' : '', k === td ? 'today' : '', k === HM.day ? 'sel' : '', dayCls(d, k), has ? 'dot' : ''].filter(Boolean).join(' ');
+    cells += `<button type="button" class="${cls}" data-hm-day="${k}" aria-label="${mdw(k)}${has ? ' 일정 있음' : ''}"${k === HM.day ? ' aria-pressed="true"' : ''}><span class="dn">${d.getDate()}</span></button>`;
+  }
+  const days = HM.day ? [[mdw(HM.day), HM.day]] : [['오늘', td], ['내일', ymd(addDays(parse(td), 1))]];
+  const list = days.map(([h, k]) => {
+    const its = dayItems(k, HM.ev, true);
+    return `<div class="sec-label">${h}${holName(k) ? ` <span class="hn">${holName(k)}</span>` : ''}</div>${its.length ? `<ul class="list">${its.map((it) => `<li class="click" data-hm-go="${k}"><span class="time">${esc(it.time)}</span><div class="t"><div class="ttl">${esc(it.title)}</div>${it.ev?.location ? `<div class="meta">${esc(it.ev.location)}</div>` : ''}</div>${it.join ? `<a class="btn sm" href="${esc(it.join)}" target="_blank" rel="noopener">참가</a>` : ''}</li>`).join('')}</ul>` : '<div class="hm-none">일정 없음</div>'}`;
+  }).join('');
+  box.innerHTML = `<div class="card-head"><h2>${first.getFullYear()}년 ${first.getMonth() + 1}월</h2><div class="act hm-cnav">
+      <button type="button" class="iconbtn" data-hm-m="-1" aria-label="이전 달">${ico('left')}</button><button type="button" class="iconbtn" data-hm-m="1" aria-label="다음 달">${ico('right')}</button></div></div>
+    ${HM.stale ? calStaleBar(HM.stale) : ''}
+    <div class="hm-mcal">${WD.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${cells}</div>
+    <div class="card-body hm-day">${HM.err && !HM.ev.length ? `<div class="hm-none">${esc(HM.err)}</div>` : list}</div>`;
+  box.querySelectorAll('[data-hm-m]').forEach((b) => b.addEventListener('click', () => {
+    const v = +b.dataset.hmM, m = new Date(mon.getFullYear(), mon.getMonth() + v, 1);
+    HM.m = `${m.getFullYear()}-${pad(m.getMonth() + 1)}`; viewSet('home.m', HM.m); hmCalMount();
+  }));
+  box.querySelectorAll('button[data-hm-day]').forEach((b) => b.addEventListener('click', () => {
+    HM.day = HM.day === b.dataset.hmDay ? '' : b.dataset.hmDay; viewSet('home.day', HM.day); hmCalDraw(box, mon); // 같은 날을 다시 누르면 오늘과 내일로
+  }));
+}
+// 일정 줄, D-day를 누르면 일정 화면의 그날로
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-hm-go], a.kv[data-hm-day]'); if (!el || e.target.closest('a.btn')) return;
+  const k = el.dataset.hmGo || el.dataset.hmDay; if (!k) return;
+  e.preventDefault();
+  ui.selDay = k; ui.month = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 1); ui.calView = 'month'; viewSet('calView', 'month');
+  location.hash = '#calendar';
+});
+
+/* 딜 피드: 카드 하나에 탭 [뉴스 | 새 후보 | 행사 | 락업 | 회수 | AI 브리핑]. 탭마다 원래 홈 카드 함수(news.js, round.js, events.js, ipo.js, exit.js)의 본문을 5줄까지, 머리 오른쪽 '전체 보기'.
+   고른 탭은 viewSet('home.feed'). 줄 클릭은 각 파일이 document에서 받거나(data-ev-go, data-ipo-go) 본문 칸에 한 번 묶음(prenewBind, exitHomeBind) */
+const HF_TABS = [
+  ['news', '뉴스', () => (typeof newsHomeBlock === 'function' ? newsHomeBlock() : '')],
+  ['pn', '새 후보', () => (typeof prenewHomeBlock === 'function' ? prenewHomeBlock() : '')],
+  ['ev', '행사', () => (typeof eventsHomeBlock === 'function' ? eventsHomeBlock() : '')],
+  ['ipo', '락업', () => (typeof ipoHomeBlock === 'function' ? ipoHomeBlock() : '')],
+  ['exit', '회수', () => (typeof exitHomeBlock === 'function' ? exitHomeBlock() : '')],
+  ['brief', 'AI 브리핑', () => hfBrief()],
+];
+const HF_MAX = 5;
+function hfBrief() {
+  const b = S.briefing, bt = b.mtime ? new Date(b.mtime * 1000) : null;
+  return `<section class="card"><div class="card-head"><h2>AI 브리핑</h2>${bt ? `<span class="meta">${bt.getMonth() + 1}/${bt.getDate()} ${pad(bt.getHours())}:${pad(bt.getMinutes())} 갱신</span>` : ''}</div>
+    <div class="card-body brief">${b.text ? mdRender(b.text) : '<div class="empty">브리핑 없음</div>'}</div></section>`;
+}
+const hfTabs = () => HF_TABS.filter(([k]) => k !== 'brief' || S.briefing.text || G.isOwner);
+function hmFeedMount(box) {
+  if (!box) return;
+  const tabs = hfTabs();
+  if (!tabs.some(([k]) => k === HM.feed)) HM.feed = tabs[0][0];
+  box.innerHTML = `<div class="card-head hf-head"><h2>딜 피드</h2><span class="hf-meta meta"></span><a class="btn sm act hf-all" href="#deals/news" hidden>전체 보기</a></div>
+    <div class="tabs hf-tabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-hf="${k}" aria-selected="${k === HM.feed}" class="${k === HM.feed ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="card-body hf-body"><div class="empty">불러오는 중…</div></div>`;
+  const body = box.querySelector('.hf-body');
+  if (typeof prenewBind === 'function') prenewBind(body);
+  if (typeof exitHomeBind === 'function') exitHomeBind(body);
+  box.querySelectorAll('[data-hf]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.hf === HM.feed) return;
+    HM.feed = b.dataset.hf; viewSet('home.feed', HM.feed);
+    box.querySelectorAll('[data-hf]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+    hfShow(box);
+  }));
+  const wrap = box.querySelector('.hf-tabs'); wrap.addEventListener('wheel', (e) => { if (wrap.scrollWidth > wrap.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { wrap.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  hfShow(box);
+}
+async function hfShow(box) {
+  const k = HM.feed, tab = HF_TABS.find((t) => t[0] === k), body = box.querySelector('.hf-body'), all = box.querySelector('.hf-all'), meta = box.querySelector('.hf-meta');
+  body.innerHTML = '<div class="empty">불러오는 중…</div>'; all.hidden = true; meta.textContent = '';
+  let html = '';
+  try { html = await tab[2](); } catch { html = ''; }
+  if (!box.isConnected || HM.feed !== k) return;
+  const t = document.createElement('template'); t.innerHTML = html || '';
+  const card = t.content.querySelector('section') || t.content, cb = card.querySelector('.card-body'), a = card.querySelector('.card-head a[href]'), m = card.querySelector('.card-head .meta');
+  if (!cb) { body.innerHTML = '<div class="empty">없음</div>'; return; }
+  if (k !== 'brief') { // 5줄까지(요약 줄 포함), 비게 된 목록과 그 앞 소제목은 지움
+    [...cb.querySelectorAll('li')].filter((li) => !li.classList.contains('brief-h')).slice(HF_MAX).forEach((li) => li.remove());
+    cb.querySelectorAll('ul').forEach((ul) => { if (!ul.querySelector('li:not(.brief-h)')) { if (ul.previousElementSibling?.classList.contains('sec-label')) ul.previousElementSibling.remove(); ul.remove(); } });
+  }
+  body.innerHTML = cb.innerHTML || '<div class="empty">없음</div>';
+  body.classList.toggle('brief', k === 'brief');
+  for (const at of all.getAttributeNames()) if (at.startsWith('data-')) all.removeAttribute(at);
+  if (a) { all.href = a.getAttribute('href'); all.hidden = false; for (const at of a.getAttributeNames()) if (at.startsWith('data-')) all.setAttribute(at, a.getAttribute(at)); }
+  if (m) meta.textContent = m.textContent;
+}

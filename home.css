@@ -3,3 +3,72 @@
 .nav a.on .cnt:not([data-cnt="programs"]) { color: #fff; }
 .nav a .cnt.red { background: var(--danger); }
 .nav a .cnt:empty { display: none; }
+
+/* ---------- PC 홈(hmRender) ---------- */
+.hm { display: flex; flex-direction: column; gap: var(--gap-card); }
+/* 바로가기 줄: 연파랑 띠 위 흰 원 56 */
+.hm-quick { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-lg); background: var(--primary-soft); }
+.hm-q { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); min-width: 64px; color: var(--text2); text-decoration: none; }
+.hm-qi { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-full); background: var(--card); color: var(--primary); box-shadow: 0 1px 3px rgba(15, 23, 42, .08); transition: transform .12s ease; }
+.hm-qi .i { width: 24px; height: 24px; }
+.hm-q:hover .hm-qi { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(37, 99, 235, .16); }
+.hm-q:hover .hm-qt { color: var(--ink); }
+.hm-qt { font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 500; white-space: nowrap; }
+.hm-qi .mh-n { top: -4px; right: -8px; border-color: var(--primary-soft); }
+
+.hm-body { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--gap-card); align-items: start; }
+.hm-col { display: flex; flex-direction: column; gap: var(--gap-card); min-width: 0; }
+.hm .card > .card-head { min-height: 56px; }
+.hm .sec-label { margin: var(--sp-3) 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.hm .sec-label:first-child { margin-top: 0; }
+.hm .sec-label .hn { color: var(--danger); }
+.hm .list li { min-height: 48px; }
+.hm-none { padding: var(--sp-2) 0 var(--sp-1); color: var(--text3); font-size: var(--fs-base); line-height: var(--lh-base); }
+
+/* 인사, 날짜와 시각, D-day */
+.hm-me { padding: var(--sp-6) var(--pad-card) 0; }
+.hm-nm { font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 700; letter-spacing: -0.03em; }
+.hm-dp { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+.hm-me .hp-kv { padding-left: 0; padding-right: 0; }
+
+/* 미니 달력 */
+.hm-cnav { display: flex; gap: var(--sp-1); }
+.hm-mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 var(--sp-4) var(--sp-3); }
+.hm-mcal .wd { height: 32px; font-size: var(--fs-md); line-height: 32px; text-align: center; color: var(--text3); }
+.hm-mcal .wd.sun { color: var(--danger); }
+.hm-mcal .wd.sat { color: var(--primary); }
+.hm-d { position: relative; display: grid; place-items: center; height: 40px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--fs-base); font-variant-numeric: tabular-nums; cursor: pointer; }
+.hm-d .dn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-full); }
+.hm-d:hover .dn { background: var(--hover); }
+.hm-d.sun, .hm-d.hol { color: var(--danger); }
+.hm-d.sat { color: var(--primary); }
+.hm-d.other { color: var(--text4); }
+.hm-d.sel .dn { box-shadow: inset 0 0 0 2px var(--primary); }
+.hm-d.today .dn { background: var(--primary); color: #fff; font-weight: 700; }
+.hm-d.dot::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--r-full); background: var(--primary); }
+.hm-d.other.dot::after { background: var(--text4); }
+.hm-day { padding-top: var(--sp-3); border-top: 1px solid var(--row); }
+
+/* 전자서명 두 칸(하이웍스 전자결재 대기, 확인 모양) */
+.hm-seal2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); padding: 0 var(--pad-card) var(--sp-5); }
+.hm-seal2 a { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); height: var(--h-lg); padding: 0 var(--sp-3) 0 var(--sp-4); border: 1px solid var(--line); border-radius: var(--r); color: var(--text2); text-decoration: none; font-size: var(--fs-base); }
+.hm-seal2 a:hover { border-color: var(--primary); color: var(--ink); }
+.hm-seal2 b { min-width: 24px; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-full); background: var(--fill); color: var(--text3); font-size: var(--fs-md); line-height: 24px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.hm-seal2 b.on { background: var(--primary); color: #fff; }
+
+/* 오늘 처리: 줄 머리(체크 칸 또는 파이프라인 아이콘) 20, 기한, 제목, 끝에 종류 */
+.hm-today .list .time { width: 72px; }
+.hm-w.over { color: var(--danger); }
+.hm-w.today { color: var(--primary); }
+.hm-lead { display: grid; place-items: center; width: 18px; flex: none; color: var(--text3); }
+.hm-kind { flex: none; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+
+/* 딜 피드 탭 카드 */
+.hf-tabs { overflow-x: auto; scrollbar-width: none; padding: 0 var(--pad-card); }
+.hf-tabs::-webkit-scrollbar { display: none; }
+.hf-tabs button { flex: none; white-space: nowrap; }
+.hf-body { padding-top: var(--sp-3); }
+.hf-body .home-brief { margin-bottom: var(--sp-2); }
+.hf-head .hf-meta { margin-left: var(--sp-1); }
+
+@media (max-width: 1279.98px) { .hm-body { grid-template-columns: 300px minmax(0, 1fr); } .hm-quick { gap: var(--sp-4) var(--sp-6); padding: var(--sp-5) var(--sp-6); } }
