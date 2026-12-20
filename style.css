@@ -201,7 +201,8 @@ svg.i.lg { width: 22px; height: 22px; }
 .chip.line { background: var(--card); border-color: var(--line); color: var(--text2); }
 
 .empty { padding: var(--sp-6) 0; color: var(--text3); font-size: var(--fs-base); line-height: var(--lh-base); text-align: left; } /* 12/06: 가운데 정렬이 카드 안에서 들떠 보여 왼쪽, 위아래 24 */
-.card > .empty { padding: var(--sp-6) var(--pad-card); } /* 12/08: 카드 바로 안의 빈 상태 문구가 카드 끝에 붙었음 */
+.card .empty { padding-left: var(--pad-card); padding-right: var(--pad-card); } /* 12/08 카드 바로 안, 12/20 사용자 "공용 폴더 불러오는 중이 너무 왼쪽": 카드 안 목록 칸(.fl-list, .ipo-body, .ev-list 등) 안에 들어가도 카드 내용 시작선에 맞춤 */
+.card :is(.card-body, td, th, .mk-body, .sl-main, .pdfv, .ipd-body) .empty { padding-left: 0; padding-right: 0; } /* 이미 좌우 여백이 있는 칸 안에서는 그 여백을 따름 */
 .muted { color: var(--text3); }
 .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100% - 32px)); background: #1F2937; color: #fff; padding: 10px 16px; border-radius: var(--r); font-size: var(--fs-md); z-index: 120; }
 .toast:not(.on) { opacity: 0; pointer-events: none; }
@@ -721,7 +722,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .tabs .n, .tabs button .n { font-size: var(--fs-md); }
   .card-head .meta { font-size: var(--fs-md); }
   .empty { font-size: var(--fs-base); }
-  .card > .empty { padding-left: 16px; padding-right: 16px; }
+  .card .empty { padding-left: 16px; padding-right: 16px; }
   /* 12/16 사용자 "폰에서 불러오는 중이 너무 왼쪽": 폰은 #page 좌우 여백이 0이라 카드 밖 문구가 화면 끝에 붙었음. 첫 화면 전체 로딩은 가운데, 메일 목록·본문 등 카드 밖 칸은 카드와 같은 16 */
   #page > .empty { padding: var(--sp-12) 16px; text-align: center; }
   .mail-items > .empty, .mail-pane > .empty, #cal-body > .empty, .ev-list > .empty, #cc-body > .empty, #sl-body > .empty { padding-left: 16px; padding-right: 16px; }
