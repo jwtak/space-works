@@ -72,3 +72,12 @@
 .hf-head .hf-meta { margin-left: var(--sp-1); }
 
 @media (max-width: 1279.98px) { .hm-body { grid-template-columns: 300px minmax(0, 1fr); } .hm-quick { gap: var(--sp-4) var(--sp-6); padding: var(--sp-5) var(--sp-6); } }
+
+/* ---------- 폰 홈(renderHomeMobile) ---------- */
+@media (max-width: 760px) {
+  .mh-feed { border: 0; border-radius: 0; box-shadow: none; }
+  .mh-feed > .card-head { min-height: 56px; padding: 0 var(--sp-5); }
+  .mh-feed .hf-tabs { gap: var(--sp-5); padding: 0 var(--sp-5); }
+  .mh-feed .hf-body { padding: var(--sp-3) var(--sp-5) var(--sp-6); }
+  .mh-grid-all { padding: var(--sp-3) 0 var(--sp-4); border-bottom: 0; }
+}
