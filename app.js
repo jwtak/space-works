@@ -225,7 +225,7 @@ async function load() {
   if (first) dealP.then(dnLate);
 }
 
-const homeNotesHtml = () => S.notes.slice(0, 5).map((n) => `
+const homeNotesHtml = () => S.notes.slice(0, 4).map((n) => `
             <li class="click" data-note="${esc(n.name)}"><div class="t"><div class="ttl">${noteTagL(n.name)}${esc(noteTitle(n.name))}</div><div class="meta">${relTime(n.mtime)} 수정</div></div></li>`).join('') || '<div class="empty">기록이 없습니다.</div>';
 const homeNotesBind = (root) => root.querySelectorAll('[data-note]').forEach((el) => el.addEventListener('click', () => { ui.note = el.dataset.note; location.hash = '#notes'; }));
 
@@ -837,9 +837,170 @@ function greet(h) { return h < 6 ? '늦은 시간까지 수고 많으십니다' 
 
 function renderHome() {
   if (isMobile()) return renderHomeMobile();
-  if (typeof hmRender === 'function') return hmRender(); // PC 홈은 home.js(2026-12-20 개편)
+  const td = today(), d = new Date();
+  const open = tmTodos();
+  const over = open.filter((t) => t.due && t.due < td).sort(sortTodos);
+  const dueToday = open.filter((t) => t.due === td);
+  const soon = open.filter((t) => t.due && t.due > td && diffDays(t.due, td) <= 7).sort(sortTodos);
+  const weekEnd = ymd(addDays(weekStart(d), 6));
+  const thisWeek = open.filter((t) => t.due && t.due >= td && t.due <= weekEnd);
+  const doneWeek = tmDoneSince(ymd(weekStart(d)));
+  const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
+  const prog = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status));
+  const b = S.briefing, bt = b.mtime ? new Date(b.mtime * 1000) : null;
+  const nTodo = over.length + dueToday.length + soon.length;
+  const stat = (tab, cls, label, n) => `<a href="#todos" class="hs-it"><span class="hs-k">${label}</span><b class="hs-v ${n ? cls : ''}">${n}</b></a>`;
+  // 12/06 첫눈에 오늘 할 것: 오른쪽 맨 위에 인사·D-day → 오늘·내일 일정 → 해야 할 일(현황 숫자 포함). 달력은 왼쪽 위 그대로(PC 일정 메뉴 대신)
+  PAGE.innerHTML = `${typeof hmQuickHTML === 'function' ? `<nav class="hm-quick" aria-label="바로가기">${hmQuickHTML()}</nav>` : ''}
+    <div class="home">
+      <div class="col">
+        <section class="card sec-month" id="home-month"></section>
+        <div id="home-pp"></div>
+        <div id="home-pn"></div>
+        <div id="home-ev"></div>
+        <div id="home-ipo"></div>
+        <div id="home-news"></div>
+        <div id="home-exit"></div>
+        <section class="card sec-brief" ${!b.text && !G.isOwner ? 'hidden' : ''}>
+          <div class="card-head"><h2>AI 브리핑</h2><span class="meta">${bt ? `${bt.getMonth() + 1}/${bt.getDate()} ${pad(bt.getHours())}:${pad(bt.getMinutes())} 갱신` : ''}</span></div>
+          <div class="card-body brief">${b.text ? mdRender(b.text) : '<div class="empty">브리핑 없음</div>'}</div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card sec-profile">
+          <div class="hp-top"><div class="nm">${esc(myName())} 님, ${greet(d.getHours())}</div><div class="dp">${esc(myRole())}</div></div>
+          <div class="hp-kv">
+            <div class="kv"><span class="k">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</span><span class="v blue" id="live-time">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</span></div>
+            ${G.isOwner ? `<div class="kv"><span class="k">입사 후</span><span class="v">Day-${workDay(td)}</span></div>` : ''}
+            ${ms.map((m) => `<a class="kv" href="#calendar"><span class="k">${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><span class="v">D-${diffDays(m.date, td)}</span><span class="s">${mdw(m.date)}</span></a>`).join('')}
+          </div>
+        </section>
+        <div id="home-mb" hidden></div>
+        <section class="card sec-today">
+          <div class="card-head"><h2>오늘·내일 일정</h2><a class="btn sm act" href="#calendar">일정</a></div>
+          <div class="card-body" id="home-cal"><div class="empty">불러오는 중…</div></div>
+        </section>
+        <section class="card sec-todo">
+          <div class="card-head"><h2>해야 할 일 <span class="n">${nTodo}</span></h2><a class="btn sm act" href="#todos">전체 보기</a></div>
+          <div class="hs">${stat('over', 'red', '기한 지남', over.length)}${stat('today', 'blue', '오늘 마감', dueToday.length)}${stat('open', '', '이번 주 마감', thisWeek.length)}${stat('done', '', '이번 주 완료', doneWeek)}</div>
+          <div class="card-body">
+            ${homeTodoBlock('기한 지남', over)}${homeTodoBlock('오늘', dueToday, true)}${homeTodoBlock('7일 안', soon)}
+            ${!nTodo ? (open.length ? homeTodoBlock('다음 마감', [...open].sort(sortTodos).slice(0, 3)) : `<div class="empty">마감 있는 할 일 없음</div>`) : ''}
+          </div>
+        </section>
+        <section class="card sec-notes">
+          <div class="card-head"><h2>업무일지·회의록</h2><a class="btn sm act" href="#notes">전체</a></div>
+          <div class="card-body"><ul class="list">${homeNotesHtml()}</ul></div>
+        </section>
+        <section class="card sec-prog">
+          <div class="card-head"><h2>진행 중 프로그램</h2><a class="btn sm act" href="#programs">전체</a></div>
+          <div class="card-body"><ul class="list">${prog.map((p) => `
+            <li><div class="t"><div class="ttl">${esc(p.name)}</div></div><span class="chip blue">${esc(p.status)}</span></li>`).join('') || '<div class="empty">진행 중인 프로그램이 없습니다.</div>'}</ul></div>
+        </section>
+      </div>
+    </div>`;
+  PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
+  homeNotesBind(PAGE);
+  homeCalendar();
+  mountMonth($('#home-month'));
+  if (typeof ipoHomeBlock === 'function') ipoHomeBlock().then((h) => { const box = $('#home-ipo'); if (box) { if (h) { box.outerHTML = h; if (typeof ipoHomeBrief === 'function') $('.ipo-home .card-body')?.insertAdjacentHTML('afterbegin', ipoHomeBrief()); } else box.remove(); } }).catch(() => {});
+  if (typeof eventsHomeBlock === 'function') eventsHomeBlock().then((h) => { const box = $('#home-ev'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
+  if (typeof newsHomeBlock === 'function') newsHomeBlock().then((h) => { const box = $('#home-news'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
+  if (typeof pipeHomeBlock === 'function') pipeHomeBlock().then((h) => { const box = $('#home-pp'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
+  homePrenew();
+  homeExit();
+  if (typeof mbMount === 'function') mbMount(); // 아침 브리핑(mbrief.js, 탁지원만)
+  if (typeof hbPaintAll === 'function') hbPaintAll(); // 맨 위 바로가기 숫자(home.js)
 }
-// 폰 홈(renderHomeMobile)은 home.js(2026-12-20 개편)
+// 회수 사례(exit.js exitHomeBlock, 2026-12-16 배청준 대표님 요청): PC 홈 왼쪽 딜 뉴스 아래, 폰 홈 맨 아래
+function homeExit() {
+  if (typeof exitHomeBlock !== 'function') { $('#home-exit')?.remove(); return; }
+  exitHomeBlock().then((h) => { const box = $('#home-exit'); if (!box) return; if (h) { box.outerHTML = h; exitHomeBind($('#home-exit')); } else box.remove(); }).catch(() => { $('#home-exit')?.remove(); });
+}
+// 이번 주 새로 걸린 후보(round.js prenewHomeBlock, 2026-11-18): PC 홈 왼쪽 위, 폰 홈 '오늘' 아래
+function homePrenew() {
+  if (typeof prenewHomeBlock !== 'function') { $('#home-pn')?.remove(); return; }
+  prenewHomeBlock().then((h) => { const box = $('#home-pn'); if (!box) return; if (h) { box.outerHTML = h; prenewBind($('#home-pn')); } else box.remove(); }).catch(() => { $('#home-pn')?.remove(); });
+}
+
+// ---------- 폰 첫 화면: 인사 → 메뉴 모음(하이웍스 앱처럼) → 오늘 한 묶음. 12/06 오늘을 위로 올렸다가 12/16 사용자 "일정이 메일 등 네모 박스보다 위에 보이지 않게"로 메뉴를 다시 위로 ----------
+function renderHomeMobile() {
+  const td = today(), d = new Date();
+  const open = tmTodos();
+  const over = open.filter((t) => t.due && t.due < td).sort(sortTodos);
+  const dueToday = open.filter((t) => t.due === td);
+  const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
+  const prog = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status)).length;
+  const menu = [
+    ['#mail', 'mail', '메일', '<i class="mh-n" data-hb="mail" hidden></i>'],
+    ['#calendar', 'cal', '일정', '<i class="mh-n" data-hb="cal" hidden></i>'],
+    ...(typeof roomAllowed === 'function' && roomAllowed() ? [['#room', 'door', '회의실', '']] : []),
+    ['#todos', 'check', '할 일', '<i class="mh-n" data-hb="todos" hidden></i>'],
+    ['#notes', 'file', '업무일지·회의록', ''],
+    ['#deals/news', 'news', '딜 뉴스', ''],
+    ['#market', 'chart', '시장동향', ''],
+    ...DEAL_GROUPS.map(([g, t, i]) => [`#deals/${g}`, i, t, '']),
+    ['#spacetech', 'spark', '스페이스테크', ''],
+    ['#deals/pipeline', 'inbox', '파이프라인', '<i class="mh-n" data-hb="pipeline" hidden></i>'],
+    ['#valuation', 'calc', '가치평가', ''],
+    ['#weekly', 'week', '주간회의', ''],
+    ['#files', 'folder', '공용 폴더', ''],
+    ['#gp', 'flag', 'GP 등록', ''],
+    ...(typeof slAllowed === 'function' && slAllowed() ? [['#seal', 'pen', '전자서명', '<i class="mh-n" data-hb="seal" hidden></i>']] : []),
+    ...(typeof csAllowed === 'function' && csAllowed() ? [['#cash', 'wallet', '자금', '<i class="mh-n" data-hb="cash" hidden></i>']] : []),
+    ...(G.isOwner ? [['#programs', 'box', '프로그램', prog ? `<i class="mh-n grey">${prog}</i>` : '']] : []),
+    ['', 'spark', 'AI 브리핑', ''],
+  ].filter(([h]) => h || S.briefing.text || G.isOwner);
+  // 2026-12-20 홈 개편: 위 격자는 바로가기 7개(home.js HM_QUICK, 처리할 숫자)와 '전체', 나머지 메뉴는 '전체' 시트로. home.js가 없으면 예전 전체 격자
+  const mItem = ([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`;
+  const quick = typeof hmQuick === 'function' ? hmQuick().map(([k, h, i, t]) => [h, i, t, `<i class="mh-n" data-hb="${k}" hidden></i>`]) : null;
+  const rest = quick ? menu.filter(([h]) => !quick.some(([q]) => q === h)) : [];
+  PAGE.innerHTML = `<div class="mhome">
+    <section class="mh-hello">
+      <div class="dt">${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</div>
+      <div class="sub">${greet(d.getHours())}</div>
+      ${ms.length ? `<div class="mh-dd">${ms.map((m) => `<a class="mh-ddc" href="#calendar"><span>${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><b>D-${diffDays(m.date, td)}</b></a>`).join('')}</div>` : ''}
+    </section>
+    <nav class="mh-grid${quick ? ' mh-grid-q' : ''}">${quick ? `${quick.map(mItem).join('')}<a href="#" class="mh-it" data-hm-all><span class="mh-ic">${ico('grid')}</span><span class="mh-t">전체</span></a>` : menu.map(mItem).join('')}</nav>
+    <section class="mh-today">
+      <div class="mh-head"><h2>오늘</h2></div>
+      <ul class="mh-list" id="mh-ev"><li class="mh-empty">불러오는 중…</li></ul>
+      ${over.length || dueToday.length ? `<div class="mh-sub">할 일</div><ul class="mh-list">${[...over, ...dueToday].slice(0, 5).map((t) => `
+        <li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="mh-tt">${esc(t.title)}</span><span class="mh-due ${t.due < td ? 'red' : 'blue'}">${t.due < td ? `${diffDays(td, t.due)}일 지남` : '오늘'}</span></li>`).join('')}</ul>
+        ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}` : ''}
+    </section>
+    <div id="home-mb" hidden></div>
+    <div id="home-pn"></div>
+    <div id="home-exit"></div>
+  </div>`;
+  PAGE.querySelectorAll('[data-toggle]').forEach((el) => el.addEventListener('change', () => toggleTodo(el.dataset.toggle)));
+  const briefOpen = (e) => {
+    e.preventDefault();
+    const b = S.briefing, bt = b.mtime ? new Date(b.mtime * 1000) : null;
+    openSheet(`<h3>AI 브리핑</h3>${bt ? `<div class="meta" style="margin:-6px 0 12px">${bt.getMonth() + 1}/${bt.getDate()} ${pad(bt.getHours())}:${pad(bt.getMinutes())} 갱신</div>` : ''}<div class="brief">${b.text ? mdRender(b.text) : '<div class="empty">브리핑 없음</div>'}</div>`);
+  };
+  PAGE.querySelector('[data-brief]')?.addEventListener('click', briefOpen);
+  PAGE.querySelector('[data-hm-all]')?.addEventListener('click', (e) => { // 나머지 메뉴 시트(뒤로 가기로 닫힘)
+    e.preventDefault();
+    openSheet(`<h3>전체 메뉴</h3><nav class="mh-grid mh-grid-all">${rest.map(mItem).join('')}</nav>`, (el, close) => {
+      el.querySelector('[data-brief]')?.addEventListener('click', (ev) => { ev.preventDefault(); close(); setTimeout(() => briefOpen({ preventDefault() {} }), 150); });
+    });
+  });
+  const s0 = new Date(); s0.setHours(0, 0, 0, 0);
+  fetchCal(ymd(s0), ymd(addDays(s0, 1))).then((r) => {
+    const box = $('#mh-ev'); if (!box) return;
+    const ev = r.events.filter((e) => !e.cancelled);
+    box.previousElementSibling?.matches('.cal-stale') && box.previousElementSibling.remove();
+    if (r.stale) box.insertAdjacentHTML('beforebegin', calStaleBar(r.stale));
+    box.innerHTML = ev.map((e) => `<li class="click" ${e.editable ? `data-ev="${esc(e.id)}"` : 'data-go="#calendar"'}><span class="mh-time">${e.allDay ? '종일' : e.start.slice(11, 16)}</span><span class="mh-tt">${esc(e.subject)}</span>${e.location ? `<span class="mh-loc">${esc(e.location)}</span>` : ''}</li>`).join('') || '<li class="mh-empty">오늘 일정이 없습니다.</li>';
+    box.querySelectorAll('[data-go]').forEach((li) => li.addEventListener('click', () => { location.hash = li.dataset.go; }));
+    box.querySelectorAll('[data-ev]').forEach((li) => li.addEventListener('click', () => openEventModal(li.dataset.ev, r.events, () => { delete CALC[`${ymd(s0)}|${ymd(addDays(s0, 1))}`]; renderHome(); })));
+  }).catch((e) => { const box = $('#mh-ev'); if (box) box.innerHTML = `<li class="mh-empty">${esc(errShow(e.message))}</li>`; });
+  homePrenew();
+  homeExit();
+  if (typeof mbMount === 'function') mbMount();
+  if (typeof hbPaintAll === 'function') hbPaintAll(); // 메일, 일정, 할 일, 전자서명, 파이프라인, 자금 숫자(home.js)
+}
 // 폰↔PC 폭이 바뀌면 홈을 그 폭에 맞는 구성으로 다시 그린다
 matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && route() === 'home') render(); });
 
@@ -1289,6 +1450,29 @@ function segFit(seg) {
     if (max <= 0 || !d || Math.abs(e.deltaX) > Math.abs(e.deltaY) || (d < 0 && seg.scrollLeft <= 0) || (d > 0 && seg.scrollLeft >= max - 1)) return;
     seg.scrollLeft += d; e.preventDefault();
   }, { passive: false });
+}
+
+function homeTodoBlock(label, items, noDue) {
+  if (!items.length) return '';
+  return `<div class="sec-label">${label} ${items.length}</div><ul class="list">${items.map((t) => {
+    const di = dueInfo(t);
+    return `<li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><div class="t"><div class="ttl">${esc(t.title)}</div></div>${noDue ? '' : `<span class="due-s ${di.cls}">${di.txt}</span>`}</li>`;
+  }).join('')}</ul>`;
+}
+
+async function homeCalendar() {
+  const box = $('#home-cal'); if (!box) return;
+  const s = new Date(); s.setHours(0, 0, 0, 0);
+  try {
+    const r = await fetchCal(ymd(s), ymd(addDays(s, 2)));
+    if (!$('#home-cal')) return;
+    const ev = r.events.filter((e) => !e.cancelled);
+    if (!ev.length) { box.innerHTML = '<div class="empty">오늘·내일 일정 없음</div>'; return; }
+    const row = (e) => `<li><span class="time">${e.allDay ? '종일' : e.start.slice(11, 16)}</span>
+      <div class="t"><div class="ttl">${esc(e.subject)}</div>${e.location ? `<div class="meta">${esc(e.location)}</div>` : ''}</div>${e.join ? `<a class="btn sm" href="${esc(e.join)}" target="_blank" rel="noopener">참가</a>` : ''}</li>`;
+    const td = today(), a = ev.filter((e) => e.start.slice(0, 10) <= td), b = ev.filter((e) => e.start.slice(0, 10) > td);
+    box.innerHTML = [['오늘', a], ['내일', b]].filter(([h, l]) => l.length || h === '오늘').map(([h, l]) => `<div class="sec-label">${h}</div>${l.length ? `<ul class="list">${l.map(row).join('')}</ul>` : '<div class="hc-none">일정 없음</div>'}`).join(''); // 오늘이 비어도 '오늘' 줄을 남겨 오늘 일정이 없다는 걸 바로 알게
+  } catch (e) { box.innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; }
 }
 
 function relTime(ts) {
