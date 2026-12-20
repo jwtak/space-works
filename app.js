@@ -953,7 +953,7 @@ function renderHomeMobile() {
   ].filter(([h]) => h || S.briefing.text || G.isOwner);
   // 2026-12-20 홈 개편: 위 격자는 바로가기 7개(home.js HM_QUICK, 처리할 숫자)와 '전체', 나머지 메뉴는 '전체' 시트로. home.js가 없으면 예전 전체 격자
   const mItem = ([h, i, t, n]) => `<a ${h ? `href="${h}"` : 'href="#" data-brief'} class="mh-it"><span class="mh-ic">${ico(i)}${n}</span><span class="mh-t">${t}</span></a>`;
-  const quick = typeof hmQuick === 'function' ? hmQuick().map(([k, h, i, t]) => [h, i, t, `<i class="mh-n" data-hb="${k}" hidden></i>`]) : null;
+  const quick = typeof hmQuick === 'function' ? hmQuick().map(([k, h, i, t]) => [h, i, t, hmBadge(k)]) : null;
   const rest = quick ? menu.filter(([h]) => !quick.some(([q]) => q === h)) : [];
   PAGE.innerHTML = `<div class="mhome">
     <section class="mh-hello">

@@ -111,16 +111,20 @@ setInterval(() => { if (!document.hidden) hbAll(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) hbAll(); });
 
 /* ---------- 홈 맨 위 바로가기 줄(2026-12-20 개편, 같은 날 사용자 "이전처럼 하되, 배지만 위에 추가되면 될 듯"으로 홈 배치는 예전 그대로 두고 이 줄만 얹음) ----------
-   PC는 app.js renderHome 맨 위(.hm-quick), 폰은 renderHomeMobile 위 격자 4×2(7개와 '전체', 나머지 메뉴는 '전체' 시트) */
-// 바로가기 7개: [키, 주소, 아이콘, 이름, 보이는 조건]. 권한 없는 칸은 숨김
+   PC는 app.js renderHome 맨 위(.hm-quick), 폰은 renderHomeMobile 위 격자(4칸씩, 9개와 '전체', 나머지 메뉴는 '전체' 시트) */
+// 바로가기: [배지 키, 주소, 아이콘(사이드바와 같게), 이름, 보이는 조건]. 권한 없는 칸은 숨김. 배지 키가 없는 칸은 숫자 없이 바로가기만
+// 12/20 19:27 사용자 "일정은 어차피 바로 아래에 있으니까 빼도 될 듯, 시장동향, 딜소싱, 스페이스테크 정도 넣어두면"
 const HM_QUICK = [
   ['mail', '#mail', 'mail', '메일'],
-  ['cal', '#calendar', 'cal', '일정'],
   ['todos', '#todos', 'check', '할 일'],
   ['seal', '#seal', 'pen', '전자서명', () => typeof slAllowed === 'function' && slAllowed()],
   ['pipeline', '#deals/pipeline', 'inbox', '파이프라인'],
   ['facts', '#deals/facts', 'file', '팩트시트'],
   ['cash', '#cash', 'wallet', '자금', () => typeof csAllowed === 'function' && csAllowed()],
+  ['', '#market', 'chart', '시장동향'],
+  ['', '#deals', 'ticket', '딜소싱'],
+  ['', '#spacetech', 'spark', '스페이스테크'],
 ];
 const hmQuick = () => HM_QUICK.filter((q) => !q[4] || q[4]());
-const hmQuickHTML = () => hmQuick().map(([k, h, i, t]) => `<a href="${h}" class="hm-q"><span class="hm-qi">${ico(i)}<i class="mh-n" data-hb="${k}" hidden></i></span><span class="hm-qt">${t}</span></a>`).join('');
+const hmBadge = (k) => (k ? `<i class="mh-n" data-hb="${k}" hidden></i>` : '');
+const hmQuickHTML = () => hmQuick().map(([k, h, i, t]) => `<a href="${h}" class="hm-q"><span class="hm-qi">${ico(i)}${hmBadge(k)}</span><span class="hm-qt">${t}</span></a>`).join('');
