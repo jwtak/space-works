@@ -61,32 +61,48 @@ const slKeep = (k) => k.keep || '영구';
 /* 12/16 법인카드 지출결의서(사용자 「공용 법인카드로 쿠팡에서 A4용지랑 스테이플러를 산다면?」, 참고 다른 회사 그룹웨어 화면).
    PDF를 올리지 않고 칸을 채우면 임시저장과 결재 요청 때 그 내용으로 한 쪽짜리 원본.pdf를 만들고(slCardPdf) 승인만 흐름을 그대로 탐.
    예산항목(잔액)과 프로젝트명은 뺌(사용자), 합의와 참조 행은 없음(카드는 자동이체라 모회사 재무팀 합의 불필요, 12/16 추천대로).
-   최종 승인해도 날인 대장에는 올리지 않음(날인이 아님). req.card { card, date, vendor, acct, use, tax: 'tax'|'free', items[{ n, q, p }] }, party = 사용처, purpose = 사용 목적 */
-const SL_CARDS = [['common', '공용'], ['jw', '탁지원'], ['yu', '유선열']]; // 카드 끝 4자리가 나오면 이름 뒤에
+   최종 승인해도 날인 대장에는 올리지 않음(날인이 아님). req.card { card, date, vendor, acct, use, tax: 'tax'|'free', items[{ n, q, p }] }, party = 사용처, purpose = 사용 목적
+   12/20 사용자 「클릭클릭 하면 표가 자동으로, 법카도 리스트 중에서 선택하면 거기에 자동으로」(참고 하이웍스 법인카드 지출결의서, design-ref/hiworks-261220):
+   지출 방식 how 'buy' 구매 내역 | 'pp' 단가 × 인원(식대, 회의비). pp { p 단가, n 인원 }, att[{ g 소속, w '이름 직위, 이름 직위' }], 인원은 참석자 수로 자동.
+   요약 표는 하이웍스처럼 두 칸(항목, 내용) 세로 표, 본문 '다. 사용카드: 법인(신한) 1234 (공용)'.
+   카드 목록은 날인.json cards[{ id, nm 별칭, co 카드사, l4 끝 4자리 }](카드 번호 전체는 저장하지 않음). 요청에는 고른 카드를 ci { nm, co, l4 }로 복사(목록을 고쳐도 옛 문서는 그대로) */
+const SL_CARDS0 = [{ id: 'common', nm: '공용', co: '신한', l4: '' }, { id: 'jw', nm: '탁지원', co: '신한', l4: '' }, { id: 'yu', nm: '유선열', co: '신한', l4: '' }]; // 목록을 아직 안 만들었을 때(신한 법인카드, 01. 법인 설립/07. 법인카드 노트)
+const SL_CARD_COS = ['신한', '국민', '삼성', '현대', '하나', '우리', '롯데', 'BC', 'NH농협', 'IBK기업'];
 const SL_ACCTS = ['소모품비', '복리후생비', '접대비', '여비교통비', '통신비', '도서인쇄비', '지급수수료', '차량유지비', '교육훈련비', '세금과공과', '기타 지출']; // 자금 탭 지출 분류(cash.js CS_CATS0)
+const SL_PP_ACCTS = ['복리후생비', '접대비']; // 이 계정을 고르면 지출 방식이 단가 × 인원으로(구매 내역이 비어 있을 때)
 const slIsCard = (k) => k === 'card';
-const slCardName = (c) => `법인카드(${(SL_CARDS.find(([k]) => k === c) || SL_CARDS[0])[1]})`;
+const slCards = () => (SL.d?.cards?.length ? SL.d.cards : SL_CARDS0);
+const slCardOf = (c) => c?.ci || slCards().find((x) => x.id === c?.card) || SL_CARDS0.find((x) => x.id === c?.card) || SL_CARDS0[0];
+const slCardName = (x) => `${x.co ? `법인(${x.co})` : '법인카드'}${x.l4 ? ` ${x.l4}` : ''}${x.nm ? ` (${x.nm})` : ''}`;
+const slCardOpt = (x) => [x.nm, x.co, x.l4].filter(Boolean).join(' ');
 const slNum = (v) => Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
 const slWon = (n) => Math.round(n || 0).toLocaleString('ko-KR');
+const slDay = (d) => { const t = d ? new Date(`${d}T00:00:00`) : null; return t && !isNaN(t) ? `${d}(${'일월화수목금토'[t.getDay()]})` : d || ''; };
+const slNames = (w) => String(w || '').split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean);
+const slAtt = (c) => (c?.att || []).map((a) => ({ g: String(a.g || '').trim(), ns: slNames(a.w) })).filter((a) => a.ns.length);
 function slCardSum(c) {
+  if (c?.how === 'pp') { const sum = slNum(c.pp?.p) * slNum(c.pp?.n); return { items: [], sum, sup: sum, vat: 0, pp: true }; }
   const items = (c?.items || []).filter((x) => String(x.n || '').trim() || slNum(x.p));
   const sum = items.reduce((a, x) => a + slNum(x.q) * slNum(x.p), 0), sup = c?.tax === 'free' ? sum : Math.round(sum / 1.1);
   return { items, sum, sup, vat: sum - sup };
 }
 // 요약 표와 본문(문서 보기 HTML과 원본 PDF가 같이 씀). nAtt = 증빙 파일 수
-const slCardTop = (c) => [['카드', slCardName(c.card)], ['사용일', c.date || ''], ['계정과목', c.acct || ''], ['사용처', c.vendor || ''], ['사용금액', `${slWon(slCardSum(c).sum)}원`], ['사용 목적', c.use || '']];
+const slCardTop = (c) => [['사용일', slDay(c.date)], ['계정과목', c.acct || ''], ['사용처', c.vendor || ''], ['사용금액', `${slWon(slCardSum(c).sum)}원`], ['사용 목적', c.use || ''], ['사용 카드', slCardName(slCardOf(c))]];
 function slCardBody(c, memo, nAtt) {
-  const s = slCardSum(c);
+  const s = slCardSum(c), att = slAtt(c);
+  const det = s.pp
+    ? [[2, `3) 사용금액: ${slWon(slNum(c.pp?.p))}원 × ${slWon(slNum(c.pp?.n))}명 = ${slWon(s.sum)}원`], ...(att.length ? [[2, '4) 참석자'], ...att.map((a) => [3, `- ${a.g ? `${a.g} ${a.ns.length}명(${a.ns.join(', ')})` : a.ns.join(', ')}`])] : [])]
+    : [[2, '3) 구매 내역'], ['items'], [3, c.tax === 'free' ? `합계 ${slWon(s.sum)}원(면세)` : `공급가액 ${slWon(s.sup)}원, 부가세 ${slWon(s.vat)}원, 합계 ${slWon(s.sum)}원`]];
   return [[0, '1. 상기 표와 관련하여 다음과 같이 법인카드 사용 금액을 지출하고자 합니다.'], [1, `가. 목적: ${c.use || ''}`], [1, '나. 세부 내용'],
-    [2, `1) 사용일자: ${c.date || ''}`], [2, `2) 사용처: ${c.vendor || ''}`], [2, `3) 결제 카드: ${slCardName(c.card)}`], [2, '4) 구매 내역'], ['items'],
-    [3, c.tax === 'free' ? `합계 ${slWon(s.sum)}원(면세)` : `공급가액 ${slWon(s.sup)}원, 부가세 ${slWon(s.vat)}원, 합계 ${slWon(s.sum)}원`],
-    ...(memo ? [[1, `다. 비고: ${memo}`]] : []), [0, nAtt ? `붙임  증빙 ${nAtt}부.  끝.` : '끝.']];
+    [2, `1) 사용일자: ${slDay(c.date)}`], [2, `2) 사용처: ${c.vendor || ''}`], ...det,
+    [1, `다. 사용카드: ${slCardName(slCardOf(c))}`], ...(memo ? [[1, `라. 비고: ${memo}`]] : []),
+    [0, '2. 위와 같이 집행하고자 하오니 재가하여 주시기 바랍니다.'], [0, nAtt ? `붙임  증빙 ${nAtt}부.  끝.` : '끝.']];
 }
 function slCardHTML(r) {
   const c = r.card || {}, s = slCardSum(c);
   const top = slCardTop(c);
   const items = `<table class="sl-cit"><thead><tr><th>품명</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${s.items.map((x) => `<tr><td>${esc(x.n || '')}</td><td class="sl-n">${slWon(slNum(x.q))}</td><td class="sl-n">${slWon(slNum(x.p))}</td><td class="sl-n">${slWon(slNum(x.q) * slNum(x.p))}</td></tr>`).join('')}</tbody></table>`;
-  return `<table class="sl-ctop"><thead><tr>${top.map(([k]) => `<th>${k}</th>`).join('')}</tr></thead><tbody><tr>${top.map(([k, v]) => `<td data-h="${k}"${k === '사용금액' || k === '사용일' ? ' class="sl-n"' : ''}>${esc(v)}</td>`).join('')}</tr></tbody></table>
+  return `<table class="sl-ctop"><tbody>${top.map(([k, v]) => `<tr><th scope="row">${k}</th><td${k === '사용금액' || k === '사용일' ? ' class="sl-n"' : ''}>${esc(v)}</td></tr>`).join('')}</tbody></table>
     <div class="sl-cbody">${slCardBody(c, r.memo, (r.atts || []).length).map(([lv, t]) => (lv === 'items' ? items : `<p class="sl-cl${lv}">${esc(t)}</p>`)).join('')}</div>`;
 }
 /* 원본.pdf 한 쪽(A4). 감사 기록처럼 웍스 글꼴로 캔버스에 그려 이미지로 붙임(한글 글꼴을 PDF에 넣지 않음).
@@ -97,7 +113,7 @@ async function slCardPng(d) {
   const g = cv.getContext('2d'); g.scale(K, K); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   const F = (w, s) => `${w} ${s}px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif`;
   const c = d.card || {}, s = slCardSum(c), body = slCardBody(c, d.memo, d.nAtt), top = slCardTop(c);
-  const all = JSON.stringify(d) + body.map((x) => x[1] || '').join('') + '법인카드지출결의서문서번호기안일부서자보존연한결재선품명수량단가금액카드사용처계정과목목적원UNIVERSEWORKS전자서명0123456789,.()';
+  const all = JSON.stringify(d) + body.map((x) => x[1] || '').join('') + '법인카드지출결의서문서번호기안일부서자보존연한결재선품명수량단가금액카드사용처계정과목목적원UNIVERSEWORKS전자서명0123456789,.()×-';
   try { await Promise.all([document.fonts.load(F(400, 10), all), document.fonts.load(F(600, 10), all), document.fonts.load(F(700, 10), all)]); } catch { /* 기본 글꼴로 */ }
   const LINE = '#C4C8CE', TH = '#F4F5F7', INK = '#111827', SUB = '#374151';
   const lines = (t, w, f) => { g.font = f; const out = []; let cur = ''; for (const ch of String(t)) { if (g.measureText(cur + ch).width > w && cur) { out.push(cur); cur = ch; } else cur += ch; } out.push(cur); return out; };
@@ -124,11 +140,11 @@ async function slCardPng(d) {
   table(L, [thw, hw - thw, thw, hw - thw], [['문서 번호', d.id, '기안일', d.at ? ymd(new Date(d.at)) : ''], ['기안 부서', SL_DEPT, '기안자', slName(d.by)], ['보존 연한', slKeep(slKind('card')), '결재선', d.line.join(', ')]], { thCols: [0, 2], center: [0, 2] });
   y += 24;
   g.font = F(700, 13); g.fillStyle = INK; lines(d.title, R - L, F(700, 13)).forEach((ln) => { g.fillText(ln, L, y); y += 18; }); y += 4;
-  const tw = (R - L) / 6;
-  table(L, Array(6).fill(tw), [top.map(([k]) => k), top.map(([, v]) => v)], { head: true });
+  table(L, [96, R - L - 96], top, { thCols: [0] }); // 12/20 하이웍스처럼 두 칸 세로 표
   y += 22;
   const IND = [0, 12, 24, 36];
-  for (const [lv, t] of body) {
+  for (const [i, [lv, t]] of body.entries()) {
+    if (lv === 0 && i) y += 8;
     if (lv === 'items') {
       y -= 4; const x0 = L + IND[3], w0 = R - x0, vw = 80;
       table(x0, [w0 - vw * 3, vw, vw, vw], [['품명', '수량', '단가', '금액'], ...s.items.map((x) => [x.n || '', slWon(slNum(x.q)), slWon(slNum(x.p)), slWon(slNum(x.q) * slNum(x.p))])], { head: true });
@@ -966,12 +982,38 @@ function slPick(anchor, opts, onPick) { // 결재선 칸에서 사람 고르기(
   p.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; off(); onPick(b.dataset.m); });
   p.querySelector('button')?.focus();
 }
+// 12/20 법인카드 목록(날인.json cards). 별칭, 카드사, 끝 4자리만(카드 번호 전체는 받지 않음). 세 분 누구나 고침
+function slCardEdit(after) {
+  const rows = slCards().map((x) => ({ ...x }));
+  openSheet(`<h3>법인카드</h3><datalist id="sl-cos">${SL_CARD_COS.map((c) => `<option value="${c}">`).join('')}</datalist><div class="sl-cards" data-rows></div>
+    <div class="sl-itot"><button type="button" class="btn sm" data-cadd>${ico('plus', 'sm')}카드 추가</button></div>
+    <div class="sl-foot"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn primary" data-save>저장</button></div>`, (el, close) => {
+    const box = el.querySelector('[data-rows]');
+    const draw = () => { box.innerHTML = `<div class="sl-cr sl-ih" aria-hidden="true"><span>별칭</span><span>카드사</span><span>끝 4자리</span><span></span></div>${rows.map((x, i) => `<div class="sl-cr" data-ci="${i}"><input class="input" data-k="nm" maxlength="20" placeholder="별칭" value="${esc(x.nm || '')}" aria-label="별칭"><input class="input" data-k="co" list="sl-cos" maxlength="12" placeholder="카드사" value="${esc(x.co || '')}" aria-label="카드사"><input class="input sl-n" data-k="l4" inputmode="numeric" maxlength="4" placeholder="끝 4자리" value="${esc(x.l4 || '')}" aria-label="끝 4자리"><button type="button" class="sl-x" data-cdel="${i}" aria-label="카드 빼기"${rows.length < 2 ? ' hidden' : ''}>×</button></div>`).join('')}`; };
+    draw();
+    el.addEventListener('input', (e) => { const r = e.target.closest('[data-ci]'); if (r && e.target.dataset.k) rows[+r.dataset.ci][e.target.dataset.k] = e.target.dataset.k === 'l4' ? (e.target.value = e.target.value.replace(/\D/g, '')) : e.target.value; });
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-cadd]')) { rows.push({ id: uid(), nm: '', co: '신한', l4: '' }); draw(); box.querySelector(`[data-ci="${rows.length - 1}"] [data-k="nm"]`)?.focus(); return; }
+      const d = e.target.closest('[data-cdel]'); if (d) { rows.splice(+d.dataset.cdel, 1); draw(); return; }
+      if (e.target.closest('[data-close]')) { close(); return; }
+      const sv = e.target.closest('[data-save]'); if (!sv) return;
+      const out = rows.map((x) => ({ id: x.id || uid(), nm: String(x.nm || '').trim(), co: String(x.co || '').trim(), l4: String(x.l4 || '').replace(/\D/g, '') })).filter((x) => x.nm || x.co || x.l4);
+      const bad = out.findIndex((x) => !x.nm || (x.l4 && x.l4.length !== 4));
+      if (!out.length) return toast('카드를 하나 이상 넣어 주세요');
+      if (bad >= 0) { box.querySelector(`[data-ci="${rows.indexOf(rows.filter((x) => String(x.nm || '').trim() || String(x.co || '').trim() || x.l4)[bad])}"] [data-k="${out[bad].nm ? 'l4' : 'nm'}"]`)?.focus(); return toast(out[bad].nm ? '끝 4자리는 숫자 네 자리로 넣어 주세요' : '별칭을 적어 주세요'); }
+      sv.disabled = true;
+      try { await slSave((x) => { x.cards = out; }); close(); toast('저장했습니다'); after?.(); } catch (er) { sv.disabled = false; toast(errShow(er.message)); }
+    });
+  }, 'sl-cardsheet');
+}
 function slWrite(host) {
   const pre = SL.pre || null; SL.pre = null;
   const me = slMe();
   const F = { kind: 'internal', party: '', purpose: '', memo: '', title: '', parent: false, mode: 'seq', noseal: false, reviewer: '', cos: [], cc: [], mail: true, box: '', ...(pre || {}) };
-  F.card = { card: 'common', date: today(), vendor: '', acct: SL_ACCTS[0], use: '', tax: 'tax', ...(pre?.card || {}) };
-  F.card.items = (pre?.card?.items?.length ? pre.card.items : [{ n: '', q: 1, p: '' }]).map((x) => ({ ...x }));
+  F.card = { card: slCards()[0].id, date: today(), vendor: '', acct: SL_ACCTS[0], use: '', tax: 'tax', how: 'buy', ...(pre?.card || {}) };
+  F.card.items = (pre?.card?.items?.length && pre.card.how !== 'pp' ? pre.card.items : [{ n: '', q: 1, p: '' }]).map((x) => ({ ...x }));
+  F.card.pp = { p: '', n: '', ...(pre?.card?.pp || {}) };
+  F.card.att = (pre?.card?.att?.length ? pre.card.att : [{ g: '유니버스인베스트먼트', w: '' }]).map((x) => ({ ...x }));
   const isCard = () => slIsCard(F.kind), autoTitle = () => (F.card.use.trim() ? `${F.card.use.trim()} 지출의 건` : '');
   let titleTouched = !!F.title && F.title !== autoTitle(), wasCard = isCard();
   if (!pre && !isMe(SL_REVIEWER) && mailId(SL_REVIEWER) !== mailId(SL_SIGNER)) F.reviewer = SL_REVIEWER; // 12/09 사용자 「결재 -> 나 -> 유선열 -> 배청준」, 지울 수 있음
@@ -995,7 +1037,7 @@ function slWrite(host) {
     <table class="sl-ft sl-lt"><tbody data-line></tbody></table>
     <h3 class="sl-sec">상세 입력</h3>
     <table class="sl-ft sl-cf" data-cf hidden><tbody>
-      <tr><th>카드</th><td><select class="select" name="cc">${SL_CARDS.map(([k]) => `<option value="${k}" ${F.card.card === k ? 'selected' : ''}>${esc(slCardName(k))}</option>`).join('')}</select></td><th>사용일</th><td><input class="input sl-n" type="date" name="cdate" value="${esc(F.card.date || '')}"></td></tr>
+      <tr><th>카드</th><td><div class="sl-ccin"><select class="select" name="cc" aria-label="카드"></select><button type="button" class="btn sm" data-cards>카드 관리</button></div></td><th>사용일</th><td><input class="input sl-n" type="date" name="cdate" value="${esc(F.card.date || '')}"></td></tr>
       <tr><th>사용처</th><td><input class="input" name="cvendor" maxlength="60" value="${esc(F.card.vendor || '')}"></td><th>계정과목</th><td><select class="select" name="cacct">${[...new Set([...SL_ACCTS, F.card.acct].filter(Boolean))].map((a) => `<option ${F.card.acct === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></td></tr>
       <tr><th>사용 목적</th><td colspan="3"><input class="input" name="cuse" maxlength="80" value="${esc(F.card.use || '')}"></td></tr>
     </tbody></table>
@@ -1003,8 +1045,12 @@ function slWrite(host) {
       <tr><th>제목</th><td><input class="input" name="title" maxlength="120" required value="${esc(F.title)}"></td></tr>
       <tr><th>메모</th><td><textarea class="area sl-memo" name="memo" rows="3" maxlength="300">${esc(F.memo)}</textarea></td></tr>
     </tbody></table>
-    <div data-cardsec hidden><h3 class="sl-sec">구매 내역</h3><div class="sl-items" data-items></div>
+    <div data-cardsec hidden><div class="sl-howh"><h3 class="sl-sec">지출 내역</h3><div class="seg sl-how" role="group" aria-label="지출 방식"><button type="button" data-how="buy">구매 내역</button><button type="button" data-how="pp">단가 × 인원</button></div></div>
+      <div data-howb="buy"><div class="sl-items" data-items></div>
       <div class="sl-itot"><button type="button" class="btn sm" data-iadd>${ico('plus', 'sm')}줄 추가</button><div class="seg sl-tax" role="group" aria-label="과세 구분"><button type="button" data-tax="tax">과세</button><button type="button" data-tax="free">면세</button></div><span class="sl-isum sl-n" data-isum></span></div></div>
+      <div data-howb="pp" hidden><div class="sl-pp"><label class="sl-ppf"><span>단가</span><input class="input sl-n" name="ppp" inputmode="numeric" maxlength="13" value="${F.card.pp.p === '' ? '' : esc(slWon(slNum(F.card.pp.p)))}"></label><span class="sl-ppx" aria-hidden="true">×</span><label class="sl-ppf"><span>인원</span><input class="input sl-n" name="ppn" inputmode="numeric" maxlength="4" value="${esc(String(F.card.pp.n ?? ''))}"></label><span class="sl-ppr"><span class="sl-ppx" aria-hidden="true">=</span><span class="sl-isum sl-n" data-ppsum></span></span></div>
+        <div class="sl-atth"><span class="sl-atl">참석자</span><div class="sl-achips" data-achips></div></div><div class="sl-atts" data-atts></div>
+        <div class="sl-itot"><button type="button" class="btn sm" data-aadd>${ico('plus', 'sm')}소속 추가</button></div></div></div>
     <h3 class="sl-sec" data-atth>별첨</h3>
     <div class="sl-drop" data-drop><input type="file" accept="application/pdf,.pdf" data-pdf hidden id="sl-pdf"><input type="file" data-att multiple hidden id="sl-att">
       <div class="sl-drop-t" data-dropc hidden><b>영수증, 카드 전표를 여기로 끌어다 놓기</b></div>
@@ -1079,8 +1125,37 @@ function slWrite(host) {
       <button type="button" class="sl-x" data-idel="${i}" aria-label="줄 빼기"${one ? ' hidden' : ''}>×</button></div>`).join('')}`;
     sumDraw();
   };
-  const cardOut = () => ({ card: F.card.card, date: F.card.date, vendor: F.card.vendor.trim(), acct: F.card.acct, use: F.card.use.trim(), tax: F.card.tax,
-    items: F.card.items.filter((x) => String(x.n || '').trim() || slNum(x.p)).map((x) => ({ n: String(x.n || '').trim(), q: slNum(x.q), p: slNum(x.p) })) });
+  // 12/20 카드 고르기: 목록(날인.json cards)에서 지운 카드로 쓴 임시저장이면 그 카드를 맨 앞에 그대로 둠
+  const ccDraw = () => {
+    const list = slCards(), gone = !list.some((x) => x.id === F.card.card) && F.card.ci ? [{ id: F.card.card, ...F.card.ci }] : [];
+    if (!gone.length && !list.some((x) => x.id === F.card.card)) F.card.card = list[0].id;
+    form.elements.cc.innerHTML = [...gone, ...list].map((x) => `<option value="${esc(x.id)}" ${x.id === F.card.card ? 'selected' : ''}>${esc(slCardOpt(x))}</option>`).join('');
+  };
+  const ciOf = () => { const x = slCards().find((y) => y.id === F.card.card) || slCardOf(F.card); return { nm: x.nm || '', co: x.co || '', l4: x.l4 || '' }; };
+  // 12/20 지출 방식: 구매 내역 | 단가 × 인원(참석자 수가 인원으로). 참석자 칩은 우리 회사 줄에 이름 직위를 넣고 뺌
+  const ppl = () => SL_USERS().map((m) => `${slName(m)} ${SL_POS[mailId(m)] || ''}`.trim());
+  const ourRow = () => Math.max(0, F.card.att.findIndex((a) => /유니버스/.test(a.g || '')));
+  const ppDraw = () => { $e('[data-ppsum]').textContent = `${slWon(slCardSum(F.card).sum)}원`; };
+  const chipDraw = () => { const ns = slNames(F.card.att[ourRow()]?.w); $e('[data-achips]').innerHTML = ppl().map((p) => `<button type="button" class="sl-achip${ns.includes(p) ? ' on' : ''}" data-achip="${esc(p)}" aria-pressed="${ns.includes(p)}">${esc(p)}</button>`).join(''); };
+  const attDraw = () => {
+    const one = F.card.att.length < 2;
+    $e('[data-atts]').innerHTML = F.card.att.map((a, i) => `<div class="sl-ar" data-ai="${i}"><input class="input" data-af="g" maxlength="40" placeholder="소속" value="${esc(a.g || '')}" aria-label="소속"><input class="input" data-af="w" maxlength="300" placeholder="이름 직위" value="${esc(a.w || '')}" aria-label="참석자"><span class="sl-an sl-n" data-an>${slNames(a.w).length}명</span><button type="button" class="sl-x" data-adel="${i}" aria-label="소속 빼기"${one ? ' hidden' : ''}>×</button></div>`).join('');
+    chipDraw();
+  };
+  const nSync = () => { const n = slAtt(F.card).reduce((a, x) => a + x.ns.length, 0); if (n) { F.card.pp.n = n; form.elements.ppn.value = n; } ppDraw(); chipDraw(); };
+  const howDraw = () => {
+    host.querySelectorAll('[data-how]').forEach((b) => b.classList.toggle('on', b.dataset.how === F.card.how));
+    host.querySelectorAll('[data-howb]').forEach((el) => { el.hidden = el.dataset.howb !== F.card.how; });
+    if (F.card.how === 'pp') { attDraw(); ppDraw(); }
+  };
+  const howEmpty = () => (F.card.how === 'pp' ? !slNum(F.card.pp.p) && !slAtt(F.card).length : !F.card.items.some((x) => String(x.n || '').trim() || slNum(x.p)));
+  // 단가 × 인원은 items에도 한 줄(1인당 x 인원)로 넣음: 메일 알림 금액과 옛 화면이 그대로 맞음
+  const cardOut = () => {
+    const pp = F.card.how === 'pp', p = slNum(F.card.pp.p), n = slNum(F.card.pp.n);
+    return { card: F.card.card, ci: ciOf(), date: F.card.date, vendor: F.card.vendor.trim(), acct: F.card.acct, use: F.card.use.trim(), tax: F.card.tax, how: F.card.how,
+      ...(pp ? { pp: { p, n }, att: F.card.att.map((a) => ({ g: String(a.g || '').trim(), w: slNames(a.w).join(', ') })).filter((a) => a.w), items: [{ n: '1인당', q: n, p }] }
+        : { items: F.card.items.filter((x) => String(x.n || '').trim() || slNum(x.p)).map((x) => ({ n: String(x.n || '').trim(), q: slNum(x.q), p: slNum(x.p) })) }) };
+  };
   const cardPdf = async (id, at) => new Uint8Array(await slCardPdf({ id, title: form.elements.title.value.trim(), by: me, at, line: [me, F.reviewer, SL_SIGNER].filter(Boolean).map(slName), card: cardOut(), memo: form.elements.memo.value.trim(), nAtt: kept.length + atts.length }));
   const partyV = () => (isCard() ? F.card.vendor.trim() : form.elements.party.value.trim());
   const purpV = () => (isCard() ? F.card.use.trim() : form.elements.purpose.value.trim());
@@ -1088,10 +1163,14 @@ function slWrite(host) {
   form.addEventListener('input', (e) => {
     const t = e.target, ir = t.closest('[data-i]');
     if (ir && t.dataset.f) { const x = F.card.items[+ir.dataset.i]; x[t.dataset.f] = t.value; ir.querySelector('[data-am]').textContent = slWon(slNum(x.q) * slNum(x.p)); sumDraw(); return; }
+    const ar = t.closest('[data-ai]');
+    if (ar && t.dataset.af) { F.card.att[+ar.dataset.ai][t.dataset.af] = t.value; ar.querySelector('[data-an]').textContent = `${slNames(ar.querySelector('[data-af="w"]').value).length}명`; nSync(); return; }
+    if (t.name === 'ppp' || t.name === 'ppn') { F.card.pp[t.name === 'ppp' ? 'p' : 'n'] = t.value; ppDraw(); return; }
+    if (t.name === 'cacct' && howEmpty()) { const h = SL_PP_ACCTS.includes(t.value) ? 'pp' : 'buy'; if (h !== F.card.how) { F.card.how = h; howDraw(); } }
     if (CF[t.name]) { F.card[CF[t.name]] = t.value; if (t.name === 'cuse' && !titleTouched) form.elements.title.value = autoTitle(); return; }
     if (t.name === 'title') titleTouched = !!t.value.trim() && t.value !== autoTitle();
   });
-  form.addEventListener('change', (e) => { const t = e.target; if (t.dataset?.f === 'p' && t.value.trim()) t.value = slWon(slNum(t.value)); });
+  form.addEventListener('change', (e) => { const t = e.target; if ((t.dataset?.f === 'p' || t.name === 'ppp') && t.value.trim()) t.value = slWon(slNum(t.value)); });
   const lbl = (m) => (slIsSeal(m) ? '사용인감' : F.mode === 'joint' ? `${slName(m.who)} ${SL_MK[m.t]}` : SL_MK[m.t]);
   // 자리 미리보기: 사용인감 자리와 내 자리에 내 이미지. 결재 요청 때 이 사용인감이 요청에 붙어 문서 모습이 됨
   const imgOf = (m) => (slIsSeal(m) || isMe(m.who) ? SL.img?.[m.t] || '' : '');
@@ -1130,6 +1209,17 @@ function slWrite(host) {
     if (e.target.closest('[data-iadd]')) { F.card.items.push({ n: '', q: 1, p: '' }); itemsDraw(); dirty = true; $e(`[data-i="${F.card.items.length - 1}"] [data-f="n"]`)?.focus(); return; }
     const idel = e.target.closest('[data-idel]'); if (idel) { F.card.items.splice(+idel.dataset.idel, 1); itemsDraw(); dirty = true; return; }
     const tx = e.target.closest('[data-tax]'); if (tx) { F.card.tax = tx.dataset.tax; sumDraw(); dirty = true; return; }
+    const hw = e.target.closest('[data-how]'); if (hw) { F.card.how = hw.dataset.how; howDraw(); dirty = true; return; }
+    if (e.target.closest('[data-aadd]')) { F.card.att.push({ g: '', w: '' }); attDraw(); dirty = true; $e(`[data-ai="${F.card.att.length - 1}"] [data-af="g"]`)?.focus(); return; }
+    const adel = e.target.closest('[data-adel]'); if (adel) { F.card.att.splice(+adel.dataset.adel, 1); attDraw(); nSync(); dirty = true; return; }
+    const ach = e.target.closest('[data-achip]');
+    if (ach) {
+      const i = ourRow(), a = F.card.att[i] || (F.card.att[0] = { g: '유니버스인베스트먼트', w: '' }), ns = slNames(a.w), p = ach.dataset.achip;
+      a.w = (ns.includes(p) ? ns.filter((x) => x !== p) : [...ns, p]).join(', ');
+      const row = $e(`[data-ai="${i}"]`); if (row) { row.querySelector('[data-af="w"]').value = a.w; row.querySelector('[data-an]').textContent = `${slNames(a.w).length}명`; }
+      nSync(); dirty = true; return;
+    }
+    if (e.target.closest('[data-cards]')) { slCardEdit(() => { if (host.isConnected) ccDraw(); }); return; }
     const m = e.target.closest('[data-mode]');
     if (m && !m.disabled) {
       modeSet = true; const was = F.noseal; F.noseal = m.dataset.mode === 'apv'; F.mode = m.dataset.mode === 'joint' ? 'joint' : 'seq'; dirty = true; drawLine();
@@ -1210,7 +1300,7 @@ function slWrite(host) {
     if (isCard()) {
       const c = cardOut(), need = [['cdate', c.date, '사용일을 넣어 주세요'], ['cvendor', c.vendor, '사용처를 적어 주세요'], ['cuse', c.use, '사용 목적을 적어 주세요']].find((x) => !x[1]);
       if (need) { form.elements[need[0]].focus(); return toast(need[2]); }
-      if (!slCardSum(c).sum) { $e('[data-f="n"]')?.focus(); return toast('구매 내역을 적어 주세요'); }
+      if (!slCardSum(c).sum) { if (c.how === 'pp') { form.elements[slNum(c.pp.p) ? 'ppn' : 'ppp'].focus(); return toast('단가와 인원을 넣어 주세요'); } $e('[data-f="n"]')?.focus(); return toast('구매 내역을 적어 주세요'); }
     } else if (!bytes) return toast('PDF를 골라 주세요');
     if (!form.elements.title.value.trim()) { form.elements.title.focus(); return toast('제목을 적어 주세요'); }
     if (isCard() && !kept.length && !atts.length && !confirm('증빙 없이 결재 요청할까요?')) return;
@@ -1255,7 +1345,7 @@ function slWrite(host) {
       history.replaceState(history.state, '', `#seal/${slMyStep(r) ? 'wait' : slIsPre(r) ? 'pre' : 'prog'}`); if (slOn()) renderSeal(PAGE);
     } catch (er) { subs.forEach((b) => { b.disabled = false; }); sb.textContent = '결재 요청'; toast(errShow(er.message)); }
   };
-  cardMode(); itemsDraw(); drawLine();
+  cardMode(); itemsDraw(); ccDraw(); howDraw(); drawLine();
   if (bytes && !isCard()) loadPdf();
 }
 
@@ -1732,7 +1822,7 @@ TAB_INFO.seal = {
     ['문서 보기', ['머리 표: 문서 종류, 문서 번호, 기안 부서, 기안자, 보존 연한, 문서함, 기안 일시, 완료 일시', '문서함: 누르면 SharePoint 폴더가 새 탭으로', '본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 직위, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
     ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '요청 폴더에 저장, 문서함을 따로 골랐으면 그 폴더에도 한 부', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록', '송부용: 감사 기록 쪽과 웍스 표시를 뺀 상대방 발송본, 날인본과 같은 폴더에 함께 저장', '송부용이 없는 문서는 문서 보기의 송부용 만들기']],
     ['승인만', ['최종 승인 때 날인본, 송부용 없이 감사 기록 한 쪽(감사기록.pdf)만 저장, 대장 번호 부여', '원본은 그대로, 문서함을 따로 골랐으면 원본과 감사 기록을 그 폴더에도 한 부씩', '대장 날인 칸 승인만, 해시는 원본', '기안자에게 메일과 폰 알림']],
-    ['법인카드 지출결의서', ['문서 종류에서 고르면 PDF 대신 카드, 사용일, 사용처, 계정과목, 사용 목적, 구매 내역 칸', '카드: 공용, 탁지원, 유선열', '구매 내역: 품명, 수량, 단가, 금액은 자동 계산, 과세면 공급가액과 부가세를 합계에서 나눔', '증빙: 영수증, 카드 전표 첨부', '결재 방식은 승인만 고정, 임시저장과 결재 요청 때 칸 내용으로 원본 PDF 한 쪽을 만듦', '보존 연한 5년, 최종 승인해도 날인 대장에는 안 올라감']],
+    ['법인카드 지출결의서', ['문서 종류에서 고르면 PDF 대신 카드, 사용일, 사용처, 계정과목, 사용 목적, 지출 내역 칸', '카드: 목록에서 고르면 본문에 사용카드 법인(카드사) 끝 4자리', '카드 관리: 별칭, 카드사, 끝 4자리만 저장, 세 분 누구나 고침', '지출 내역: 구매 내역 또는 단가 × 인원, 복리후생비와 접대비를 고르면 단가 × 인원으로', '단가 × 인원: 참석자 이름을 넣으면 인원과 금액 자동, 이름 단추로 우리 회사 참석자 넣고 빼기, 소속 추가로 외부 참석자', '구매 내역: 품명, 수량, 단가, 금액은 자동 계산, 과세면 공급가액과 부가세를 합계에서 나눔', '증빙: 영수증, 카드 전표 첨부', '결재 방식은 승인만 고정, 임시저장과 결재 요청 때 칸 내용으로 원본 PDF 한 쪽을 만듦', '보존 연한 5년, 최종 승인해도 날인 대장에는 안 올라감']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
     ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
