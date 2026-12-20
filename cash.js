@@ -10,10 +10,10 @@
    plan.json { items[{ id, name, type: '지출'|'수입', cat, amt, freq, start: 'YYYY-MM', end, memo }], wc[{ id, name, type: '받을 돈'|'줄 돈'|'출자 약정'|'보증금', amt, due, memo }],
              alloc[{ id, name, grp?(같은 값끼리 표에서 한 줄), amt, use, due(날짜 또는 '수시' 같은 글), rate(글), pre(첫해 세전 이자), memo }],
              save[{ id, name, now(지금 글), alt(대안 글), yr(1년에 아끼는 돈), how(할 일), st: CS_SAVE_ST 중 하나, memo }] }
-   invoices.json은 cashinv.js, xfer.json(이체 요청, 2026-12-16)은 cashxfer_engine.js 머리 주석 */
+   invoices.json은 cashinv.js, xfer.json(이체 요청, 2026-12-16)은 cashxfer_engine.js, equip.json(비품, 2026-12-20)은 cashequip.js 머리 주석 */
 const CS_USERS = ['jw.tak@universeinvest.co.kr', 'jw.tak@spaceinve.com', 'sunyeul.yu@universeinvest.co.kr', 'sunyeul.yu@spaceinve.com', 'chungjun.bae@universeinvest.co.kr', 'chungjun.bae@spaceinve.com'];
 const csRO = () => !G.isOwner; // 대표님 두 분은 보기 전용(자료 주인 탁지원만 고침)
-const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid],[data-ci-scan],[data-iedit],[data-ipair],[data-iunpair],[data-ipid],[data-noev],[data-noev-undo],[data-xdraft],[data-xmail],[data-xadd],[data-xedit],[data-xoff]';
+const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid],[data-ci-scan],[data-iedit],[data-ipair],[data-iunpair],[data-ipid],[data-noev],[data-noev-undo],[data-xdraft],[data-xmail],[data-xadd],[data-xedit],[data-xoff],[data-eadd],[data-eedit]';
 const csAllowed = () => CS_USERS.includes((G.account?.username || '').toLowerCase());
 const CS_DIR = 'data/cash/';
 const CS_KINDS = ['보통예금', 'CMA', '정기예금', '적금', 'MMF', '기타'];
@@ -26,11 +26,11 @@ const CS_CATS0 = [
   ...['자본금', '계좌 이체', '카드대금'].map((name) => ({ name, type: '제외' })),
 ];
 const CS_FREQ = ['매월', '분기', '반기', '매년', '한 번'];
-const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file'], ['inv', '세금계산서', 'inbox'], ['xfer', '이체 요청', 'send']]; // 세금계산서(cashinv.js, 2026-12-11), 이체 요청(cashxfer.js, 2026-12-16)
-const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }), xf: () => ({ mail: { to: [], cc: [] }, acct: {}, mons: {} }) };
-const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices', xf: 'xfer' };
+const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file'], ['inv', '세금계산서', 'inbox'], ['xfer', '이체 요청', 'send'], ['equip', '비품', 'pkg']]; // 세금계산서(cashinv.js, 2026-12-11), 이체 요청(cashxfer.js, 2026-12-16), 비품(cashequip.js, 2026-12-20)
+const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }), xf: () => ({ mail: { to: [], cc: [] }, acct: {}, mons: {} }), eq: () => ({ items: [] }) };
+const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices', xf: 'xfer', eq: 'equip' };
 const CS = {
-  f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null }, inv: { d: null, v: null }, xf: { d: null, v: null } },
+  f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null }, inv: { d: null, v: null }, xf: { d: null, v: null }, eq: { d: null, v: null } },
   loaded: false, loading: null, err: '', busy: 0, q: Promise.resolve(),
   mon: viewGet('cash.mon', ''), cat: viewGet('cash.cat', ''), src: viewGet('cash.src', ''), q2: viewGet('cash.q', ''), sum: viewGet('cash.sum', 'mon'), pva: viewGet('cash.pva', ''), pg: viewGet('cash.pg', 'mon'), lim: 300,
 };
@@ -126,7 +126,7 @@ async function csRead(k) {
   return { d: out, v: r.version };
 }
 function csLoad() {
-  return (CS.loading ||= Promise.all(['acc', 'tx', 'plan', 'inv', 'xf'].map(async (k) => { CS.f[k] = await csRead(k); }))
+  return (CS.loading ||= Promise.all(['acc', 'tx', 'plan', 'inv', 'xf', 'eq'].map(async (k) => { CS.f[k] = await csRead(k); }))
     .then(() => { CS.loaded = true; CS.err = ''; })
     .catch((e) => { CS.err = e.message; })
     .finally(() => { CS.loading = null; }));
@@ -190,7 +190,7 @@ function csDraw() {
   const b = $('#cs-body'); if (!b) return;
   if (!CS.loaded) { b.innerHTML = `<section class="card"><div class="empty">${esc(CS.err || '불러오는 중…')}</div></section>`; return; }
   const t = csTab(), y = $('.scroll')?.scrollTop;
-  b.innerHTML = t === 'tx' ? csTxHTML() : t === 'plan' ? csPlanHTML() : t === 'inv' ? csInvHTML() : t === 'xfer' ? csXferHTML() : csAccHTML();
+  b.innerHTML = t === 'tx' ? csTxHTML() : t === 'plan' ? csPlanHTML() : t === 'inv' ? csInvHTML() : t === 'xfer' ? csXferHTML() : t === 'equip' ? csEquipHTML() : csAccHTML();
   if (y != null) $('.scroll').scrollTop = y;
 }
 const csTile = (h, v, cls = 'blue', s2 = '') => `<div class="tile ${cls}"><div class="top"><span class="h">${esc(h)}</span></div><div><div class="v">${v}</div>${s2 ? `<div class="s2">${s2}</div>` : ''}</div></div>`;
@@ -857,6 +857,7 @@ function csPvaHTML() {
     ${keys.length ? `<table class="tbl cs-tbl"><thead><tr><th>분류</th><th>구분</th><th>계획</th><th>실적</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">계획, 실적 없음</div>'}</section>`;
 }
 function csPlanEdit(id) {
+  const eq = typeof ceByPlan === 'function' && ceByPlan(id); if (eq) { ceEdit(eq.id); return; } // 비품에서 만든 항목은 비품 편집 창으로(금액, 달이 둘로 갈리지 않게)
   const x = CS.f.plan.d.items.find((p) => p.id === id) || { id: '', name: '', type: '지출', cat: '', amt: '', freq: '매월', start: csThisYm(), end: '', memo: '' };
   openSheet(`<h3>${x.id ? '계획 항목 수정' : '계획 항목 추가'}</h3><form class="cs-form">
     <div class="field"><label>항목</label><input class="input" name="name" value="${esc(x.name)}" maxlength="40" required autocomplete="off"></div>
@@ -1011,6 +1012,7 @@ TAB_INFO.cash = {
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],
     ['세금계산서', ['내 메일함과 tax@ 공유 메일함으로 온 전자세금계산서 메일을 모음. 자금 메뉴를 열 때와 새로 받기를 누를 때 받음', '홈택스 메일은 첨부를 열어 승인번호, 공급자, 품목, 금액을 읽음. 대행 업체 메일은 첨부 XML, 본문 표, 메일 문구 순서로 읽고, 못 읽으면 금액 확인 필요로 들어와 고치기에서 직접 넣음', '수정세금계산서는 당초 건 금액에 더해 계산하고, 발행 취소 안내가 오면 그 건을 취소로 바꿈. 거래명세서와 수신확인 메일은 받지 않음', '발신 확인에 실패한 메일은 발신 의심으로 표시하고 합계에서 뺌. 고치기에서 저장하면 합계에 들어감', '같은 승인번호는 한 줄로 합침. 줄을 누르면 승인번호, 사업자번호, 메모, 메일 원문이 펼쳐짐', '상태는 미지급, 지급 예정(날짜), 지급 완료. 이번 달과 올해 합계는 작성일자 기준', '합계와 같은 금액의 출금 거래가 작성일자 10일 전부터 60일 뒤까지 있으면 짝 후보. 짝 확정 때 지급 완료', '계획 항목에 연결하면 그 달 계획 값이 세금계산서 합계로 바뀌고 점 표시. 연결 안 한 미지급 건은 미지급금 줄로 들어감', '수입·지출 탭의 증빙 확인: 3만 원 넘는 은행 출금 가운데 세금계산서 짝이 없는 거래. 급여, 세금, 이체, 카드대금, 보증금, 출자는 뺌']],
     ['이체 요청', ['매월 25일 자금 집행일(휴일이면 전 영업일)에 나라스페이스 자금팀이 이체할 건을 달별로 모음. 요청일은 18일(휴일이면 전 영업일)', '세금계산서 탭의 미지급, 지급 예정 건과 자금계획의 계좌이체 고정비, 예정일이 그 달인 보증금, 미지급금, 출자 약정이 자동으로 들어옴. 법인카드, 월세 자동이체, 급여, 세금은 넣지 않음', '줄을 누르면 고치기와 빼기. 금액, 내용, 근거는 그 달만, 받는 곳, 은행, 계좌번호는 다음 달에도 그대로 씀. 계좌가 비어 있으면 확인 필요', '메일 초안을 누르면 유선열 대표님 앞 초안이 비용집계표 엑셀과 함께 내 임시보관함에 저장되고 보내지는 않음. 대표님이 모회사 자금팀에 전달. 세금계산서 원본 파일이 있으면 같이 첨부. 요청일 아침에는 예약 작업이 같은 초안을 만들어 두고 알림 메일을 보냄', '초안을 보내면 그 줄은 요청함으로 바뀌고, 이체 완료로 바꾼 세금계산서 줄은 세금계산서 탭에서도 지급 완료']],
+    ['비품', ['사무실 비품 구매 목록. 상태는 후보, 주문함, 받음', '금액이 있는 비품은 자금계획에 한 번 지출로 들어가고, 금액, 살 달, 산 날짜, 결제 수단을 고치면 계획 항목도 같이 바뀜. 산 날짜가 있으면 그 달, 없으면 살 달', '금액이 비어 있으면 계획에 넣지 않음. 비품을 지우면 계획 항목도 지워짐', '자금계획 표에서 비품 항목의 고치기를 누르면 비품 편집 창이 열림', '아직 안 산 것은 후보 상태 합계']],
     ['저장 위치', '내 OneDrive SPACE WORKS/data/cash. 대표님 두 분은 보기만 가능'],
   ],
 };
