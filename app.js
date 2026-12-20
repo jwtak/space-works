@@ -583,6 +583,7 @@ function tcSync(delay = 800) { // 잇달아 바꿔도 한 번에
 
 // 왼쪽 메뉴 '메일' 옆 숫자 = 받은편지함 안 읽은 메일 (1분마다, 메일 화면에선 폴더 개수와 같이 갱신)
 function setMailCnt(n) {
+  if (typeof hbSet === 'function') { hbSet('mail', n); return; } // 사이드바, 홈 바로가기, 폰 홈을 같은 값으로(home.js)
   document.querySelectorAll('[data-cnt=mail]').forEach((el) => { el.textContent = n ? (n > 999 ? '999+' : n) : ''; });
 }
 async function mailUnread() {
@@ -637,7 +638,8 @@ async function mailGoto(id) {
 
 function counts() {
   const n = todoSoonN();
-  document.querySelectorAll('[data-cnt=todos]').forEach((el) => { el.textContent = n || ''; });
+  if (typeof hbSet === 'function') hbSet('todos', n, tmTodos().some((t) => t.due && t.due < today())); // 기한 지남이 섞이면 빨강(home.js)
+  else document.querySelectorAll('[data-cnt=todos]').forEach((el) => { el.textContent = n || ''; });
   document.querySelectorAll('[data-badge=todos]').forEach((el) => { el.textContent = n || ''; });
   document.querySelectorAll('[data-cnt=programs]').forEach((el) => { el.textContent = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status)).length || ''; });
 }
@@ -738,6 +740,7 @@ function render() {
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
   if (typeof slBadge === 'function') slBadge(); // 전자서명 내 차례 숫자(5분 넘었으면 다시 읽음)
+  if (typeof hbRoute === 'function') hbRoute(); // 처리할 숫자 칠하기와 다시 세기(home.js)
 }
 /* GP 등록(12/14 사용자 "추천대로", 사이드바가 PC 화면 높이를 넘어서): 법인 설립(#corp), 금감원 면담(#fss), 컴플 및 법률(#comp)을 탭 하나로 묶음.
    주소는 그대로 살려 즐겨찾기와 알림 메일 링크가 그대로 열리고, 탭을 누르면 그 주소로 옮겨 뒤로 가기도 된다. 세 화면 모두 모든 계정에 열려 있음 */
@@ -928,22 +931,22 @@ function renderHomeMobile() {
   const ms = S.milestones.items.filter((m) => m.date >= td).sort((x, y) => x.date.localeCompare(y.date)).slice(0, 2);
   const prog = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status)).length;
   const menu = [
-    ['#mail', 'mail', '메일', '<i class="mh-n" id="mh-mail" hidden></i>'],
-    ['#calendar', 'cal', '일정', '<i class="mh-n" id="mh-cal" hidden></i>'],
+    ['#mail', 'mail', '메일', '<i class="mh-n" data-hb="mail" hidden></i>'],
+    ['#calendar', 'cal', '일정', '<i class="mh-n" data-hb="cal" hidden></i>'],
     ...(typeof roomAllowed === 'function' && roomAllowed() ? [['#room', 'door', '회의실', '']] : []),
-    ['#todos', 'check', '할 일', todoSoonN(td) ? `<i class="mh-n ${over.length ? 'red' : ''}">${todoSoonN(td)}</i>` : ''],
+    ['#todos', 'check', '할 일', '<i class="mh-n" data-hb="todos" hidden></i>'],
     ['#notes', 'file', '업무일지·회의록', ''],
     ['#deals/news', 'news', '딜 뉴스', ''],
     ['#market', 'chart', '시장동향', ''],
     ...DEAL_GROUPS.map(([g, t, i]) => [`#deals/${g}`, i, t, '']),
     ['#spacetech', 'spark', '스페이스테크', ''],
-    ['#deals/pipeline', 'inbox', '파이프라인', ''],
+    ['#deals/pipeline', 'inbox', '파이프라인', '<i class="mh-n" data-hb="pipeline" hidden></i>'],
     ['#valuation', 'calc', '가치평가', ''],
     ['#weekly', 'week', '주간회의', ''],
     ['#files', 'folder', '공용 폴더', ''],
     ['#gp', 'flag', 'GP 등록', ''],
-    ...(typeof slAllowed === 'function' && slAllowed() ? [['#seal', 'pen', '전자서명', '<i class="mh-n" id="mh-seal" hidden></i>']] : []),
-    ...(typeof csAllowed === 'function' && csAllowed() ? [['#cash', 'wallet', '자금', '']] : []),
+    ...(typeof slAllowed === 'function' && slAllowed() ? [['#seal', 'pen', '전자서명', '<i class="mh-n" data-hb="seal" hidden></i>']] : []),
+    ...(typeof csAllowed === 'function' && csAllowed() ? [['#cash', 'wallet', '자금', '<i class="mh-n" data-hb="cash" hidden></i>']] : []),
     ...(G.isOwner ? [['#programs', 'box', '프로그램', prog ? `<i class="mh-n grey">${prog}</i>` : '']] : []),
     ['', 'spark', 'AI 브리핑', ''],
   ].filter(([h]) => h || S.briefing.text || G.isOwner);
@@ -977,7 +980,6 @@ function renderHomeMobile() {
     const ev = r.events.filter((e) => !e.cancelled);
     box.previousElementSibling?.matches('.cal-stale') && box.previousElementSibling.remove();
     if (r.stale) box.insertAdjacentHTML('beforebegin', calStaleBar(r.stale));
-    const n = $('#mh-cal'); if (n && ev.length) { n.textContent = ev.length; n.hidden = false; }
     box.innerHTML = ev.map((e) => `<li class="click" ${e.editable ? `data-ev="${esc(e.id)}"` : 'data-go="#calendar"'}><span class="mh-time">${e.allDay ? '종일' : e.start.slice(11, 16)}</span><span class="mh-tt">${esc(e.subject)}</span>${e.location ? `<span class="mh-loc">${esc(e.location)}</span>` : ''}</li>`).join('') || '<li class="mh-empty">오늘 일정이 없습니다.</li>';
     box.querySelectorAll('[data-go]').forEach((li) => li.addEventListener('click', () => { location.hash = li.dataset.go; }));
     box.querySelectorAll('[data-ev]').forEach((li) => li.addEventListener('click', () => openEventModal(li.dataset.ev, r.events, () => { delete CALC[`${ymd(s0)}|${ymd(addDays(s0, 1))}`]; renderHome(); })));
@@ -985,7 +987,7 @@ function renderHomeMobile() {
   homePrenew();
   homeExit();
   if (typeof mbMount === 'function') mbMount();
-  G.get('/me/mailFolders/inbox?$select=unreadItemCount').then((j) => { const n = $('#mh-mail'); if (n && j.unreadItemCount) { n.textContent = j.unreadItemCount > 99 ? '99+' : j.unreadItemCount; n.hidden = false; } }).catch(() => {});
+  if (typeof hbPaintAll === 'function') hbPaintAll(); // 메일, 일정, 할 일, 전자서명, 파이프라인, 자금 숫자(home.js)
 }
 // 폰↔PC 폭이 바뀌면 홈을 그 폭에 맞는 구성으로 다시 그린다
 matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && route() === 'home') render(); });

@@ -1,0 +1,5 @@
+/* 처리할 숫자(배지)와 홈(home.js, 2026-12-20 홈 개편). 배지는 사이드바, 홈 바로가기, 폰 홈이 같은 파란 알약, 기한 지남이 섞이면 빨강 */
+.nav a .cnt:not([data-cnt="programs"]) { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-xs); line-height: 20px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.nav a.on .cnt:not([data-cnt="programs"]) { color: #fff; }
+.nav a .cnt.red { background: var(--danger); }
+.nav a .cnt:empty { display: none; }
