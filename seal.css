@@ -45,6 +45,15 @@
 .sl-tbl td .name { overflow-wrap: anywhere; }
 .sl-hash { font-family: Consolas, 'Courier New', monospace; font-size: var(--fs-md); }
 .sl-book td .chip + .sl-sub { display: block; margin: var(--sp-1) 0 0; }
+/* 기록: 짧은 값 칸은 고정 폭, 비고는 20%, 문서명과 용도, 제출처는 남는 폭을 똑같이 */
+.sl-xl { table-layout: fixed; }
+.sl-xl .sl-x-no { width: 112px; }
+.sl-xl .sl-x-day { width: 120px; }
+.sl-xl .sl-x-c { width: 92px; }
+.sl-xl .sl-x-s { width: 76px; } .sl-xl .sl-x-memo { width: 20%; }
+.sl-xl td { vertical-align: top; overflow-wrap: anywhere; }
+.sl-xl .sl-tl { color: var(--ink); text-decoration: none; }
+.sl-xl .sl-tl:hover { color: var(--primary); text-decoration: underline; }
 .sl-head { flex-wrap: wrap; gap: var(--sp-3); padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
 .sl-head .act { display: flex; gap: var(--sp-2); }
 .sl-flt button { display: inline-flex; align-items: center; gap: var(--sp-1); }

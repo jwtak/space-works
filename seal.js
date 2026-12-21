@@ -703,7 +703,7 @@ async function slSendSave(r, signed) {
 
 // ---------- 화면 ----------
 /* 하이웍스 전자결재 틀(12/08 사용자 "UI 하이웍스 처럼"): 화면 안 왼쪽 메뉴(작성하기, 진행 중인 문서, 문서함, 날인 대장, 내 도장, 안내)와 오른쪽 본문.
-   주소: #seal/<보기>(wait, pre, prog, done, rej, cc, all), #seal/book, #seal/mine, #seal/new(작성), #seal/<요청 번호>(문서 보기).
+   주소: #seal/<보기>(wait, pre, prog, done, rej, cc, all), #seal/book, #seal/mine, #seal/rec(기록), #seal/new(작성), #seal/<요청 번호>(문서 보기).
    모달 없이 주소로 옮겨 다녀서 뒤로 가기, F5, 알림 링크, 다시 로그인 뒤 복귀가 다 같은 길 */
 const SL_VIEWS = ['wait', 'pre', 'prog', 'done', 'rej', 'cc', 'all'];
 const SL_VN = { wait: '대기', pre: '예정', prog: '진행', done: '완료', rej: '반려', cc: '참조', all: '전체' };
@@ -713,10 +713,10 @@ function renderSeal(host) {
   if (!slAllowed()) { location.hash = '#home'; return; }
   let sub = slSub();
   if (!sub || sub === 'box') { // #seal: 마지막으로 본 보기(문서 보기와 작성은 기억하지 않음)
-    sub = viewGet('seal.page', 'wait'); if (![...SL_VIEWS, 'tmp', 'book', 'mine'].includes(sub)) sub = 'wait';
+    sub = viewGet('seal.page', 'wait'); if (![...SL_VIEWS, 'tmp', 'book', 'mine', 'rec'].includes(sub)) sub = 'wait';
     history.replaceState(history.state, '', `#seal/${sub}`);
   }
-  if ([...SL_VIEWS, 'tmp', 'book', 'mine'].includes(sub)) viewSet('seal.page', sub);
+  if ([...SL_VIEWS, 'tmp', 'book', 'mine', 'rec'].includes(sub)) viewSet('seal.page', sub);
   SL.view?.destroy(); SL.view = null; SL.drawn = false;
   host.innerHTML = `<div id="sl-root"><div class="page-head"><h1>전자서명</h1></div>
     <div class="sl-shell"><aside class="sl-side" id="sl-side">${slSideHTML()}</aside><div class="sl-main" id="sl-body"><div class="empty">불러오는 중…</div></div></div></div>`;
@@ -732,7 +732,7 @@ function slSideHTML() {
     <nav class="sl-menu" aria-label="전자서명 메뉴">
       <div class="sl-mg"><div class="sl-gh">진행 중인 문서</div>${it('wait', '대기', 'clock')}${it('pre', '예정', 'cal')}${it('prog', '진행', 'refresh')}</div>
       <div class="sl-mg"><div class="sl-gh">문서함</div>${it('done', '완료', 'done')}${it('rej', '반려', 'alert')}${it('cc', '참조', 'user')}${it('all', '전체', 'inbox')}${it('tmp', '임시저장', 'file')}</div>
-      <div class="sl-mg sl-mg2">${it('book', '날인 대장', 'week')}${it('mine', '내 도장', 'pen')}</div>
+      <div class="sl-mg sl-mg2">${it('book', '날인 대장', 'week')}${it('mine', '내 도장', 'pen')}${it('rec', '기록', 'file')}</div>
       <button type="button" class="btn sl-help" data-info="seal">${ico('info', 'sm')}전자서명 안내</button>
     </nav>`;
 }
@@ -745,6 +745,7 @@ function slDraw() {
   const sub = slSub();
   if (sub === 'book') b.innerHTML = slBookHTML();
   else if (sub === 'mine') { b.innerHTML = slMineHTML(); slMineLoad(); }
+  else if (sub === 'rec') { b.innerHTML = slXlHTML(); slXlLoad(); }
   else if (sub === 'new') { slWrite(b); SL.drawn = true; slBadge(true); return; }
   else if (sub === 'tmp') b.innerHTML = slTmpHTML();
   else if (SL_VIEWS.includes(sub)) b.innerHTML = slListHTML(sub);
@@ -888,6 +889,78 @@ async function slCheckFile(file) {
       : '<div class="sl-ok"><span class="chip red">일치하는 기록 없음</span></div>'}
     <h4 class="sl-h4">서버 기록</h4>${srv == null ? '<div class="empty">서버에 묻지 못함</div>' : srv.length ? `<ul class="sl-srv">${srv.map((x) => `<li><span>${esc({ submit: '기안', approve: '승인', reject: '반려', sign: '날인', cancel: '취소', ext: '송부용' }[x.step] || x.step)}</span><span>${esc(slName(x.owner))}</span><span class="sl-n">${slWhen(x.at)}</span><span class="sl-n">${esc(x.req)}</span></li>`).join('')}</ul>` : '<div class="empty">서버 기록 없음</div>'}`,
   (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-slo]'); if (b) { close(); slGo(b.dataset.slo); } }));
+}
+
+/* 2-1. 기록(12/21 사용자 「맨 아래에다가 기록 붙여서 그 엑셀파일 볼 수 있게」): 공용 폴더 인감계 엑셀의 대장 세 시트를 보여 줌.
+   전자서명대장 시트는 웍스가 채움: 최종 승인 때, 기록을 열 때 날인 대장(book, 전자)에 있고 시트에 없는 번호만 아래에 덧붙임. 이미 있는 줄은 안 고침.
+   사용인감대장, 법인인감대장은 엑셀에 손으로 적는 실물 기록이라 읽기만.
+   workbook API는 한글 경로 주소로 부르면 403이라 파일 id를 먼저 찾아 씀 */
+const SL_XL = '00. 회사 공통자료/02. 인감 관리/인감계_유니버스인베스트먼트.xlsx';
+const SL_XS = [['e', '전자서명', '전자서명대장'], ['u', '사용인감', '사용인감대장'], ['c', '법인인감', '법인인감대장']];
+const SL_XH = ['번호', '날인일자', '문서명', '용도', '제출처', '날인', '신청자', '승인자', '날인본 위치', 'SHA-256']; // 전자서명대장 A～J열
+const slXlUrl = (it, sheet) => `/drives/${CFG.teamDrive}/items/${it.id}/workbook/worksheets('${encodeURIComponent(sheet)}')`;
+const slXlDay = (d) => { const t = new Date(`${d}T00:00:00`); return d && !isNaN(t) ? `${d.slice(2).replace(/-/g, '.')}(${'일월화수목금토'[t.getDay()]})` : d || ''; }; // 엑셀 대장과 같은 '26.12.03(목)'
+async function slXlRead(it, sheet) {
+  const r = await G.get(`${slXlUrl(it, sheet)}/usedRange(valuesOnly=true)?$select=address,text`);
+  const tx = r.text || [], h = tx.findIndex((x) => x.includes('번호') && x.includes('날인일자'));
+  if (h < 0) throw new Error(`${sheet} 시트에서 표를 찾지 못했습니다`);
+  const c = tx[h].indexOf('번호'), top = Number((r.address.split('!').pop().match(/\d+/) || [1])[0]);
+  const used = (x) => x.some((v, i) => i !== c && String(v).trim()); // 번호만 미리 적어 둔 빈 줄은 뺌
+  let last = h; tx.forEach((x, i) => { if (i > h && x.some((v) => String(v).trim())) last = i; });
+  return { head: tx[h].slice(c), rows: tx.slice(h + 1).filter(used).map((x) => x.slice(c)), next: top + last + 1 };
+}
+function slXlRow(b) {
+  const r = b.req ? slFind(b.req) : null, safe = (v) => { const t = String(v ?? '').trim(); return /^[=+\-@']/.test(t) ? `'${t}` : t; };
+  return [b.no, slXlDay(b.date), b.title, r?.purpose, b.party, b.seal, b.reqBy ? slName(b.reqBy) : '', b.appBy ? slName(b.appBy) : '', r?.signed?.path || r?.approved?.audit?.path || '', b.sha].map(safe);
+}
+async function slXlFill(it) { // 전자서명대장에 빠진 번호를 덧붙이고 시트를 돌려줌
+  const sheet = SL_XS[0][2], x = await slXlRead(it, sheet), have = new Set(x.rows.map((r) => String(r[0]).trim()));
+  const add = SL.d.book.filter((b) => b.kind === 'e' && !have.has(b.no)).sort((a, b) => a.no.localeCompare(b.no)).map(slXlRow);
+  if (!add.length) return x;
+  if (SL_XH.some((h, i) => x.head[i] !== h)) throw new Error(`${sheet} 시트의 머리글이 바뀌어 새 기록을 적지 못했습니다`);
+  const rg = `${slXlUrl(it, sheet)}/range(address='A${x.next}:J${x.next + add.length - 1}')`;
+  const ses = `/drives/${CFG.teamDrive}/items/${it.id}/workbook`, id = (await G.post(`${ses}/createSession`, { persistChanges: true })).id, H = { headers: { 'workbook-session-id': id } }; // 한 세션으로 묶어야 빠름
+  try {
+    await G.patch(rg, { numberFormat: add.map((r) => r.map(() => '@')) }, H); // 번호와 날짜가 숫자로 바뀌지 않게 글자 칸으로 먼저
+    await G.patch(rg, { values: add }, H);
+    try { // 서식은 못 넣어도 기록은 남음
+      await G.patch(`${rg}/format`, { horizontalAlignment: 'Left', verticalAlignment: 'Center', wrapText: true }, H);
+      await G.patch(`${rg}/format/font`, { name: '맑은 고딕', size: 10, bold: false }, H);
+      for (const k of ['EdgeTop', 'EdgeBottom', 'EdgeLeft', 'EdgeRight', 'InsideVertical', ...(add.length > 1 ? ['InsideHorizontal'] : [])]) await G.patch(`${rg}/format/borders('${k}')`, { style: 'Continuous', weight: 'Thin', color: '#999999' }, H);
+      await G.post(`${rg}/format/autofitRows`, {}, { ...H, type: 'none' });
+    } catch { /* 서식만 빠짐 */ }
+  } finally { await G.post(`${ses}/closeSession`, {}, { ...H, type: 'none' }).catch(() => {}); }
+  return { ...x, rows: [...x.rows, ...add.map((r) => r.map((v) => v.replace(/^'/, '')))], next: x.next + add.length };
+}
+// 한 화면에서 동시에 두 번 적지 않게 앞 일이 끝난 뒤 이어서
+let SL_XQ = Promise.resolve();
+const slXlSync = () => (SL_XQ = SL_XQ.catch(() => {}).then(async () => slXlFill(await G.get(`${slUrl(SL_XL)}?$select=id,webUrl`))));
+function slXlHTML() {
+  const cur = SL_XS.find(([k]) => k === viewGet('seal.xs', 'e')) || SL_XS[0], x = SL.xl?.[cur[0]];
+  const seg = SL_XS.map(([k, l]) => `<button type="button" data-slxs="${k}" class="${k === cur[0] ? 'on' : ''}">${l}${SL.xl?.[k]?.rows ? ` <span class="sl-n">${SL.xl[k].rows.length}</span>` : ''}</button>`).join('');
+  let body = '<div class="card-body"><div class="empty">불러오는 중…</div></div>';
+  if (x?.err) body = `<div class="card-body"><div class="empty">${esc(x.err)}</div></div>`;
+  else if (x && !x.rows.length) body = '<div class="card-body"><div class="empty">기록 없음</div></div>';
+  else if (x) {
+    const cols = x.head.map((h, i) => [h, i]).filter(([h]) => h && !['날인본 위치', 'SHA-256'].includes(h));
+    const cls = (h) => ({ 번호: cur[0] === 'e' ? 'sl-x-no' : 'sl-x-s', 날인일자: 'sl-x-day', 날인: 'sl-x-no', 신청자: 'sl-x-s', 승인자: 'sl-x-s', 비고: 'sl-x-memo' }[h] || (/부수$/.test(h) ? 'sl-x-c' : ''));
+    const row = (r) => { const b = cur[0] === 'e' ? SL.d.book.find((y) => y.no === r[0]) : null, id = b?.req && slFind(b.req) ? b.req : '';
+      return `<tr${id ? ` class="row" data-slo="${esc(id)}"` : ''}>${cols.map(([h, i]) => `<td data-h="${esc(h)}">${r[i] === '' ? '' : h === '문서명' ? (id ? `<a class="name sl-tl" href="#seal/${esc(id)}">${esc(r[i])}</a>` : `<div class="name">${esc(r[i])}</div>`) : `<span class="sl-n">${esc(r[i])}</span>`}</td>`).join('')}</tr>`; };
+    body = `<table class="tbl sl-tbl sl-book sl-xl"><thead><tr>${cols.map(([h]) => `<th class="${cls(h)}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${[...x.rows].reverse().map(row).join('')}</tbody></table>`;
+  }
+  return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="대장">${seg}</div>
+      <div class="act"><button type="button" class="btn sm" data-slxo>${ico('file', 'sm')}엑셀 열기</button></div></div>${body}</section>`;
+}
+async function slXlLoad() {
+  if (SL.xlBusy || (SL.xl && Date.now() - SL.xlAt < 20000)) return;
+  SL.xlBusy = true;
+  const out = {}, bad = (e) => ({ err: errShow(e.message) });
+  try {
+    const it = await G.get(`${slUrl(SL_XL)}?$select=id,webUrl`);
+    await Promise.all(SL_XS.map(async ([k, , sheet]) => { try { out[k] = k === 'e' ? await slXlSync() : await slXlRead(it, sheet); } catch (e) { out[k] = bad(e); } }));
+  } catch (e) { for (const [k] of SL_XS) out[k] = bad(e); }
+  SL.xl = out; SL.xlAt = Object.values(out).some((x) => x.err) ? 0 : Date.now(); SL.xlBusy = false;
+  const b = $('#sl-body'); if (b && slOn() && slSub() === 'rec') { b.innerHTML = slXlHTML(); slBind(b); }
 }
 
 /* 3. 내 도장: 각자 OneDrive SPACE WORKS/seal에 사용인감과 서명 이미지. 본인만 등록. 결재 요청(기안자)이나 서명 차례(공동 서명자) 때 사본이 요청 폴더에 붙음(12/09) */
@@ -1696,6 +1769,7 @@ async function slFinal2(r0, my0, mail, note) {
   let sendErr = '';
   try { x2 = await slSendSave(x2, out); } catch (e) { sendErr = errShow(e.message); }
   toast(`승인했습니다. 날인본 ${x2.signed.no}${sendErr ? `, 송부용 실패: ${sendErr}` : ''}`);
+  slXlSync().catch(() => {}); // 엑셀 전자서명대장에 한 줄. 못 적으면 다음 승인이나 기록을 열 때 채움
   await slNotify(x2, 'done', { mail });
 }
 /* 승인만(12/15): 승인 기록(서버 시각, 2단계 인증) → 감사 기록 한 쪽 PDF 저장 → 대장 번호(날인 '승인만', 해시는 원본) → 기안자에게 메일과 폰 알림.
@@ -1735,6 +1809,7 @@ async function slFinalApv(r, my, mail, note) {
     } catch (e) { toast(`문서함 복사 실패: ${errShow(e.message)}`); }
   }
   toast(x2.approved.no ? `승인했습니다. 대장 ${x2.approved.no}` : '승인했습니다');
+  if (x2.approved.no) slXlSync().catch(() => {});
   await slNotify(x2, 'done', { mail });
 }
 async function slSign(r0, my0, mail, note) {
@@ -1800,8 +1875,10 @@ function slPreview(bytes, r) {
   });
 }
 
-// ---------- 묶기(목록, 날인 대장, 내 도장) ----------
+// ---------- 묶기(목록, 날인 대장, 내 도장, 기록) ----------
 function slBind(b) {
+  b.querySelectorAll('[data-slxs]').forEach((x) => x.addEventListener('click', () => { viewSet('seal.xs', x.dataset.slxs); slDraw(); }));
+  b.querySelector('[data-slxo]')?.addEventListener('click', () => slBoxOpen(SL_XL));
   b.querySelectorAll('[data-slbf]').forEach((x) => x.addEventListener('click', () => { viewSet('seal.bf', x.dataset.slbf); slDraw(); }));
   b.querySelector('[data-slk]')?.addEventListener('change', (e) => { viewSet('seal.k', e.target.value); slDraw(); });
   let qt = 0;
@@ -1830,6 +1907,7 @@ TAB_INFO.seal = {
     ['승인만', ['최종 승인 때 날인본, 송부용 없이 감사 기록 한 쪽(감사기록.pdf)만 저장, 대장 번호 부여', '원본은 그대로, 문서함을 따로 골랐으면 원본과 감사 기록을 그 폴더에도 한 부씩', '대장 날인 칸 승인만, 해시는 원본', '기안자에게 메일과 폰 알림']],
     ['법인카드 지출결의서', ['문서 종류에서 고르면 PDF 대신 카드, 사용일, 사용처, 계정과목, 사용 목적, 지출 내역 칸', '카드: 목록에서 고르면 본문에 사용카드 법인(카드사) 끝 4자리', '카드 관리: 별칭, 카드사, 끝 4자리만 저장, 세 분 누구나 고침', '지출 내역: 구매 내역 또는 단가 × 인원, 복리후생비와 접대비를 고르면 단가 × 인원으로', '단가 × 인원: 참석자 이름을 넣으면 인원과 금액 자동, 이름 단추로 우리 회사 참석자 넣고 빼기, 소속 추가로 외부 참석자', '구매 내역: 품명, 수량, 단가, 금액은 자동 계산, 과세면 공급가액과 부가세를 합계에서 나눔', '증빙: 영수증, 카드 전표 첨부', '결재 방식은 승인만 고정, 임시저장과 결재 요청 때 칸 내용으로 원본 PDF 한 쪽을 만듦', '보존 연한 5년, 최종 승인해도 날인 대장에는 안 올라감']],
     ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
+    ['기록', ['공용 폴더 00. 회사 공통자료/02. 인감 관리의 인감계 엑셀에 있는 전자서명, 사용인감, 법인인감 대장', '전자서명: 최종 승인되면 엑셀 전자서명대장 시트에 자동으로 한 줄', '사용인감, 법인인감: 실물 날인, 엑셀에 직접 기록', '엑셀 열기: 새 탭에서 엑셀 파일']],
     ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '유선열 대표 사용인감: 팀 파일함 _웍스/날인/회사 사용인감.png', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
   ],
