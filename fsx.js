@@ -8,6 +8,7 @@
 
 const FX_YEARS = ['2023', '2024', '2025'];
 const FX_NA = '확인 불가';
+const FX_BLANK = Symbol('blank'); // 표에서 일부러 비워 두는 칸(제목 없는 열, 손익 표 비고). fs_xlsx.py BLANK와 같음
 const FX_NUM = '#,##0.0';
 
 /* ---------- fs_xlsx.py 값 규칙 ---------- */
@@ -142,8 +143,8 @@ class FxCo extends FxSheet {
     rows.forEach((row) => {
       let lines = 1;
       row.forEach((val, i) => {
-        const v = fxIsNum(val) ? val : fxClean(val);
-        this.set(this.r, i + 1, v, fxIsNum(v) && numCols.includes(i + 1) ? FXS.num : FXS.base);
+        const v = val === FX_BLANK ? '' : fxIsNum(val) ? val : fxClean(val);
+        this.set(this.r, i + 1, val === FX_BLANK ? null : v, fxIsNum(v) && numCols.includes(i + 1) ? FXS.num : FXS.base);
         lines = Math.max(lines, fxLines(v, FX_WID[fxCol(i + 1)] - 2));
       });
       this.hts.set(this.r, Math.max(18, 13.5 * lines + 4));
@@ -200,7 +201,7 @@ function fxCompany(sheet, x, v, pics = new Map()) {
   if (prods.length || imgs.length) {
     s.gap();
     s.sec('2-1. 대표 제품 라인업');
-    if (prods.length) s.table(['제품명', '구분', '규격', '가격', '특징 / 비고', ''], prods.map((p) => [p.name, p.category, p.size || '-', p.price || '-', p.note, '']));
+    if (prods.length) s.table(['제품명', '구분', '규격', '가격', '특징 / 비고', ''], prods.map((p) => [p.name, p.category, p.size || '-', p.price || '-', p.note, FX_BLANK]));
     s.photos(imgs);
   }
   s.gap();
@@ -212,9 +213,9 @@ function fxCompany(sheet, x, v, pics = new Map()) {
       if (fins.length > 1) s.kv('회사', f.co);
       const head = ['구분', ...ys, ...pad(''), '비고'];
       const cell = (y, i) => [...fxArr(yrs[y]), null, null, null][i];
-      const rows = ['매출액', '영업이익', '당기순이익'].map((lab, i) => [lab, ...ys.map((y) => (fxIsNum(cell(y, i)) ? cell(y, i) : '–')), ...pad(''),
-        i === 0 ? `${f.basis || ''} ${f.src || ''}`.trim() : '']);
-      rows.push(['영업이익률 (OPM)', ...ys.map((y) => { const rv = cell(y, 0), op = cell(y, 1); return fxIsNum(op) && op < 0 ? '적자' : fxIsNum(rv) && fxIsNum(op) && rv ? `${fxFix(op / rv * 100, 1)}%` : '–'; }), ...pad(''), '']);
+      const rows = ['매출액', '영업이익', '당기순이익'].map((lab, i) => [lab, ...ys.map((y) => (fxIsNum(cell(y, i)) ? cell(y, i) : '–')), ...pad(FX_BLANK),
+        i === 0 ? `${f.basis || ''} ${f.src || ''}`.trim() : FX_BLANK]);
+      rows.push(['영업이익률 (OPM)', ...ys.map((y) => { const rv = cell(y, 0), op = cell(y, 1); return fxIsNum(op) && op < 0 ? '적자' : fxIsNum(rv) && fxIsNum(op) && rv ? `${fxFix(op / rv * 100, 1)}%` : '–'; }), ...pad(FX_BLANK), FX_BLANK]);
       s.table(head, rows, [2, 3, 4, 5]);
     });
   } else s.kv('손익', '확인 불가 (DART 감사보고서, 사람인 기업정보(NICE), 기사에서 못 찾음)');
@@ -235,7 +236,7 @@ function fxCompany(sheet, x, v, pics = new Map()) {
   s.kv('누적 외부 투자', (fxIsNum(inv.total) ? `${fxFix(inv.total, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}억` : FX_NA) + (inv.total_note ? ` (${inv.total_note})` : ''));
   s.kv('투자 이력 요약', inv.summary);
   const rounds = fxArr(inv.rounds).filter((r) => r && typeof r === 'object');
-  if (rounds.length) s.table(['시기', '라운드', '금액', '투자자', '출처', ''], rounds.map((r) => [r.date, r.round, r.amount, r.investors, r.source, '']));
+  if (rounds.length) s.table(['시기', '라운드', '금액', '투자자', '출처', ''], rounds.map((r) => [r.date, r.round, r.amount, r.investors, r.source, FX_BLANK]));
   [['current_fi', '현재 FI'], ['mezz', '메자닌 이력'], ['deal', '지금 딜 상황'], ['valuation', '최근 기업가치'], ['plan', '회사 계획'], ['checked', '확인한 출처']]
     .forEach(([k, lab]) => s.kv(lab, inv[k]));
   s.gap();
