@@ -184,7 +184,7 @@ function scfBDetail(b) {
 function scfBuyersHtml() {
   const bs = scfS.data?.buyers || [];
   if (!bs.length) return '<div class="empty">자료 준비 중입니다.</div>';
-  return `${SCF_BHEAD}${bs.map(scfBRow).join('')}`;
+  return `${SCF_BHEAD}${moreList('scfb', bs, scfBRow)}`; // 220곳 넘게 와서 나눠 보임
 }
 
 /* ---------- 요약 줄·그리기 ---------- */
