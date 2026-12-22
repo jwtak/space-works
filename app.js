@@ -1062,9 +1062,9 @@ const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '�
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
 // 사이드바 '스페이스테크'의 묶음(12/06). 하위 탭 이름은 묶음 안에서 짧게(SPACE_SHORT), 묶음 키는 화면 키와 겹치지 않게
 const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '펀드·출자', 'file', ['sfund', 'fund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];
-const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', slist: '상장', sdeal: '딜' };
+const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', space: '우주·방산 기업', slist: '상장', sdeal: '딜' };
 /* 사이드바 '산업 리서치'(12/22 사용자 "스페이스테크를 '산업 리서치' 뭐 이렇게 한 다음에 산업별로 좀 나눠놓으면", 1순위 스페이스테크, 2순위 보안).
-   맨 위 산업 고르기(industry.js indSegHtml, data/industry/index.json 순서), 산업마다 묶음: 산업보고서 | 주목 기업 | 동향(스페이스테크는 옛 묶음 셋 그대로).
+   첫 탭 줄은 산업(industry.js indSegHtml, data/industry/index.json 순서), 둘째 줄은 그 산업의 화면을 묶음 없이 한 줄로: 산업보고서 | 주목 기업 | 동향(스페이스테크는 리포트부터 딜까지 옛 화면).
    주소 #industry/<산업>/<화면>. 옛 #spacetech, #deals/<스페이스테크 화면>도 그대로 열림(스페이스테크로) */
 const IND_HEAD = [['ireport', '산업보고서', 'file', ['ireport']], ['ipick', '주목 기업', 'check', ['ipick']]];
 const indGroups = (key) => (key === 'space' ? [...IND_HEAD, ...SPACE_GROUPS] : [...IND_HEAD, ['inews', '동향', 'news', ['inews']]]);
@@ -1154,9 +1154,11 @@ function renderDeals() {
   const at = (g) => (ik ? `#industry/${ik}/${g}` : `#deals/${g}`);
   const btn = (href, [t, i], on) => `<button type="button" role="tab" data-dt="${href}" aria-selected="${on}" class="${on ? 'on' : ''}">${i ? ico(i) : ''}${t}</button>`;
   let segs = '';
-  if (grp) {
+  if (ik) { // 산업 리서치(12/22 다시): 첫 줄은 산업, 둘째 줄은 그 산업의 화면을 한 줄로 펼침(딜소싱과 같은 두 줄, 세 겹이 되지 않게)
+    viewSet(`deal.${grp[0]}`, k); viewSet(`ind.g.${ik}`, k); viewSet('ind.key', ik);
+    segs = `${typeof indSegHtml === 'function' ? indSegHtml(ik) : ''}<div class="deal-sub" role="tablist" aria-label="화면">${groups.flatMap((g) => g[3]).map((s) => btn(at(s), [SPACE_SHORT[s] || DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
+  } else if (grp) {
     viewSet(`deal.${grp[0]}`, k);
-    if (ik) { viewSet(`ind.g.${ik}`, grp[0]); viewSet('ind.key', ik); }
     segs = `<div class="deal-seg" role="tablist">${groups.map(([g, t, i]) => btn(at(g), [t, i], g === grp[0])).join('')}</div>
       ${grp[3].length < 2 ? '' : `<div class="deal-sub" role="tablist">${grp[3].map((s) => btn(at(s), [SPACE_SHORT[s] || DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}`;
   } else {
@@ -1165,8 +1167,7 @@ function renderDeals() {
   }
   // 딜소싱 → 스페이스테크 출자사업(분야 전체) 바로가기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시", 메뉴 구조는 그대로)
   const jump = page === 'deals' ? `<div class="tools"><button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" data-fld="all" title="스페이스테크 출자사업, 분야 전체">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>` : '';
-  const indSeg = ik && typeof indSegHtml === 'function' ? indSegHtml(ik) : ''; // 산업 고르기(industry.js)
-  PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1>${jump}${indSeg}</div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
+  PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1>${jump}</div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
   PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.fld && typeof fcS === 'object') { fcS.fld = b.dataset.fld; fcSave(); } // 출자사업 바로가기는 분야 전체로 엶
     if (!b.classList.contains('on')) location.hash = b.dataset.dt;
