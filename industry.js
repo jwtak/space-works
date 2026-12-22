@@ -44,8 +44,11 @@ function inNorm(raw, key) {
     name: inStr(x.name), listed: inStr(x.listed), ticker: inStr(x.ticker), stage: inStr(x.stage), why: inStr(x.why), numbers: inStr(x.numbers), angle: inStr(x.angle),
     risk: inStr(x.risk), score: inNum(x.score), ipo: inStr(x.ipo), factsheet: inStr(x.factsheet), round: inStr(x.round), roundAt: inStr(x.round_at), raised: inNum(x.raised_eok), fin: x.fin && typeof x.fin === 'object' && !Array.isArray(x.fin) ? x.fin : {}, added: inStr(x.added), changed: inStr(x.changed), sources: inSrcs(x.sources),
   })).filter((x) => x.name).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name, 'ko'));
+  const rv = raw.rivals && typeof raw.rivals === 'object' ? raw.rivals : null;
+  const rivals = rv ? { title: inStr(rv.title), asof: inStr(rv.asof), basis: (Array.isArray(rv.basis) ? rv.basis : []).map(inStr).filter(Boolean),
+    rows: inArr(rv.rows).map((x) => ({ name: inStr(x.name), listed: inStr(x.listed), level: inStr(x.level), areas: inNames(x.areas), what: inStr(x.what), why: inStr(x.why), note: inStr(x.note), sources: inSrcs(x.sources) })).filter((x) => x.name) } : null;
   return {
-    key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
+    rivals, key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
     report: r ? {
       title: inStr(r.title), asof: inStr(r.asof), version: inStr(r.version), summary: (Array.isArray(r.summary) ? r.summary : []).map(inStr).filter(Boolean),
       sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, title: inStr(x.title), sub: inStr(x.sub), md: inStr(x.md), blocks: inArr(x.blocks) })).filter((x) => x.title || x.md),
@@ -238,12 +241,12 @@ function inStageShort(x, v) {
   return m ? `${m[1].replace(/^(프리 ?|Pre-?)IPO$/i, 'Pre-IPO').replace('시리즈 ', '시리즈')} 완료` : r.split(/[,.(]/)[0].trim();
 }
 function inPickRow(key, x, no) {
-  const id = inRef(key, x), open = inS.open.has(id), v = inPickVals(key, x), stt = fsReqState(v.st), sc = x.score != null ? x.score.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) : '';
+  const id = inRef(key, x), open = inS.open.has(id), v = inPickVals(key, x), stt = fsReqState(v.st), rv = inRival(inS.d[key]?.data, x.name), sc = x.score != null ? x.score.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) : '';
   const fy = v.fy && v.fy !== '2025' && v.r25 != null ? v.fy : '', by = x.angle || '–', st = inStageShort(x, v);
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(id)}" data-no="${no}">
     <div class="ipo-line fs-cols in-pk">
       <div class="fs-c-no">${no}</div>
-      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="#facts/${encodeURIComponent(v.k)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.changed ? '<span class="rd-fs-tag in-new" title="이번 주 바뀐 점 있음">바뀜</span>' : ''}</div><div class="ipo-sub">${esc(x.stage)}</div>
+      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="#facts/${encodeURIComponent(v.k)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.changed ? '<span class="rd-fs-tag in-new" title="이번 주 바뀐 점 있음">바뀜</span>' : ''}${rv ? `<span class="rd-fs-tag rd-coi" title="${esc(rv.why)}">${esc(rv.level)}</span>` : ''}</div><div class="ipo-sub">${esc(x.stage)}</div>
         <dl class="fs-mg"><div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(v.r25)}</dd></div><div><dt>투자 단계</dt><dd>${esc(st || '–')}</dd></div></dl></div>
       <div class="fs-c-by">${esc(by)}</div>
       <div class="in-c-sc">${sc || '–'}</div>
@@ -327,6 +330,20 @@ function indFocus(ref) {
   return `#industry/${m[1]}/ipick`;
 }
 
+/* ---------- 경쟁사(12/22): rivals 칸. 이름, 기준 문구, 근거는 전부 자료에서(저장소가 공개) ---------- */
+const inRival = (d, name) => d?.rivals?.rows.find((r) => inKey(r.name) === inKey(name)) || null;
+function inRivalsHtml(d) {
+  const rv = d?.rivals; if (!rv || !rv.rows.length) return inEmpty('자료 준비 중');
+  const kr = rv.rows.filter((r) => r.listed !== '해외'), lv = [...new Set(kr.map((r) => r.level))];
+  const sets = [...lv.map((k) => [k, kr.filter((r) => r.level === k)]), ['해외', rv.rows.filter((r) => r.listed === '해외')]].filter(([, l]) => l.length);
+  const row = (r) => `<tr><td><b class="in-rv-n">${esc(r.name)}</b><span class="in-rv-s">${esc(r.listed)}</span></td><td data-l="겹치는 사업">${esc(r.areas.join(', '))}</td><td data-l="하는 일">${esc(r.what)}</td><td data-l="근거">${esc(r.why)}${inSrcHtml(r.sources)}</td><td data-l="우리 쪽 상태"${r.note ? '' : ' class="in-rv-x"'}>${r.note ? esc(r.note) : IN_NA}</td></tr>`;
+  const sum = sets.map(([k, l]) => `<span>${esc(k)} <b>${l.length}</b></span>`).join('') + (rv.asof ? `<span>${esc(inDay(rv.asof))} 기준</span>` : '');
+  return `${inTop(sum, 'industry/rivals')}
+    ${rv.basis.length ? `<section class="card in-rv-b"><div class="card-head"><h2>${esc(rv.title || '경쟁사')}</h2></div><div class="card-body"><ul>${rv.basis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></section>` : ''}
+    ${sets.map(([k, l]) => `<section class="card in-watch"><div class="card-head"><h2>${esc(k)}</h2><span class="meta">${l.length}곳</span></div><div class="card-body">${inTable(['회사', '겹치는 사업', '하는 일', '근거', '우리 쪽 상태'], l.map(row), ' in-tbl-rv')}</div></section>`).join('')}`;
+}
+async function renderIndRivals(host, key) { await inMount(host, key, 'in-rv-root', 'industry/rivals', inRivalsHtml); }
+
 /* ---------- 동향(스페이스테크 밖 산업): news 칸 ---------- */
 const IN_NHEAD = '<div class="ipo-head ipo-cols in-nw"><div>날짜</div><div>분류</div><div>제목</div><div>회사</div><div>출처</div></div>';
 function inNewsBody(d) {
@@ -388,6 +405,11 @@ TAB_INFO['industry/picks'] = {
       '파이프라인에 올리기를 누르면 출처 산업 리서치로 파이프라인에 올라갑니다.',
     ]],
   ],
+};
+TAB_INFO['industry/rivals'] = {
+  title: '경쟁사',
+  asof: '자료 data/industry/<산업>.json rivals(매주 월요일 갱신 때 같이 확인)',
+  rows: [['어떻게 보나', ['투자를 검토하기 전에 이해상충을 볼 회사 목록입니다. 나누는 기준은 맨 위 칸에 있고, 근거 아래 출처를 누르면 원문이 열립니다.', '주목 기업에 같은 회사가 있으면 회사 이름 옆에 겹침 표시가 붙습니다.']]],
 };
 TAB_INFO['industry/news'] = {
   title: '동향',

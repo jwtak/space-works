@@ -1040,6 +1040,7 @@ const DEAL_SCREENS = {
   sfund: ['우주 펀드', 'spark', () => (typeof renderSfund === 'function' ? renderSfund : null)], // sfund.js: 우주 투자조합과 투자기업, 조합끼리 겹치는 회사(2026-12-05). 사이드바 스페이스테크 둘째 탭
   ireport: ['산업보고서', 'file', () => (typeof renderIndReport === 'function' ? (h) => renderIndReport(h, indCur()) : null)], // industry.js: 산업 리서치(2026-12-22), 고른 산업(ui.indKey)으로 그림
   ipick: ['주목 기업', 'check', () => (typeof renderIndPicks === 'function' ? (h) => renderIndPicks(h, indCur()) : null)],
+  irival: ['경쟁사', 'flag', () => (typeof renderIndRivals === 'function' ? (h) => renderIndRivals(h, indCur()) : null)], // 이해상충을 볼 회사(12/22), 지금은 스페이스테크만
   inews: ['동향', 'news', () => (typeof renderIndNews === 'function' ? (h) => renderIndNews(h, indCur()) : null)],
   spr: ['스페이스 리포트', 'news', () => (typeof renderSpr === 'function' ? renderSpr : null)], // spr.js: 스페이스 리포트 초안 검수(2026-12-06). 읽기만, 승인은 approve.py
   snews: ['우주 뉴스', 'news', () => (typeof renderNews === 'function' ? (h) => renderNews(h, 'space') : null)], // 딜 뉴스의 우주·항공·방산 분류만(12/06)
@@ -1057,7 +1058,8 @@ const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', spac
    첫 탭 줄은 산업(industry.js indSegHtml, data/industry/index.json 순서), 둘째 줄은 산업보고서 | 주목 기업 | 동향(스페이스테크는 펀드·출자, 기업까지), 묶음 안 화면은 줄 오른쪽 끝에서 고름.
    주소 #industry/<산업>/<화면>. 옛 #spacetech, #deals/<스페이스테크 화면>도 그대로 열림(스페이스테크로) */
 const IND_HEAD = [['ireport', '산업보고서', 'file', ['ireport']], ['ipick', '주목 기업', 'check', ['ipick']]];
-const indGroups = (key) => (key === 'space' ? [...IND_HEAD, ...SPACE_GROUPS] : [...IND_HEAD, ['inews', '동향', 'news', ['inews']]]);
+const IND_RIVAL = ['irival', '경쟁사', 'flag', ['irival']];
+const indGroups = (key) => (key === 'space' ? [...IND_HEAD, IND_RIVAL, ...SPACE_GROUPS] : [...IND_HEAD, ['inews', '동향', 'news', ['inews']]]);
 const indOk = (k) => (k && (typeof indList === 'function' ? indList() : [{ key: 'space' }]).some((x) => x.key === k) ? k : '');
 function indCur() { return indOk(ui.indKey) || indOk(viewGet('ind.key', '')) || 'space'; }
 // 산업 안 주소 끝 → 화면 키. 빈 값은 그 산업에서 마지막으로 본 묶음(스페이스테크는 옛 deal.spacetech도), 묶음 이름은 그 묶음에서 마지막으로 본 화면
@@ -1069,7 +1071,7 @@ function indSub(key, s) {
   const last = viewGet(`deal.${g[0]}`, null);
   return g[3].includes(last) ? last : g[3][0];
 }
-const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', ...Object.fromEntries([...IND_HEAD, ...SPACE_GROUPS, ['inews', '', '', ['inews']]].flatMap((g) => g[3]).map((k) => [k, 'industry'])) }; // 나머지는 딜소싱
+const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', ...Object.fromEntries([...IND_HEAD, IND_RIVAL, ...SPACE_GROUPS, ['inews', '', '', ['inews']]].flatMap((g) => g[3]).map((k) => [k, 'industry'])) }; // 나머지는 딜소싱
 // 스페이스테크 › 상장·딜: 원래 화면을 우주 쪽만 걸러(space.js spView) 그린다. 안의 원래 화면은 작은 단추로 고르고 viewGet으로 기억(F5 그대로)
 const SP_SUBS = { slist: ['list', ['yesim', 'ipo']], sdeal: ['deal', ['round', 'yesim', 'sell', 'heir', 'kmx']] };
 function spSubRender(key) {

@@ -106,6 +106,15 @@
 .in-pane { max-width: none; }
 .in-page .ipo-dhead .rd-pipe { flex: none; }
 
+/* 경쟁사: 회사 | 겹치는 사업 | 하는 일 | 근거 | 우리 쪽 상태. 폰에서는 한 회사씩 세로로 */
+.in-page .uf-tbl.in-tbl-rv th:nth-child(1) { width: 14%; }
+.in-page .uf-tbl.in-tbl-rv th:nth-child(2) { width: 15%; }
+.in-page .uf-tbl.in-tbl-rv th:nth-child(5) { width: 17%; }
+.in-rv-n { display: block; font-weight: 600; color: var(--ink); }
+.in-rv-s { font-size: var(--fs-md); color: var(--text2); white-space: nowrap; }
+.in-tbl-rv .uf-srcs { margin-top: var(--sp-1); }
+.in-rv-b ul { margin: 0; padding-left: 18px; line-height: 24px; }
+
 /* 동향: 날짜 | 분류 | 제목 | 회사 | 출처 */
 .in-page .ipo-cols.in-nw { grid-template-columns: repeat(2, minmax(0, .7fr)) minmax(0, 3fr) repeat(2, minmax(0, .9fr)); }
 .in-nw-d { color: var(--text2); }
@@ -149,6 +158,17 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
   .in-page .ipo-line > .in-nw-d { grid-column: 2; grid-row: 1; font-size: var(--fs-md); }
   .in-page .rd-pair { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+  .in-page .uf-tbl.in-tbl-rv { display: block; min-width: 0; }
+  .in-tbl-rv thead { display: none; }
+  .in-tbl-rv tbody { display: block; }
+  .in-page .in-tbl-rv tr { display: block; padding: var(--sp-3) 0; }
+  .in-page .uf-tbl.in-tbl-rv td { display: block; width: 100%; padding: 2px 0; border: 0; }
+  .in-page .in-tbl-rv tbody tr + tr > * { border-top: 0; }
+  .in-page .in-tbl-rv tbody tr + tr { border-top: 1px solid var(--row); }
+  .in-tbl-rv td[data-l]::before { content: attr(data-l); display: block; margin-top: var(--sp-1); font-size: var(--fs-md); color: var(--text2); }
+  .in-tbl-rv td.in-rv-x { display: none; }
+  .in-page .in-tbl-rv td.in-rv-x { display: none; }
+  .in-rv-n { display: inline; margin-right: var(--sp-2); }
   .in-sum { padding: 0 var(--sp-4) var(--sp-2); }
   .in-top5 { padding: 0 var(--sp-1) var(--sp-2); }
   .in-top5 button { grid-template-columns: minmax(0, 1fr) 64px 28px; }
