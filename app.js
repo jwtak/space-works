@@ -1064,7 +1064,7 @@ const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인
 const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '펀드·출자', 'file', ['sfund', 'fund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];
 const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', space: '우주·방산 기업', slist: '상장', sdeal: '딜' };
 /* 사이드바 '산업 리서치'(12/22 사용자 "스페이스테크를 '산업 리서치' 뭐 이렇게 한 다음에 산업별로 좀 나눠놓으면", 1순위 스페이스테크, 2순위 보안).
-   첫 탭 줄은 산업(industry.js indSegHtml, data/industry/index.json 순서), 둘째 줄은 그 산업의 화면을 묶음 없이 한 줄로: 산업보고서 | 주목 기업 | 동향(스페이스테크는 리포트부터 딜까지 옛 화면).
+   첫 탭 줄은 산업(industry.js indSegHtml, data/industry/index.json 순서), 둘째 줄은 산업보고서 | 주목 기업 | 동향(스페이스테크는 펀드·출자, 기업까지), 묶음 안 화면은 줄 오른쪽 끝에서 고름.
    주소 #industry/<산업>/<화면>. 옛 #spacetech, #deals/<스페이스테크 화면>도 그대로 열림(스페이스테크로) */
 const IND_HEAD = [['ireport', '산업보고서', 'file', ['ireport']], ['ipick', '주목 기업', 'check', ['ipick']]];
 const indGroups = (key) => (key === 'space' ? [...IND_HEAD, ...SPACE_GROUPS] : [...IND_HEAD, ['inews', '동향', 'news', ['inews']]]);
@@ -1088,7 +1088,7 @@ function spSubRender(key) {
     host.className = `deal-${key} deal-${sub}`; // 오너기업은 #deal-host.deal-heir 규칙으로 pe.js 묶음 줄을 숨긴다
     const seg = `<div class="seg sp-subs" role="group" aria-label="원래 화면">${subs.map((s) => `<button type="button" data-sp-sub="${s}" class="${s === sub ? 'on' : ''}" aria-pressed="${s === sub}">${esc(DEAL_SCREENS[s][0])}</button>`).join('')}</div>`;
     // 하위 탭 줄 오른쪽 끝에 붙여 탐색 줄을 두 겹으로(12/06). 줄이 넘치면(폰의 딜 다섯 단추 등) 화면 위에 따로
-    const row = PAGE.querySelector('.deal-sub');
+    const row = PAGE.querySelector('.sub-row') ? null : PAGE.querySelector('.deal-sub'); // 산업 리서치는 줄 오른쪽 끝을 묶음 안 화면이 쓰므로 화면 위에 둔다
     host.innerHTML = '<div id="sp-sub-host"></div>';
     if (row) row.insertAdjacentHTML('beforeend', seg);
     if (!row || row.scrollWidth > row.clientWidth + 1) { row?.querySelector(':scope > .sp-subs')?.remove(); host.insertAdjacentHTML('afterbegin', seg); }
@@ -1154,9 +1154,9 @@ function renderDeals() {
   const at = (g) => (ik ? `#industry/${ik}/${g}` : `#deals/${g}`);
   const btn = (href, [t, i], on) => `<button type="button" role="tab" data-dt="${href}" aria-selected="${on}" class="${on ? 'on' : ''}">${i ? ico(i) : ''}${t}</button>`;
   let segs = '';
-  if (ik) { // 산업 리서치(12/22 다시): 첫 줄은 산업, 둘째 줄은 그 산업의 화면을 한 줄로 펼침(딜소싱과 같은 두 줄, 세 겹이 되지 않게)
+  if (ik) { // 산업 리서치(12/22): 첫 줄은 산업, 둘째 줄 왼쪽은 묶음(산업보고서, 주목 기업, 동향…), 오른쪽 끝은 그 묶음 안 화면
     viewSet(`deal.${grp[0]}`, k); viewSet(`ind.g.${ik}`, k); viewSet('ind.key', ik);
-    segs = `${typeof indSegHtml === 'function' ? indSegHtml(ik) : ''}<div class="deal-sub" role="tablist" aria-label="화면">${groups.flatMap((g) => g[3]).map((s) => btn(at(s), [SPACE_SHORT[s] || DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
+    segs = `${typeof indSegHtml === 'function' ? indSegHtml(ik) : ''}<div class="sub-row"><div class="deal-sub" role="tablist" aria-label="묶음">${groups.map(([g, t]) => btn(at(g), [t], g === grp[0])).join('')}</div>${grp[3].length < 2 ? '' : `<div class="seg" role="tablist" aria-label="${grp[1]} 화면">${grp[3].map((s) => btn(at(s), [SPACE_SHORT[s] || DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}</div>`;
   } else if (grp) {
     viewSet(`deal.${grp[0]}`, k);
     segs = `<div class="deal-seg" role="tablist">${groups.map(([g, t, i]) => btn(at(g), [t, i], g === grp[0])).join('')}</div>
