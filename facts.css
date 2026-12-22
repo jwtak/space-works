@@ -269,3 +269,20 @@ a.fs-srca:hover { color: var(--primary); text-decoration-color: currentColor; }
   .ipo-tabs.fs-pills { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; } /* #ipo-root·#rd-root .ipo-tabs 줄바꿈 규칙보다 앞서게 */
   .ipo-tabs.fs-pills::-webkit-scrollbar { display: none; }
 }
+
+/* 기사(12/22): 날짜 | 제목 | 매체 */
+.fs-nw { list-style: none; margin: 0; padding: 0; }
+.fs-nw li { display: grid; grid-template-columns: 104px minmax(0, 1fr) 120px; gap: 16px; padding: 10px 0; line-height: 24px; font-size: var(--fs-base); }
+.fs-nw li + li { border-top: 1px solid var(--row); }
+.fs-nw .d { color: var(--text2); font-variant-numeric: tabular-nums; }
+.fs-nw .t { min-width: 0; overflow-wrap: anywhere; }
+.fs-nw .t a { color: var(--ink); text-decoration: none; }
+.fs-nw .t a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.fs-nw .n { margin-left: 8px; color: var(--text2); white-space: nowrap; }
+.fs-nw .s { color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-nw-more { margin-top: 8px; }
+@media (max-width: 899px) {
+  .fs-nw li { grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; padding: 12px 0; }
+  .fs-nw .t { grid-column: 1 / -1; grid-row: 1; }
+  .fs-nw .d, .fs-nw .s { grid-row: 2; font-size: var(--fs-md); }
+}

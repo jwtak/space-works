@@ -42,6 +42,7 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
     '재무는 DART 감사보고서, 사람인(NICE), IR 값이고 단위는 억원입니다. \'확인 필요\'는 공개 자료로 확인하지 못한 칸입니다.',
     '글 끝의 출처를 누르면 그 기사나 자료가 새 탭으로 열립니다. 사업 칸의 매출 구성은 사업영역별 매출과 비중입니다.',
     '제품 칸의 사진은 회사 홈페이지에서 먼저 찾고, 없으면 올리브영, 무신사, 쿠팡 같은 판매처 사진을 씁니다. 사진 아래 괄호가 출처입니다. 엑셀에도 같은 사진이 들어갑니다.',
+    '기사 칸에는 최근 5년 동안 제목에 회사 이름이 나온 기사가 최신순으로 있습니다. 같은 내용을 여러 매체가 쓴 기사는 한 줄로 묶고 \'외 n건\'으로 적었습니다. 매일 11:00·16:00에 새 기사를 더합니다. 가칭으로 진행하는 딜은 기사를 찾지 않습니다.',
     '모회사와 함께 쓰는 텔레그램 방에서 그 회사 얘기가 나오면 투자 판단 아래에 모회사 의견 칸이 생깁니다. 날짜, 말한 분, 요지가 보이고 원문을 펼쳐 볼 수 있습니다.',
     '엑셀 다운로드는 지금 거른 목록을 보이는 순서대로 팀 파일함 팩트시트 엑셀과 같은 양식(요약 시트와 회사별 시트)으로 받습니다. 요청자를 고르면 파일 이름에 요청자가 붙고, 아직 만들어지지 않은 팩트시트는 빠집니다. 회사 하나만 받을 때는 팩트시트 화면 위 엑셀을 누릅니다.',
   ]],
@@ -296,7 +297,9 @@ function fsPipe(x) {
 
 // attr = 탭 버튼 속성(팩트시트 목록은 data-fs-tab, 요청한 회사·다른 화면 칸은 data-fq-tab). 탭 기억은 같이 쓴다
 function fsTabsPane(x, attr = 'data-fs-tab') {
-  const tabs = FS_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${fsS.tab === k}" class="${fsS.tab === k ? 'on' : ''}" ${attr}="${k}">${k === 'biz' && !fsHas(x.brand) ? '사업' : l}</button>`).join('');
+  fnLoad();
+  const list = fnRows(x).length ? [...FS_TABS, ['news', '기사']] : FS_TABS, cur = list.some(([k]) => k === fsS.tab) ? fsS.tab : 'inv';
+  const tabs = list.map(([k, l]) => `<button type="button" role="tab" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" ${attr}="${k}">${k === 'biz' && !fsHas(x.brand) ? '사업' : l}</button>`).join('');
   fsSrcSet(x);
   try {
     return `<div class="ipo-tabs fs-pills" role="tablist">${tabs}</div>
@@ -333,7 +336,42 @@ function fsReqBody(ref, f, name) {
   return `<div class="fq-fs" data-fq-fs="${esc(ref)}">${fsV(sum) ? `<p class="ipo-sum1">${esc(Array.isArray(sum) ? sum.join(' ') : sum)}</p>` : ''}${fsTabsPane(x, 'data-fq-tab')}</div>`;
 }
 
+/* 기사(2026-12-22 사용자 "그 회사 기사 모아보는 것도 좋을 듯"): 팀 파일함 news.json(fs_news.py, 제목에 회사 이름이 있는 기사만).
+   팩트시트를 열 때 한 번 읽고, 기사가 있는 회사에만 칸이 생긴다. rows = [[날짜, 매체, 제목, 주소, 같은 내용 기사 수]] */
+const FN_N = 10;
+const fnS = { at: 0, busy: null, items: {}, open: new Set() };
+function fnLoad() {
+  if (fnS.busy || (fnS.at && Date.now() - fnS.at < FS_TTL)) return;
+  fnS.busy = (async () => {
+    let ok = false;
+    try { const d = JSON.parse(await G.get(`${fsUrl(`${FS_DIR}/news.json`)}/content`, { type: 'text' }) || 'null'); if (d?.items && typeof d.items === 'object') { fnS.items = d.items; ok = true; } } catch { /* 못 읽으면 칸 없이 */ }
+    fnS.at = Date.now();
+    if (ok) { if (typeof fqPaint === 'function') fqPaint(); else fsSoloDraw(); }
+  })().finally(() => { fnS.busy = null; });
+}
+function fnRows(x) {
+  const seen = new Set();
+  return [x.key, x.kbKey, ...(x.alias || [])].flatMap((k) => (k && Array.isArray(fnS.items[k]?.rows) ? fnS.items[k].rows : []))
+    .filter((r) => Array.isArray(r) && r[2] && !seen.has(r[3]) && seen.add(r[3])).sort((a, b) => String(b[0]).localeCompare(String(a[0])));
+}
+function fnList(x) {
+  const rows = fnRows(x), all = fnS.open.has(x.key), cur = String(new Date().getFullYear());
+  const day = (d) => { const [y, m, dd] = String(d).split('-'); return y === cur ? `${+m}/${+dd}` : `${y}. ${+m}/${+dd}`; };
+  const li = (all ? rows : rows.slice(0, FN_N)).map(([d, s, t, u, n]) => `<li><span class="d">${esc(day(d))}</span><span class="t">${/^https?:/.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}${n ? `<span class="n">외 ${+n}건</span>` : ''}</span><span class="s">${esc(s)}</span></li>`).join('');
+  return `<ul class="fs-nw">${li}</ul>${rows.length > FN_N ? `<button type="button" class="btn ghost sm fs-nw-more" data-fn-more="${esc(x.key)}" aria-expanded="${all}">${all ? '접기' : `더 보기 (${rows.length - FN_N}건)`}</button>` : ''}`;
+}
+const fsPaneNews = (x) => `<section class="ipo-box"><div class="ipo-box-b">${fnList(x)}</div></section>`;
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest?.('[data-fn-more]'); if (!b) return;
+  const k = b.dataset.fnMore, on = !fnS.open.has(k), x = fsFind(k); if (!x) return;
+  if (on) fnS.open.add(k); else fnS.open.delete(k);
+  const box = b.parentElement; box.innerHTML = fnList(x);
+  box.querySelector('[data-fn-more]')?.focus({ preventScroll: true });
+  if (!on) box.closest('.fs-sec, .ipo-pane')?.scrollIntoView({ block: 'start' });
+});
+
 function fsPane(x) {
+  if (fsS.tab === 'news' && fnRows(x).length) return fsPaneNews(x);
   try { return ({ inv: fsPaneInv, ov: fsPaneOv, biz: fsPaneBiz, prod: fsPaneProd, fin: fsPaneFin, view: fsPaneView }[fsS.tab] || fsPaneInv)(x); }
   catch { return '<div class="empty">이 회사 자료 형식이 올바르지 않습니다</div>'; }
 }
@@ -644,8 +682,9 @@ function fsSoloOv(x) {
     ${fsV(x.growth) ? fsBox('성장 요약', fsBul(x.growth)) : ''}${fsDefBox(x)}</div>`;
 }
 function fsSoloBody(x) {
-  const pane = { ov: fsSoloOv, biz: fsPaneBiz, prod: fsPaneProd, fin: fsPaneFin, inv: fsPaneInv, view: fsPaneView, pco: () => `<section class="ipo-box"><div class="ipo-box-b">${pcoHtml(pcoFor(x.name))}</div></section>` };
-  const SECS = typeof pcoSecs === 'function' ? pcoSecs(FS_SECS, 'view', x.name) : FS_SECS; // 모회사 의견(pco.js)은 의견이 있을 때만
+  const pane = { ov: fsSoloOv, biz: fsPaneBiz, prod: fsPaneProd, fin: fsPaneFin, inv: fsPaneInv, view: fsPaneView, news: fsPaneNews, pco: () => `<section class="ipo-box"><div class="ipo-box-b">${pcoHtml(pcoFor(x.name))}</div></section>` };
+  const base = fnRows(x).length ? [...FS_SECS, ['news', '기사']] : FS_SECS; // 기사는 모은 것이 있을 때만
+  const SECS = typeof pcoSecs === 'function' ? pcoSecs(base, 'view', x.name) : base; // 모회사 의견(pco.js)은 의견이 있을 때만
   const secs = SECS.map(([k, t]) => {
     let b;
     try { b = pane[k](x); } catch { b = '<div class="empty">이 회사 자료 형식이 올바르지 않습니다</div>'; }
@@ -689,6 +728,7 @@ function fsSoloDraw() {
   fsPaintImgs(root);
   fsSoloToc(root);
   if (typeof pcoLoad === 'function') pcoLoad(fsSoloDraw);
+  fnLoad();
   if (fk) root.querySelector(fk)?.focus({ preventScroll: true });
 }
 
