@@ -6,7 +6,7 @@
    본문 마크다운은 spr.js srMd(제목, 문단, 표, 목록, 인용, 각주)와 spr.css .sr-doc를 그대로 씀. 목록과 펼친 칸은 ipo.css, 표는 sfund.css .uf-tbl */
 const IN_DEF = [{ key: 'space', name: '스페이스테크', order: 1 }, { key: 'security', name: '보안', order: 2 }]; // index.json이 없을 때
 const IN_TTL = 5 * 60 * 1000;
-const inS = { list: null, listAt: 0, listLoading: null, d: {}, open: new Set(viewGet('in.open', [])), vc: {}, q: '', ls: '', ag: '', nq: '', tag: '', host: null, focus: '' };
+const inS = { list: null, listAt: 0, listLoading: null, d: {}, open: new Set(viewGet('in.rsn', [])), vc: {}, q: '', ls: '', ag: '', nq: '', tag: '', host: null, focus: '' };
 
 /* ---------- 자료 ---------- */
 const inStr = (v) => (v == null || typeof v === 'object' ? '' : String(v).trim());
@@ -224,23 +224,32 @@ function inPickVals(key, x) {
   const fst = f?.stage && !fsIsNA(f.stage) ? f.stage : '', blank = !fst || (!f.rounds?.length && round && !/^외부 투자/.test(x.round) && /없음|미확인|확인 ?필요|확인 ?불가/.test(fst));
   return { ...n, ref, k, st, has: !!st?.fs, stage: blank ? round || fst : fst, inv: !!(f?.rounds?.length || x.raised), total: x.raised != null ? x.raised : f?.total ?? null };
 }
-const IN_PHEAD = '<div class="ipo-head fs-cols in-pk"><div>No.</div><div>회사</div><div class="fs-c-by">투자 방식</div><div class="fs-c-rev">최근 매출</div><div class="fs-c-opm">OPM</div><div class="fs-c-grow">매출 성장</div><div class="fs-c-stage">현재 투자 단계</div><div class="fs-c-total">누적 투자</div><div></div></div>';
+const IN_PHEAD = '<div class="ipo-head fs-cols in-pk"><div>No.</div><div>회사</div><div class="fs-c-by">투자 방식</div><div class="in-c-sc">점수</div><div class="fs-c-rev">최근 매출</div><div class="fs-c-opm">OPM</div><div class="fs-c-grow">매출 성장</div><div class="fs-c-stage">투자 단계</div><div class="fs-c-total">누적 투자</div><div></div></div>';
+// 투자 단계는 짧게(12/22 사용자 "시리즈B 완료 이 정도만"), 자세한 말은 '이유 보기'와 팩트시트에
+function inStageShort(x, v) {
+  if (x.listed && !/비상장/.test(x.listed)) return `${x.listed.replace(/ ?상장사?$/, '')} 상장`;
+  const r = String(x.round || v.stage || '').replace(/\([^)]*\)/g, '').trim();
+  if (/외부 투자 확인 안/.test(r)) return '확인 안 됨';
+  if (/외부 투자 없음/.test(r)) return '외부 투자 없음';
+  const m = /^(시드|시리즈 ?[A-Z]\d?|프리 ?IPO|Pre-?IPO)/i.exec(r);
+  return m ? `${m[1].replace(/^(프리 ?|Pre-?)IPO$/i, 'Pre-IPO').replace('시리즈 ', '시리즈')} 완료` : r.split(/[,.(]/)[0].trim();
+}
 function inPickRow(key, x, no) {
   const id = inRef(key, x), open = inS.open.has(id), v = inPickVals(key, x), stt = fsReqState(v.st), sc = x.score != null ? x.score.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) : '';
-  const fy = v.fy && v.fy !== '2025' && v.r25 != null ? v.fy : '', by = x.angle || '–', li = x.listed && !/비상장/.test(x.listed) ? x.listed : '';
+  const fy = v.fy && v.fy !== '2025' && v.r25 != null ? v.fy : '', by = x.angle || '–', st = inStageShort(x, v);
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(id)}" data-no="${no}">
     <div class="ipo-line fs-cols in-pk">
       <div class="fs-c-no">${no}</div>
-      <div class="fs-c-name"><div class="fs-name-l"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name)}</button>${li ? `<span class="rd-fs-tag">${esc(li)}</span>` : ''}${x.changed ? '<span class="rd-fs-tag in-new" title="이번 주 바뀐 점 있음">바뀜</span>' : ''}</div><div class="ipo-sub">${esc(x.stage)}</div>
-        <dl class="fs-mg"><div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(v.r25)}</dd></div><div><dt>투자 방식${sc ? ` ${esc(sc)}점` : ''}</dt><dd>${esc(by)}</dd></div></dl></div>
-      <div class="fs-c-by">${esc(by)}${sc ? `<div class="ipo-sub">${esc(sc)}점</div>` : ''}</div>
-      <div class="fs-c-rev">${fsEok(v.r25)}${v.r25 != null || v.o25 != null ? `<div class="ipo-sub">${fy ? `${fy}년 ` : ''}영업이익 ${fsEok(v.o25)}</div>` : ''}</div>
+      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="#facts/${encodeURIComponent(v.k)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.changed ? '<span class="rd-fs-tag in-new" title="이번 주 바뀐 점 있음">바뀜</span>' : ''}</div><div class="ipo-sub">${esc(x.stage)}</div>
+        <dl class="fs-mg"><div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(v.r25)}</dd></div><div><dt>투자 단계</dt><dd>${esc(st || '–')}</dd></div></dl></div>
+      <div class="fs-c-by">${esc(by)}</div>
+      <div class="in-c-sc">${sc || '–'}</div>
+      <div class="fs-c-rev">${fsEok(v.r25)}${fy ? `<span class="in-fy">${fy}</span>` : ''}</div>
       <div class="fs-c-opm">${fsOpm(v)}</div>
       <div class="fs-c-grow"><span class="${v.cagr > 0 ? 'fs-up' : v.cagr < 0 ? 'fs-dn' : ''}">${fsPct(v.cagr, true)}</span></div>
-      <div class="fs-c-stage${v.inv ? ' has' : ''}">${v.stage ? fsT(v.stage) : '<span class="muted">–</span>'}${stt ? `<div class="ipo-sub">팩트시트 ${stt}</div>` : ''}</div>
+      <div class="fs-c-stage">${st ? esc(st) : '<span class="muted">–</span>'}${stt ? `<div class="ipo-sub">팩트시트 ${stt}</div>` : ''}</div>
       <div class="fs-c-total">${fsTotal(v.total)}</div>
-      <div class="fs-c-chev">${inChev()}</div>
-      ${x.why && !open ? `<div class="in-why">${esc(x.why)}</div>` : ''}
+      <div class="fs-c-chev"><button type="button" class="btn sm in-rsn-b${open ? ' on' : ''}" data-in-rsn aria-expanded="${open}">${open ? '접기' : '이유 보기'}</button></div>
     </div>${open ? inPickDetail(key, x, v) : ''}</div>`;
 }
 function inPipeHtml(key, x) {
@@ -250,13 +259,11 @@ function inPipeHtml(key, x) {
   return has ? `<a class="ipo-a rd-pipe" href="#deals/pipeline" data-pp-ref="${esc(ref)}">${ico('done', 'sm')}파이프라인에 있음</a>`
     : `<button type="button" class="btn sm rd-pipe" data-in-pipe>${ico('plus', 'sm')}파이프라인에 올리기</button>`;
 }
+// '이유 보기': 주목 이유와 자세한 투자 단계, 위험만 짧게. 나머지는 줄을 누르면 새 창으로 뜨는 팩트시트에
 function inPickDetail(key, x, v = inPickVals(key, x)) {
-  const a = `${inKv('숫자', esc(x.numbers))}${inKv('위험', esc(x.risk))}${inKv('상장 일정', esc(x.ipo))}${inKv('바뀐 점', esc(x.changed))}`;
-  const b = `${inKv('종목코드', esc(x.ticker))}${inKv('추가', esc(inDay(x.added)))}${inKv('출처', inSrcHtml(x.sources))}`;
-  const solo = v.has ? `<a class="btn sm" href="#facts/${encodeURIComponent(v.k)}" target="_blank" rel="noopener">${ico('file', 'sm')}팩트시트 새 창</a>` : '';
-  const fs = typeof fqBox === 'function' ? fqBox(v.k, { name: x.name, stage: x.stage, why: x.why, numbers: x.numbers, listed: x.ticker ? `${x.listed}(${x.ticker})` : x.listed, round: x.round, ipo: x.ipo }, '산업 리서치') : '';
-  return `<div class="ipo-detail"><div class="ipo-dhead">${x.why ? `<p class="ipo-sum1">${esc(x.why)}</p>` : '<p></p>'}<div class="in-pacts">${solo}${inPipeHtml(key, x)}</div></div>
-    ${fs}<div class="ipo-pane in-pane"><div class="ipo-two-col"><div class="ipo-stack">${inBox('숫자와 위험', a)}</div><div class="ipo-stack">${inBox('자료', b)}</div></div></div></div>`;
+  const full = [v.stage, x.round && !String(v.stage || '').includes(x.round) ? `리서치 표기 ${x.round}${x.roundAt ? ` ${x.roundAt}` : ''}` : ''].filter(Boolean).join(' / ');
+  return `<div class="ipo-detail in-rsn"><div class="in-rsn-l">${inKv('주목 이유', esc(x.why))}${inKv('투자 단계', full ? fsT(full) : '')}${inKv('숫자', esc(x.numbers))}${inKv('위험', esc(x.risk))}${inKv('상장 일정', esc(x.ipo))}${inKv('바뀐 점', esc(x.changed))}${inKv('출처', inSrcHtml(x.sources))}</div>
+    <div class="in-pacts">${inPipeHtml(key, x)}</div></div>`;
 }
 const inAgs = (d) => { const m = new Map(); d.picks.forEach((x) => { if (x.angle) m.set(x.angle, (m.get(x.angle) || 0) + 1); }); return [...m].sort((p, q) => q[1] - p[1]).map(([k]) => k); };
 function inPicksBody(d) {
@@ -272,8 +279,9 @@ function inPicksHtml(d) {
   const sum = `<span>주목 <b>${d.picks.length}</b></span><span>비상장 <b>${un}</b></span>${ch ? `<span>이번 주 바뀜 <b>${ch}</b></span>` : ''}${/^\d{4}-\d{2}-\d{2}/.test(d.updated) ? `<span>${esc(inDay(d.updated))} 기준</span>` : ''}`;
   return `${inTop(sum, 'industry/picks')}
     <section class="card ipo-card"><div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="in-q" type="search" placeholder="회사, 분야, 이유로 검색" value="${esc(inS.q)}" autocomplete="off" aria-label="검색"></div>
-      <div class="seg">${IN_LS.map(([v, t]) => `<button type="button" data-in-ls="${v}" class="${inS.ls === v ? 'on' : ''}" aria-pressed="${inS.ls === v}">${t}</button>`).join('')}</div>
-      <div class="seg">${['', ...inAgs(d)].map((v) => `<button type="button" data-in-ag="${esc(v)}" class="${inS.ag === v ? 'on' : ''}" aria-pressed="${inS.ag === v}">${v ? esc(v) : '전체 방식'}</button>`).join('')}</div></div>
+    </div>
+      <div class="ipo-filter rd-finf"><div class="rd-fing"><span class="rd-finl">투자 방식</span><div class="seg" role="group">${['', ...inAgs(d)].map((v) => `<button type="button" data-in-ag="${esc(v)}" class="${inS.ag === v ? 'on' : ''}" aria-pressed="${inS.ag === v}">${v ? esc(v) : '전체'}</button>`).join('')}</div></div>
+        <div class="rd-fing"><span class="rd-finl">상장 여부</span><div class="seg" role="group">${IN_LS.map(([v, t]) => `<button type="button" data-in-ls="${v}" class="${inS.ls === v ? 'on' : ''}" aria-pressed="${inS.ls === v}">${t}</button>`).join('')}</div></div></div>
       <div class="ipo-body" id="in-pbody">${inPicksBody(d)}</div></section>
     ${d.watch.length ? `<section class="card in-watch"><div class="card-head"><h2>관찰</h2><span class="meta">${d.watch.length}곳</span></div><div class="card-body">${inTable(['회사', '관찰 이유'], d.watch.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.why ? esc(x.why) : IN_NA}</td></tr>`), ' in-tbl-1')}</div></section>` : ''}`;
 }
@@ -298,13 +306,12 @@ async function renderIndPicks(host, key) {
       const n = document.createElement('template'); n.innerHTML = inPickRow(key, x, +row.dataset.no || 1); row.replaceWith(n.content.firstElementChild);
       return;
     }
-    if (t.closest('a, input, select, button:not(.ipo-ttl), .ipo-detail')) return;
-    const row = t.closest('.ipo-row'); if (!row) return;
+    const row = t.closest('[data-in-rsn]')?.closest('.ipo-row'); if (!row) return; // 줄은 링크(팩트시트 새 창), 펼침은 '이유 보기'만
     const id = row.dataset.id, x = data()?.picks.find((p) => inRef(key, p) === id); if (!x) return;
     if (inS.open.has(id)) inS.open.delete(id); else inS.open.add(id);
-    viewSet('in.open', inS.open);
+    viewSet('in.rsn', inS.open);
     const n = document.createElement('template'); n.innerHTML = inPickRow(key, x, +row.dataset.no || 1); const nr = n.content.firstElementChild; row.replaceWith(nr);
-    nr.querySelector('.ipo-ttl')?.focus({ preventScroll: true });
+    nr.querySelector('[data-in-rsn]')?.focus({ preventScroll: true });
   });
   if (typeof fqLoad === 'function' && !fqS.at) await fqLoad().then(() => { if (root.isConnected) redraw(); }).catch(() => {}); // 팩트시트 자료가 오면 표 값을 채움
   if (inS.focus) { const r = [...root.querySelectorAll('.ipo-row')].find((e) => e.dataset.id === inS.focus); inS.focus = ''; r?.scrollIntoView({ block: 'center' }); }
@@ -312,7 +319,7 @@ async function renderIndPicks(host, key) {
 // 파이프라인 '원래 탭으로'(pipeline.js ppGoTab): ref ind:<산업>:<이름> → 그 산업 주목 기업에서 그 회사를 펼침
 function indFocus(ref) {
   const m = /^ind:([\w-]+):(.+)$/.exec(String(ref || '')); if (!m) return '';
-  Object.assign(inS, { q: '', ls: '', ag: '', focus: ref }); inS.open.add(ref); viewSet('in.open', inS.open);
+  Object.assign(inS, { q: '', ls: '', ag: '', focus: ref }); inS.open.add(ref); viewSet('in.rsn', inS.open);
   ui.indKey = m[1]; viewSet('ind.key', m[1]);
   return `#industry/${m[1]}/ipick`;
 }
@@ -369,9 +376,10 @@ TAB_INFO['industry/picks'] = {
   rows: [
     ['무엇인가', ['그 산업에서 우리 투자 방식(Pre-IPO, 시리즈B 이상 성장투자, 구주, 메자닌, 바이아웃)에 맞는 회사를 점수 높은 순으로 모은 것입니다. 관찰은 아직 점수를 매기지 않고 지켜보는 회사입니다.']],
     ['어떻게 보나', [
-      '열은 팩트시트 목록과 같습니다. 팩트시트가 있으면 그 값을, 아직 없으면 리서치에서 찾은 값을 보여 드립니다.',
-      '주목 기업에 새로 오른 회사는 팩트시트가 자동으로 요청되고 매일 11:00, 16:00에 만들어집니다. 다른 화면에서 이미 만든 회사는 그 팩트시트를 같이 씁니다.',
-      '회사를 누르면 팩트시트와 숫자, 위험, 상장 일정, 이번 주 바뀐 점, 출처가 펼쳐집니다. 바뀜 표시는 이번 갱신에서 내용이 바뀐 회사입니다.',
+      '회사를 누르면 팩트시트가 새 창으로 열립니다. 이유 보기를 누르면 주목 이유, 자세한 투자 단계, 위험, 상장 일정, 출처가 그 자리에 펼쳐집니다.',
+      '필터에서 투자 방식과 상장 여부를 고릅니다.',
+      '매출과 누적 투자는 공시로 맞춰 본 리서치 값이고, 없으면 팩트시트 값입니다. 매출은 2025년 기준이고 다른 해면 연도를 붙입니다.',
+      '주목 기업에 새로 오른 회사는 팩트시트가 자동으로 요청되고 매일 11:00, 16:00에 만들어집니다. 바뀜 표시는 이번 갱신에서 내용이 바뀐 회사입니다.',
       '파이프라인에 올리기를 누르면 출처 산업 리서치로 파이프라인에 올라갑니다.',
     ]],
   ],

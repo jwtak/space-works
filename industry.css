@@ -82,9 +82,19 @@
 .in-log li + li { border-top: 1px solid var(--row); }
 .in-log-d { color: var(--text3); font-variant-numeric: tabular-nums; }
 
-/* 주목 기업: 팩트시트 목록 열(facts.css .fs-cols) 그대로, 요청 칸 자리에 투자 방식과 점수. 마지막 칸은 펼침 표시만이라 좁게. 주목 이유는 값 아래 한 줄 */
-.in-page .fs-cols.in-pk { grid-template-columns: 40px minmax(0, 2fr) minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.8fr) minmax(0, .8fr) 24px; }
-.in-why { grid-column: 2 / -2; margin-top: calc(-1 * var(--sp-2)); overflow: hidden; color: var(--text2); font-size: var(--fs-base); line-height: var(--lh-base); text-overflow: ellipsis; white-space: nowrap; }
+/* 주목 기업: 팩트시트 목록 열(facts.css .fs-cols)에 투자 방식과 점수. 한 줄 높이로, 줄을 누르면 팩트시트 새 창, 이유는 '이유 보기' 단추로 펼침(12/22) */
+.in-page .fs-cols.in-pk { grid-template-columns: 32px minmax(0, 2.2fr) repeat(7, minmax(0, 1fr)) 88px; align-items: center; }
+.in-page .ipo-row { position: relative; }
+.in-page .ipo-row:has(.fs-go):hover > .ipo-line { background: var(--hover); }
+.in-page a.fs-go { color: var(--ink); } /* 줄 전체 누르기는 facts.css .fs-page a.fs-go */
+.in-page .in-pk > .fs-c-chev { justify-self: end; }
+.in-rsn-b { position: relative; z-index: 1; white-space: nowrap; }
+.in-rsn-b.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.in-fy { margin-left: var(--sp-1); color: var(--text3); font-size: var(--fs-md); }
+.in-page .ipo-detail.in-rsn { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: var(--sp-5); padding: var(--sp-3) 24px var(--sp-4) 72px; }
+.in-rsn-l { flex: 1; min-width: 0; max-width: 880px; }
+.in-rsn-l > .ipo-kv { padding: 6px 0; }
+.in-rsn-l > .ipo-kv:first-child .v { font-weight: 600; color: var(--ink); }
 .in-page .fs-name-l .rd-fs-tag { flex: none; margin: 0; }
 .in-page .ipo-dhead + .fq-box { margin-top: var(--sp-4); }
 .in-pacts { display: flex; flex: none; flex-wrap: wrap; gap: var(--sp-2); }
@@ -113,8 +123,8 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-acts { flex-flow: row wrap; margin-top: var(--sp-2); }
 }
 @container (max-width: 899px) {
-  .in-page .fs-cols.in-pk { grid-template-columns: 40px minmax(0, 1.8fr) minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, .8fr) 24px; }
-  .in-page .fs-c-opm, .in-page .fs-c-grow { display: none; }
+  .in-page .fs-cols.in-pk { grid-template-columns: 32px minmax(0, 2fr) repeat(5, minmax(0, 1fr)) 88px; }
+  .in-page .in-c-sc, .in-page .fs-c-grow { display: none; }
 }
 @container (max-width: 860px) {
   .in-hero, .in-bars.two { grid-template-columns: minmax(0, 1fr); }
@@ -125,13 +135,14 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-page .ipo-top .in-docs { margin-left: 0; }
   .in-page .ipo-head { display: none; }
   .in-page .fs-cols.in-pk { grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); padding: 12px var(--sp-4); }
-  .in-page .in-pk > :is(.fs-c-by, .fs-c-rev, .fs-c-opm, .fs-c-grow, .fs-c-stage, .fs-c-total) { display: none; }
+  .in-page .in-pk > :is(.fs-c-by, .in-c-sc, .fs-c-rev, .fs-c-opm, .fs-c-grow, .fs-c-stage, .fs-c-total) { display: none; }
   .in-page .in-pk > .fs-c-no { grid-column: 1; grid-row: 1; }
   .in-page .in-pk > .fs-c-no::before { content: none; }
   .in-page .in-pk > .fs-c-name { grid-column: 2; grid-row: 1; }
   .in-page .in-pk > .fs-c-chev { grid-column: 3; grid-row: 1; }
   .in-page .fs-mg { display: grid; }
-  .in-why { grid-column: 2 / -1; margin-top: var(--sp-1); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  .in-page .in-pk > .fs-c-chev { align-self: center; }
+  .in-page .ipo-detail.in-rsn { flex-direction: column; gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-4) 48px; }
   .in-page .ipo-cols.in-nw { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); }
   .in-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
   .in-page .ipo-line > .rd-mh { display: none; }
