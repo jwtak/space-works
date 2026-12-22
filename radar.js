@@ -669,7 +669,7 @@ function rdTouch(tab, id, patch) {
   const prev = rdS.dirty.get(key);
   const base = prev ? prev.base : (m ? { ...m } : null);
   if (!m) { m = { key, tab, name: x.name, status: '미접촉', note: '' }; rdS.marks.items.push(m); }
-  const e = { patch: { ...prev?.patch, ...patch }, seq: ++rdSeq, base, tab, name: x.name, at: rdNow(), by: G.account?.name || '' };
+  const e = { patch: { ...prev?.patch, ...patch }, seq: ++rdSeq, base, tab, name: x.name, at: rdNow(), by: myName() };
   Object.assign(m, patch, { tab, name: e.name, at: e.at, by: e.by });
   rdS.dirty.set(key, e);
   return true;

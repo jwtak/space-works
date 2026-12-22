@@ -178,7 +178,7 @@ async function fcReadMarks() {
 }
 // 한 줄 저장: 최신본을 읽어 그 id만 바꿔 쓴다(다른 분이 그사이 고쳤으면 409 → 다시 읽고 다시 씀)
 async function fcMark(id, patch) {
-  const me = (typeof G === 'object' && (G.account?.name || '')) || '';
+  const me = typeof myName === 'function' ? myName() : '';
   for (let i = 0; i < 3; i++) {
     const cur = fcS.marks.items.filter((m) => m.id !== id), old = fcMarkOf(id) || {};
     const next = patch ? [...cur, { ...old, ...patch, id, by: me, at: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) }] /* 한국 시각 */ : cur;

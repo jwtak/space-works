@@ -250,7 +250,7 @@ function rnTouch(e, patch) {
   let m = tgMark(key);
   const prev = tgS.dirty.get(key), base = prev ? prev.base : (m ? { ...m } : null);
   if (!m) { m = { key, tab, name: e.name, status: '미접촉', note: '' }; tgS.marks.items.push(m); }
-  const d = { patch: { ...prev?.patch, ...patch }, seq: ++tgSeq, base, name: e.name, tab, at: tgNow(), by: G.account?.name || '' };
+  const d = { patch: { ...prev?.patch, ...patch }, seq: ++tgSeq, base, name: e.name, tab, at: tgNow(), by: myName() };
   Object.assign(m, patch, { tab, name: d.name, at: d.at, by: d.by });
   tgS.dirty.set(key, d);
   tgSaveMarks().finally(() => rnDraw());

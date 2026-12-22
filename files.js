@@ -170,7 +170,7 @@ function flDraw() {
 }
 
 function flRowHTML(it) {
-  const by = it.lastModifiedBy?.user?.displayName || '';
+  const by = dispName(it.lastModifiedBy?.user?.displayName);
   const where = flS.results ? flPathOf(it) : '';
   return `<div class="fl-row fl-item${flS.sel.has(it.id) ? ' on' : ''}" role="row" data-id="${esc(it.id)}">
     <span class="c-ck">${flLocked(it) ? '' : `<input type="checkbox" class="check" aria-label="${esc(it.name)} 선택" ${flS.sel.has(it.id) ? 'checked' : ''}>`}</span>

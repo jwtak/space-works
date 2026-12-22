@@ -132,7 +132,7 @@ function ipoTouch(code, patch) {
   const prev = ipoState.dirty.get(code);
   const base = prev ? prev.base : (m ? { ...m } : null);
   if (!m) { m = { code, name: x.name, status: '미접촉', note: '' }; ipoState.marks.items.push(m); }
-  const e = { patch: { ...prev?.patch, ...patch }, seq: ++ipoSeq, base, name: x.name, at: ipoNow(), by: G.account?.name || '' };
+  const e = { patch: { ...prev?.patch, ...patch }, seq: ++ipoSeq, base, name: x.name, at: ipoNow(), by: myName() };
   Object.assign(m, patch, { name: e.name, at: e.at, by: e.by });
   ipoState.dirty.set(code, e);
 }

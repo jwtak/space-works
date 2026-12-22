@@ -212,7 +212,7 @@ function peTouch(id, patch) {
   let m = peMark(x.key);
   const prev = peS.dirty.get(x.key), base = prev ? prev.base : (m ? { ...m } : null);
   if (!m) { m = { key: x.key, tab: 'pe', name: x.name, status: '미접촉', note: '' }; peS.marks.items.push(m); }
-  const e = { patch: { ...prev?.patch, ...patch }, seq: ++peSeq, base, name: x.name, at: peNow(), by: G.account?.name || '' };
+  const e = { patch: { ...prev?.patch, ...patch }, seq: ++peSeq, base, name: x.name, at: peNow(), by: myName() };
   Object.assign(m, patch, { tab: 'pe', name: e.name, at: e.at, by: e.by });
   peS.dirty.set(x.key, e);
   return true;

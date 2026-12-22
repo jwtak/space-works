@@ -143,7 +143,7 @@ function fqToggle(ref) {
   const c = fqS.ctx.get(ref);
   if (!c || !fqS.at || fqS.err || fqS.busy.has(ref)) return;
   const add = !fqState(ref, c.legacy).wait; // 요청 중이면 취소, 아니면 (다시) 요청
-  const rec = add ? { key: ref, name: c.name, src: c.label, hint: c.hint(), at: fqNow(), by: G.account?.name || '', byEmail: fqMe().email } : null;
+  const rec = add ? { key: ref, name: c.name, src: c.label, hint: c.hint(), at: fqNow(), by: myName(), byEmail: fqMe().email } : null;
   // 요청을 지우면 '요청한 회사' 목록에서도 빠지므로, 만든 팩트시트가 있으면 취소는 예전 요청 시각으로 되돌린다
   const prev = fqS.req.find((x) => x.key === ref), fs = fqState(ref, c.legacy).fs;
   const apply = (items) => {
@@ -194,7 +194,7 @@ async function fqEnsure(list) {
 /* ---------- 팩트시트 탭 목록 자료 ---------- */
 // 요청자 이메일: 옛 주소(@spaceinve.com)도 같은 사람
 const fqMail = (s) => String(s || '').toLowerCase().replace(/@spaceinve\.com$/, '@universeinvest.co.kr');
-const fqMe = () => ({ email: fqMail(G.account?.username), name: G.account?.name || '' });
+const fqMe = () => ({ email: fqMail(G.account?.username), name: myName() });
 // 요청한 회사 + 요청 없이 만들어진 것(옛 주관사 선정). 대기·실패 먼저, 그다음 최근 작성순
 function fqItems() {
   const keys = new Set([...fqS.req.map((r) => r.key), ...Object.keys(fqS.out?.items || {})]);

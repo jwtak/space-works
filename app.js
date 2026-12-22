@@ -230,7 +230,9 @@ const homeNotesHtml = () => S.notes.slice(0, 4).map((n) => `
 const homeNotesBind = (root) => root.querySelectorAll('[data-note]').forEach((el) => el.addEventListener('click', () => { ui.note = el.dataset.note; location.hash = '#notes'; }));
 
 /* 로그인한 사람 이름·직급 (대표님도 각자 계정으로 쓴다) */
-const myName = () => (S?.me?.displayName || G.account?.name || '').replace(/\s*\(.*\)$/, '');
+// 계정 표시 이름에서 사람 이름만: "탁지원/대리/유니버스인베스트먼트", "탁지원 대리", "탁지원 (대리)" 모두 "탁지원". myName과 파일 수정자, 일정 참석자 표시에 쓴다
+const dispName = (s) => { const t = String(s || '').split('/')[0].replace(/\s*\(.*\)$/, '').trim(); return PEOPLE.find((p) => t.includes(p)) || t; };
+const myName = () => dispName(S?.me?.displayName || G.account?.name);
 // 회사 계정에 부서·직급이 비어 있으면 이 표로 채운다
 const TITLES = { 'jw.tak@universeinvest.co.kr': ['투자운용본부', '대리'], 'sunyeul.yu@universeinvest.co.kr': ['', '대표'], 'chungjun.bae@universeinvest.co.kr': ['', '대표'], 'jw.tak@spaceinve.com': ['투자운용본부', '대리'], 'sunyeul.yu@spaceinve.com': ['', '대표'], 'chungjun.bae@spaceinve.com': ['', '대표'] };
 // 일정 담당자: Outlook 분류(categories)에 이름으로 저장. 분류가 없으면 제목 앞 "(탁지원)"에서 읽는다
@@ -1822,7 +1824,7 @@ async function openEventView(e, onDone) {
     if (e.allDay) ed = ymd(addDays(parse(ed), -1));
     const when = e.allDay ? `${mdw(sd)}${ed > sd ? ` ~ ${mdw(ed)}` : ''} 종일`
       : `${mdw(sd)} ${e.start.slice(11, 16)} ~ ${ed > sd ? `${mdw(ed)} ` : ''}${e.end.slice(11, 16)}`;
-    const who = (det.attendees || []).map((a) => a.emailAddress?.name || a.emailAddress?.address).filter(Boolean);
+    const who = (det.attendees || []).map((a) => (a.emailAddress?.name ? dispName(a.emailAddress.name) : a.emailAddress?.address)).filter(Boolean);
     const note = (det.body?.content || '').split(/_{10,}/)[0].trim(); // Teams 초대 안내문(밑줄 구분선 아래)은 뺀다
     const row = (l, v) => (v ? `<div class="r"><label>${l}</label><div class="v">${v}</div></div>` : '');
     // 참석자 있는 회의·받은 초대도 회사 캘린더에 연결할 수 있다(원래 일정은 그대로, OUTLOOK.link)
@@ -1835,7 +1837,7 @@ async function openEventView(e, onDone) {
         ${row('캘린더', calHtml)}
         ${row('일시', esc(when))}
         ${row('담당자', esc(evOwners(e).join(', ')))}
-        ${row('주최자', e.organizer_me ? '' : esc(e.organizer || ''))}
+        ${row('주최자', e.organizer_me ? '' : esc(dispName(e.organizer)))}
         ${row('참석자', esc(who.join(', ')))}
         ${row('장소', esc(e.location || ''))}
         ${row('내용', esc(note))}

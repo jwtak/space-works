@@ -107,10 +107,12 @@ function pipeLoad(force) {
   return ppS.loading;
 }
 
+// 파일 수정자 표시 이름에서 이름만("탁지원/대리/…" → "탁지원"). 딜 노트 머리 '누가 수정'에 쓴다
+const ppPerson = (s) => (typeof dispName === 'function' ? dispName(s) : String(s || '').split('/')[0].trim());
 const ppNow = () => { const d = new Date(); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 // 로그인한 사람 이름: 담당 목록(PEOPLE)과 같은 표기로(app.js 일정 담당자와 같은 방식)
 const ppMe = () => {
-  const n = typeof myName === 'function' ? myName() : String(G.account?.name || '').replace(/\s*\(.*\)$/, '');
+  const n = typeof myName === 'function' ? myName() : String(G.account?.name || '').split('/')[0].replace(/\s*\(.*\)$/, '').trim();
   return (typeof PEOPLE !== 'undefined' && Array.isArray(PEOPLE) && PEOPLE.find((p) => n.includes(p))) || n;
 };
 const ppKey = (s) => String(s || '').replace(/\(주\)|㈜|주식회사|\s/g, '').toLowerCase();
@@ -484,7 +486,7 @@ async function ppNoteLoad(id) {
   ppT.note.set(id, { loading: true });
   try {
     const text = await G.get(`/drives/${flDrive()}/items/${it.id}/content`, { type: 'text' });
-    ppT.note.set(id, { text, ver: it.eTag, itemId: it.id, name: it.name, mtime: it.lastModifiedDateTime, by: it.lastModifiedBy?.user?.displayName || '' });
+    ppT.note.set(id, { text, ver: it.eTag, itemId: it.id, name: it.name, mtime: it.lastModifiedDateTime, by: ppPerson(it.lastModifiedBy?.user?.displayName) });
   } catch (e) { ppT.note.set(id, { err: e.message }); }
   ppDtPaint(id);
 }
@@ -623,7 +625,7 @@ async function ppNoteSave(id) {
   const btn = ppS.host?.querySelector(`[data-pp-dbody="${CSS.escape(id)}"] [data-pp-nsave]`); if (btn) btn.disabled = true;
   try {
     const r = await G.put(`/drives/${flDrive()}/items/${n.itemId}/content`, e.text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'If-Match': n.ver } });
-    ppT.note.set(id, { ...n, text: e.text, ver: r.eTag, mtime: r.lastModifiedDateTime, by: r.lastModifiedBy?.user?.displayName || n.by });
+    ppT.note.set(id, { ...n, text: e.text, ver: r.eTag, mtime: r.lastModifiedDateTime, by: ppPerson(r.lastModifiedBy?.user?.displayName) || n.by });
     ppT.edit = null; toast('검토 노트를 저장했습니다');
     const bd = ppS.host?.querySelector(`[data-pp-dbody="${CSS.escape(id)}"]`); if (bd) bd.innerHTML = '';
     ppDtPaint(id); ppFilesLoad(id, true);

@@ -147,7 +147,7 @@ function siTouch(e, patch) {
   let m = tgMark(e.id);
   const prev = tgS.dirty.get(e.id), base = prev ? prev.base : (m ? { ...m } : null);
   if (!m) { m = { key: e.id, tab: 'si', name: e.name, status: '미접촉', note: '' }; tgS.marks.items.push(m); }
-  const d = { patch: { ...prev?.patch, ...patch }, seq: ++tgSeq, base, name: e.name, tab: 'si', at: tgNow(), by: G.account?.name || '' };
+  const d = { patch: { ...prev?.patch, ...patch }, seq: ++tgSeq, base, name: e.name, tab: 'si', at: tgNow(), by: myName() };
   Object.assign(m, patch, { tab: 'si', name: d.name, at: d.at, by: d.by });
   tgS.dirty.set(e.id, d);
   // 저장이 되돌려졌으면(권한·충돌) 그 행 표시를 다시 맞춘다

@@ -228,7 +228,7 @@ function tgTouch(id, patch) {
   let m = tgMark(x.id);
   const prev = tgS.dirty.get(x.id), base = prev ? prev.base : (m ? { ...m } : null);
   if (!m) { m = { key: x.id, tab, name: x.name, status: '미접촉', note: '' }; tgS.marks.items.push(m); }
-  const e = { patch: { ...prev?.patch, ...patch }, seq: ++tgSeq, base, name: x.name, tab, at: tgNow(), by: G.account?.name || '' };
+  const e = { patch: { ...prev?.patch, ...patch }, seq: ++tgSeq, base, name: x.name, tab, at: tgNow(), by: myName() };
   Object.assign(m, patch, { tab, name: e.name, at: e.at, by: e.by });
   tgS.dirty.set(x.id, e);
   return true;
