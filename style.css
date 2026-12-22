@@ -880,7 +880,8 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 760px) {
-  .mhome .mh-today { border-bottom: 8px solid var(--row); }
+  .mhome .mh-today, .mhome .mh-cal { border-bottom: 8px solid var(--row); }
+  .mhome .mh-cal .cal-filter { display: none; } /* 달력 종류 고르기는 일정 화면에서(고른 것은 홈에도 그대로) */
   .mhome .mh-grid { padding-top: var(--sp-2); } /* 12/16 메뉴가 인사 바로 아래로 올라와 위 여백을 줄임 */
 }
 

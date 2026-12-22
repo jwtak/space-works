@@ -932,7 +932,7 @@ function homePrenew() {
   prenewHomeBlock().then((h) => { const box = $('#home-pn'); if (!box) return; if (h) { box.outerHTML = h; prenewBind($('#home-pn')); } else box.remove(); }).catch(() => { $('#home-pn')?.remove(); });
 }
 
-// ---------- 폰 첫 화면: 인사 → 메뉴 모음(하이웍스 앱처럼) → 오늘 한 묶음. 12/06 오늘을 위로 올렸다가 12/16 사용자 "일정이 메일 등 네모 박스보다 위에 보이지 않게"로 메뉴를 다시 위로 ----------
+// ---------- 폰 첫 화면: 인사 → 메뉴 모음(하이웍스 앱처럼) → 오늘 한 묶음. 12/06 오늘을 위로 올렸다가 12/16 사용자 "일정이 메일 등 네모 박스보다 위에 보이지 않게"로 메뉴를 다시 위로, 12/22 사용자 "달력 넣어놓기로 했잖아"로 오늘 목록 자리에 월 달력(펼친 채, 고른 날 일정이 바로 아래) ----------
 function renderHomeMobile() {
   const td = today(), d = new Date();
   const open = tmTodos();
@@ -971,13 +971,10 @@ function renderHomeMobile() {
       ${ms.length ? `<div class="mh-dd">${ms.map((m) => `<a class="mh-ddc" href="#calendar"><span>${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><b>D-${diffDays(m.date, td)}</b></a>`).join('')}</div>` : ''}
     </section>
     <nav class="mh-grid${quick ? ' mh-grid-q' : ''}">${quick ? `${quick.map(mItem).join('')}<a href="#" class="mh-it" data-hm-all><span class="mh-ic">${ico('grid')}</span><span class="mh-t">전체</span></a>` : menu.map(mItem).join('')}</nav>
-    <section class="mh-today">
-      <div class="mh-head"><h2>오늘</h2></div>
-      <ul class="mh-list" id="mh-ev"><li class="mh-empty">불러오는 중…</li></ul>
-      ${over.length || dueToday.length ? `<div class="mh-sub">할 일</div><ul class="mh-list">${[...over, ...dueToday].slice(0, 5).map((t) => `
+    <section class="card mh-cal" id="home-month"></section>
+    ${over.length || dueToday.length ? `<section class="mh-today"><div class="mh-head"><h2>할 일</h2></div><ul class="mh-list">${[...over, ...dueToday].slice(0, 5).map((t) => `
         <li><input type="checkbox" class="check" data-toggle="${esc(t.id)}" aria-label="완료"><span class="mh-tt">${esc(t.title)}</span><span class="mh-due ${t.due < td ? 'red' : 'blue'}">${t.due < td ? `${diffDays(td, t.due)}일 지남` : '오늘'}</span></li>`).join('')}</ul>
-        ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}` : ''}
-    </section>
+        ${over.length + dueToday.length > 5 ? `<a class="mh-more" href="#todos">할 일 ${over.length + dueToday.length}건 모두 보기</a>` : ''}</section>` : ''}
     <div id="home-mb" hidden></div>
     <div id="home-pn"></div>
     <div id="home-exit"></div>
@@ -995,16 +992,9 @@ function renderHomeMobile() {
       el.querySelector('[data-brief]')?.addEventListener('click', (ev) => { ev.preventDefault(); close(); setTimeout(() => briefOpen({ preventDefault() {} }), 150); });
     });
   });
-  const s0 = new Date(); s0.setHours(0, 0, 0, 0);
-  fetchCal(ymd(s0), ymd(addDays(s0, 1))).then((r) => {
-    const box = $('#mh-ev'); if (!box) return;
-    const ev = r.events.filter((e) => !e.cancelled);
-    box.previousElementSibling?.matches('.cal-stale') && box.previousElementSibling.remove();
-    if (r.stale) box.insertAdjacentHTML('beforebegin', calStaleBar(r.stale));
-    box.innerHTML = ev.map((e) => `<li class="click" ${e.editable ? `data-ev="${esc(e.id)}"` : 'data-go="#calendar"'}><span class="mh-time">${e.allDay ? '종일' : e.start.slice(11, 16)}</span><span class="mh-tt">${esc(e.subject)}</span>${e.location ? `<span class="mh-loc">${esc(e.location)}</span>` : ''}</li>`).join('') || '<li class="mh-empty">오늘 일정이 없습니다.</li>';
-    box.querySelectorAll('[data-go]').forEach((li) => li.addEventListener('click', () => { location.hash = li.dataset.go; }));
-    box.querySelectorAll('[data-ev]').forEach((li) => li.addEventListener('click', () => openEventModal(li.dataset.ev, r.events, () => { delete CALC[`${ymd(s0)}|${ymd(addDays(s0, 1))}`]; renderHome(); })));
-  }).catch((e) => { const box = $('#mh-ev'); if (box) box.innerHTML = `<li class="mh-empty">${esc(errShow(e.message))}</li>`; });
+  ui.monthOpen ??= true; // 폰 홈도 월 전체가 기본, '접기'로 한 주만
+  if (ui.homeDay !== td) { ui.homeDay = td; ui.month = new Date(d.getFullYear(), d.getMonth(), 1); ui.selDay = td; } // 처음 열 때는 오늘
+  mountMonth($('#home-month'));
   homePrenew();
   homeExit();
   if (typeof mbMount === 'function') mbMount();
