@@ -489,3 +489,43 @@
   .sl-apv, .sl-dv .sl-apv { min-width: calc(var(--k, var(--n)) * 72px); }
   .sl-dv .sl-apv-y { display: none; } /* 문서 보기 결재 칸은 230 폭에 셋이 들어가 날짜 10자가 칸을 넘으므로 연도를 뺌 */
 }
+/* 12/22 날인 대장: 짧은 값 칸은 고정 폭, 문서가 남는 폭(제출처는 문서 아래, 해시는 문서 보기에) */
+@media screen and (min-width: 761px) {
+  .sl-book:not(.sl-xl) { table-layout: fixed; }
+  .sl-book:not(.sl-xl) th:nth-child(1), .sl-book:not(.sl-xl) th:nth-child(2) { width: 100px; }
+  .sl-book:not(.sl-xl) th:nth-child(3) { width: 60px; }
+  .sl-book:not(.sl-xl) th:nth-child(5) { width: 128px; }
+  .sl-book:not(.sl-xl) th:nth-child(6), .sl-book:not(.sl-xl) th:nth-child(7) { width: 76px; }
+  .sl-book:not(.sl-xl) th:nth-child(8) { width: 124px; }
+  .sl-book:not(.sl-xl) td .sl-n { white-space: nowrap; }
+}
+/* 좁은 PC 화면: 구분과 요청은 문서 보기에 있으니 접고 문서 칸을 넓힘 */
+@media screen and (min-width: 761px) and (max-width: 1320px) {
+  .sl-book:not(.sl-xl) :is(th, td):nth-child(3), .sl-book:not(.sl-xl) :is(th, td):nth-child(6) { display: none; }
+  .sl-book:not(.sl-xl) th:nth-child(1) { width: 92px; }
+  .sl-book:not(.sl-xl) th:nth-child(2) { width: 78px; }
+  .sl-book:not(.sl-xl) th:nth-child(5) { width: 96px; }
+  .sl-book:not(.sl-xl) th:nth-child(7) { width: 64px; }
+  .sl-book:not(.sl-xl) th:nth-child(8) { width: 100px; }
+}
+@media screen and (max-width: 760px) { .sl-book td[data-h="날짜"]:not(:has(.sl-n:not(:empty))) { display: none; } }
+/* 12/22 실물 날인: 작성 화면과 기록 창의 문서별 부수 */
+.sl-phh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.sl-phs { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-base); }
+.sl-phs .select { width: 160px; }
+.sl-pds { border-top: 1px solid var(--line2); margin-bottom: var(--sp-3); }
+.sl-pd { display: grid; grid-template-columns: minmax(0, 1fr) 112px 128px; gap: var(--sp-2); align-items: center; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.sl-pdx { grid-template-columns: minmax(0, 1fr) 128px 128px 32px; }
+.sl-pd .input { width: 100%; min-width: 0; }
+.sl-pdh { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 600; color: var(--text2); }
+.sl-pdh span + span, .sl-pdx.sl-pdh span { padding-left: calc(var(--sp-3) + 1px); }
+.sl-pdn { font-size: var(--fs-base); line-height: var(--lh-base); overflow-wrap: anywhere; }
+.sl-pd .sl-x { justify-self: center; }
+.sl-dbody .sl-pht { width: 100%; margin: var(--sp-3) 0 0; }
+@media screen and (max-width: 760px) {
+  .sl-phs, .sl-phh .btn { width: 100%; } .sl-phs .select { flex: 1; height: var(--h-lg); } .sl-phh .btn { height: var(--h-lg); justify-content: center; }
+  .sl-pd { grid-template-columns: minmax(0, 1fr) 72px 104px; } .sl-pd .input { height: var(--h-lg); }
+  .sl-pdx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; } .sl-pdx [data-pf="t"] { grid-column: 1 / -1; } .sl-pdx.sl-pdh span:first-child { display: none; }
+  .sl-head .act { flex-wrap: wrap; } .sl-head .act .btn { flex: 1 1 40%; }
+  .sl-pht th:not(:first-child), .sl-pht td:not(:first-child) { width: 84px; }
+}

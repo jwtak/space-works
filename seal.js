@@ -22,6 +22,9 @@
        12/15 승인만(noseal: true, 사용자 「사용인감 없어도 되지. 이건 전자서명인데」): 외부 전자계약처럼 이미 다른 방식으로 서명한 문서를 대표님 승인만 받을 때.
          순차 결재만. 날인 자리, 사용인감 사본 없이 결재 요청. 최종 승인 때 날인본과 송부용은 만들지 않고 감사 기록 한 쪽짜리 '감사기록.pdf'만 저장,
          approved { at, by, no, srv, audit { path, sha, size }, copy? } (signed 대신). 대장 '날인'은 '승인만', 해시는 원본. 서버 기록은 submit, approve 그대로
+       12/22 실물 날인(phys, 사용자 「법인인감 실물날인한 것도 사전에 결재, 인감은 실물로 찍을 것이니 직인은 생략」): 승인만과 같은 흐름(noseal: true)에
+         phys { seal '법인인감'|'사용인감', docs[{ t 문서명, n 날인 부수, c 인감증명서(사용인감계) 부수 }] }. 직인 자리와 이미지 없음.
+         최종 승인 때 대장에 kind 'p', req, docs, date ''(날인 대기)로 올리고, 찍은 뒤 '실물 날인 기록'에서 날짜, 날인자, 부수, 금고 반납을 적으면 엑셀 대장에 문서마다 한 줄(slXlPhys)
        book[] { no 'YYYY-NNN'(실물과 전자 한 번호 체계), kind 'e'|'p', date, title, party, seal, reqBy, appBy, sealBy, req?, sha?, ret?{ st, by, at }, memo, wby, wat }
        drafts[] 임시저장(12/09, 하이웍스 임시저장함): { id, title, kind, party, purpose, memo, parent, mode, reviewer, cos[], cc[], mail, by, at, upd,
                 file { name, size, pages, orig, path } | null, atts[], marks[], from? }. reqs와 따로 둬서 결재함, 대장, 서버 기록, 알림에 안 섞임.
@@ -41,7 +44,7 @@ const SL_DEPT = '투자운용본부'; // 문서 보기 '기안 부서'(메일 �
 const SL_USERS = () => Object.values(PEOPLE_MAIL); // 전자서명을 쓸 수 있는 계정(지금은 세 분만. 모회사 계정 등은 메뉴도 안 보임)
 const slAllowed = () => SL_USERS().some((m) => mailId(m) === mailId(G.account?.username));
 const SL_MAX = 30 * 1024 * 1024;
-// 문서 종류와 안내(compliance 규정 노트 5-3절 「웍스 화면 문서 종류별 안내」 12/8 초안 그대로). block: 'phys' 실물 인감 대상, 'none' 날인 없음 → 요청을 올리지 않음
+// 문서 종류와 안내(compliance 규정 노트 5-3절 「웍스 화면 문서 종류별 안내」 12/8 초안 그대로). phys: 실물 날인 결재로 고정(12/22, 전에는 막음), block 'none' 날인 없음 → 요청을 올리지 않음
 const SL_COMMON = '사내 전자서명(인증서 미사용). 상대방이나 제출처가 정한 서명 방식이 있으면 그 방식 우선';
 const SL_KINDS = [
   { k: 'internal', n: '사내 품의, 내부 확인서', note: '웍스 날인 사용' },
@@ -52,9 +55,9 @@ const SL_KINDS = [
   { k: 'parent', n: '모회사 보고, 품의', note: '모회사 전자결재 기준. 모회사와의 거래는 당사 이사회 승인 기록 첨부' },
   { k: 'etc', n: '그 밖의 문서', note: '' },
   { k: 'deck', n: '회사소개서 등 대외 자료', note: '날인 없이 PDF 발송', block: 'none' },
-  { k: 'reg', n: '등기 서류, 등기에 붙이는 의사록', note: '실물 인감 날인과 공증, 법무사 처리', block: 'phys' },
-  { k: 'fss', n: '금감원 GP 등록 서류', note: '개인, 법인 실물 인감 날인과 인감증명서 원본', block: 'phys' },
-  { k: 'bank', n: '은행, 카드, 관공서 서류', note: '실물 법인인감 날인, 인감대장 기록 뒤 사용', block: 'phys' },
+  { k: 'reg', n: '등기 서류, 등기에 붙이는 의사록', note: '실물 인감 날인과 공증, 법무사 처리', phys: true },
+  { k: 'fss', n: '금감원 GP 등록 서류', note: '개인, 법인 실물 인감 날인과 인감증명서 원본', phys: true },
+  { k: 'bank', n: '은행, 카드, 관공서 서류', note: '실물 법인인감 날인, 결재 뒤 사용', phys: true },
 ];
 // 문서 보기 '보존 연한': 계약서와 협약서는 상법 33조 영업 중요서류 10년, 지출결의서는 국세기본법 85조의3 증빙 5년, 그 밖은 '영구'(SL_KINDS keep)
 const slKeep = (k) => k.keep || '영구';
@@ -178,6 +181,10 @@ const slRL = (r, k) => (k === 'sign' && slV2(r) ? '최종 승인' : SL_ROLE[k]);
 const slGuL = (r, k) => (k === 'sign' && slV2(r) ? '승인' : SL_GU[k]);
 const slIsSeal = (m) => m.t === 'stamp' && mailId(m.who) === mailId(SL_SIGNER); // 사용인감 자리
 const slNoSeal = (r) => !!r?.noseal; // 12/15 승인만(날인 없음)
+const slApvL = (r) => (r?.phys ? '실물 날인' : '승인만');
+const slBookOf = (r) => SL.d?.book.find((b) => b.req === r.id);
+const slToSeal = (b) => b?.kind === 'p' && !b.date; // 승인됐고 아직 안 찍음(날인 대기)
+const slCertL = (seal) => (seal === '사용인감' ? '사용인감계 부수' : '인감증명서 부수'); // 엑셀 두 대장의 칸 이름
 const slImgOf = (r, m) => (r.imgs || []).find((x) => mailId(x.who) === mailId(m.who) && x.t === m.t);
 
 const SL = { d: null, etag: null, loaded: false, at: 0, gen: 0, busy: 0, q: Promise.resolve(), err: '', loading: null, img: {}, imgAt: 0 };
@@ -587,7 +594,7 @@ async function slAuditPng(r, me) {
   const cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
   const g = cv.getContext('2d'); g.scale(K, K); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   const F = (w, s, mono) => `${w} ${s}px ${mono ? 'Consolas, "Courier New", monospace' : '"Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif'}`;
-  const all = JSON.stringify(r) + '전자서명감사기록문서결재이력날인단계이름계정처리시각서버기록다시로그인예아니오2단계인증확인됨제목종류상대방용도원본파일쪽수첨부모회사거래생성대표이사기안검토공동서명최종승인반려취소곳사용인감이미지붙임자리승인만날인없음원본';
+  const all = JSON.stringify(r) + '전자서명감사기록문서결재이력날인단계이름계정처리시각서버기록다시로그인예아니오2단계인증확인됨제목종류상대방용도원본파일쪽수첨부모회사거래생성대표이사기안검토공동서명최종승인반려취소곳사용인감이미지붙임자리승인만날인없음원본실물대상법인직증명서계부수';
   try { await Promise.all([document.fonts.load(F(400, 10), all), document.fonts.load(F(700, 10), all)]); } catch { /* 글꼴을 못 받아도 기본 글꼴로 */ }
   let y = 64;
   const text = (s, x, yy, f, c = '#111827') => { g.font = f; g.fillStyle = c; g.fillText(s, x, yy); };
@@ -620,7 +627,8 @@ async function slAuditPng(r, me) {
   text('날인', L, y, F(700, 12)); y += 18;
   const signers = [...new Set(r.marks.map((m) => m.who))];
   const pgs = (ms) => `  (${[...new Set(ms.map((m) => m.p + 1))].join(', ')}쪽)`;
-  if (slNoSeal(r)) kv('날인', '승인만, 날인 없음');
+  if (r.phys) { kv('날인', `실물 날인(${r.phys.seal}), 직인 이미지 없음`); r.phys.docs.forEach((x) => kv('대상 문서', `${x.t}  날인 ${x.n}부, ${slCertL(r.phys.seal)} ${x.c}`)); }
+  else if (slNoSeal(r)) kv('날인', '승인만, 날인 없음');
   else if (v2) {
     for (const w of signers) for (const t of ['stamp', 'sign']) {
       const ms = r.marks.filter((m) => m.who === w && m.t === t); if (!ms.length) continue;
@@ -726,7 +734,7 @@ function renderSeal(host) {
   slBadge();
 }
 function slSideHTML() {
-  const cur = slSub(), n = SL.loaded ? { wait: slMine().length, pre: SL.d.reqs.filter(slIsPre).length, prog: SL.d.reqs.filter(slIsProg).length, tmp: slTmps().length } : {};
+  const cur = slSub(), n = SL.loaded ? { wait: slMine().length, pre: SL.d.reqs.filter(slIsPre).length, prog: SL.d.reqs.filter(slIsProg).length, tmp: slTmps().length, book: SL.d.book.filter(slToSeal).length } : {};
   const it = (k, l, ic) => `<a href="#seal/${k}" class="sl-mi${cur === k ? ' on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${ico(ic, 'sm')}<span class="sl-ml">${l}</span>${n[k] ? `<span class="${k === 'wait' ? 'sl-badge' : 'sl-mc'}">${n[k]}</span>` : ''}</a>`;
   return `<a href="#seal/new" class="btn primary sl-write">${ico('plus', 'sm')}작성하기</a>
     <nav class="sl-menu" aria-label="전자서명 메뉴">
@@ -743,7 +751,7 @@ function slDraw() {
   if (!SL.loaded) { b.innerHTML = `<div class="empty">${esc(SL.err || '불러오는 중…')}</div>`; return; }
   SL.view?.destroy(); SL.view = null; SL.drawn = false;
   const sub = slSub();
-  if (sub === 'book') b.innerHTML = slBookHTML();
+  if (sub === 'book') { b.innerHTML = slBookHTML(); slXlLoad(); }
   else if (sub === 'mine') { b.innerHTML = slMineHTML(); slMineLoad(); }
   else if (sub === 'rec') { b.innerHTML = slXlHTML(); slXlLoad(); }
   else if (sub === 'new') { slWrite(b); SL.drawn = true; slBadge(true); return; }
@@ -770,9 +778,9 @@ function slListHTML(f) {
   const pick = { wait: (r) => slMyStep(r), pre: slIsPre, prog: slIsProg, done: (r) => slStatus(r) === 'done', rej: (r) => ['rej', 'cancel'].includes(slStatus(r)), cc: slIsCc, all: () => true };
   const xs = [...SL.d.reqs].sort((a, b) => b.at.localeCompare(a.at)).filter(pick[f]).filter((r) => !kf || r.kind === kf)
     .filter((r) => !q || `${r.title} ${r.party} ${r.purpose} ${slName(r.by)} ${r.id} ${slKind(r.kind).n}`.toLowerCase().includes(q));
-  const row = (r) => { const st = slStatus(r), [sl, sc] = SL_ST[st], stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : ''; return `<tr class="row" data-slo="${esc(r.id)}">
+  const row = (r) => { const st = slStatus(r), [sl, sc] = SL_ST[st], stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : r.phys && slToSeal(slBookOf(r)) ? '날인 대기' : ''; return `<tr class="row" data-slo="${esc(r.id)}">
     <td data-h="요청 번호"><span class="sl-n sl-id">${esc(r.id)}</span></td>
-    <td data-h="제목"><a class="name sl-tl" href="#seal/${esc(r.id)}">${esc(r.title)}</a><span class="sl-tsub">${esc(slKind(r.kind).n)}${slNoSeal(r) && !slIsCard(r.kind) ? ', 승인만' : ''}</span>${r.party ? `<span class="sl-tsub sl-tsub2">${esc(r.party)}</span>` : ''}</td>
+    <td data-h="제목"><a class="name sl-tl" href="#seal/${esc(r.id)}">${esc(r.title)}</a><span class="sl-tsub">${esc(slKind(r.kind).n)}${slNoSeal(r) && !slIsCard(r.kind) ? `, ${slApvL(r)}` : ''}</span>${r.party ? `<span class="sl-tsub sl-tsub2">${esc(r.party)}</span>` : ''}</td>
     <td data-h="기안자">${esc(slName(r.by))}</td>
     <td data-h="기안일"><span class="sl-n">${yymd(ymd(new Date(r.at)))}</span></td>
     <td data-h="구분">${esc(slGu(r))}</td>
@@ -804,7 +812,7 @@ async function slOpenTmp(host, t) {
   try { if (t.file && !slIsCard(t.kind)) b = await slGetBytes(t.file.path); } catch (e) { if (SL.tmpTok === tok && host.isConnected) host.innerHTML = `<div class="empty">${esc(errShow(e.message))}</div>`; return; }
   if (SL.tmpTok !== tok || !host.isConnected || slSub() !== t.id) return;
   SL.pre = { title: t.title, kind: t.kind, party: t.party, purpose: t.purpose, memo: t.memo, parent: !!t.parent, mode: t.mode || 'seq', reviewer: t.reviewer || '', cos: t.cos || [], cc: t.cc || [], mail: t.mail !== false,
-    bytes: b, file: t.file ? { ...t.file } : null, marks: t.marks || [], atts: t.atts || [], from: t.from, tmp: t.id, tmpAt: t.at, box: t.box || '', noseal: !!t.noseal, card: t.card };
+    bytes: b, file: t.file ? { ...t.file } : null, marks: t.marks || [], atts: t.atts || [], from: t.from, tmp: t.id, tmpAt: t.at, box: t.box || '', noseal: !!t.noseal, phys: t.phys, card: t.card };
   slWrite(host); SL.drawn = true;
 }
 
@@ -814,60 +822,78 @@ function slBookHTML() {
   const f = viewGet('seal.bf', 'all'), q = viewGet('seal.bq', '').trim().toLowerCase();
   const xs = [...SL.d.book].sort((a, b) => (b.no || '').localeCompare(a.no || '')).filter((b) => f === 'all' || b.kind === f)
     .filter((b) => !q || `${b.no} ${b.title} ${b.party} ${b.seal} ${slName(b.reqBy)} ${b.sealBy}`.toLowerCase().includes(q));
-  const ret = (b) => (b.kind === 'p' ? (b.ret?.st ? `<span class="chip green">반납</span><span class="sl-sub">${slWhen(b.ret.at)}</span>` : '<span class="chip amber">미반납</span>') : '');
+  const ret = (b) => (slToSeal(b) ? '<span class="chip blue">날인 대기</span>' : b.kind === 'p' ? (b.ret?.st ? `<span class="chip green">반납</span><span class="sl-sub">${slWhen(b.ret.at)}</span>` : '<span class="chip amber">미반납</span>') : '');
   const row = (b) => `<tr class="row" data-slb="${esc(b.no)}">
     <td data-h="번호"><span class="sl-n">${esc(b.no)}</span></td>
     <td data-h="날짜"><span class="sl-n">${b.date ? yymd(b.date) : ''}</span></td>
     <td data-h="구분">${b.kind === 'e' ? '전자' : '실물'}</td>
-    <td data-h="문서"><div class="name">${esc(b.title)}</div></td>
-    <td data-h="제출처">${esc(b.party || '')}</td>
+    <td data-h="문서"><div><div class="name">${esc(b.title)}</div>${b.party ? `<span class="sl-tsub">${esc(b.party)}</span>` : ''}</div></td>
     <td data-h="날인">${esc(b.seal || '')}</td>
     <td data-h="요청">${esc(b.reqBy ? slName(b.reqBy) : '')}</td>
     <td data-h="승인">${esc(b.appBy ? slName(b.appBy) : '')}</td>
-    <td data-h="해시">${b.sha ? `<span class="sl-n sl-hash" title="${esc(b.sha)}">${b.sha.slice(0, 10)}</span>` : ''}</td>
     <td data-h="금고 반납">${ret(b)}</td></tr>`;
   return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="구분">${SL_BF.map(([k, l]) => `<button type="button" data-slbf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <input class="input sl-q" type="search" data-bq placeholder="번호, 문서, 제출처" value="${esc(viewGet('seal.bq', ''))}" aria-label="검색">
-      <div class="act"><label class="btn sm">${ico('search', 'sm')}파일로 확인<input type="file" accept="application/pdf,.pdf" data-sl-chk hidden></label><button type="button" class="btn primary sm" data-sl-phys>${ico('plus', 'sm')}실물 날인 기록</button></div></div>
-    ${xs.length ? `<table class="tbl sl-tbl sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>제출처</th><th>날인</th><th>요청</th><th>승인</th><th>해시</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`
+      <div class="act"><label class="btn sm">${ico('search', 'sm')}파일로 확인<input type="file" accept="application/pdf,.pdf" data-sl-chk hidden></label><button type="button" class="btn sm" data-slxo>${ico('ext', 'sm')}엑셀 열기</button><button type="button" class="btn sm" data-slxd>${ico('file', 'sm')}엑셀 받기</button><button type="button" class="btn primary sm" data-sl-phys>${ico('plus', 'sm')}실물 날인 기록</button></div></div>
+    ${xs.length ? `<table class="tbl sl-tbl sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>날인</th><th>요청</th><th>승인</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`
       : '<div class="card-body"><div class="empty">기록 없음</div></div>'}</section>`;
 }
-function slPhysEdit(no, pre = {}) {
-  const b = no ? SL.d.book.find((x) => x.no === no) : null;
-  const x = b || { date: today(), title: pre.title || '', party: pre.party || '', seal: '사용인감', reqBy: slMe(), appBy: SL_SIGNER, sealBy: '', memo: pre.memo || '', ret: { st: false } };
-  const mineOk = !b || isMe(b.wby);
+// 실물 날인 기록: 결재를 거친 것(req)은 문서, 도장, 요청, 승인이 승인받은 그대로라 날짜, 날인자, 부수, 메모, 반납만 적음
+function slPhysEdit(no) {
+  const b = no ? SL.d.book.find((x) => x.no === no) : null, rq = b?.req ? slFind(b.req) : null, wait = slToSeal(b);
+  const x = b || { date: today(), title: '', party: '', purpose: '', seal: '법인인감', reqBy: slMe(), appBy: SL_SIGNER, sealBy: slName(slMe()), memo: '', ret: { st: false } };
+  const mineOk = !b || !!b.req || isMe(b.wby), dis = mineOk ? '' : 'disabled', docs = x.docs?.length ? x.docs : [{ t: x.title, n: 1, c: 0 }];
+  const opt = (cur) => SL_USERS().map((m) => `<option value="${esc(m)}" ${mailId(m) === mailId(cur) ? 'selected' : ''}>${esc(slName(m))}</option>`).join('');
   openSheet(`<h3>${b ? `실물 날인 ${esc(b.no)}` : '실물 날인 기록'}</h3><form class="sl-form" id="sl-pf">
-    <div class="sl-pair"><div class="field"><label>날짜</label><input class="input" type="date" name="date" value="${esc(x.date)}" required ${mineOk ? '' : 'disabled'}></div>
-      <div class="field"><label>사용 도장</label><input class="input" name="seal" list="sl-seals" value="${esc(x.seal)}" maxlength="30" required ${mineOk ? '' : 'disabled'}><datalist id="sl-seals">${SL_SEALS.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></div></div>
-    <div class="field"><label>문서</label><input class="input" name="title" value="${esc(x.title)}" maxlength="120" required autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
-    <div class="field"><label>제출처</label><input class="input" name="party" value="${esc(x.party)}" maxlength="80" autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
-    <div class="sl-pair"><div class="field"><label>요청</label><select class="select" name="reqBy" ${mineOk ? '' : 'disabled'}>${SL_USERS().map((m) => `<option value="${esc(m)}" ${mailId(m) === mailId(x.reqBy) ? 'selected' : ''}>${esc(slName(m))}</option>`).join('')}</select></div>
-      <div class="field"><label>승인</label><select class="select" name="appBy" ${mineOk ? '' : 'disabled'}>${SL_USERS().map((m) => `<option value="${esc(m)}" ${mailId(m) === mailId(x.appBy) ? 'selected' : ''}>${esc(slName(m))}</option>`).join('')}</select></div></div>
-    <div class="field"><label>날인자</label><input class="input" name="sealBy" value="${esc(x.sealBy)}" maxlength="30" autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
-    <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off" ${mineOk ? '' : 'disabled'}></div>
+    ${b?.req ? `<div class="sl-kv"><span>문서</span><b>${esc(x.title)}</b><span>제출처</span><span>${esc(x.party || '')}</span><span>사용 도장</span><span>${esc(x.seal)}</span><span>요청, 승인</span><span>${esc(slName(x.reqBy))}, ${esc(slName(x.appBy))}</span></div>` : ''}
+    <div class="sl-pair"><div class="field"><label>날인일</label><input class="input" type="date" name="date" value="${esc(x.date || today())}" required ${dis}></div>
+      ${b?.req ? `<div class="field"><label>날인자</label><input class="input" name="sealBy" value="${esc(x.sealBy || (wait ? slName(slMe()) : ''))}" maxlength="30" autocomplete="off"></div>`
+      : `<div class="field"><label>사용 도장</label><input class="input" name="seal" list="sl-seals" value="${esc(x.seal)}" maxlength="30" required ${dis}><datalist id="sl-seals">${SL_SEALS.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></div>`}</div>
+    ${b?.req ? '' : `<div class="field"><label>문서</label><input class="input" name="title" value="${esc(x.title)}" maxlength="120" required autocomplete="off" ${dis}></div>
+    <div class="sl-pair"><div class="field"><label>용도</label><input class="input" name="purpose" value="${esc(x.purpose || '')}" maxlength="80" autocomplete="off" ${dis}></div>
+      <div class="field"><label>제출처</label><input class="input" name="party" value="${esc(x.party)}" maxlength="80" autocomplete="off" ${dis}></div></div>
+    <div class="sl-pair"><div class="field"><label>요청</label><select class="select" name="reqBy" ${dis}>${opt(x.reqBy)}</select></div>
+      <div class="field"><label>승인</label><select class="select" name="appBy" ${dis}>${opt(x.appBy)}</select></div></div>
+    <div class="field"><label>날인자</label><input class="input" name="sealBy" value="${esc(x.sealBy)}" maxlength="30" autocomplete="off" ${dis}></div>`}
+    <div class="sl-pds"><div class="sl-pd sl-pdh"><span>${docs.length > 1 ? '문서명' : ''}</span><span>날인 부수</span><span data-certl>${slCertL(x.seal)}</span></div>
+      ${docs.map((d, i) => `<div class="sl-pd"><span class="sl-pdn">${esc(docs.length > 1 ? d.t : '부수')}</span><input class="input sl-n" name="n${i}" inputmode="numeric" maxlength="3" value="${esc(String(d.n))}" aria-label="${esc(d.t || '문서')} 날인 부수" ${dis}><input class="input sl-n" name="c${i}" inputmode="numeric" maxlength="3" value="${esc(String(d.c))}" aria-label="${esc(d.t || '문서')} ${slCertL(x.seal)}" ${dis}></div>`).join('')}</div>
+    <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off" ${dis}></div>
     <label class="sl-chk"><input type="checkbox" name="ret" ${x.ret?.st ? 'checked' : ''}>금고 반납${x.ret?.st && x.ret.at ? `<span class="sl-sub">${esc(slName(x.ret.by))} ${slWhen(x.ret.at)}</span>` : ''}</label>
-    ${b ? `<div class="sl-meta">${esc(slName(b.wby))} ${slWhen(b.wat)} 기록</div>` : ''}
-    <div class="sl-foot">${b && mineOk ? '<button type="button" class="btn ghost sl-del" data-del>삭제</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
+    ${b && !wait ? `<div class="sl-meta">${esc(slName(b.wby))} ${slWhen(b.wat)} 기록</div>` : ''}
+    <div class="sl-foot">${b && !b.req && mineOk ? '<button type="button" class="btn ghost sl-del" data-del>삭제</button>' : ''}${rq && slSub() !== b.req ? '<button type="button" class="btn" data-doc>결재 문서</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
     el.querySelector('[data-close]').onclick = () => close();
+    el.querySelector('[data-doc]')?.addEventListener('click', () => { close(); slGo(b.req); });
+    el.querySelector('[name=seal]')?.addEventListener('input', (e) => { el.querySelector('[data-certl]').textContent = slCertL(e.target.value.trim()); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (!confirm(`${b.no} 기록을 지울까요?`)) return;
-      try { await slSave((d) => { d.book = d.book.filter((y) => !(y.no === b.no && y.kind === 'p' && isMe(y.wby))); }); close(); slDraw(); toast('지웠습니다'); } catch (e) { toast(errShow(e.message)); }
+      try {
+        await slSave((d) => { d.book = d.book.filter((y) => !(y.no === b.no && y.kind === 'p' && !y.req && isMe(y.wby))); }); close(); slDraw(); toast('지웠습니다');
+        slXlGone(b).catch(() => toast('엑셀 대장의 줄은 지우지 못했습니다. 엑셀에서 직접 고쳐 주세요'));
+      } catch (e) { toast(errShow(e.message)); }
     });
     el.querySelector('#sl-pf').onsubmit = async (e) => {
       e.preventDefault();
-      const f = new FormData(e.target), st = slStamp(), retOn = !!f.get('ret');
-      const v = { date: fixYmd(f.get('date')), seal: String(f.get('seal') || '').trim(), title: String(f.get('title') || '').trim(), party: String(f.get('party') || '').trim(), reqBy: f.get('reqBy'), appBy: f.get('appBy'), sealBy: String(f.get('sealBy') || '').trim(), memo: String(f.get('memo') || '').trim() };
+      const f = new FormData(e.target), st = slStamp(), retOn = !!f.get('ret'), tx = (k) => String(f.get(k) || '').trim();
       const sub = e.target.querySelector('[type=submit]'); sub.disabled = true;
       try {
-        const no = await slSave((d) => {
+        const saved = await slSave((d) => {
           let y = b ? d.book.find((z) => z.no === b.no && z.kind === 'p') : null;
           if (b && !y) throw new Error('이미 지워진 기록입니다');
-          if (!y) { y = { no: slNextNo(d, v.date), kind: 'p', wby: st.by, wat: st.at, ret: { st: false } }; d.book.push(y); }
-          if (!b || isMe(y.wby)) Object.assign(y, v);
+          if (mineOk) {
+            const v = { date: fixYmd(f.get('date')), sealBy: tx('sealBy'), memo: tx('memo') };
+            if (!v.date) throw new Error('날인일을 넣어 주세요');
+            if (!b?.req) Object.assign(v, { seal: tx('seal'), title: tx('title'), purpose: tx('purpose'), party: tx('party'), reqBy: f.get('reqBy'), appBy: f.get('appBy') });
+            v.docs = docs.map((q, i) => ({ t: b?.req ? q.t : v.title, n: Math.max(1, slNum(f.get(`n${i}`))), c: Math.max(0, slNum(f.get(`c${i}`))) }));
+            if (!y) { y = { no: slNextNo(d, v.date), kind: 'p', ret: { st: false } }; d.book.push(y); }
+            if (!y.wat || slToSeal(y)) Object.assign(y, { wby: st.by, wat: st.at });
+            Object.assign(y, v, { xd: true }); // xd: 엑셀에 아직 안 옮긴 고침(slXlPhys가 적고 지움)
+          }
           if (!!y.ret?.st !== retOn) y.ret = retOn ? { st: true, by: st.by, at: st.at } : { st: false, by: st.by, at: st.at };
-          return y.no;
+          return y;
         });
-        close(); if (slSub() === 'book') slDraw(); else slGo('book'); toast(`${no} 저장했습니다`);
+        close(); if (slSub() === 'book' || b?.req) slDraw(); else slGo('book'); toast(`${saved.no} 저장했습니다`);
+        const k = SL_XS.find(([, l]) => l === saved.seal)?.[0];
+        if (k && saved.xd) slXlSyncP(k).then(() => { SL.xlAt = 0; }, (er) => toast(`엑셀 대장에 적지 못했습니다: ${errShow(er.message)}`));
       } catch (er) { sub.disabled = false; toast(errShow(er.message)); }
     };
   });
@@ -893,7 +919,8 @@ async function slCheckFile(file) {
 
 /* 2-1. 기록(12/21 사용자 「맨 아래에다가 기록 붙여서 그 엑셀파일 볼 수 있게」): 공용 폴더 인감계 엑셀의 대장 세 시트를 보여 줌.
    전자서명대장 시트는 웍스가 채움: 최종 승인 때, 기록을 열 때 날인 대장(book, 전자)에 있고 시트에 없는 번호만 아래에 덧붙임. 이미 있는 줄은 안 고침.
-   사용인감대장, 법인인감대장은 엑셀에 손으로 적는 실물 기록이라 읽기만.
+   사용인감대장, 법인인감대장(12/22 사용자 「날인 대장은 excel로도 연동」): 실물 날인을 기록하면 문서마다 한 줄. 비고 맨 앞 '웍스 YYYY-NNN'이 웍스 줄 표시.
+     엑셀에 손으로 적은 줄은 안 고침. 다만 비고가 '날인 예정'으로 시작하고 문서명이 같은 줄은 새 줄 대신 그 줄을 채움
    workbook API는 한글 경로 주소로 부르면 403이라 파일 id를 먼저 찾아 씀 */
 const SL_XL = '00. 회사 공통자료/02. 인감 관리/인감계_유니버스인베스트먼트.xlsx';
 const SL_XS = [['e', '전자서명', '전자서명대장'], ['u', '사용인감', '사용인감대장'], ['c', '법인인감', '법인인감대장']];
@@ -907,11 +934,26 @@ async function slXlRead(it, sheet) {
   const c = tx[h].indexOf('번호'), top = Number((r.address.split('!').pop().match(/\d+/) || [1])[0]);
   const used = (x) => x.some((v, i) => i !== c && String(v).trim()); // 번호만 미리 적어 둔 빈 줄은 뺌
   let last = h; tx.forEach((x, i) => { if (i > h && x.some((v) => String(v).trim())) last = i; });
-  return { head: tx[h].slice(c), rows: tx.slice(h + 1).filter(used).map((x) => x.slice(c)), next: top + last + 1 };
+  const ix = tx.map((x, i) => i).filter((i) => i > h), left = r.address.split('!').pop().match(/[A-Z]+/)[0]; // 실물 대장은 B열부터라 시작 열도 돌려줌
+  return { head: tx[h].slice(c), rows: ix.filter((i) => used(tx[i])).map((i) => tx[i].slice(c)), next: top + last + 1,
+    at: ix.filter((i) => used(tx[i])).map((i) => top + i), free: ix.filter((i) => i <= last && !used(tx[i])).map((i) => top + i), c0: left.charCodeAt(0) - 65 + c, nMax: Math.max(0, ...ix.map((i) => Number(tx[i][c]) || 0)) };
 }
+const slXlSafe = (v) => { const t = String(v ?? '').trim(); return /^[=+\-@']/.test(t) ? `'${t}` : t; };
 function slXlRow(b) {
-  const r = b.req ? slFind(b.req) : null, safe = (v) => { const t = String(v ?? '').trim(); return /^[=+\-@']/.test(t) ? `'${t}` : t; };
-  return [b.no, slXlDay(b.date), b.title, r?.purpose, b.party, b.seal, b.reqBy ? slName(b.reqBy) : '', b.appBy ? slName(b.appBy) : '', r?.signed?.path || r?.approved?.audit?.path || '', b.sha].map(safe);
+  const r = b.req ? slFind(b.req) : null;
+  return [b.no, slXlDay(b.date), b.title, r?.purpose, b.party, b.seal, b.reqBy ? slName(b.reqBy) : '', b.appBy ? slName(b.appBy) : '', r?.signed?.path || r?.approved?.audit?.path || '', b.sha].map(slXlSafe);
+}
+async function slXlSes(it, f) { // 한 세션으로 묶어야 빠름
+  const ses = `/drives/${CFG.teamDrive}/items/${it.id}/workbook`, id = (await G.post(`${ses}/createSession`, { persistChanges: true })).id, H = { headers: { 'workbook-session-id': id } };
+  try { await f(H); } finally { await G.post(`${ses}/closeSession`, {}, { ...H, type: 'none' }).catch(() => {}); }
+}
+async function slXlFmt(rg, n, H) {
+  try { // 서식은 못 넣어도 기록은 남음
+    await G.patch(`${rg}/format`, { horizontalAlignment: 'Left', verticalAlignment: 'Center', wrapText: true }, H);
+    await G.patch(`${rg}/format/font`, { name: '맑은 고딕', size: 10, bold: false }, H);
+    for (const k of ['EdgeTop', 'EdgeBottom', 'EdgeLeft', 'EdgeRight', 'InsideVertical', ...(n > 1 ? ['InsideHorizontal'] : [])]) await G.patch(`${rg}/format/borders('${k}')`, { style: 'Continuous', weight: 'Thin', color: '#999999' }, H);
+    await G.post(`${rg}/format/autofitRows`, {}, { ...H, type: 'none' });
+  } catch { /* 서식만 빠짐 */ }
 }
 async function slXlFill(it) { // 전자서명대장에 빠진 번호를 덧붙이고 시트를 돌려줌
   const sheet = SL_XS[0][2], x = await slXlRead(it, sheet), have = new Set(x.rows.map((r) => String(r[0]).trim()));
@@ -919,22 +961,67 @@ async function slXlFill(it) { // 전자서명대장에 빠진 번호를 덧붙�
   if (!add.length) return x;
   if (SL_XH.some((h, i) => x.head[i] !== h)) throw new Error(`${sheet} 시트의 머리글이 바뀌어 새 기록을 적지 못했습니다`);
   const rg = `${slXlUrl(it, sheet)}/range(address='A${x.next}:J${x.next + add.length - 1}')`;
-  const ses = `/drives/${CFG.teamDrive}/items/${it.id}/workbook`, id = (await G.post(`${ses}/createSession`, { persistChanges: true })).id, H = { headers: { 'workbook-session-id': id } }; // 한 세션으로 묶어야 빠름
-  try {
+  await slXlSes(it, async (H) => {
     await G.patch(rg, { numberFormat: add.map((r) => r.map(() => '@')) }, H); // 번호와 날짜가 숫자로 바뀌지 않게 글자 칸으로 먼저
     await G.patch(rg, { values: add }, H);
-    try { // 서식은 못 넣어도 기록은 남음
-      await G.patch(`${rg}/format`, { horizontalAlignment: 'Left', verticalAlignment: 'Center', wrapText: true }, H);
-      await G.patch(`${rg}/format/font`, { name: '맑은 고딕', size: 10, bold: false }, H);
-      for (const k of ['EdgeTop', 'EdgeBottom', 'EdgeLeft', 'EdgeRight', 'InsideVertical', ...(add.length > 1 ? ['InsideHorizontal'] : [])]) await G.patch(`${rg}/format/borders('${k}')`, { style: 'Continuous', weight: 'Thin', color: '#999999' }, H);
-      await G.post(`${rg}/format/autofitRows`, {}, { ...H, type: 'none' });
-    } catch { /* 서식만 빠짐 */ }
-  } finally { await G.post(`${ses}/closeSession`, {}, { ...H, type: 'none' }).catch(() => {}); }
+    await slXlFmt(rg, add.length, H);
+  });
   return { ...x, rows: [...x.rows, ...add.map((r) => r.map((v) => v.replace(/^'/, '')))], next: x.next + add.length };
+}
+// 실물 대장: 웍스에 기록한 실물 날인 중 시트에 없는 줄을 적고, 웍스에서 고친 줄(xd)은 날짜, 부수, 메모만 맞춤
+const slXlTag = (b, i) => `웍스 ${b.no}${b.docs?.length > 1 ? `-${i + 1}` : ''}`;
+const slXlKey = (memo) => (String(memo || '').match(/^웍스 (\d{4}-\d{3,}(?:-\d+)?)/) || [])[0] || '';
+const slXlNorm = (t) => String(t || '').replace(/\s+/g, '');
+const slXlPlan = (memo) => /^날인 예정/.test(String(memo || '').trim());
+async function slXlPhys(it, k) {
+  const [, seal, sheet] = SL_XS.find(([x]) => x === k), x = await slXlRead(it, sheet);
+  const mine = SL.d.book.filter((b) => b.kind === 'p' && b.date && b.seal === seal).sort((a, b) => a.no.localeCompare(b.no));
+  const H = ['번호', '날인일자', '문서명', '용도', '제출처', '날인 부수', slCertL(seal), '신청자', '승인자', '비고'], col = Object.fromEntries(H.map((h) => [h, x.head.indexOf(h)]));
+  const memoAt = (r) => String(r[col['비고']] || ''), keys = x.rows.map((r) => slXlKey(memoAt(r))), taken = new Set(), free = [...x.free], jobs = [];
+  let next = x.next, num = x.nMax;
+  for (const b of mine) (b.docs?.length ? b.docs : [{ t: b.title, n: 1, c: 0 }]).forEach((d, i) => {
+    const tag = slXlTag(b, i), had = keys.indexOf(tag), cnt = { '날인일자': slXlDay(b.date), '날인 부수': d.n, [slCertL(seal)]: d.c };
+    if (had >= 0) { const o = memoAt(x.rows[had]); if (b.xd) jobs.push([x.at[had], { ...cnt, ...(b.memo && !o.includes(b.memo) ? { '비고': `${o}. ${b.memo}` } : {}) }]); return; }
+    const pl = x.rows.findIndex((r, j) => !taken.has(j) && slXlPlan(memoAt(r)) && slXlNorm(r[col['문서명']]) === slXlNorm(d.t));
+    if (pl >= 0) { taken.add(pl); jobs.push([x.at[pl], { ...cnt, '승인자': slName(b.appBy), '비고': [tag, memoAt(x.rows[pl]).replace(/^\s*날인 예정[.,]?\s*/, ''), b.memo].filter(Boolean).join('. ') }]); return; }
+    const v = { ...cnt, '문서명': d.t, '용도': b.purpose || (b.req && slFind(b.req)?.purpose) || '', '제출처': b.party, '신청자': slName(b.reqBy), '승인자': slName(b.appBy), '비고': [tag, b.memo].filter(Boolean).join('. ') };
+    if (free.length) jobs.push([free.shift(), v]); else jobs.push([next++, { '번호': ++num, ...v }, true]);
+  });
+  const done = mine.filter((b) => b.xd).map((b) => b.no);
+  if (jobs.length) {
+    if (H.some((h) => col[h] < 0)) throw new Error(`${sheet} 시트의 머리글이 바뀌어 새 기록을 적지 못했습니다`);
+    const L = (i) => String.fromCharCode(65 + x.c0 + i), w = x.head.length;
+    await slXlSes(it, async (S1) => {
+      for (const [row, v, add] of jobs) {
+        const rg = `${slXlUrl(it, sheet)}/range(address='${L(0)}${row}:${L(w - 1)}${row}')`;
+        const vals = x.head.map((h) => (v[h] === undefined ? null : typeof v[h] === 'number' ? v[h] : slXlSafe(v[h]))); // null 칸은 그대로 둠
+        await G.patch(rg, { values: [vals] }, S1);
+        if (add) await slXlFmt(rg, 1, S1); // 미리 만든 번호 줄을 다 쓴 뒤에만
+      }
+    });
+  }
+  if (done.length) await slSave((d) => { d.book.forEach((b) => { if (done.includes(b.no)) delete b.xd; }); });
+  return jobs.length ? slXlRead(it, sheet) : x;
+}
+// 웍스에서 지운 실물 기록: 엑셀 줄은 남기고 비고 앞에 '삭제' 표시
+async function slXlGone(b) {
+  const k = SL_XS.find(([, l]) => l === b.seal); if (!k || !b.date) return;
+  await slXlQ(async () => {
+    const it = await slXlItem(), x = await slXlRead(it, k[2]), m = x.head.indexOf('비고'), i = x.rows.findIndex((r) => slXlKey(r[m]) === slXlTag(b, 0));
+    if (i >= 0) await G.patch(`${slXlUrl(it, k[2])}/range(address='${String.fromCharCode(65 + x.c0 + m)}${x.at[i]}')`, { values: [[`삭제(${x.rows[i][m]})`]] });
+  });
+  SL.xlAt = 0;
 }
 // 한 화면에서 동시에 두 번 적지 않게 앞 일이 끝난 뒤 이어서
 let SL_XQ = Promise.resolve();
-const slXlSync = () => (SL_XQ = SL_XQ.catch(() => {}).then(async () => slXlFill(await G.get(`${slUrl(SL_XL)}?$select=id,webUrl`))));
+const slXlItem = () => G.get(`${slUrl(SL_XL)}?$select=id,webUrl`);
+const slXlQ = (f) => (SL_XQ = SL_XQ.catch(() => {}).then(f));
+const slXlSync = () => slXlQ(async () => slXlFill(await slXlItem()));
+const slXlSyncP = (k) => slXlQ(async () => slXlPhys(await slXlItem(), k));
+async function slXlDown() {
+  const url = URL.createObjectURL(await G.get(`${slUrl(SL_XL)}/content`, { type: 'blob' })), a = document.createElement('a');
+  a.href = url; a.download = SL_XL.split('/').pop(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 function slXlHTML() {
   const cur = SL_XS.find(([k]) => k === viewGet('seal.xs', 'e')) || SL_XS[0], x = SL.xl?.[cur[0]];
   const seg = SL_XS.map(([k, l]) => `<button type="button" data-slxs="${k}" class="${k === cur[0] ? 'on' : ''}">${l}${SL.xl?.[k]?.rows ? ` <span class="sl-n">${SL.xl[k].rows.length}</span>` : ''}</button>`).join('');
@@ -944,20 +1031,19 @@ function slXlHTML() {
   else if (x) {
     const cols = x.head.map((h, i) => [h, i]).filter(([h]) => h && !['날인본 위치', 'SHA-256'].includes(h));
     const cls = (h) => ({ 번호: cur[0] === 'e' ? 'sl-x-no' : 'sl-x-s', 날인일자: 'sl-x-day', 날인: 'sl-x-no', 신청자: 'sl-x-s', 승인자: 'sl-x-s', 비고: 'sl-x-memo' }[h] || (/부수$/.test(h) ? 'sl-x-c' : ''));
-    const row = (r) => { const b = cur[0] === 'e' ? SL.d.book.find((y) => y.no === r[0]) : null, id = b?.req && slFind(b.req) ? b.req : '';
+    const row = (r) => { const no = cur[0] === 'e' ? r[0] : (slXlKey(r[x.head.indexOf('비고')]).match(/\d{4}-\d{3,}/) || [])[0], b = no ? SL.d.book.find((y) => y.no === no) : null, id = b?.req && slFind(b.req) ? b.req : '';
       return `<tr${id ? ` class="row" data-slo="${esc(id)}"` : ''}>${cols.map(([h, i]) => `<td data-h="${esc(h)}">${r[i] === '' ? '' : h === '문서명' ? (id ? `<a class="name sl-tl" href="#seal/${esc(id)}">${esc(r[i])}</a>` : `<div class="name">${esc(r[i])}</div>`) : `<span class="sl-n">${esc(r[i])}</span>`}</td>`).join('')}</tr>`; };
     body = `<table class="tbl sl-tbl sl-book sl-xl"><thead><tr>${cols.map(([h]) => `<th class="${cls(h)}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${[...x.rows].reverse().map(row).join('')}</tbody></table>`;
   }
   return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="대장">${seg}</div>
-      <div class="act"><button type="button" class="btn sm" data-slxo>${ico('file', 'sm')}엑셀 열기</button></div></div>${body}</section>`;
+      <div class="act"><button type="button" class="btn sm" data-slxo>${ico('ext', 'sm')}엑셀 열기</button><button type="button" class="btn sm" data-slxd>${ico('file', 'sm')}엑셀 받기</button></div></div>${body}</section>`;
 }
 async function slXlLoad() {
   if (SL.xlBusy || (SL.xl && Date.now() - SL.xlAt < 20000)) return;
   SL.xlBusy = true;
   const out = {}, bad = (e) => ({ err: errShow(e.message) });
   try {
-    const it = await G.get(`${slUrl(SL_XL)}?$select=id,webUrl`);
-    await Promise.all(SL_XS.map(async ([k, , sheet]) => { try { out[k] = k === 'e' ? await slXlSync() : await slXlRead(it, sheet); } catch (e) { out[k] = bad(e); } }));
+    await Promise.all(SL_XS.map(async ([k]) => { try { out[k] = await (k === 'e' ? slXlSync() : slXlSyncP(k)); } catch (e) { out[k] = bad(e); } }));
   } catch (e) { for (const [k] of SL_XS) out[k] = bad(e); }
   SL.xl = out; SL.xlAt = Object.values(out).some((x) => x.err) ? 0 : Date.now(); SL.xlBusy = false;
   const b = $('#sl-body'); if (b && slOn() && slSub() === 'rec') { b.innerHTML = slXlHTML(); slBind(b); }
@@ -1092,6 +1178,7 @@ function slWrite(host) {
   F.card = { card: slCards()[0]?.id || '', date: today(), vendor: '', acct: SL_ACCTS[0], use: '', tax: 'tax', how: 'buy', ...(pre?.card || {}) };
   F.card.items = (pre?.card?.items?.length && pre.card.how !== 'pp' ? pre.card.items : [{ n: '', q: 1, p: '' }]).map((x) => ({ ...x }));
   F.card.pp = { p: '', n: '', ...(pre?.card?.pp || {}) };
+  F.ph = { seal: pre?.phys?.seal || '법인인감', docs: (pre?.phys?.docs?.length ? pre.phys.docs : [{ t: '', n: 1, c: 0 }]).map((x) => ({ ...x })) }; F.phys = !!pre?.phys; // 12/22 실물 날인
   F.card.att = (pre?.card?.att?.length ? pre.card.att : [{ g: '유니버스인베스트먼트', w: '' }]).map((x) => ({ ...x }));
   const isCard = () => slIsCard(F.kind), autoTitle = () => (F.card.use.trim() ? `${F.card.use.trim()} 지출의 건` : '');
   let titleTouched = !!F.title && F.title !== autoTitle(), wasCard = isCard();
@@ -1108,7 +1195,7 @@ function slWrite(host) {
       <tr><th>문서 종류</th><td><select class="select" name="kind">${SL_KINDS.map((k) => `<option value="${k.k}" ${k.k === F.kind ? 'selected' : ''}>${esc(k.n)}${k.block ? ' (웍스 날인 대상 아님)' : ''}</option>`).join('')}</select></td><th>문서 번호</th><td><span class="sl-n" data-docno>${esc(tmpId)}</span></td></tr>
       <tr><th>기안 부서</th><td>${esc(SL_DEPT)}</td><th>기안자</th><td>${esc(slName(me))}</td></tr>
       <tr data-nc><th>상대방</th><td><input class="input" name="party" maxlength="80" value="${esc(F.party)}"></td><th>용도</th><td><input class="input" name="purpose" maxlength="80" value="${esc(F.purpose)}"></td></tr>
-      <tr><th data-nc>모회사 거래</th><td data-nc><label class="sl-chk sl-chk-in"><input type="checkbox" name="parent" ${F.parent ? 'checked' : ''}>모회사와의 거래</label></td><th>결재 방식</th><td data-mtd><div class="seg sl-mode" role="group" aria-label="결재 방식"><button type="button" data-mode="seq">순차 결재</button><button type="button" data-mode="apv">승인만</button><button type="button" data-mode="joint">공동 서명</button></div></td></tr>
+      <tr><th data-nc>모회사 거래</th><td data-nc><label class="sl-chk sl-chk-in"><input type="checkbox" name="parent" ${F.parent ? 'checked' : ''}>모회사와의 거래</label></td><th>결재 방식</th><td data-mtd><div class="seg sl-mode" role="group" aria-label="결재 방식"><button type="button" data-mode="seq">순차 결재</button><button type="button" data-mode="apv">승인만</button><button type="button" data-mode="phys">실물 날인</button><button type="button" data-mode="joint">공동 서명</button></div></td></tr>
       <tr><th>문서함</th><td colspan="3"><div class="sl-boxin"><input class="input" name="box" maxlength="400" value="${esc(F.box || '')}" placeholder="${esc(`${SL_DIR}/${pre?.tmp || '문서 번호'}`)}" aria-label="문서함 경로"><button type="button" class="btn sm" data-boxpick>${ico('folder', 'sm')}폴더 고르기</button></div></td></tr>
     </tbody></table>
     <div class="sl-knote" data-knote></div>
@@ -1130,6 +1217,8 @@ function slWrite(host) {
       <div data-howb="pp" hidden><div class="sl-pp"><label class="sl-ppf"><span>단가</span><input class="input sl-n" name="ppp" inputmode="numeric" maxlength="13" value="${F.card.pp.p === '' ? '' : esc(slWon(slNum(F.card.pp.p)))}"></label><span class="sl-ppx" aria-hidden="true">×</span><label class="sl-ppf"><span>인원</span><input class="input sl-n" name="ppn" inputmode="numeric" maxlength="4" value="${esc(String(F.card.pp.n ?? ''))}"></label><span class="sl-ppr"><span class="sl-ppx" aria-hidden="true">=</span><span class="sl-isum sl-n" data-ppsum></span></span></div>
         <div class="sl-atth"><span class="sl-atl">참석자</span><div class="sl-achips" data-achips></div></div><div class="sl-atts" data-atts></div>
         <div class="sl-itot"><button type="button" class="btn sm" data-aadd>${ico('plus', 'sm')}소속 추가</button></div></div></div>
+    <div data-physsec hidden><h3 class="sl-sec">실물 날인</h3><div class="sl-phh"><label class="sl-phs"><span>사용 도장</span><select class="select" name="pseal">${['법인인감', '사용인감'].map((x) => `<option ${F.ph.seal === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><button type="button" class="btn sm" data-xplan>${ico('file', 'sm')}엑셀 날인 예정 불러오기</button></div>
+      <div class="sl-pds" data-pds></div><div class="sl-itot"><button type="button" class="btn sm" data-padd>${ico('plus', 'sm')}문서 추가</button></div></div>
     <h3 class="sl-sec" data-atth>별첨</h3>
     <div class="sl-drop" data-drop><input type="file" accept="application/pdf,.pdf" data-pdf hidden id="sl-pdf"><input type="file" data-att multiple hidden id="sl-att">
       <div class="sl-drop-t" data-dropc hidden><b>영수증, 카드 전표를 여기로 끌어다 놓기</b></div>
@@ -1152,10 +1241,14 @@ function slWrite(host) {
   const drawLine = () => {
     const kind = slKind(F.kind);
     if (kind.joint) F.mode = 'joint';
-    if (isCard()) { F.mode = 'seq'; F.noseal = true; } // 지출결의서는 승인만(12/16)
+    if (isCard()) { F.mode = 'seq'; F.noseal = true; F.phys = false; } // 지출결의서는 승인만(12/16)
+    if (kind.phys) { F.mode = 'seq'; F.phys = true; } // 등기, GP 등록, 은행과 관공서 서류는 실물 날인만(12/22)
+    if (F.mode === 'joint') F.phys = false;
+    if (F.phys) F.noseal = true;
     if (F.mode === 'joint') F.noseal = false; // 승인만은 순차 결재에서만(12/15)
-    const cur = F.mode === 'joint' ? 'joint' : F.noseal ? 'apv' : 'seq';
-    host.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === cur); b.disabled = (!!kind.joint && b.dataset.mode !== 'joint') || (isCard() && b.dataset.mode !== 'apv'); });
+    const cur = F.mode === 'joint' ? 'joint' : F.phys ? 'phys' : F.noseal ? 'apv' : 'seq';
+    $e('[data-physsec]').hidden = !F.phys;
+    host.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === cur); b.disabled = (!!kind.joint && b.dataset.mode !== 'joint') || (isCard() && b.dataset.mode !== 'apv') || (!!kind.phys && b.dataset.mode !== 'phys'); });
     const row1 = [cell('기안', me), F.reviewer ? cell('승인', F.reviewer, { x: 'rev' }) : cell('승인', '', { slot: 'rev' }), cell('최종 승인', SL_SIGNER)];
     const cos = F.cos.filter((m) => mailId(m) !== mailId(SL_SIGNER));
     const row2 = [...cos.map((m) => cell('서명', m, { x: 'co' })), ...(coOpts().length ? [cell('서명', '', { slot: 'co' })] : [])];
@@ -1174,7 +1267,7 @@ function slWrite(host) {
   const mkCount = () => { const n = $e('[data-mkn]'); if (n) n.textContent = marks.length ? `자리 ${marks.length}곳` : ''; };
   const kindNote = () => {
     const k = slKind(F.kind);
-    $e('[data-knote]').innerHTML = k.block ? `${k.note ? `<div class="sl-kn-block">${esc(k.note)}</div>` : ''}${k.block === 'phys' ? '<button type="button" class="btn sm" data-tophys>실물 날인 기록</button>' : ''}` : ''; // 12/09 사용자: 날인 안내 문구는 뺌, 막는 종류만 경고
+    $e('[data-knote]').innerHTML = k.block ? `${k.note ? `<div class="sl-kn-block">${esc(k.note)}</div>` : ''}` : ''; // 12/09 사용자: 날인 안내 문구는 뺌, 막는 종류만 경고
     host.querySelectorAll('[data-submit], [data-tmp]').forEach((b) => { b.disabled = !!k.block; });
     $e('[data-attf]').hidden = !F.parent;
   };
@@ -1235,12 +1328,36 @@ function slWrite(host) {
       ...(pp ? { pp: { p, n }, att: F.card.att.map((a) => ({ g: String(a.g || '').trim(), w: slNames(a.w).join(', ') })).filter((a) => a.w), items: [{ n: '1인당', q: n, p }] }
         : { items: F.card.items.filter((x) => String(x.n || '').trim() || slNum(x.p)).map((x) => ({ n: String(x.n || '').trim(), q: slNum(x.q), p: slNum(x.p) })) }) };
   };
+  // 12/22 실물 날인 대상: 문서마다 날인 부수와 인감증명서(사용인감계) 부수. 문서명은 한 줄이면 비워도 제목으로
+  const pdDraw = () => {
+    const one = F.ph.docs.length < 2, cl = slCertL(F.ph.seal);
+    $e('[data-pds]').innerHTML = `<div class="sl-pd sl-pdx sl-pdh" aria-hidden="true"><span>문서명</span><span>날인 부수</span><span>${cl}</span><span></span></div>${F.ph.docs.map((x, i) => `<div class="sl-pd sl-pdx" data-pi="${i}">
+      <input class="input" data-pf="t" maxlength="120" placeholder="${one ? '비우면 제목과 같음' : '문서명'}" value="${esc(x.t || '')}" aria-label="문서명"><input class="input sl-n" data-pf="n" inputmode="numeric" maxlength="3" value="${esc(String(x.n ?? ''))}" aria-label="날인 부수"><input class="input sl-n" data-pf="c" inputmode="numeric" maxlength="3" value="${esc(String(x.c ?? ''))}" aria-label="${cl}">
+      <button type="button" class="sl-x" data-pdel="${i}" aria-label="줄 빼기"${one ? ' hidden' : ''}>×</button></div>`).join('')}`;
+  };
+  const physOut = () => {
+    const t = form.elements.title.value.trim(), xs = F.ph.docs.map((x) => ({ t: String(x.t || '').trim(), n: Math.max(1, slNum(x.n)), c: Math.max(0, slNum(x.c)) }));
+    const ys = xs.length < 2 ? xs.map((x) => ({ ...x, t: x.t || t })) : xs.filter((x) => x.t);
+    return { seal: F.ph.seal, docs: ys.length ? ys : [{ t, n: 1, c: 0 }] };
+  };
+  const planLoad = async (btn) => {
+    btn.disabled = true;
+    try {
+      const x = await slXlRead(await slXlItem(), SL_XS.find(([, l]) => l === F.ph.seal)[2]), at = (r, h) => r[x.head.indexOf(h)];
+      const had = new Set(F.ph.docs.map((d) => slXlNorm(d.t))), xs = x.rows.filter((r) => slXlPlan(at(r, '비고')) && !had.has(slXlNorm(at(r, '문서명'))));
+      if (!xs.length) return toast('엑셀에 더 불러올 날인 예정 줄이 없습니다');
+      F.ph.docs = [...F.ph.docs.filter((d) => String(d.t || '').trim()), ...xs.map((r) => ({ t: at(r, '문서명'), n: parseInt(at(r, '날인 부수'), 10) || 1, c: parseInt(at(r, slCertL(F.ph.seal)), 10) || 0 }))];
+      dirty = true; if (host.isConnected) pdDraw();
+    } catch (er) { toast(errShow(er.message)); } finally { btn.disabled = false; }
+  };
   const cardPdf = async (id, at) => new Uint8Array(await slCardPdf({ id, title: form.elements.title.value.trim(), by: me, at, line: [me, F.reviewer, SL_SIGNER].filter(Boolean).map(slName), card: cardOut(), memo: form.elements.memo.value.trim(), nAtt: kept.length + atts.length }));
   const partyV = () => (isCard() ? F.card.vendor.trim() : form.elements.party.value.trim());
   const purpV = () => (isCard() ? F.card.use.trim() : form.elements.purpose.value.trim());
   const CF = { cc: 'card', cdate: 'date', cvendor: 'vendor', cacct: 'acct', cuse: 'use' };
   form.addEventListener('input', (e) => {
-    const t = e.target, ir = t.closest('[data-i]');
+    const t = e.target, ir = t.closest('[data-i]'), pr = t.closest('[data-pi]');
+    if (pr && t.dataset.pf) { F.ph.docs[+pr.dataset.pi][t.dataset.pf] = t.value; return; }
+    if (t.name === 'pseal') { F.ph.seal = t.value; pdDraw(); return; }
     if (ir && t.dataset.f) { const x = F.card.items[+ir.dataset.i]; x[t.dataset.f] = t.value; ir.querySelector('[data-am]').textContent = slWon(slNum(x.q) * slNum(x.p)); sumDraw(); return; }
     const ar = t.closest('[data-ai]');
     if (ar && t.dataset.af) { F.card.att[+ar.dataset.ai][t.dataset.af] = t.value; ar.querySelector('[data-an]').textContent = `${slNames(ar.querySelector('[data-af="w"]').value).length}명`; nSync(); return; }
@@ -1282,9 +1399,12 @@ function slWrite(host) {
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const fs = [...(e.dataTransfer?.files || [])]; const pdf = isCard() ? null : fs.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'); if (pdf) takePdf(pdf); const rest = fs.filter((f) => f !== pdf && f.size <= SL_MAX); if (rest.length) { atts = [...atts, ...rest]; showAtts(); } });
   const showAtts = () => { $e('[data-attn]').textContent = [...kept.map((a) => a.name), ...atts.map((f) => f.name)].join(', '); };
   $e('[data-att]').addEventListener('change', (e) => { atts = [...atts, ...[...e.target.files].filter((f) => f.size <= SL_MAX)]; e.target.value = ''; showAtts(); });
-  form.elements.kind.addEventListener('change', () => { F.kind = form.elements.kind.value; if (slKind(F.kind).joint) F.mode = 'joint'; cardMode(); drawLine(); });
+  form.elements.kind.addEventListener('change', () => { const wasP = slKind(F.kind).phys; F.kind = form.elements.kind.value; if (wasP && !slKind(F.kind).phys) { F.phys = false; F.noseal = !SL.img?.stamp; } if (slKind(F.kind).joint) F.mode = 'joint'; cardMode(); drawLine(); });
   form.elements.parent.addEventListener('change', () => { F.parent = form.elements.parent.checked; kindNote(); });
   form.addEventListener('click', (e) => {
+    if (e.target.closest('[data-padd]')) { F.ph.docs.push({ t: '', n: 1, c: 0 }); pdDraw(); dirty = true; $e(`[data-pi="${F.ph.docs.length - 1}"] [data-pf="t"]`)?.focus(); return; }
+    const pdel = e.target.closest('[data-pdel]'); if (pdel) { F.ph.docs.splice(+pdel.dataset.pdel, 1); pdDraw(); dirty = true; return; }
+    const xpl = e.target.closest('[data-xplan]'); if (xpl) { planLoad(xpl); return; }
     if (e.target.closest('[data-iadd]')) { F.card.items.push({ n: '', q: 1, p: '' }); itemsDraw(); dirty = true; $e(`[data-i="${F.card.items.length - 1}"] [data-f="n"]`)?.focus(); return; }
     const idel = e.target.closest('[data-idel]'); if (idel) { F.card.items.splice(+idel.dataset.idel, 1); itemsDraw(); dirty = true; return; }
     const tx = e.target.closest('[data-tax]'); if (tx) { F.card.tax = tx.dataset.tax; sumDraw(); dirty = true; return; }
@@ -1301,7 +1421,7 @@ function slWrite(host) {
     if (e.target.closest('[data-cards]')) { slCardEdit(() => { if (host.isConnected) ccDraw(); }); return; }
     const m = e.target.closest('[data-mode]');
     if (m && !m.disabled) {
-      modeSet = true; const was = F.noseal; F.noseal = m.dataset.mode === 'apv'; F.mode = m.dataset.mode === 'joint' ? 'joint' : 'seq'; dirty = true; drawLine();
+      modeSet = true; const was = F.noseal; F.phys = m.dataset.mode === 'phys'; F.noseal = F.phys || m.dataset.mode === 'apv'; F.mode = m.dataset.mode === 'joint' ? 'joint' : 'seq'; dirty = true; drawLine();
       if (was && !F.noseal && viewer && !marks.length && !slKind(F.kind).block) viewer.autoSeal(SL_SIGNER).then(() => mkCount()).catch(() => {}); // 승인만을 풀면 '(인)' 자리를 다시 찾음
       return;
     }
@@ -1310,7 +1430,6 @@ function slWrite(host) {
     const un = e.target.closest('[data-unpick]'); if (un) { if (un.dataset.unpick === 'rev') F.reviewer = ''; else if (un.dataset.unpick === 'cc') { F.cc = F.cc.filter((x) => x !== un.dataset.m); dirty = true; } else F.cos = F.cos.filter((x) => x !== un.dataset.m); drawLine(); return; }
     const a = e.target.closest('[data-add]'); if (a && viewer) { viewer.place(a.dataset.add, a.dataset.who); host.querySelectorAll('[data-add]').forEach((b) => b.classList.toggle('on', b === a)); return; }
     if (e.target.closest('[data-boxpick]')) { slBoxPick(form.elements.box.value, (p) => { form.elements.box.value = p; dirty = true; }); return; }
-    if (e.target.closest('[data-tophys]')) { slPhysEdit('', { title: form.elements.title.value.trim(), party: form.elements.party.value.trim(), memo: slKind(F.kind).n }); return; }
     if (e.target.closest('[data-cancelw]')) { if ((dirty || (!tmpId && (bytes || form.elements.title.value.trim()))) && !confirm('작성 중인 내용을 버릴까요?')) return; history.length > 1 ? history.back() : slGo(tmpId ? 'tmp' : 'wait'); return; }
     if (e.target.closest('[data-tmp]')) { tmpSave(); return; }
     if (e.target.closest('[data-tdel]')) { tmpDel(); return; }
@@ -1347,7 +1466,7 @@ function slWrite(host) {
         file = { name: fm.name, size: fm.size, pages: fm.pages, orig, path: `${dir}/원본.pdf` };
       }
       const t = { id, title, kind: F.kind, party: partyV(), purpose: purpV(), memo: form.elements.memo.value.trim(), parent: F.parent, mode: F.mode,
-        reviewer: F.reviewer, cos: [...F.cos], cc: ccNow(), mail: form.elements.mail.checked, by: me, at: tmpAt || st.at, upd: st.at, file, atts: kept, marks: marks.map(slMkOut), ...(F.noseal ? { noseal: true } : {}), ...(isCard() ? { card: cardOut() } : {}), ...(box ? { box } : {}), ...(pre?.from ? { from: pre.from } : {}) };
+        reviewer: F.reviewer, cos: [...F.cos], cc: ccNow(), mail: form.elements.mail.checked, by: me, at: tmpAt || st.at, upd: st.at, file, atts: kept, marks: marks.map(slMkOut), ...(F.noseal ? { noseal: true } : {}), ...(F.phys ? { phys: physOut() } : {}), ...(isCard() ? { card: cardOut() } : {}), ...(box ? { box } : {}), ...(pre?.from ? { from: pre.from } : {}) };
       await slSave((d) => {
         d.drafts ||= [];
         if (d.reqs.some((x) => x.id === id)) throw new Error('이미 결재 요청한 문서입니다');
@@ -1414,7 +1533,7 @@ function slWrite(host) {
       line.push({ role: 'sign', who: SL_SIGNER, st: 'wait' });
       const r = { id, title: form.elements.title.value.trim(), kind: F.kind, party: partyV(), purpose: purpV(), memo: form.elements.memo.value.trim(), parent: F.parent, mode: F.mode,
         by: me, at: st.at, file: { name: fm.name, size: fm.size, pages: fm.pages, orig, path: `${dir}/원본.pdf` }, atts: aOut,
-        marks: marks.map(slMkOut), line, flow: 2, imgs, ...(ccNow().length ? { cc: ccNow() } : {}), ...(F.noseal ? { noseal: true } : {}), ...(isCard() ? { card: cardOut() } : {}), ...(box ? { box } : {}), ...(pre?.from ? { from: pre.from } : {}) };
+        marks: marks.map(slMkOut), line, flow: 2, imgs, ...(ccNow().length ? { cc: ccNow() } : {}), ...(F.noseal ? { noseal: true } : {}), ...(F.phys ? { phys: physOut() } : {}), ...(isCard() ? { card: cardOut() } : {}), ...(box ? { box } : {}), ...(pre?.from ? { from: pre.from } : {}) };
       const srv = await slLog(id, 'submit', orig);
       if (srv) line[0].srv = srv.id;
       try { await slSave((d) => { if (!d.reqs.some((x) => x.id === id)) d.reqs.push(r); if (fromTmp) d.drafts = (d.drafts || []).filter((x) => x.id !== id); }); } catch (er) { if (!fromTmp) await slDelFolder(id); throw er; }
@@ -1424,7 +1543,7 @@ function slWrite(host) {
       history.replaceState(history.state, '', `#seal/${slMyStep(r) ? 'wait' : slIsPre(r) ? 'pre' : 'prog'}`); if (slOn()) renderSeal(PAGE);
     } catch (er) { subs.forEach((b) => { b.disabled = false; }); sb.textContent = '결재 요청'; toast(errShow(er.message)); }
   };
-  cardMode(); itemsDraw(); ccDraw(); howDraw(); drawLine();
+  cardMode(); pdDraw(); itemsDraw(); ccDraw(); howDraw(); drawLine();
   if (bytes && !isCard()) loadPdf();
 }
 
@@ -1501,6 +1620,12 @@ function slRecHTML(r, srv, tab) {
 const slBoxHTML = (r) => `<button type="button" class="sl-lk sl-box" data-boxopen title="SharePoint에서 열기">${esc(slBoxPath(r).split('/').join(' / '))}</button>`;
 const SL_SEND_TIP = '외부 발송용, 감사 기록 쪽 없음';
 const slDecKey = (id) => `sl:dec:${id}`; // 다시 로그인으로 화면을 떠나도 고른 처리와 의견이 남게
+// 실물 날인 문서 보기: 대상 문서 표와 날인 상태
+function slPhysHTML(r) {
+  const b = slBookOf(r), ds = b?.docs || r.phys.docs, on = b && !slToSeal(b);
+  return `<p><span class="sl-dk">사용 도장</span>${esc(r.phys.seal)} 실물 날인</p>${on ? `<p><span class="sl-dk">날인</span>${esc([yymd(b.date), b.sealBy, b.ret?.st ? '금고 반납' : '미반납'].filter(Boolean).join(', '))}</p>` : ''}
+    <table class="sl-cit sl-pht"><thead><tr><th>문서명</th><th>날인 부수</th><th>${slCertL(r.phys.seal)}</th></tr></thead><tbody>${ds.map((x) => `<tr><td>${esc(x.t)}</td><td class="sl-n">${x.n}</td><td class="sl-n">${x.c}</td></tr>`).join('')}</tbody></table>`;
+}
 function slDoc(host, id) {
   const r = slFind(id);
   if (!r) { host.innerHTML = '<div class="empty">요청을 찾지 못했습니다</div>'; return; }
@@ -1522,11 +1647,11 @@ function slDoc(host, id) {
   const nNote = slNotes(r).length, stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : '';
   // 하이웍스 문서 보기 순서(12/09): 글자 링크, 큰 제목, 머리 표와 결재란, 본문(제목, 메모, 날인된 PDF 미리보기), 별첨(추가 첨부와 날인본), 의견과 이력 탭
   host.innerHTML = `<article class="sl-doc sl-dv${pre ? ' sl-pre' : ''}${cv ? ' sl-cardv' : ''}">
-    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${ap?.audit ? lk('data-dl="audit"', '감사 기록 받기') : ''}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${r.signed?.send ? lk(`data-dl="send" title="${SL_SEND_TIP}"`, '송부용 받기') : r.signed ? lk(`data-sendmk title="${SL_SEND_TIP}"`, '송부용 만들기') : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${isMe(r.by) && ['wait', 'prog'].includes(st) ? lk('data-renotify', '알림 다시 보내기') : ''}</div>
+    <div class="sl-links">${my ? '<button type="button" class="btn primary sm sl-golink" data-apv>결재</button>' : ''}${isMe(r.by) ? lk('data-again', '기안복사') : ''}${lk('data-print', '인쇄')}${lk('data-dl="orig"', '원본 받기')}${ap?.audit ? lk('data-dl="audit"', '감사 기록 받기') : ''}${r.signed ? lk('data-dl="signed"', '날인본 받기') : ''}${r.signed?.send ? lk(`data-dl="send" title="${SL_SEND_TIP}"`, '송부용 받기') : r.signed ? lk(`data-sendmk title="${SL_SEND_TIP}"`, '송부용 만들기') : ''}${r.phys && ap ? (slToSeal(slBookOf(r)) ? '<button type="button" class="btn primary sm sl-golink" data-physrec>실물 날인 기록</button>' : lk('data-physrec', '실물 날인 기록')) : ''}${canCancel ? lk('data-cancel', '요청 취소') : ''}${isMe(r.by) && ['wait', 'prog'].includes(st) ? lk('data-renotify', '알림 다시 보내기') : ''}</div>
     ${isMe(r.by) && r.notifyFail?.length ? (() => { const f = r.notifyFail[r.notifyFail.length - 1]; return `<div class="sl-ok sl-nfail"><span class="chip red">알림 실패${r.notifyFail.length > 1 ? ` ${r.notifyFail.length}` : ''}</span><span class="sl-sub0">${slWhen(f.at)} ${esc(SL_EV[f.ev] || f.ev)}, ${esc(f.err)}</span></div>`; })() : ''}
     <h2 class="sl-dtitle">${esc(k.n)}</h2>
     <table class="sl-ft sl-dhead"><tbody>
-      <tr><th>문서 종류</th><td>${esc(k.n)}</td><th>문서 번호</th><td><span class="sl-n">${esc(r.id)}</span><span class="chip ${sc} sl-dchip">${sl}</span>${ns && !cv ? '<span class="chip sl-dchip">승인만</span>' : ''}${stp ? `<span class="sl-sub0 sl-dstp">${esc(stp)}</span>` : ''}</td></tr>
+      <tr><th>문서 종류</th><td>${esc(k.n)}</td><th>문서 번호</th><td><span class="sl-n">${esc(r.id)}</span><span class="chip ${sc} sl-dchip">${sl}</span>${ns && !cv ? `<span class="chip sl-dchip">${slApvL(r)}</span>` : ''}${r.phys && slToSeal(slBookOf(r)) ? '<span class="chip blue sl-dchip">날인 대기</span>' : ''}${stp ? `<span class="sl-sub0 sl-dstp">${esc(stp)}</span>` : ''}</td></tr>
       <tr><th>기안 부서</th><td>${esc(SL_DEPT)}</td><th>기안자</th><td>${esc(slName(r.by))}</td></tr>
       <tr><th>보존 연한</th><td>${esc(slKeep(k))}</td><th>문서함</th><td data-box>${slBoxHTML(r)}</td></tr>
       <tr><th>기안 일시</th><td><span class="sl-n">${slWhenS(r.at)}</span></td><th>완료 일시</th><td><span class="sl-n">${st === 'done' && done ? slWhenS(done) : ''}</span></td></tr>
@@ -1535,9 +1660,9 @@ function slDoc(host, id) {
       ${r.cc?.length ? `<tr><th>참조</th><td colspan="3">${esc(r.cc.map(slName).join(', '))}</td></tr>` : ''}
     </tbody></table>
     <div class="sl-dbody"><h3 class="sl-rtitle"><svg class="sl-star" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4-4.9-4.4 6.5-.7z" fill="currentColor"/></svg><span>${esc(r.title)}</span></h3>
-      ${cv ? slCardHTML(r) : `${r.party ? `<p><span class="sl-dk">상대방</span>${esc(r.party)}</p>` : ''}${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}`}</div>
-    ${cv ? '' : v2 ? `<div class="sl-vhead"><span class="sl-vh-n" title="원본 SHA-256 ${esc(r.file.orig)}">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</span><span class="sl-sub0">${r.file.pages}쪽</span>${pre ? '<span class="chip">승인 전</span>' : ap ? `<span class="chip green">승인${ap.no ? ` ${esc(ap.no)}` : ''}</span>` : `<span class="chip green">날인본${r.signed.no ? ` ${esc(r.signed.no)}` : ''}</span>`}${ns ? '<span class="chip">날인 없음</span>' : ''}</div>
-    <div class="sl-prnote">${pre ? `승인 전 문서, ${ns ? '승인만' : '날인본 없음'}` : ap ? `승인만 ${esc(ap.no || '')}, 원본 SHA-256 ${esc(r.file.orig)}` : `날인본 ${esc(r.signed.no || '')} SHA-256 ${esc(r.signed.sha)}`}</div>` : ''}
+      ${cv ? slCardHTML(r) : `${r.party ? `<p><span class="sl-dk">상대방</span>${esc(r.party)}</p>` : ''}${r.purpose ? `<p><span class="sl-dk">용도</span>${esc(r.purpose)}</p>` : ''}${r.parent ? '<p><span class="sl-dk">모회사 거래</span>예</p>' : ''}${r.memo ? `<p class="sl-dmemo">${esc(r.memo)}</p>` : ''}${r.phys ? slPhysHTML(r) : ''}`}</div>
+    ${cv ? '' : v2 ? `<div class="sl-vhead"><span class="sl-vh-n" title="원본 SHA-256 ${esc(r.file.orig)}">${fileIcon(r.file.name, 'sm')}${esc(r.file.name)}</span><span class="sl-sub0">${r.file.pages}쪽</span>${pre ? '<span class="chip">승인 전</span>' : ap ? `<span class="chip green">승인${ap.no ? ` ${esc(ap.no)}` : ''}</span>` : `<span class="chip green">날인본${r.signed.no ? ` ${esc(r.signed.no)}` : ''}</span>`}${ns && !r.phys ? '<span class="chip">날인 없음</span>' : ''}</div>
+    <div class="sl-prnote">${pre ? `승인 전 문서, ${ns ? slApvL(r) : '날인본 없음'}` : ap ? `${slApvL(r)} ${esc(ap.no || '')}, 원본 SHA-256 ${esc(r.file.orig)}` : `날인본 ${esc(r.signed.no || '')} SHA-256 ${esc(r.signed.sha)}`}</div>` : ''}
     ${cv ? '' : `<div class="sl-dview${v2 ? ' sl-dview2' : ''}" data-vhost><div class="empty">쪽 그리는 중…</div></div>`}
     ${attLis.trim() ? `<div class="sl-att"><div class="sl-att-h">별첨</div><ul>${attLis}</ul></div>` : ''}
     <section class="sl-recbox"><div class="sl-rtabs" role="tablist" aria-label="기록">${[['note', '의견'], ['hist', '이력']].map(([t, l]) => `<button type="button" role="tab" data-rec="${t}" aria-selected="${tab === t}" class="${tab === t ? 'on' : ''}">${l}${t === 'note' && nNote ? ` ${nNote}` : ''}</button>`).join('')}</div><div class="sl-recin" data-rec-body>${slRecHTML(r, null, tab)}</div></section>
@@ -1580,6 +1705,7 @@ function slDoc(host, id) {
       return;
     }
     if (e.target.closest('[data-boxopen]')) { slBoxOpen(slBoxPath(r)); return; }
+    if (e.target.closest('[data-physrec]')) { const pb = slBookOf(slFind(id) || r); if (pb) slPhysEdit(pb.no); return; }
     const sm = e.target.closest('[data-sendmk]');
     if (sm) { // 송부용이 없는 문서(12/10 전 완료분): 날인본이 기록과 같은지 보고 마지막 감사 기록 쪽을 떼어 만듦
       const x = slFind(id) || r;
@@ -1609,7 +1735,7 @@ function slDoc(host, id) {
     if (e.target.closest('[data-again]')) {
       try {
         const b = await slGetBytes(r.file.path);
-        SL.pre = { title: r.title, kind: r.kind, party: r.party, purpose: r.purpose, memo: r.memo, parent: r.parent, mode: r.mode, reviewer: r.line.find((s) => s.role === 'review')?.who || '', cos: r.line.filter((s) => s.role === 'cosign').map((s) => s.who), cc: r.cc || [], bytes: b, file: { name: r.file.name, size: r.file.size }, marks: r.marks, atts: r.atts, from: r.id, box: r.box || '', noseal: !!r.noseal, ...(r.card ? { card: r.card } : {}) };
+        SL.pre = { title: r.title, kind: r.kind, party: r.party, purpose: r.purpose, memo: r.memo, parent: r.parent, mode: r.mode, reviewer: r.line.find((s) => s.role === 'review')?.who || '', cos: r.line.filter((s) => s.role === 'cosign').map((s) => s.who), cc: r.cc || [], bytes: b, file: { name: r.file.name, size: r.file.size }, marks: r.marks, atts: r.atts, from: r.id, box: r.box || '', noseal: !!r.noseal, phys: r.phys, ...(r.card ? { card: r.card } : {}) };
         slGo('new');
       } catch (er) { toast(errShow(er.message)); }
     }
@@ -1791,8 +1917,9 @@ async function slFinalApv(r, my, mail, note) {
       let no = ''; // 12/16 지출결의서는 날인이 아니라 날인 대장에 안 올림
       if (!slIsCard(x.kind)) {
         let b = d.book.find((y) => y.req === x.id);
-        if (!b) { b = { no: slNextNo(d, today()), kind: 'e', req: x.id, wby: s.who, wat: at }; d.book.push(b); }
+        if (!b) { b = { no: slNextNo(d, today()), kind: x.phys ? 'p' : 'e', req: x.id, wby: s.who, wat: at }; d.book.push(b); }
         Object.assign(b, { date: today(), title: x.title, party: x.party, seal: '승인만', reqBy: x.by, appBy: s.who, sealBy: '', sha: x.file.orig });
+        if (x.phys) Object.assign(b, { date: '', purpose: x.purpose, seal: x.phys.seal, docs: x.phys.docs, memo: '', ret: { st: false } }); // 12/22 찍기 전이라 날짜 없음(날인 대기)
         no = b.no;
       }
       x.approved = { at, by: s.who, no, srv: meta.srv, audit: { path: rel, sha, size: out.byteLength } };
@@ -1809,7 +1936,7 @@ async function slFinalApv(r, my, mail, note) {
     } catch (e) { toast(`문서함 복사 실패: ${errShow(e.message)}`); }
   }
   toast(x2.approved.no ? `승인했습니다. 대장 ${x2.approved.no}` : '승인했습니다');
-  if (x2.approved.no) slXlSync().catch(() => {});
+  if (x2.approved.no && !x2.phys) slXlSync().catch(() => {});
   await slNotify(x2, 'done', { mail });
 }
 async function slSign(r0, my0, mail, note) {
@@ -1879,6 +2006,7 @@ function slPreview(bytes, r) {
 function slBind(b) {
   b.querySelectorAll('[data-slxs]').forEach((x) => x.addEventListener('click', () => { viewSet('seal.xs', x.dataset.slxs); slDraw(); }));
   b.querySelector('[data-slxo]')?.addEventListener('click', () => slBoxOpen(SL_XL));
+  b.querySelector('[data-slxd]')?.addEventListener('click', () => slXlDown().catch((e) => toast(errShow(e.message))));
   b.querySelectorAll('[data-slbf]').forEach((x) => x.addEventListener('click', () => { viewSet('seal.bf', x.dataset.slbf); slDraw(); }));
   b.querySelector('[data-slk]')?.addEventListener('change', (e) => { viewSet('seal.k', e.target.value); slDraw(); });
   let qt = 0;
@@ -1901,13 +2029,13 @@ TAB_INFO.seal = {
   title: '전자서명',
   rows: [
     ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 참조, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 승인, 서명, 참조)']],
-    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식, 문서함', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '참조: 결재 차례 없이 보고 알림만 받음, 유선열 대표 기안이면 탁지원 자동', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 승인만(날인 자리 없이 승인), 공동 서명(서명자 전원 뒤 최종 승인)', '승인만: 외부 전자계약처럼 이미 서명한 문서의 대표님 승인용, 사용인감 사본 안 붙음', '문서함: 팀 파일함 폴더 고르기나 경로 붙여 넣기, 비우면 _웍스/날인/문서 번호']],
+    ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식, 문서함', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '참조: 결재 차례 없이 보고 알림만 받음, 유선열 대표 기안이면 탁지원 자동', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 승인만(날인 자리 없이 승인), 공동 서명(서명자 전원 뒤 최종 승인)', '실물 날인: 법인인감처럼 실제 도장을 찍는 문서를 찍기 전에 결재, 직인 자리와 이미지 없음, 문서마다 날인 부수와 인감증명서 부수', '등기, GP 등록, 은행과 관공서 서류는 실물 날인만', '엑셀 날인 예정 불러오기: 인감대장 비고가 날인 예정인 줄을 문서 목록으로', '승인만: 외부 전자계약처럼 이미 서명한 문서의 대표님 승인용, 사용인감 사본 안 붙음', '문서함: 팀 파일함 폴더 고르기나 경로 붙여 넣기, 비우면 _웍스/날인/문서 번호']],
     ['문서 보기', ['머리 표: 문서 종류, 문서 번호, 기안 부서, 기안자, 보존 연한, 문서함, 기안 일시, 완료 일시', '문서함: 누르면 SharePoint 폴더가 새 탭으로', '본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 직위, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
     ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '요청 폴더에 저장, 문서함을 따로 골랐으면 그 폴더에도 한 부', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록', '송부용: 감사 기록 쪽과 웍스 표시를 뺀 상대방 발송본, 날인본과 같은 폴더에 함께 저장', '송부용이 없는 문서는 문서 보기의 송부용 만들기']],
     ['승인만', ['최종 승인 때 날인본, 송부용 없이 감사 기록 한 쪽(감사기록.pdf)만 저장, 대장 번호 부여', '원본은 그대로, 문서함을 따로 골랐으면 원본과 감사 기록을 그 폴더에도 한 부씩', '대장 날인 칸 승인만, 해시는 원본', '기안자에게 메일과 폰 알림']],
     ['법인카드 지출결의서', ['문서 종류에서 고르면 PDF 대신 카드, 사용일, 사용처, 계정과목, 사용 목적, 지출 내역 칸', '카드: 목록에서 고르면 본문에 사용카드 법인(카드사) 끝 4자리', '카드 관리: 별칭, 카드사, 끝 4자리만 저장, 세 분 누구나 고침', '지출 내역: 구매 내역 또는 단가 × 인원, 복리후생비와 접대비를 고르면 단가 × 인원으로', '단가 × 인원: 참석자 이름을 넣으면 인원과 금액 자동, 이름 단추로 우리 회사 참석자 넣고 빼기, 소속 추가로 외부 참석자', '구매 내역: 품명, 수량, 단가, 금액은 자동 계산, 과세면 공급가액과 부가세를 합계에서 나눔', '증빙: 영수증, 카드 전표 첨부', '결재 방식은 승인만 고정, 임시저장과 결재 요청 때 칸 내용으로 원본 PDF 한 쪽을 만듦', '보존 연한 5년, 최종 승인해도 날인 대장에는 안 올라감']],
-    ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '실물 날인: 날짜, 문서, 제출처, 사용 도장, 요청, 승인, 날인자, 금고 반납', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
-    ['기록', ['공용 폴더 00. 회사 공통자료/02. 인감 관리의 인감계 엑셀에 있는 전자서명, 사용인감, 법인인감 대장', '전자서명: 최종 승인되면 엑셀 전자서명대장 시트에 자동으로 한 줄', '사용인감, 법인인감: 실물 날인, 엑셀에 직접 기록', '엑셀 열기: 새 탭에서 엑셀 파일']],
+    ['날인 대장', ['실물과 전자 날인 한 번호 체계(연도-순번)', '날인 대기: 실물 날인 결재가 끝나고 아직 안 찍은 문서', '실물 날인: 찍은 뒤 줄을 눌러 날인일, 날인자, 부수, 금고 반납 기록, 엑셀 인감대장에 문서마다 한 줄', '엑셀에 날인 예정으로 적어 둔 같은 문서명 줄이 있으면 그 줄을 채움', '엑셀 열기, 엑셀 받기: 공용 폴더 인감계 엑셀', '파일로 확인: 받은 PDF의 SHA-256을 원본, 날인본, 서버 기록과 대조']],
+    ['기록', ['공용 폴더 00. 회사 공통자료/02. 인감 관리의 인감계 엑셀에 있는 전자서명, 사용인감, 법인인감 대장', '전자서명: 최종 승인되면 엑셀 전자서명대장 시트에 자동으로 한 줄', '사용인감, 법인인감: 실물 날인 기록이 자동으로 한 줄(비고 앞 웍스 번호), 엑셀에 직접 적은 줄은 그대로', '엑셀 열기: 새 탭에서 엑셀 파일']],
     ['내 도장', ['본인 OneDrive SPACE WORKS/seal에 저장, 다른 사람은 못 읽음', '유선열 대표 사용인감: 팀 파일함 _웍스/날인/회사 사용인감.png', '결재 요청 때 사본이 그 요청 폴더에 붙음', '사용인감 이미지만 등록, 법인인감 이미지는 올리지 않음']],
     ['문서 종류별', { table: [['문서', '안내'], ...SL_KINDS.filter((k) => k.note).map((k) => [k.n, k.note]), ['공통', SL_COMMON]] }],
   ],
