@@ -196,3 +196,16 @@
 .nwo-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); }
 .nwo-row.off .nw-ttl, .nwo-row.off .nw-why { color: var(--text3); }
 @media (max-width: 760px) { .nwo-bar { margin: var(--sp-4) 16px 0; } .nwo-row { grid-template-columns: minmax(0, 1fr) auto; } }
+
+/* 저PBR·상폐위기 탭(12/22, news.js nwLpDraw): 갈래 묶음 단추(.seg, 건수는 pe.css .pe-gn)와 '딜소싱 명단 회사만' */
+.nw-lp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: var(--sp-4) var(--pad-card) var(--sp-2); }
+.nw-lp-seg button { display: inline-flex; align-items: center; white-space: nowrap; }
+.nw-lp-seg button.on .pe-gn { color: var(--primary); }
+a.chip.nw-lp { background: var(--primary-soft); color: var(--primary); text-decoration: none; }
+a.chip.nw-lp:hover { border-color: var(--primary); }
+a.chip.nw-lp b { margin-left: var(--sp-1); color: var(--danger); font-weight: 600; }
+@media (max-width: 760px) {
+  .nw-lp-bar { margin: var(--sp-4) 16px var(--sp-2); }
+  .nw-lp-seg { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .nw-lp-seg button { flex: none; }
+}

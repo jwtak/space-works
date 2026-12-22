@@ -13,9 +13,9 @@ const DL_ANG_L = { cb: 'CB', buyout: '바이아웃' };
 const DL_COLS = 20; // 표 칸 수(펼친 칸 colspan)
 
 // 새로 고친 뒤에도 보던 검색어·체크·선택·정렬·펼친 행·이력 펼침을 창마다 기억한다(app.js viewGet·viewSet)
-const DL_VIEW = { q: 'string', stage: 'string', mkt: 'string', sk: 'string', good: 'boolean', cb: 'boolean', bo: 'boolean', asc: 'boolean', hist: 'boolean' };
+const DL_VIEW = { view: 'string', q: 'string', stage: 'string', mkt: 'string', sk: 'string', good: 'boolean', cb: 'boolean', bo: 'boolean', asc: 'boolean', hist: 'boolean' };
 const dlS = (() => {
-  const s = { data: null, at: 0, loading: null, q: '', good: true, cb: false, bo: false, stage: '', mkt: '', sk: 'score', asc: false, hist: false, open: new Set(), focus: null, host: null, aiAll: false };
+  const s = { view: 'risk', data: null, at: 0, loading: null, q: '', good: true, cb: false, bo: false, stage: '', mkt: '', sk: 'score', asc: false, hist: false, open: new Set(), focus: null, host: null, aiAll: false };
   const v = viewGet('dl2', null) || {};
   Object.entries(DL_VIEW).forEach(([k, t]) => { if (typeof v[k] === t) s[k] = v[k]; });
   s.open = new Set(Array.isArray(v.open) ? v.open : []);
@@ -83,6 +83,7 @@ function dlNorm(raw) {
     picks: { at: dlStr(p.at), stale: p.stale === true, summary: dlStr(p.summary), items: dlArr(p.items).map(dlPickN).filter((k) => k.code || k.name) },
     hist: hist.filter((hh) => hh.at !== dlStr(p.at)), // 지금 추천과 같은 회차는 이력에서 뺀다
     year: ys.length ? Math.max(...ys) : null, // 표 머리 '○○○○ 결산'·매출·영업이익 3개년 기준
+    lp: typeof lbNorm === 'function' ? lbNorm(raw.lowpbr) : null, // 저PBR 우량 갈래(lowpbr.js, 12/22)
     sources: dlArr(raw.sources).map((s) => ({ name: dlStr(s.name), use: dlStr(s.use) })).filter((s) => s.name),
     errors: dlList1(run.errors),
   };
@@ -98,6 +99,7 @@ function dlLoad(force) {
       dlS.data = raw && typeof raw === 'object' ? dlNorm(raw) : null;
       dlS.at = Date.now();
       TAB_INFO['deals/delist'] = dlInfo(dlS.data);
+      if (typeof lbInfo === 'function') TAB_INFO['deals/lowpbr'] = lbInfo(dlS.data?.lp);
     })().finally(() => { dlS.loading = null; });
   }
   return dlS.loading;
@@ -535,7 +537,31 @@ window.addEventListener('fv-change', () => {
   dlDraw();
   if (sc) sc.scrollTop = top;
 });
+// 위 묶음 단추: 상폐 위험 | 저PBR 우량(12/22). 건수는 각 목록의 기본 거르기(좋은 기업, 우량) 수
+function dlViews() {
+  const d = dlS.data, n = (v) => (v == null ? '' : `<span class="pe-gn">${v.toLocaleString('ko-KR')}</span>`);
+  const v = [['risk', '상폐 위험', d ? d.items.filter((x) => x.pass).length : null], ['lowpbr', '저PBR 우량', d?.lp ? d.lp.counts.pass : null]];
+  return `<div class="seg" role="tablist" aria-label="목록">${v.map(([k, l, c]) => `<button type="button" role="tab" data-dl-view="${k}" class="${dlS.view === k ? 'on' : ''}" aria-selected="${dlS.view === k}">${l}${n(c)}</button>`).join('')}</div>`;
+}
 async function renderDelist(host) {
+  if (typeof lbRender !== 'function') dlS.view = 'risk';
+  host.innerHTML = `<div class="pe-grp dl-views" id="dl-views">${dlViews()}</div><div id="dl-vhost"></div>`;
+  host.querySelector('#dl-views').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-dl-view]'); if (!b || b.dataset.dlView === dlS.view) return;
+    dlS.view = b.dataset.dlView; dlViewSave(); renderDelist(host);
+  });
+  const vh = host.querySelector('#dl-vhost');
+  if (dlS.view === 'lowpbr') {
+    vh.innerHTML = '<div class="empty">불러오는 중</div>';
+    try { await dlLoad(); } catch (e) { if (vh.isConnected) vh.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    if (!vh.isConnected || dlS.view !== 'lowpbr') return;
+    host.querySelector('#dl-views').innerHTML = dlViews();
+    lbRender(vh);
+    return;
+  }
+  return dlRenderRisk(vh, host);
+}
+async function dlRenderRisk(host, outer) {
   dlS.host = host;
   host.innerHTML = `<div class="ipo-page dl-page" id="dl-root">
     <div class="ipo-top"><div class="ipo-sumrow" id="dl-sum"></div>
@@ -555,6 +581,7 @@ async function renderDelist(host) {
   }
   if (dlS.host !== host || !host.isConnected) return;
   host.querySelector('#dl-ctl').innerHTML = dlControls(); // 단계 이름은 자료의 기준으로 정해지므로 읽은 뒤 다시
+  const vs = outer?.querySelector('#dl-views'); if (vs) vs.innerHTML = dlViews();
   dlDraw();
   // '파이프라인에 있음' 표시가 처음부터 맞게 미리 읽고, 다 읽으면 펼친 행의 버튼만 다시 그림
   if (typeof pipeLoad === 'function') pipeLoad().then(() => { if (dlS.host === host) dlPipeDraw(); }).catch(() => {});
@@ -562,8 +589,11 @@ async function renderDelist(host) {
 
 /* 다른 화면(파이프라인 등)에서 ref('delist:<종목코드>')로 한 회사를 펼쳐 보여 줄 때: 탭 열기 전에 부르고 돌려준 주소로 이동 */
 function delistFocus(ref) {
+  const lp = /^lowpbr:(.+)$/.exec(String(ref || '')); // 저PBR 우량(lowpbr.js): 그 보기로 바꾸고 펼침
+  if (lp && typeof lbFocus === 'function') { dlS.view = 'lowpbr'; dlViewSave(); lbFocus(lp[1]); return '#deals/delist'; }
   const m = /^delist:(.+)$/.exec(String(ref || ''));
   if (!m) return '';
+  dlS.view = 'risk';
   Object.assign(dlS, { q: '', good: false, cb: false, bo: false, stage: '', mkt: '' });
   dlS.open.add(m[1]); dlS.focus = m[1];
   dlSkipOpen(m[1]);

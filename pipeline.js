@@ -52,7 +52,7 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
   ]],
 ] };
 // ref 앞부분 → 그 딜이 있는 탭
-const PP_TABS = { ipo: ['#deals/ipo', '신규상장'], yesim: ['#deals/yesim', '상장 준비'], sell: ['#deals/sell', '펀드 만기'], bids: ['#deals/bids', '입찰딜'], events: ['#deals/events', '행사·IR'], facts: ['#deals/facts', '팩트시트'], delist: ['#deals/delist', '상폐 위험·CB'], heir: ['#deals/heir', '오너기업'], dup: ['#deals/dup', '중복상장'], cons: ['#deals/cons', '소비재'], deep: ['#deals/deep', '딥테크'], round: ['#deals/round', '투자 라운드'], si: ['#deals/si', 'SI 타깃'], space: ['#deals/space', '우주·방산'] };
+const PP_TABS = { ipo: ['#deals/ipo', '신규상장'], yesim: ['#deals/yesim', '상장 준비'], sell: ['#deals/sell', '펀드 만기'], bids: ['#deals/bids', '입찰딜'], events: ['#deals/events', '행사·IR'], facts: ['#deals/facts', '팩트시트'], delist: ['#deals/delist', '상폐 위험·CB'], lowpbr: ['#deals/delist', '저PBR 우량'], heir: ['#deals/heir', '오너기업'], dup: ['#deals/dup', '중복상장'], cons: ['#deals/cons', '소비재'], deep: ['#deals/deep', '딥테크'], round: ['#deals/round', '투자 라운드'], si: ['#deals/si', 'SI 타깃'], space: ['#deals/space', '우주·방산'] };
 // ref → 탭. PE 쪽 ref(pe:heir:… · pe:dup:…)는 오너기업·중복상장 탭으로
 const ppTabOf = (ref) => { const p = String(ref || '').split(':'); if (p[0] === 'ind') return [`#industry/${p[1]}/ipick`, '산업 리서치']; /* 산업 리서치 › 주목 기업 ind:<산업>:<이름>(industry.js, 12/22) */ return PP_TABS[p[0] === 'pe' ? (p[1] === 'dup' ? 'dup' : 'heir') : p[0]]; };
 const PP_HASH = '#deals/pipeline';
@@ -400,7 +400,7 @@ const ppDtInner = (x, t) => (t === 'run' ? ppRunInner(x) : t === 'cp' ? `<sectio
 /* 팩트시트 탭(2026-11-16 사용자: 파이프라인에 올린 딜은 무조건 팩트시트, 검토 노트 앞에).
    키 = 다른 탭에서 올린 딜은 그 탭 키(ref, 팩트시트를 같이 씀), 직접 넣은 딜은 'pp:<딜 id>'. 내용·요청은 fsq.js(fqBox),
    팩트시트도 요청도 없는 딜은 ppFsAuto가 요청 목록(fs_req.json)에 얹어 PC가 다음 처리(11:00·16:00)에 만든다 */
-const PP_FS_REFS = ['yesim:', 'ipo:', 'sell:', 'bids:', 'pe:heir:', 'pe:dup:', 'delist:', 'cons:', 'deep:', 'round:', 'space:']; // fs_req.py ANGLES와 같게(round:, space: 12/04 추가)
+const PP_FS_REFS = ['yesim:', 'ipo:', 'sell:', 'bids:', 'pe:heir:', 'pe:dup:', 'delist:', 'lowpbr:', 'cons:', 'deep:', 'round:', 'space:']; // fs_req.py ANGLES와 같게(round:, space: 12/04, lowpbr: 12/22 추가)
 // 올린 탭 키에 팩트시트가 있거나 요청돼 있으면 그것. 전에 파이프라인 키(pp:)로 이미 만든 딜은 그대로 두어 다시 요청하지 않는다(12/04, 스페이스솔루션이 pp:로 한 벌 더 만들어진 일)
 const ppFsHas = (k) => typeof fqS === 'object' && fqS.at && (!!fqS.out?.items?.[k] || fqS.req.some((r) => r.key === k));
 const ppFsKey = (x) => {
@@ -1260,7 +1260,7 @@ function ppGoTab(ref) {
     else if (typeof ipoState === 'object' && ipoState?.open instanceof Set) { ipoState.focus = key; ipoState.open.add(key); }
   } else if (['yesim', 'sell', 'bids'].includes(k) && key && typeof radarFocus === 'function') radarFocus(ref);
   else if (k === 'facts' && key && typeof factsFocus === 'function') factsFocus(key);
-  else if (k === 'delist' && key && typeof delistFocus === 'function') delistFocus(ref);
+  else if ((k === 'delist' || k === 'lowpbr') && key && typeof delistFocus === 'function') delistFocus(ref); // lowpbr: 상폐 위험·CB 탭의 저PBR 우량 보기(12/22)
   else if (k === 'pe' && key && typeof peFocus === 'function') peFocus(ref);
   else if ((k === 'cons' || k === 'deep') && key && typeof tgtFocus === 'function') tgtFocus(ref);
   else if (k === 'round' && key && typeof roundFocus === 'function') roundFocus(ref); // 투자 라운드(round.js, 2026-11-18)

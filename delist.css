@@ -230,3 +230,24 @@
   .dl-xin .ipo-kv { grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 6px 0; }
   .dl-xin .ipo-dhead > .rd-pipe { align-self: stretch; height: var(--h-lg); justify-content: center; }
 }
+
+/* 저PBR 우량(lowpbr.js, 12/22): 위 묶음 단추(pe.css .pe-grp .seg)로 상폐 위험과 바꿔 봄.
+   표는 값 칸 일곱(시장～점수)을 같은 폭, 번호·회사·투자 방식·상태만 따로(colgroup) */
+.dl-views .seg button { white-space: nowrap; }
+.dl-tbl.lb-tbl { min-width: 1400px; table-layout: fixed; }
+.lb-tbl col.c-no { width: 60px; }
+.lb-tbl col.c-nm { width: 208px; }
+.lb-tbl col.c-way { width: 184px; }
+.lb-tbl col.c-st { width: 160px; }
+.dl-tbl.lb-tbl td.dl-nm { min-width: 0; max-width: none; }
+.dl-tbl.lb-tbl td, .dl-tbl.lb-tbl th { overflow: hidden; text-overflow: ellipsis; }
+.dl-tbl.lb-tbl td.lb-bd { white-space: normal; overflow: visible; }
+.dl-tbl.lb-tbl td.dl-nm .biz { -webkit-line-clamp: 1; }
+.lb-news { margin: 0; padding: 0; list-style: none; font-size: var(--fs-base); line-height: var(--lh-base); }
+.lb-news li + li { margin-top: var(--sp-2); }
+.lb-news a { color: var(--ink); }
+.lb-news a:hover { color: var(--primary); }
+@media (max-width: 760px) {
+  .dl-tbl.lb-tbl { min-width: 0; table-layout: auto; }
+  .dl-views { margin: 12px 16px 0; }
+}
