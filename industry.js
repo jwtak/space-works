@@ -34,7 +34,7 @@ function inLoadList(force) {
 // 산업 고르기: 화면 첫 탭 줄(딜소싱 묶음과 같은 .deal-seg). app.js renderDeals가 부르고, 목록을 처음 읽어 산업이 늘었으면 다시 그림
 function indSegHtml(cur) {
   const l = indList();
-  if (!inS.listAt) inLoadList().then(() => { if (route().startsWith('industry') && indList().map((x) => x.key + x.name).join() !== l.map((x) => x.key + x.name).join()) render(); });
+  if (!inS.listAt) inLoadList().then(() => { if (route().startsWith('industry') && (indList().map((x) => x.key + x.name).join() !== l.map((x) => x.key + x.name).join() || !indOk(cur))) render(); });
   return `<div class="deal-seg in-ind" role="tablist" aria-label="산업">${l.map((x) => `<button type="button" role="tab" data-dt="#industry/${esc(x.key)}" aria-selected="${x.key === cur}" class="${x.key === cur ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
 }
 function inNorm(raw, key) {
@@ -51,7 +51,7 @@ function inNorm(raw, key) {
     rivals, key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
     report: r ? {
       title: inStr(r.title), asof: inStr(r.asof), version: inStr(r.version), summary: (Array.isArray(r.summary) ? r.summary : []).map(inStr).filter(Boolean),
-      sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, title: inStr(x.title), sub: inStr(x.sub), md: inStr(x.md), blocks: inArr(x.blocks) })).filter((x) => x.title || x.md),
+      sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, part: inStr(x.part), title: inStr(x.title), sub: inStr(x.sub), md: inStr(x.md), blocks: inArr(x.blocks) })).filter((x) => x.title || x.md),
       sources: inSrcs(r.sources), doc: { md: inStr(doc.md), pdf: inStr(doc.pdf), web: inUrl(doc.web_url), team: inStr(doc.team) },
     } : null,
     vc: inArr(c.valuechain).map((x) => ({ stage: inStr(x.stage), desc: inStr(x.desc), margin: inStr(x.margin), players: inArr(x.players).map((p) => ({ name: inStr(p.name), listed: inStr(p.listed), ticker: inStr(p.ticker), note: inStr(p.note) })).filter((p) => p.name) })).filter((x) => x.stage),
@@ -144,9 +144,10 @@ const inMd = (md) => { const t = md.replace(/^(#+\s*)\d+-\d+[.)]?\s*/gm, '$1'); 
 function inParts(d, r) {
   const deep = r.sections.some((s) => s.blocks.length), ids = deep ? irPrep(r.sections) : {}; // 딥다이브판(blocks)은 indrep.js가 그림
   const parts = [], bar = deep ? '' : inBarHtml(d); let barIn = false, base = '';
+  const ch = new Map(irChap(r.sections).map((c, i) => [r.sections[i], c])), v2 = r.sections.some((s) => s.part); // 2판: 묶음과 로마 숫자
   for (const s of r.sections) {
     const t = s.title.replace(/^\d+[.)]\s*/, '') || '본문';
-    if (s.blocks.length) { parts.push([s.id, t, irSection(s, ids)]); continue; }
+    if (s.blocks.length) { const c = ch.get(s); parts.push([s.id, s.part ? c.title : t, irSection(s, ids), c]); continue; }
     if (s.id === 'picks' || t === '주목 기업') continue;
     if (s.id === 'summary' || t === '요약') { base = s.md.split(/\r?\n\s*\r?\n/)[0]; continue; } // 요약 장에서는 첫 덩어리(근거, 단위, 이해상충)만 '작성 기준'으로
     const mk = !barIn && bar && (s.id === 'market' || /시장 규모/.test(t)); if (mk) barIn = true;
@@ -157,6 +158,7 @@ function inParts(d, r) {
   if (d.scope || base) parts.push(['base', '작성 기준', `${d.scope ? `<div class="sr-doc in-doc"><p>${esc(d.scope)}</p></div>` : ''}${base ? inMd(base) : ''}`]);
   if (r.sources.length) parts.push(['src', '출처', `<div class="in-srcs">${inSrcHtml(r.sources)}</div>`]);
   if (d.changelog.length) parts.push(['log', '갱신 기록', `<ul class="in-log">${d.changelog.map((x) => `<li><span class="in-log-d">${esc(inDay(x.date))}</span><span>${esc(x.text)}</span></li>`).join('')}</ul>`]);
+  if (v2) parts.forEach((p) => { p[3] ||= { part: '부록', no: '' }; }); // 작성 기준, 출처, 갱신 기록은 부록 묶음에
   return parts;
 }
 function inReportHtml(d) {
@@ -166,6 +168,8 @@ function inReportHtml(d) {
   const docs = [inDocLink(r.doc.web, '웹에서 열기'), inDocLink(r.doc.pdf, 'PDF'), inDocLink(r.doc.md, 'MD')].filter(Boolean).join('')
     || (r.doc.team ? `<a class="btn ghost" href="#files/${esc(r.doc.team)}">${ico('folder', 'sm')}원문 폴더</a>` : '');
   const day = r.asof || (/^\d{4}-\d{2}-\d{2}/.test(d.updated) ? d.updated : '');
+  const toc = parts.map(([id, t, , c], i) => ({ id, t, no: c?.no && c.no !== '부록' ? c.no : '', part: c?.part || '', first: !!c?.part && c.part !== parts[i - 1]?.[3]?.part })), v2 = toc.some((x) => x.part);
+  const pick = v2 ? `<select class="select in-tocs" aria-label="목차">${[...new Set(toc.map((x) => x.part))].map((g) => `<optgroup label="${esc(g)}">${toc.filter((x) => x.part === g).map((x) => `<option value="${esc(x.id)}">${x.no ? `${x.no}. ` : ''}${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select>` : ''; // 폭이 좁으면 묶음 목차 대신 고르기 칸
   return `<div class="in-hero${top.length && r.summary.length ? '' : ' one'}">
       ${r.summary.length ? `<section class="card"><div class="card-head"><h2>핵심 요약</h2>${day ? `<span class="meta">${esc(inDay(day))} 기준</span>` : ''}</div><ul class="in-sum">${r.summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>` : ''}
       ${top.length ? `<section class="card"><div class="card-head"><h2>주목 기업</h2><button type="button" class="btn ghost sm act" data-in-pick="">${d.picks.length}곳 전체${ico('right', 'sm')}</button></div>
@@ -173,9 +177,9 @@ function inReportHtml(d) {
     </div>
     ${d.vc.length ? `<section class="card in-vcard"><div class="card-head"><h2>밸류체인</h2>${d.picks.length ? '<span class="meta in-lg">주목 기업</span>' : ''}</div><div class="card-body" id="in-vcb">${inVcHtml(d)}</div></section>` : ''}
     <div class="in-rep">
-      <nav class="in-toc" aria-label="목차"><ol>${parts.map(([id, t], i) => `<li><button type="button" data-in-go="${esc(id)}"${i ? '' : ' class="on"'}>${esc(t)}</button></li>`).join('')}</ol>
+      <nav class="in-toc${v2 ? ' v2' : ''}" aria-label="목차">${pick}<ol>${toc.map((x, i) => `${x.first ? `<li class="g">${esc(x.part)}</li>` : ''}<li><button type="button" data-in-go="${esc(x.id)}"${i ? '' : ' class="on"'}>${x.no ? `<i>${x.no}.</i>` : ''}${v2 ? `<span>${esc(x.t)}</span>` : esc(x.t)}</button></li>`).join('')}</ol>
         <div class="in-acts">${docs}${infoBtn('industry/report')}<button class="btn ghost in-ref" type="button">${ico('refresh', 'sm')}<span>새로고침</span></button></div></nav>
-      <article class="card in-main">${parts.map(([id, t, body]) => `<section class="in-sec" id="in-${esc(id)}"><h2>${esc(t)}</h2>${body}</section>`).join('')}</article>
+      <article class="card in-main">${parts.map(([id, t, body, c]) => `<section class="in-sec" id="in-${esc(id)}"><h2>${c?.no ? `${c.no}. ` : ''}${esc(t)}</h2>${body}</section>`).join('')}</article>
     </div>`;
 }
 async function renderIndReport(host, key) {
@@ -183,7 +187,7 @@ async function renderIndReport(host, key) {
   if (!root) return;
   if (root.querySelector('[data-ir]')) irBind(root);
   let hold = 0; // 목차를 눌러 내려가는 동안은 누른 장을 고른 채로
-  const mark = (id) => root.querySelectorAll('[data-in-go]').forEach((b) => { const on = b.dataset.inGo === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  const mark = (id) => root.querySelectorAll('[data-in-go]').forEach((b) => { const on = b.dataset.inGo === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); if (on) { const s = root.querySelector('.in-tocs'); if (s) s.value = id; } });
   const spy = () => {
     if (!root.isConnected) { document.removeEventListener('scroll', spy, true); return; }
     if (Date.now() < hold) return;
@@ -191,9 +195,11 @@ async function renderIndReport(host, key) {
     mark((l.filter((s) => s.getBoundingClientRect().top < 200).pop() || l[0]).id.slice(3));
   };
   document.addEventListener('scroll', spy, { capture: true, passive: true });
+  const go = (id) => { hold = Date.now() + 900; mark(id); root.querySelector(`#in-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  root.addEventListener('change', (ev) => { if (ev.target.matches('.in-tocs')) go(ev.target.value); });
   root.addEventListener('click', (ev) => {
     const g = ev.target.closest('[data-in-go]');
-    if (g) { hold = Date.now() + 900; mark(g.dataset.inGo); root.querySelector(`#in-${g.dataset.inGo}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (g) { go(g.dataset.inGo); return; }
     const d = inS.d[key]?.data; if (!d) return;
     const p = ev.target.closest('[data-in-pick]');
     if (p) { const x = d.picks.find((y) => inKey(y.name) === p.dataset.inPick); location.hash = x ? indFocus(inRef(key, x)) : `#industry/${key}/ipick`; return; }

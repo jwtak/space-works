@@ -1060,7 +1060,7 @@ const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', spac
 const IND_HEAD = [['ireport', '산업보고서', 'file', ['ireport']], ['ipick', '주목 기업', 'check', ['ipick']]];
 const IND_RIVAL = ['irival', '경쟁사', 'flag', ['irival']];
 const indGroups = (key) => (key === 'space' ? [...IND_HEAD, IND_RIVAL, ...SPACE_GROUPS] : [...IND_HEAD, ['inews', '동향', 'news', ['inews']]]);
-const indOk = (k) => (k && (typeof indList === 'function' ? indList() : [{ key: 'space' }]).some((x) => x.key === k) ? k : '');
+const indOk = (k) => (k && (typeof indList === 'function' ? !inS.listAt || indList().some((x) => x.key === k) : k === 'space') ? k : ''); // 목록을 읽기 전에는 주소의 산업을 믿고, 읽은 뒤 없으면 indSegHtml이 다시 그려 기본 산업으로
 function indCur() { return indOk(ui.indKey) || indOk(viewGet('ind.key', '')) || 'space'; }
 // 산업 안 주소 끝 → 화면 키. 빈 값은 그 산업에서 마지막으로 본 묶음(스페이스테크는 옛 deal.spacetech도), 묶음 이름은 그 묶음에서 마지막으로 본 화면
 function indSub(key, s) {

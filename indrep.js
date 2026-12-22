@@ -139,10 +139,76 @@ function irTable(head, rows, W, hl = []) {
 }
 const irData = (f, W) => (f.kind === 'scatter' ? irTable(['이름', f.xLabel || 'x', f.yLabel || 'y'], f.points.map((p) => [p.name, irFmt(p.x), irFmt(p.y)]), W)
   : irTable(['구분', ...f.series.map((s) => `${s.name}${s.axis === 'r' && f.unitR ? ` (${f.unitR})` : ''}`)], f.x.map((x, k) => [x, ...f.series.map((s) => irFmt(s.data[k]))]), W));
+/* ---------- 뜯어보기 그림(draw), 갈래 밸류체인(chain), 한 건의 일생(life). 2판(2026-12-22) ---------- */
+const IR_TAG = new Set('svg g path rect circle ellipse line polyline polygon text tspan'.split(' '));
+const IR_ATT = new Set('x y x1 y1 x2 y2 cx cy r rx ry dx dy d points width height transform fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray opacity fill-opacity stroke-opacity text-anchor dominant-baseline font-size font-weight'.split(' '));
+const IR_COL = /^(none|currentcolor|#[0-9a-f]{3,8}|[a-z]+|var\(--[\w-]+\))$/i;
+// 자료에 든 svg를 허용한 태그와 속성만 남겨 새로 씀(on*, href, style, script는 빠짐). 번호 묶음(g.n)은 동그라미 가운데에 숫자를 맞춤. irBody가 부름
+function irSvg(src, label) {
+  const root = new DOMParser().parseFromString(String(src || ''), 'text/html').querySelector('svg');
+  const vb = (root?.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  if (vb.length !== 4 || !vb.every(Number.isFinite) || vb[2] <= 0 || vb[3] <= 0) throw new Error('viewBox');
+  const kids = (el) => [...el.childNodes].map((n) => (n.nodeType === 3 ? (/^(text|tspan)$/.test(el.localName) ? irE(n.data) : '') : n.nodeType === 1 ? out(n) : '')).join('');
+  const att = (el) => [...el.attributes].filter((a) => IR_ATT.has(a.name) && !/url\(|:|&/i.test(a.value) && (!/^(fill|stroke)$/.test(a.name) || IR_COL.test(a.value.trim()))).map((a) => ` ${a.name}="${irE(a.value)}"`).join('');
+  const out = (el) => {
+    const t = el.localName; if (el.namespaceURI !== 'http://www.w3.org/2000/svg' || t === 'svg' || !IR_TAG.has(t)) return '';
+    if (t === 'g' && el.classList.contains('n')) {
+      const c = el.querySelector('circle'), x = +c?.getAttribute('cx') || 0, y = +c?.getAttribute('cy') || 0;
+      return `<g class="n"${att(el)}><circle cx="${x}" cy="${y}" r="12"/><text x="${x}" y="${y}">${irE(el.textContent.trim())}</text></g>`;
+    }
+    return `<${t}${att(el)}${t === 'text' && !el.closest('[fill]') ? ' fill="var(--ink)"' : ''}>${kids(el)}</${t}>`;
+  };
+  return `<svg viewBox="${vb.join(' ')}" data-vw="${vb[2]}" role="img" aria-label="${irE(label)}">${kids(root)}</svg>`;
+}
+const irSpec = (s) => `${s.text ? `<p>${irE(s.text)}</p>` : ''}${s.who ? `<span>${irE(s.who)}</span>` : ''}${s.money ? `<em>${irE(s.money).replace(/\([^()]{1,16}\)/g, '<wbr><span class="ir-nb">$&</span>')}</em>` : ''}`; // 하는 일, 업체, 값
+function irDrawing(f, W) {
+  return `<div class="ir-dr${W >= 720 && f.items.length <= 6 ? ' beside' : ''}${W >= 620 ? ' w' : ''}"><div class="pic">${irSvg(f.svg, f.title)}</div>
+    <ol>${f.items.map((s) => `<li><i>${irE(s.n)}</i><div><b>${irE(s.title)}</b>${irSpec(s)}</div></li>`).join('')}</ol></div>`;
+}
+// 그림이 줄어도 글자는 13, 번호는 반지름 10 아래로 안 내려가게 키움. 키운 글자가 겹치거나 칸을 넘으면 그림을 넓힘(옆 배치 → 위아래 배치 → 옆으로 밀어 보기). irDraw가 그린 뒤 부름
+function irFit(box) {
+  const pic = box.querySelector('.pic'), svg = pic?.querySelector('svg'); if (!svg) return;
+  const vw = +svg.dataset.vw, tx = [...svg.querySelectorAll('text,tspan')].filter((t) => !t.closest('.n')), nums = [...svg.querySelectorAll('.n')];
+  const fs = tx.map((t) => parseFloat(t.getAttribute('font-size')) || (t.localName === 'text' ? 14 : 0)), leaf = tx.filter((t) => !t.querySelector('tspan'));
+  const shapes = [...svg.querySelectorAll('rect,circle,ellipse,path,polygon')].filter((s) => !s.closest('.n')), rc = (e) => e.getBoundingClientRect(), eps = 1.5;
+  const inn = (a, b) => a.left >= b.left - eps && a.right <= b.right + eps && a.top >= b.top - eps && a.bottom <= b.bottom + eps, hit = (a, b) => a.left < b.right - eps && b.left < a.right - eps && a.top < b.bottom - eps && b.top < a.bottom - eps;
+  const set = (w) => { // 그림 폭 w(px)에서 글자와 번호 크기
+    svg.style.width = w ? `${w}px` : ''; svg.style.maxWidth = w ? 'none' : ''; const k = rc(svg).width / vw;
+    tx.forEach((t, i) => { if (fs[i]) t.style.fontSize = `${Math.max(fs[i], 13 / k).toFixed(2)}px`; });
+    nums.forEach((g) => { const r = Math.max(12, 10 / k); g.firstChild.setAttribute('r', r.toFixed(1)); g.lastChild.style.fontSize = `${(r * 1.15).toFixed(1)}px`; });
+  };
+  let home = null;
+  const bad = () => {
+    const b = leaf.map(rc), n = nums.map((g) => rc(g.firstChild)), s = shapes.map(rc), v = rc(svg);
+    home ||= b.map((r) => s.map((q, j) => [q, j]).filter(([q]) => inn(r, q)).sort((x, y) => x[0].width * x[0].height - y[0].width * y[0].height)[0]?.[1] ?? -1); // 글자가 원래 들어 있던 칸
+    return b.reduce((a, r, i) => a + (inn(r, v) ? 0 : 1) + (home[i] >= 0 && !inn(r, s[home[i]]) ? 1 : 0) + b.slice(i + 1).filter((q) => hit(r, q)).length + n.filter((q) => hit(r, q)).length, 0)
+      + n.reduce((a, r, i) => a + n.slice(i + 1).filter((q) => hit(r, q)).length, 0);
+  };
+  const side = box.classList.contains('beside'); box.classList.remove('beside');
+  set(vw); const base = bad(), full = Math.ceil(vw * 13 / 14); // 원래 크기에서 이미 겹친 것은 그대로 둠
+  if (side) { box.classList.add('beside'); set(0); if (bad() <= base) return; box.classList.remove('beside'); }
+  set(0); const W = pic.clientWidth; if (bad() <= base || irS.print) return;
+  pic.classList.add('ir-sx'); pic.tabIndex = 0;
+  for (const w of [1.2, 1.4, 1.6].map((k) => Math.round(W * k)).filter((w) => w < full)) { set(w); if (bad() <= base) return; }
+  set(Math.max(W, full));
+}
+function irChain(f, W) {
+  const n = f.cols.length, v = (W - 36 * (n - 1)) / n < 136; // 칸이 너무 좁으면 위에서 아래로
+  return `<div class="ir-ch${v ? ` v${W >= 620 ? ' w' : ''}` : ''}" style="--n:${n}">${f.cols.map((c) => `<div class="col"><div class="t">${irE(c.title)}</div><ul>${c.boxes.map((b) => `<li${b.hl ? ' class="hl"' : ''}><div><b>${irE(b.title)}</b>${irSpec(b)}</div></li>`).join('')}</ul></div>`).join('')}</div>`;
+}
+function irLife(f, W) {
+  const has = (k) => f.steps.some((s) => s[k]), wd = (k, h, mx) => Math.ceil(Math.min(mx, Math.max(irW(h, 15), ...f.steps.map((s) => irW(s[k] || '', 15))) + 4)), pay = has('pay'), dur = has('dur');
+  return `<div class="ir-lf${W < 620 ? ' m' : ''}" style="--c:20px ${wd('when', '시점', 136)}px ${dur ? `${wd('dur', '기간', 112)}px ` : ''}minmax(0, 1fr)${pay ? ` ${Math.max(112, wd('pay', '들어오는 돈', 208))}px` : ''}">
+    <div class="hd"><span></span><span>시점</span>${dur ? '<span>기간</span>' : ''}<span>하는 일</span>${pay ? '<span>들어오는 돈</span>' : ''}</div>
+    <ol>${f.steps.map((s) => `<li${s.pay && !/^(0원?|없음|[-–])/.test(s.pay) ? ' class="pay"' : ''}><i></i><span class="w">${irE(s.when)}</span>${dur ? `<span class="d">${irE(s.dur)}</span>` : ''}<div><b>${irE(s.title)}</b>${s.text ? `<p>${irE(s.text)}</p>` : ''}</div>${pay ? `<em>${irE(s.pay)}</em>` : ''}</li>`).join('')}</ol></div>`;
+}
 function irBody(f, W) {
   if (f.kind === 'table') return irTable(f.head, f.rows, W, f.hl);
   if (f.kind === 'flow') return `<ol class="ir-flow">${f.steps.map((s) => `<li${s.hl ? ' class="hl"' : ''}><b>${irE(s.title)}</b><span>${irE(s.who)}</span><em>${irE(s.money)}</em></li>`).join('')}</ol>`;
   if (f.kind === 'timeline') return `<ol class="ir-tl${f.items.length > 5 && W > 640 ? ' two' : ''}" style="--r:${Math.ceil(f.items.length / 2)}">${f.items.map((s) => `<li${s.hl ? ' class="hl"' : ''}><span>${irE(s.date)}</span><p>${irE(s.text)}</p></li>`).join('')}</ol>`;
+  if (f.kind === 'draw') return irDrawing(f, W);
+  if (f.kind === 'chain') return irChain(f, W);
+  if (f.kind === 'life') return irLife(f, W);
   if (f.tbl) return irData(f, W);
   if (f.kind === 'scatter') return irScatter(f, W);
   const lw = Math.max(...f.x.map((t) => Math.max(...String(t).split(/\s/).map((p) => irW(p))))), time = f.x.every((t) => /\d{2}/.test(t) && String(t).length < 9);
@@ -163,6 +229,11 @@ function irFold(f) {
   const rest = f.series.filter((s) => !keep.has(s)); if (f.kind === 'line') return;
   f.series = [...f.series.filter((s) => keep.has(s)), { name: '그 밖', rest: true, data: f.x.map((_, k) => +rest.reduce((a, s) => a + (s.data[k] || 0), 0).toFixed(2)) }];
   f.note = [f.note, `그 밖은 ${rest.map((s) => s.name).join(', ')}`].filter(Boolean).join('. ');
+}
+// 장 번호(2판): 묶음(part)이 있는 장은 로마 숫자, 부록은 번호 없이 '부록.'. part가 없으면 빈 값. industry.js 목차와 PDF가 같이 부름
+function irChap(secs) {
+  const R = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']], rom = (n) => R.reduce((s, [v, c]) => { while (n >= v) { s += c; n -= v; } return s; }, ''); let n = 0;
+  return secs.map((s) => ({ part: s.part || '', no: !s.part ? '' : s.part === '부록' ? '부록' : rom(++n), title: s.part ? String(s.title).replace(/^(부록|[IVX]+)[.]?\s+/, '') : s.title }));
 }
 function irPrep(secs) {
   irS.figs = []; const ids = {};
@@ -194,8 +265,31 @@ function irDraw(root, force) {
   root.querySelectorAll('[data-ir]').forEach((el) => {
     const f = irS.figs[+el.dataset.ir - 1], W = Math.floor(el.clientWidth); if (!f || !W || !force && +el.dataset.w === W) return;
     el.dataset.w = W;
-    try { el.innerHTML = irLegend(f) + irBody(f, W); } catch { el.innerHTML = '<p class="ir-src">도표 자료 형식이 올바르지 않습니다</p>'; }
+    try { el.innerHTML = irLegend(f) + irBody(f, W); if (f.kind === 'draw') irFit(el.firstElementChild); } catch { el.innerHTML = '<p class="ir-src">도표 자료 형식이 올바르지 않습니다</p>'; }
   });
+}
+// PDF 쪽 나눔(ind_report.py pdf만 부름): 쪽 높이 H로 어디서 넘어갈지 어림해, 도표가 안 들어가 쪽 아래가 비면 그 도표 뒤 문단을 앞으로 당겨 채움. 소제목은 넘지 않음. 쪽의 반이 넘는 표만 줄 사이에서 나눔
+function irPages(main, H) {
+  const LN = 28, top = (e) => e.getBoundingClientRect().top, bot = (e) => e.getBoundingClientRect().bottom, isP = (e) => e?.matches('.ir-p'), isF = (e) => e?.matches('.ir-fig, .ir-two');
+  main.querySelectorAll('.ir-fig').forEach((e) => { if (e.querySelector('.ir-tw') && bot(e) - top(e) > H * .5) e.classList.add('brk'); });
+  const step = () => {
+    const l = [...main.querySelectorAll('.sec > h2, .ir > *')]; let ps = top(l[0]);
+    for (let i = 0; i < l.length; i++) {
+      const e = l[i]; if (!isP(e) && !isF(e)) continue;
+      let g = i; while (g > 0 && !isP(l[g - 1]) && !isF(l[g - 1])) g--;
+      if (bot(e) - ps <= H) continue;
+      const room = H - (top(e) - ps);
+      if (isP(e)) {
+        const n = Math.round((bot(e) - top(e)) / LN), k = Math.min(Math.floor(room / LN), n - 3);
+        ps = k >= 3 ? top(e) + k * LN : top(l[g]); continue;
+      }
+      if (e.classList.contains('brk') && room > 200) { ps += H; continue; }
+      if (room >= LN * 4) { let q = e.nextElementSibling; while (isF(q)) q = q.nextElementSibling; if (isP(q)) { e.before(q); return true; } }
+      ps = top(l[g]);
+    }
+    return false;
+  };
+  for (let i = 0; i < 200 && step(); i++);
 }
 // 화면 연결: 폭이 바뀌면 다시 그리고, 표로 보기와 도표 번호 누르기, 값 풍선을 받음
 function irBind(root) {

@@ -3,6 +3,12 @@
 
 /* 첫 탭 줄 = 산업, 둘째 줄 = 묶음과 그 안 화면(style.css .deal-seg, .sub-row 그대로) */
 @media (min-width: 761px) { .in-ind button { display: inline-flex; padding: 0 var(--sp-5); } } /* 아이콘이 없어 style.css의 4칸 격자 대신 한 줄(news.css와 같음) */
+/* 산업이 다섯 이상이면 옆으로 밀지 않고 다음 줄로(12/22) */
+.deal-seg.in-ind:has(> :nth-child(5)) { display: inline-flex; flex-wrap: wrap; overflow: visible; background: var(--fill2); }
+@media (max-width: 760px) {
+  .deal-seg.in-ind:has(> :nth-child(5)) { display: flex; gap: var(--sp-1); }
+  .deal-seg.in-ind:has(> :nth-child(5)) button { flex: 0 0 auto; height: 40px; padding: 0 11px; }
+}
 .in-page { container-type: inline-size; }
 .in-page > .card + .card { margin-top: var(--sp-4); }
 
@@ -47,6 +53,14 @@
 .in-toc li button { display: block; width: 100%; min-height: 36px; margin-left: -1px; padding: 7px var(--sp-3) 7px var(--sp-4); border: 0; border-left: 2px solid transparent; background: none; font: inherit; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); text-align: left; word-break: keep-all; cursor: pointer; }
 .in-toc li button:hover { color: var(--ink); }
 .in-toc li button.on { border-left-color: var(--primary); color: var(--primary); font-weight: 600; }
+/* 2판 목차: 묶음 이름 아래 로마 숫자 장. 좁으면 고르기 칸 하나로 */
+.in-tocs { display: none; }
+.in-toc.v2 { max-height: calc(100dvh - 96px); overflow-y: auto; scrollbar-width: thin; }
+.in-toc.v2 li.g { padding: var(--sp-4) 0 var(--sp-1) var(--sp-4); font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 700; color: var(--ink); }
+.in-toc.v2 li.g:first-child { padding-top: 0; }
+.in-toc.v2 li button { display: grid; grid-template-columns: 28px minmax(0, 1fr); padding: 5px var(--sp-2) 5px var(--sp-4); min-height: 32px; }
+.in-toc.v2 li button > span:only-child { grid-column: 1 / -1; }
+.in-toc.v2 li i { font-style: normal; font-variant-numeric: tabular-nums; }
 .in-acts { display: flex; flex-direction: column; align-items: flex-start; margin-top: var(--sp-4); }
 .in-main { padding: 0 var(--sp-8); }
 .in-sec { padding: var(--sp-8) 0; scroll-margin-top: 0; }
@@ -130,6 +144,9 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-toc li button { margin: 0; padding: 7px var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-full); background: var(--card); white-space: nowrap; }
   .in-toc li button.on { border-color: var(--primary); }
   .in-acts { flex-flow: row wrap; margin-top: var(--sp-2); }
+  .in-toc.v2 { max-height: none; overflow: visible; }
+  .in-toc.v2 ol { display: none; }
+  .in-tocs { display: block; width: 100%; }
 }
 @container (max-width: 899px) {
   .in-page .fs-cols.in-pk { grid-template-columns: 32px minmax(0, 2fr) repeat(5, minmax(0, 1fr)) 88px; }
@@ -174,6 +191,7 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-top5 button { grid-template-columns: minmax(0, 1fr) 64px 28px; }
   .in-top5 button > span:nth-of-type(1) { display: none; }
   .in-main { padding: 0 var(--sp-4); }
+  .in-tocs { width: calc(100% - 2 * var(--sp-4)); margin: 0 var(--sp-4); }
   .in-sec { padding: var(--sp-6) 0; }
   .in-vc { flex-direction: column; gap: var(--sp-3); overflow: visible; }
   .in-vc-st { min-width: 0; }

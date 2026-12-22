@@ -76,6 +76,81 @@
 .ir-tl p { margin: 0; word-break: keep-all; }
 .ir-tl li.hl span, .ir-tl li.hl p { font-weight: 600; color: var(--primary); }
 
+/* 뜯어보기 그림: PC는 왼쪽 그림 오른쪽 번호별 설명, 번호가 일곱 이상이거나 폭이 좁으면 그림 아래 설명 */
+.ir-dr { display: grid; gap: var(--sp-4) var(--sp-8); }
+.ir-dr.beside { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+.ir-dr .pic { min-width: 0; }
+.ir-dr.w:not(.beside) .pic { width: 100%; max-width: 720px; justify-self: center; }
+.ir-dr svg { width: 100%; height: auto; fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ir-dr svg :is(path, rect, circle, ellipse, line, polyline, polygon) { vector-effect: non-scaling-stroke; }
+.ir-dr svg text { stroke: none; font-family: var(--font); }
+.ir-dr .n circle { fill: var(--primary); stroke: var(--card); stroke-width: 2; }
+.ir-dr .n text { fill: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.ir-dr ol { display: grid; align-content: start; gap: 0 var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.ir-dr.w:not(.beside) ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ir-dr li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--row); }
+.ir-dr.beside li:first-child { padding-top: 0; }
+.ir-dr.beside li:last-child { border-bottom: 0; }
+.ir-dr li > i { width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--primary); color: #fff; font-size: var(--fs-xs); line-height: 20px; font-style: normal; font-weight: 700; text-align: center; }
+/* 하는 일, 업체, 값 세 줄(그림 설명과 밸류체인 칸이 같이 씀) */
+:is(.ir-dr, .ir-ch) li b { display: block; font-size: var(--fs-base); line-height: var(--lh-md); font-weight: 600; color: var(--ink); word-break: keep-all; }
+:is(.ir-dr, .ir-ch) li :is(p, span, em) { display: block; margin: 2px 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); font-style: normal; color: var(--text2); word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+:is(.ir-dr, .ir-ch) li span { color: var(--text3); }
+:is(.ir-dr, .ir-ch) li em { font-weight: 600; color: var(--ink); }
+:is(.ir-dr, .ir-ch) li em span { display: inline; margin: 0; color: inherit; }
+
+/* 갈래 밸류체인: 왼쪽 열에서 오른쪽 열로. 한 열의 칸들은 세로줄로 묶여 갈라졌다 모임 */
+.ir-ch { --ln: linear-gradient(var(--line2), var(--line2)); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 0 36px; }
+.ir-ch .col { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; }
+.ir-ch .t { margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line2); font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; color: var(--text3); word-break: keep-all; }
+.ir-ch ul { position: relative; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.ir-ch li { position: relative; }
+.ir-ch li > div { padding: var(--sp-3); border-radius: var(--r); background: var(--fill); }
+.ir-ch li.hl > div { background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+.ir-ch li::before, .ir-ch li::after { --rs: 100%; --ry: 0; content: ''; position: absolute; top: -4px; bottom: -4px; width: 12px; }
+.ir-ch li::before { left: -12px; background: var(--ln) 0 50% / 100% 1.5px no-repeat, var(--ln) 0 var(--ry) / 1.5px var(--rs) no-repeat; }
+.ir-ch li::after { right: -12px; background: var(--ln) 0 50% / 100% 1.5px no-repeat, var(--ln) 100% var(--ry) / 1.5px var(--rs) no-repeat; }
+.ir-ch li:first-child::before, .ir-ch li:first-child::after { --rs: 50%; --ry: 100%; }
+.ir-ch li:last-child::before, .ir-ch li:last-child::after { --rs: 50%; --ry: 0; }
+.ir-ch li:only-child::before, .ir-ch li:only-child::after { --rs: 0; }
+.ir-ch .col:first-child li::before, .ir-ch .col:last-child li::after { content: none; }
+.ir-ch .col:not(:last-child) ul::after { content: ''; position: absolute; top: 50%; right: -20px; width: 7px; height: 7px; margin-top: -4px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.ir-ch.v { display: flex; flex-direction: column; gap: var(--sp-8); }
+.ir-ch.v .col { display: block; position: relative; }
+.ir-ch.v .t { margin-bottom: var(--sp-2); padding: 0; border: 0; }
+.ir-ch.v ul { padding-left: 14px; }
+.ir-ch.v .col li::before { content: ''; left: -14px; width: 14px; }
+.ir-ch.v .col li::after, .ir-ch.v .col ul::after { content: none; }
+.ir-ch.v .col:not(:last-child)::after { content: ''; position: absolute; left: 50%; bottom: -19px; width: 9px; height: 9px; margin-left: -5px; border: solid var(--text3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.ir-ch.v.w ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); padding: var(--sp-2) 0 0; border-top: 1.5px solid var(--line2); }
+.ir-ch.v.w .col li::before { content: none; }
+.ir-ch.v.w li > div { height: 100%; }
+
+/* 한 건의 일생: 위에서 아래로, 돈이 들어오는 단계는 줄 바탕과 점을 파랗게 */
+.ir-lf .hd, .ir-lf li { display: grid; grid-template-columns: var(--c); gap: 0 var(--sp-4); padding-right: var(--sp-3); }
+.ir-lf .hd { padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line2); font-size: var(--fs-th); line-height: var(--lh-sm); font-weight: 600; color: var(--text3); }
+.ir-lf ol { margin: 0; padding: 0; list-style: none; }
+.ir-lf li { position: relative; padding-top: 10px; padding-bottom: 10px; font-size: var(--fs-base); line-height: var(--lh-md); color: var(--ink); word-break: keep-all; }
+.ir-lf li + li { border-top: 1px solid var(--card); }
+.ir-lf li.pay { background: var(--primary-soft); }
+.ir-lf li > i { position: relative; z-index: 1; width: 12px; height: 12px; margin: 5px 0 0 6px; border: 2px solid var(--text4); border-radius: 50%; background: var(--card); }
+.ir-lf li.pay > i { border-color: var(--primary); background: var(--primary); }
+.ir-lf li::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--line2); }
+.ir-lf li:first-child::before { top: 20px; }
+.ir-lf li:last-child::before { bottom: auto; height: 20px; }
+.ir-lf .w, .ir-lf li b { font-weight: 600; }
+.ir-lf .d { color: var(--text2); }
+.ir-lf li p { margin: 2px 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+.ir-lf li em { font-style: normal; color: var(--text2); }
+.ir-lf li.pay em { font-weight: 700; color: var(--primary); }
+.ir-lf.m .hd { display: none; }
+.ir-lf.m li { grid-template-columns: 20px auto minmax(0, 1fr); gap: 0 var(--sp-3); }
+.ir-lf.m .w, .ir-lf.m .d { font-size: var(--fs-md); color: var(--text3); }
+.ir-lf.m li > :is(div, em) { grid-column: 2 / -1; }
+.ir-lf.m li em:empty { display: none; }
+.ir-lf.m li em { margin-top: var(--sp-1); }
+.ir-lf.m li em::before { content: '들어오는 돈'; margin-right: var(--sp-2); font-size: var(--fs-md); font-weight: 400; color: var(--text2); }
+
 .ir-tip { position: fixed; z-index: 60; min-width: 140px; max-width: 280px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: 0 4px 16px rgba(15, 23, 42, .12); font-size: var(--fs-md); line-height: var(--lh-md); pointer-events: none; }
 .ir-tip strong { display: block; color: var(--ink); }
 .ir-tip div { display: flex; align-items: center; gap: 6px; color: var(--text2); }
