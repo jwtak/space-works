@@ -225,9 +225,54 @@ const MAIL_FONT = "Pretendard,'Malgun Gothic','맑은 고딕',sans-serif";
 
 /* 쓰기 상태 → Graph body. 일반 텍스트 모드는 원문 인용이 없을 때만 Text로 보낸다 */
 function mailComposeBody(c) {
+  mailQuoteFlush(c);
   if (!c.plain) mailImgCids(c);
-  if (c.plain) return c.quote ? { contentType: 'HTML', content: mailMergeBody(mailTextToHtml(c.text), c.quote) } : { contentType: 'Text', content: c.text };
-  return { contentType: 'HTML', content: mailMergeBody(`<div style="font-family:${MAIL_FONT};font-size:14px;line-height:1.6;color:#111827">${mailCidHide(mailFixHtml(c.html), c.cids)}</div>`, c.quote) };
+  const quote = mailCidHide(c.quote, c.cids);
+  if (c.plain) return quote ? { contentType: 'HTML', content: mailMergeBody(mailTextToHtml(c.text), quote) } : { contentType: 'Text', content: c.text };
+  return { contentType: 'HTML', content: mailMergeBody(`<div style="font-family:${MAIL_FONT};font-size:14px;line-height:1.6;color:#111827">${mailCidHide(mailFixHtml(c.html), c.cids)}</div>`, quote) };
+}
+
+/* 답장·전달 원문 고치기(사용자 12/22 '이전 메일도 수정 가능하게'). 원문은 그대로 격리된 iframe(스크립트 막힘)에 두고 본문만 편집 가능하게 한다.
+   고친 내용은 저장·보내기·미리보기·다시 그리기 직전에 c.quote의 body로 되돌려 넣는다(head의 Outlook 스타일은 그대로).
+   폰에서 mailReflow가 화면 맞춤으로 바꾼 폭은 되돌린 값으로 읽는다 */
+const MAIL_RF = new WeakMap(); // iframe 문서 → [[요소, 원래 값, 바꾼 값]]
+const mailRfGet = (el) => ({ w: el.getAttribute('width'), h: el.getAttribute('height'), st: el.getAttribute('style') });
+const mailRfSet = (el, o) => { for (const [k, a] of [['w', 'width'], ['h', 'height'], ['st', 'style']]) { if (o[k] == null) el.removeAttribute(a); else el.setAttribute(a, o[k]); } };
+function mailQuoteDoc(quote) { // 원문 HTML → { head: 스타일만, body: 본문 }
+  const doc = new DOMParser().parseFromString(quote || '', 'text/html');
+  return { head: [...doc.head.querySelectorAll('style')].map((s) => s.outerHTML).join(''), body: doc.body.innerHTML };
+}
+function mailQuoteFlush(c) {
+  if (!c?.qDirty) return;
+  const d = c.qf?.isConnected && c.qf.contentDocument;
+  if (!d?.body) return;
+  c.qDirty = false;
+  const rf = (MAIL_RF.get(d) || []).filter(([el]) => el.isConnected);
+  const now = rf.map(([el, orig, done]) => { const cur = mailRfGet(el); mailRfSet(el, cur.st === done.st ? orig : { ...cur, w: orig.w, h: orig.h }); return [el, cur]; });
+  const inner = d.body.innerHTML;
+  now.forEach(([el, cur]) => mailRfSet(el, cur));
+  const doc = new DOMParser().parseFromString(c.quote || '', 'text/html');
+  doc.body.innerHTML = mailCidHide(inner, c.cids);
+  c.quote = `<!DOCTYPE html>${doc.documentElement.outerHTML}`;
+}
+function mailQuoteEdit(fr, c) {
+  const d = fr.contentDocument; if (!d?.body) return;
+  c.qf = fr; c.qDirty = false;
+  d.body.contentEditable = 'true';
+  d.body.spellcheck = false;
+  const changed = () => { if (ui.mail.compose !== c) return; c.qDirty = true; mailEdited(c); };
+  d.addEventListener('input', changed);
+  d.addEventListener('paste', (e) => { // 붙여 넣은 HTML은 본문 칸과 같이 정리해서
+    const dt = e.clipboardData; if (!dt) return;
+    const html = dt.getData('text/html');
+    if (!html) { if ([...dt.files].length) e.preventDefault(); return; }
+    e.preventDefault();
+    d.execCommand('insertHTML', false, mailFixHtml(mailSanitize(html.replace(/<!--(Start|End)Fragment-->/g, '')), true));
+    changed();
+  });
+  d.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  d.addEventListener('drop', (e) => { if ((e.dataTransfer?.files || []).length) e.preventDefault(); });
+  document.querySelector('#mail-rte')?.mailQuote?.(d, changed);
 }
 /* 서명을 뺀 본문에 쓴 내용이 있는지 */
 function mailTyped(c) {
@@ -306,7 +351,7 @@ function mailImgData(file) {
 /* 본문의 새 data: 그림에 contentId를 붙여 c.cids에 올릴 것으로 둔다(mailCidHide가 cid:로 바꾼다) */
 function mailImgCids(c) {
   c.cids = c.cids || [];
-  const doc = new DOMParser().parseFromString(c.html || '', 'text/html');
+  const doc = new DOMParser().parseFromString(`${c.html || ''}${c.quote ? mailQuoteDoc(c.quote).body : ''}`, 'text/html');
   doc.querySelectorAll('img[src^="data:image/"]').forEach((im) => {
     const url = im.getAttribute('src'), type = (url.match(/^data:(image\/[\w.+-]+);base64,/) || [])[1];
     if (!type || c.cids.some((x) => x.url === url)) return;
@@ -317,7 +362,7 @@ function mailImgCids(c) {
 async function mailImgSync(c) {
   const p = mailMsgP(c.draftId, c.box), html = c.html || '', quote = c.quote || '';
   for (const x of c.cids || []) {
-    const used = html.includes(x.url) || quote.includes(`cid:${x.cid}`);
+    const used = html.includes(x.url) || quote.includes(x.url) || quote.includes(`cid:${x.cid}`);
     if (x.pending && used) {
       const ext = (x.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
       const a = await G.post(`${p}/attachments`, { '@odata.type': '#microsoft.graph.fileAttachment', name: `image-${x.cid.slice(MAIL_IMG_CID.length, MAIL_IMG_CID.length + 6)}.${ext}`, contentType: x.type, contentBytes: x.url.slice(x.url.indexOf(',') + 1), contentId: x.cid, isInline: true });
@@ -330,13 +375,13 @@ async function mailImgSync(c) {
 }
 
 /* iframe 안에 들어갈 문서. 스크립트·폼·외부 요청은 막고, 외부 이미지는 사용자가 허용할 때만 */
-function mailFrameDoc(html, allowRemote) {
+function mailFrameDoc(html, allowRemote, head = '') {
   const csp = `default-src 'none'; img-src ${allowRemote ? 'https: http: ' : ''}data:; style-src 'unsafe-inline'; font-src data:`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="color-scheme" content="only light"><base target="_blank">
 <style>:root{color-scheme:only light}html,body{margin:0}body{padding:20px 24px;font:14px/1.6 Pretendard,'Malgun Gothic',sans-serif;color:#111827;word-break:break-word;overflow-wrap:anywhere}
 img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap;font:inherit}a{color:#2563EB}
-blockquote{margin:0 0 0 4px;padding-left:12px;border-left:2px solid #E5E7EB;color:#4B5563}
-@media (max-width:600px){body{padding:16px;font-size:15px;line-height:1.65}}</style></head><body>${html}</body></html>`;
+blockquote{margin:0 0 0 4px;padding-left:12px;border-left:2px solid #E5E7EB;color:#4B5563}body[contenteditable]{outline:none}
+@media (max-width:600px){body{padding:16px;font-size:15px;line-height:1.65}}</style>${head}</head><body>${html}</body></html>`;
 }
 
 /* 폭을 고정해 만든 메일(안내문·뉴스레터)이 본문 칸보다 넓으면 칸 폭에 맞게 줄인다(폰에서 오른쪽이 잘리던 문제, 11/6).
@@ -347,11 +392,16 @@ function mailReflow(d, cw) {
   const b = d.body; if (!b) return;
   const cs = getComputedStyle(b), avail = cw - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   const px = (v) => { const mm = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i.exec(v || ''); return mm ? +mm[1] : 0; };
+  if (!MAIL_RF.has(d)) MAIL_RF.set(d, []);
+  const rf = MAIL_RF.get(d);
   b.querySelectorAll('table, td, th, div, center, p, img').forEach((el) => {
     if (Math.max(px(el.getAttribute('width')), px(el.style.width), px(el.style.minWidth)) <= avail) return;
+    const orig = mailRfGet(el);
     el.removeAttribute('width'); el.style.minWidth = '0';
     if (el.tagName === 'IMG') { el.removeAttribute('height'); el.style.width = ''; el.style.maxWidth = '100%'; el.style.height = 'auto'; }
     else el.style.width = el.tagName === 'TABLE' ? '100%' : 'auto';
+    const k = rf.findIndex(([x]) => x === el); // 고친 원문을 보낼 때 원래 폭으로 되돌리려고 남긴다
+    if (k < 0) rf.push([el, orig, mailRfGet(el)]); else rf[k][2] = mailRfGet(el);
   });
 }
 function mailFitFrame(fr) {
@@ -1827,6 +1877,7 @@ const mailSchedLabel = (s) => `${Number(s.date.slice(5, 7))}/${Number(s.date.sli
 
 function mailDrawCompose() {
   const c = ui.mail.compose, pane = $('#mail-pane'); if (!pane || !c) return;
+  mailQuoteFlush(c); // 다시 그리면 원문 칸을 새로 만드니 고친 원문부터 담아 둔다
   const title = { new: '메일 쓰기', reply: '답장', replyAll: '전체 답장', forward: '전달', draft: '임시 저장한 메일' }[c.mode];
   const book = (key) => `<button type="button" class="mail-book" data-book="${key}" aria-label="주소록">${mi('plusc', 'bk-m')}${ico('plus', 'bk-d')}</button>`;
   const tokField = (key, label, pre = '', cls = '') => `<div class="mail-field mail-addrf ${cls}" id="mail-f-${key}"><span class="mail-flbl">${label}${pre}</span>
@@ -1885,12 +1936,12 @@ function mailDrawCompose() {
       </div>
     </form>`;
   const f = $('#mail-cf'), rte = $('#mail-rte');
-  if (c.quote) { // 원문은 보통 메일처럼 본문 아래에 펼쳐 둔다(사용자 11/9). 보낼 때는 mailMergeBody가 그대로 붙인다
-    const qf = f.querySelector('.mail-quote .mail-frame');
-    qf.addEventListener('load', () => mailFitQuote(qf), { once: true });
-    qf.srcdoc = mailFrameDoc(mailCidShow(c.quote, c.cids), mailFid(ui.mail.folder) !== 'junkemail');
-  }
   if (rte) { rte.innerHTML = c.html; mailRteInit(rte, c); }
+  if (c.quote) { // 원문은 보통 메일처럼 본문 아래에 펼쳐 두고 본문처럼 고칠 수 있다(사용자 11/9, 12/22). 보낼 때는 mailMergeBody가 고친 원문을 붙인다
+    const qf = f.querySelector('.mail-quote .mail-frame'), q = mailQuoteDoc(c.quote);
+    qf.addEventListener('load', () => { mailFitQuote(qf); mailQuoteEdit(qf, c); }, { once: true });
+    qf.srcdoc = mailFrameDoc(mailCidShow(q.body, c.cids), mailFid(ui.mail.folder) !== 'junkemail', q.head);
+  }
   // 도구막대는 위 버튼 줄 바로 아래에 붙는다 (버튼 줄이 두 줄로 접혀도)
   if (c.ro) c.ro.disconnect();
   const chead = f.querySelector('.mail-chead');
@@ -1899,6 +1950,7 @@ function mailDrawCompose() {
   const sync = () => {
     for (const k of ['to', 'cc', 'bcc', 'subject']) c[k] = f.elements[k].value;
     if (c.plain) c.text = f.elements.text.value; else if (rte) c.html = rte.innerHTML;
+    mailQuoteFlush(c);
   };
   c.sync = sync;
   f.addEventListener('input', () => { sync(); mailEdited(c); });
@@ -2046,22 +2098,43 @@ function mailRteInit(rte, c) {
   };
   // 표 도구는 편집용 표(data-tbl)에서만. 서명이나 원문 속 모양 잡는 표 안에서는 뜨지 않는다
   const cellOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); const td = el && el.closest('td,th'); return td && rte.contains(td) && td.closest('table').hasAttribute('data-tbl') && !td.closest('[data-sig]') ? td : null; };
-  const onSel = () => {
-    if (!rte.isConnected) { document.removeEventListener('selectionchange', onSel); return; }
-    const s = getSelection(); if (!s.rangeCount || !rte.contains(s.anchorNode)) return;
-    saved = s.getRangeAt(0).cloneRange();
-    tools.querySelectorAll('[data-ex]').forEach((b) => b.classList.toggle('on', MAIL_STATE_CMDS.includes(b.dataset.ex) && document.queryCommandState(b.dataset.ex)));
-    const el = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement;
+  // 답장 원문 칸(iframe)도 같은 도구막대로 고친다. 마지막으로 커서를 둔 칸(inQ)에 서식이 들어간다. 표와 그림 넣기는 본문 칸에만
+  let qd = null, qsaved = null, inQ = false, qChanged = null;
+  const qOn = () => inQ && !!qd?.body?.isConnected;
+  const paint = (d, node) => {
+    tools.querySelectorAll('[data-ex]').forEach((b) => b.classList.toggle('on', MAIL_STATE_CMDS.includes(b.dataset.ex) && d.queryCommandState(b.dataset.ex)));
+    const el = node.nodeType === 1 ? node : node.parentElement;
     const cs = getComputedStyle(el), px = Math.round(parseFloat(cs.fontSize));
     tools.querySelector('#mail-esize').value = MAIL_SIZES.includes(px) ? String(px) : '';
     const fam = cs.fontFamily.split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
     const fi = MAIL_FONTS.findIndex(([, v]) => v.split(',')[0].replace(/['"]/g, '').trim().toLowerCase() === fam);
     tools.querySelector('#mail-efont').value = fi >= 0 ? String(fi) : '';
+  };
+  const onSel = () => {
+    if (!rte.isConnected) { document.removeEventListener('selectionchange', onSel); return; }
+    const s = getSelection(); if (!s.rangeCount || !rte.contains(s.anchorNode)) return;
+    saved = s.getRangeAt(0).cloneRange(); inQ = false;
+    paint(document, s.anchorNode);
     tools.classList.toggle('in-table', !!cellOf(s.anchorNode));
   };
   document.addEventListener('selectionchange', onSel);
+  const qSel = () => {
+    if (!qd?.body?.isConnected) return;
+    const s = qd.getSelection(); if (!s.rangeCount || !qd.body.contains(s.anchorNode)) return;
+    qsaved = s.getRangeAt(0).cloneRange(); inQ = true;
+    paint(qd, s.anchorNode);
+    tools.classList.remove('in-table');
+  };
+  rte.mailQuote = (d, changed) => { qd = d; qChanged = changed; d.addEventListener('selectionchange', qSel); };
+  const qrestore = () => {
+    if (!qd.hasFocus() || qd.activeElement !== qd.body) qd.body.focus();
+    if (qsaved) { const s = qd.getSelection(); s.removeAllRanges(); s.addRange(qsaved); }
+  };
   const done = () => { c.html = rte.innerHTML; mailEdited(c); onSel(); };
-  const exec = (cmd, val = null, css = false) => { restore(); document.execCommand('styleWithCSS', false, css); document.execCommand(cmd, false, val); done(); };
+  const exec = (cmd, val = null, css = false) => {
+    if (qOn()) { qrestore(); qd.execCommand('styleWithCSS', false, css); qd.execCommand(cmd, false, val); qChanged(); qSel(); return; }
+    restore(); document.execCommand('styleWithCSS', false, css); document.execCommand(cmd, false, val); done();
+  };
 
   /* 표 */
   const curCell = () => cellOf(saved ? saved.startContainer : null);
@@ -2094,7 +2167,8 @@ function mailRteInit(rte, c) {
   };
   const insertTable = (rows, cols) => {
     const w = (100 / cols).toFixed(2);
-    const row = `<tr>${`<td style="${MAIL_CELL}width:${w}%;"><br></td>`.repeat(cols)}</tr>`;
+    inQ = false;
+    const row =`<tr>${`<td style="${MAIL_CELL}width:${w}%;"><br></td>`.repeat(cols)}</tr>`;
     exec('insertHTML', `<table data-tbl="1" style="border-collapse:collapse;width:100%;"><tbody>${row.repeat(rows)}</tbody></table><div><br></div>`);
     const t = [...rte.querySelectorAll('table[data-tbl]')].pop(); placeIn(t?.rows[0]?.cells[0]); onSel();
   };
@@ -2143,23 +2217,26 @@ function mailRteInit(rte, c) {
     if (cmd === 'image') return tools.querySelector('#mail-eimg').click();
     if (['rowAbove', 'rowBelow', 'colLeft', 'colRight', 'rowDel', 'colDel', 'tblFit', 'tblFull', 'tableDel'].includes(cmd)) return tableOp(cmd);
     if (cmd !== 'createLink') return exec(cmd);
-    restore();
-    const range = saved && saved.cloneRange();
+    const q = qOn();
+    if (q) qrestore(); else restore();
+    const range = (q ? qsaved : saved)?.cloneRange();
     const raw = (window.prompt('링크 주소', 'https://') || '').trim();
     if (!raw || raw === 'https://') return;
     const url = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
-    rte.focus(); if (range) { const s = getSelection(); s.removeAllRanges(); s.addRange(range); }
-    if (getSelection().isCollapsed) exec('insertHTML', `<a href="${esc(url)}">${esc(url)}</a>`);
+    const d = q ? qd : document;
+    (q ? qd.body : rte).focus(); if (range) { const s = d.getSelection(); s.removeAllRanges(); s.addRange(range); }
+    if (d.getSelection().isCollapsed) exec('insertHTML', `<a href="${esc(url)}">${esc(url)}</a>`);
     else exec('createLink', url);
   }));
   const size = tools.querySelector('#mail-esize');
   size.addEventListener('change', () => {
     const px = size.value; if (!px) return;
-    restore();
-    document.execCommand('styleWithCSS', false, false);
-    document.execCommand('fontSize', false, '7');
-    rte.querySelectorAll('font[size="7"]').forEach((n) => { const sp = document.createElement('span'); sp.style.fontSize = `${px}px`; sp.append(...n.childNodes); n.replaceWith(sp); });
-    done();
+    const q = qOn(), d = q ? qd : document, root = q ? qd.body : rte;
+    if (q) qrestore(); else restore();
+    d.execCommand('styleWithCSS', false, false);
+    d.execCommand('fontSize', false, '7');
+    root.querySelectorAll('font[size="7"]').forEach((n) => { const sp = d.createElement('span'); sp.style.fontSize = `${px}px`; sp.append(...n.childNodes); n.replaceWith(sp); });
+    if (q) { qChanged(); qSel(); } else done();
   });
   const font = tools.querySelector('#mail-efont');
   font.addEventListener('change', () => { const f = MAIL_FONTS[Number(font.value)]; if (f) exec('fontName', f[1], true); });
@@ -2282,6 +2359,7 @@ function mailRteInit(rte, c) {
     const rest = files.filter((f) => !MAIL_IMG_TYPES.includes(f.type)), ok = [];
     for (const f of files.filter((x) => MAIL_IMG_TYPES.includes(x.type))) { const d = await mailImgData(f); if (d) ok.push(d); else { rest.push(f); toast(`${f.name}: 그림으로 넣지 못해 파일로 첨부했습니다`); } }
     if (ok.length && rte.isConnected) {
+      inQ = false;
       if (at) { rte.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(at); saved = at; }
       const before = new Set(rte.querySelectorAll('img'));
       exec('insertHTML', ok.map((d) => `<img src="${d.url}" alt="" width="${d.w}" height="${d.h}" style="width:${d.w}px;height:auto;max-width:100%">`).join(''));
