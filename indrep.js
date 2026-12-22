@@ -30,7 +30,9 @@ function irWrap(s, w, fs = 13) {
   return out;
 }
 const irT = (x, y, s, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"${o.a ? ` text-anchor="${o.a}"` : ''} class="${o.c || 'ir-tx'}">${irE(s)}</text>`;
-const irRich = (s, ids) => irE(s).replace(/\((\{\{[\w-]+\}\})\)/g, '<span class="ir-nb">($1)</span>').replace(/\{\{([\w-]+)\}\}/g, (_, k) => (ids[k] ? `<button type="button" class="ir-ref" data-ir-go="${ids[k]}">도표 ${ids[k]}</button>` : '도표'))
+// 도표 번호는 그릴 때 붙으니 뒤 조사도 번호 읽는 소리에 맞춤(12/22 '도표 1가')
+const irJosa = (n, j) => { if (!j) return ''; const c = String(n).slice(-1); if (j === '로' || j === '으로') return /[036]/.test(c) ? '으로' : '로'; const p = ['이가', '은는', '을를', '과와'].find((x) => x.includes(j)); return /[013678]/.test(c) ? p[0] : p[1]; };
+const irRich = (s, ids) => irE(s).replace(/\((\{\{[\w-]+\}\})\)/g, '<span class="ir-nb">($1)</span>').replace(/\{\{([\w-]+)\}\}(?:(이|가|은|는|을|를|과|와|으로|로)(?![가-힣]))?/g, (_, k, j) => (ids[k] ? `<button type="button" class="ir-ref" data-ir-go="${ids[k]}">도표 ${ids[k]}</button>${irJosa(ids[k], j)}` : `도표${irJosa(2, j)}`))
   .replace(/\[([^\]]{2,160})\]/g, '<span class="ir-cite">[$1]</span>').replace(/\((계산|판단|회사 주장)([^)]{0,40})\)/g, '<span class="ir-cite">($1$2)</span>');
 
 /* ---------- 차트 ---------- */
