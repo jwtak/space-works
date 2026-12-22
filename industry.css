@@ -1,13 +1,18 @@
 /* 산업 리서치(industry.js, 2026-12-22). 목록·펼친 행은 ipo.css, 표와 출처 링크는 sfund.css(.uf-tbl, .uf-src), 본문 마크다운은 spr.css(.sr-doc).
    표는 이름 칸만 넓게, 값 칸끼리 같은 폭, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격은 토큰(4의 배수) */
 
-/* 첫 탭 줄 = 산업, 둘째 줄 = 묶음과 그 안 화면(style.css .deal-seg, .sub-row 그대로) */
+/* 첫 줄 = 산업 묶음과 그 묶음의 산업, 둘째 줄 = 화면 묶음과 그 안 화면(style.css .deal-seg, .seg, .sub-row 그대로) */
+.in-pick { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-3); }
+.in-pick > .deal-seg { margin: 0; }
+.in-pick > .seg { flex: none; }
+.in-pick > .seg button { height: calc(var(--h-md) - 2px); }
 @media (min-width: 761px) { .in-ind button { display: inline-flex; padding: 0 var(--sp-5); } } /* 아이콘이 없어 style.css의 4칸 격자 대신 한 줄(news.css와 같음) */
-/* 산업이 다섯 이상이면 옆으로 밀지 않고 다음 줄로(12/22) */
-.deal-seg.in-ind:has(> :nth-child(5)) { display: inline-flex; flex-wrap: wrap; overflow: visible; background: var(--fill2); }
 @media (max-width: 760px) {
-  .deal-seg.in-ind:has(> :nth-child(5)) { display: flex; gap: var(--sp-1); }
-  .deal-seg.in-ind:has(> :nth-child(5)) button { flex: 0 0 auto; height: 40px; padding: 0 11px; }
+  .in-pick { display: block; margin: 0 0 12px; }
+  .in-pick > .deal-seg { display: flex; margin: 0 16px; gap: 0; overflow: visible; }
+  .in-pick > .deal-seg button { flex: 1 1 auto; justify-content: center; height: 40px; min-width: 0; padding: 0 4px; white-space: nowrap; }
+  .in-pick > .seg { display: flex; margin: 8px 16px 0; }
+  .in-pick > .seg button { flex: 1 1 auto; height: calc(var(--h-lg) - 2px); padding: 0 8px; }
 }
 .in-page { container-type: inline-size; }
 .in-page > .card + .card { margin-top: var(--sp-4); }
