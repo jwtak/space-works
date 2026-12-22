@@ -400,12 +400,13 @@ const ppDtInner = (x, t) => (t === 'run' ? ppRunInner(x) : t === 'cp' ? `<sectio
 /* 팩트시트 탭(2026-11-16 사용자: 파이프라인에 올린 딜은 무조건 팩트시트, 검토 노트 앞에).
    키 = 다른 탭에서 올린 딜은 그 탭 키(ref, 팩트시트를 같이 씀), 직접 넣은 딜은 'pp:<딜 id>'. 내용·요청은 fsq.js(fqBox),
    팩트시트도 요청도 없는 딜은 ppFsAuto가 요청 목록(fs_req.json)에 얹어 PC가 다음 처리(11:00·16:00)에 만든다 */
-const PP_FS_REFS = ['yesim:', 'ipo:', 'sell:', 'bids:', 'pe:heir:', 'pe:dup:', 'delist:', 'lowpbr:', 'cons:', 'deep:', 'round:', 'space:']; // fs_req.py ANGLES와 같게(round:, space: 12/04, lowpbr: 12/22 추가)
+const PP_FS_REFS = ['yesim:', 'ipo:', 'sell:', 'bids:', 'pe:heir:', 'pe:dup:', 'delist:', 'lowpbr:', 'cons:', 'deep:', 'round:', 'space:', 'ind:']; // fs_req.py ANGLES와 같게(round:, space: 12/04, lowpbr: 12/22 추가)
 // 올린 탭 키에 팩트시트가 있거나 요청돼 있으면 그것. 전에 파이프라인 키(pp:)로 이미 만든 딜은 그대로 두어 다시 요청하지 않는다(12/04, 스페이스솔루션이 pp:로 한 벌 더 만들어진 일)
 const ppFsHas = (k) => typeof fqS === 'object' && fqS.at && (!!fqS.out?.items?.[k] || fqS.req.some((r) => r.key === k));
 const ppFsKey = (x) => {
   const pk = `pp:${x.id}`, ref = String(x.ref || '');
   if (!PP_FS_REFS.some((p) => ref.startsWith(p))) return pk;
+  if (ref.startsWith('ind:') && !ppFsHas(ref) && !ppFsHas(pk) && typeof indFsKey === 'function') return indFsKey(ref, x.name); // 산업 리서치: 다른 화면에서 만든 같은 회사 팩트시트를 같이 씀(12/22)
   return ppFsHas(ref) || !ppFsHas(pk) ? ref : pk;
 };
 const ppFsLabel = (x) => (ppFsKey(x) === x.ref ? ppTabOf(x.ref)?.[1] || '파이프라인' : '파이프라인');

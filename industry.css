@@ -82,14 +82,17 @@
 .in-log li + li { border-top: 1px solid var(--row); }
 .in-log-d { color: var(--text3); font-variant-numeric: tabular-nums; }
 
-/* 주목 기업: 회사 | 상장 | 단계 | 투자 방식 | 점수 | 주목 이유 | 펼침 */
-.in-page .ipo-cols.in-pk { grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, .8fr)) minmax(0, 2.4fr) 16px; }
+/* 주목 기업: 팩트시트 목록 열(facts.css .fs-cols) 그대로, 요청 칸 자리에 투자 방식과 점수. 마지막 칸은 펼침 표시만이라 좁게. 주목 이유는 값 아래 한 줄 */
+.in-page .fs-cols.in-pk { grid-template-columns: 40px minmax(0, 2fr) minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.8fr) minmax(0, .8fr) 24px; }
+.in-why { grid-column: 2 / -2; margin-top: calc(-1 * var(--sp-2)); overflow: hidden; color: var(--text2); font-size: var(--fs-base); line-height: var(--lh-base); text-overflow: ellipsis; white-space: nowrap; }
+.in-page .fs-name-l .rd-fs-tag { flex: none; margin: 0; }
+.in-page .ipo-dhead + .fq-box { margin-top: var(--sp-4); }
+.in-pacts { display: flex; flex: none; flex-wrap: wrap; gap: var(--sp-2); }
 .in-page .rd-pair { display: none; }
 .in-page .ipo-line { font-variant-numeric: tabular-nums; }
 .in-page .ipo-c-name > .ipo-ttl { margin-right: var(--sp-2); }
 .in-page .ipo-c-name > .rd-fs-tag { margin-left: 0; }
 .rd-fs-tag.in-new { background: var(--t-blue); color: var(--t-blue-c); }
-.in-page .in-score { font-weight: 600; color: var(--ink); }
 .in-pane { max-width: none; }
 .in-page .ipo-dhead .rd-pipe { flex: none; }
 
@@ -109,6 +112,10 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-toc li button.on { border-color: var(--primary); }
   .in-acts { flex-flow: row wrap; margin-top: var(--sp-2); }
 }
+@container (max-width: 899px) {
+  .in-page .fs-cols.in-pk { grid-template-columns: 40px minmax(0, 1.8fr) minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, .8fr) 24px; }
+  .in-page .fs-c-opm, .in-page .fs-c-grow { display: none; }
+}
 @container (max-width: 860px) {
   .in-hero, .in-bars.two { grid-template-columns: minmax(0, 1fr); }
 }
@@ -117,15 +124,20 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-page .ipo-sumrow { flex: 1 1 100%; }
   .in-page .ipo-top .in-docs { margin-left: 0; }
   .in-page .ipo-head { display: none; }
-  .in-page .ipo-cols.in-pk, .in-page .ipo-cols.in-nw { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); }
+  .in-page .fs-cols.in-pk { grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); padding: 12px var(--sp-4); }
+  .in-page .in-pk > :is(.fs-c-by, .fs-c-rev, .fs-c-opm, .fs-c-grow, .fs-c-stage, .fs-c-total) { display: none; }
+  .in-page .in-pk > .fs-c-no { grid-column: 1; grid-row: 1; }
+  .in-page .in-pk > .fs-c-no::before { content: none; }
+  .in-page .in-pk > .fs-c-name { grid-column: 2; grid-row: 1; }
+  .in-page .in-pk > .fs-c-chev { grid-column: 3; grid-row: 1; }
+  .in-page .fs-mg { display: grid; }
+  .in-why { grid-column: 2 / -1; margin-top: var(--sp-1); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  .in-page .ipo-cols.in-nw { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); }
   .in-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
   .in-page .ipo-line > .rd-mh { display: none; }
   .in-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
   .in-page .ipo-line > .in-nw-d { grid-column: 2; grid-row: 1; font-size: var(--fs-md); }
   .in-page .rd-pair { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
-  .in-page .rd-pair > .in-w1 { flex: none; width: 64px; }
-  .in-page .rd-pair.in-whym > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .in-page .ipo-row.open .rd-pair.in-whym > span { display: block; }
   .in-sum { padding: 0 var(--sp-4) var(--sp-2); }
   .in-top5 { padding: 0 var(--sp-1) var(--sp-2); }
   .in-top5 button { grid-template-columns: minmax(0, 1fr) 64px 28px; }
