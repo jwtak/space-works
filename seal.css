@@ -75,7 +75,7 @@
 .sl-ft .sl-chk-in { margin: 0; min-height: var(--h-md); }
 .sl-ft textarea.sl-memo { width: 100%; min-height: 72px; }
 .sl-mode { display: flex; }
-.sl-mode button { flex: 1; }
+.sl-mode button { flex: 1 1 auto; padding: 0 var(--sp-2); white-space: nowrap; }
 .sl-mode button:disabled { color: var(--text4); cursor: not-allowed; }
 .sl-knote { margin-top: var(--sp-2); padding: var(--sp-3); border-radius: var(--r); background: var(--fill); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
 .sl-knote:empty { display: none; }
