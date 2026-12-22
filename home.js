@@ -123,7 +123,7 @@ const HM_QUICK = [
   ['cash', '#cash', 'wallet', '자금', () => typeof csAllowed === 'function' && csAllowed()],
   ['', '#market', 'chart', '시장동향'],
   ['', '#deals', 'ticket', '딜소싱'],
-  ['', '#spacetech', 'spark', '스페이스테크'],
+  ['', '#industry', 'spark', '산업 리서치'],
 ];
 const hmQuick = () => HM_QUICK.filter((q) => !q[4] || q[4]());
 const hmBadge = (k) => (k ? `<i class="mh-n" data-hb="${k}" hidden></i>` : '');

@@ -1,0 +1,94 @@
+/* 산업 리서치(industry.js, 2026-12-22). 목록·펼친 행은 ipo.css, 표와 출처 링크는 sfund.css(.uf-tbl, .uf-src), 본문 마크다운은 spr.css(.sr-doc).
+   표는 이름 칸만 넓게, 값 칸끼리 같은 폭, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격은 토큰(4의 배수) */
+
+/* 산업 고르기: 제목 바로 옆(PC), 폰은 .tools 줄 */
+.page-head .tools.in-tools { margin-left: 0; }
+.in-ind button { font-size: var(--fs-base); }
+
+.in-page { container-type: inline-size; }
+.in-page > .card + .card, .in-page > .card + .in-rep, .in-page .in-main > .card + .card { margin-top: var(--sp-4); }
+.in-page .ipo-top .in-docs { display: flex; gap: var(--sp-2); }
+
+/* 맨 위 요약 */
+.in-lead { padding: var(--sp-5) var(--sp-6); }
+.in-h { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; }
+.in-sum { margin: 0; padding-left: var(--sp-5); font-size: var(--fs-base); line-height: var(--lh-base); }
+.in-sum li + li { margin-top: var(--sp-1); }
+.in-scope { margin: var(--sp-3) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+
+/* 목차(왼쪽, 따라 내려옴) + 본문 */
+.in-rep { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--sp-4); align-items: start; margin-top: var(--sp-4); }
+.in-toc { position: sticky; top: var(--sp-4); padding: var(--sp-4) var(--sp-2); }
+.in-toc-h { padding: 0 var(--sp-3) var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 600; color: var(--text3); }
+.in-toc ol { margin: 0; padding: 0; list-style: none; }
+.in-toc button { display: block; width: 100%; min-height: 36px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r); background: none; font: inherit; font-size: var(--fs-base); line-height: var(--lh-sm); color: var(--text2); text-align: left; cursor: pointer; }
+.in-toc button:hover { background: var(--fill2); color: var(--ink); }
+.in-sec { scroll-margin-top: var(--sp-4); }
+.in-doc { max-width: 880px; }
+.in-doc > :first-child { margin-top: 0; }
+.in-doc > :last-child { margin-bottom: 0; }
+
+/* 밸류체인: 단계 가로 흐름 */
+.in-vc { display: flex; align-items: stretch; gap: var(--sp-2); overflow-x: auto; padding-bottom: var(--sp-1); scrollbar-width: thin; }
+.in-vc-st { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1 1 0; min-width: 136px; padding: var(--sp-3); border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); font: inherit; text-align: left; cursor: pointer; }
+.in-vc-st b { font-size: var(--fs-base); line-height: var(--lh-sm); font-weight: 600; color: var(--ink); }
+.in-vc-d { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.in-vc-n { margin-top: auto; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.in-vc-st:hover { border-color: var(--primary); }
+.in-vc-st.on { border-color: var(--primary); background: var(--primary-soft); }
+.in-vc-st.on .in-vc-n { color: var(--primary); }
+.in-vc-ar { display: flex; align-items: center; flex: none; color: var(--text3); }
+.in-vc-pane { margin-top: var(--sp-4); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+
+/* 표: 첫 칸(이름)만 넓게 */
+.in-page .uf-tbl th:first-child, .in-page .uf-tbl td:first-child { width: 22%; }
+.in-page .uf-tbl.in-tbl-1 th:first-child, .in-page .uf-tbl.in-tbl-1 td:first-child { width: 28%; }
+
+.in-log { margin: 0; padding: 0; list-style: none; font-size: var(--fs-base); line-height: var(--lh-md); }
+.in-log li { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-2) 0; }
+.in-log li + li { border-top: 1px solid var(--row); }
+.in-log-d { color: var(--text3); font-variant-numeric: tabular-nums; }
+
+/* 주목 기업: 회사 | 상장 | 단계 | 투자 방식 | 점수 | 주목 이유 | 펼침 */
+.in-page .ipo-cols.in-pk { grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, .8fr)) minmax(0, 2.4fr) 16px; }
+.in-page .rd-pair { display: none; }
+.in-page .ipo-line { font-variant-numeric: tabular-nums; }
+.in-page .ipo-c-name > .ipo-ttl { margin-right: var(--sp-2); }
+.in-page .ipo-c-name > .rd-fs-tag { margin-left: 0; }
+.rd-fs-tag.in-new { background: var(--t-blue); color: var(--t-blue-c); }
+.in-page .in-score { font-weight: 600; color: var(--ink); }
+.in-pane { max-width: none; }
+.in-page .ipo-dhead .rd-pipe { flex: none; }
+
+/* 동향: 날짜 | 분류 | 제목 | 회사 | 출처 */
+.in-page .ipo-cols.in-nw { grid-template-columns: repeat(2, minmax(0, .7fr)) minmax(0, 3fr) repeat(2, minmax(0, .9fr)); }
+.in-nw-d { color: var(--text2); }
+.in-nw-t { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.in-nwr .ipo-line { cursor: default; }
+
+@container (max-width: 1000px) {
+  .in-rep { grid-template-columns: minmax(0, 1fr); }
+  .in-toc { position: static; }
+  .in-toc ol { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+  .in-toc button { width: auto; }
+}
+@container (max-width: 760px) {
+  .in-page .ipo-top { flex-wrap: wrap; row-gap: var(--sp-2); }
+  .in-page .ipo-sumrow { flex: 1 1 100%; }
+  .in-page .ipo-top .in-docs { margin-left: 0; }
+  .in-page .ipo-head { display: none; }
+  .in-page .ipo-cols.in-pk, .in-page .ipo-cols.in-nw { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); }
+  .in-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
+  .in-page .ipo-line > .rd-mh { display: none; }
+  .in-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
+  .in-page .ipo-line > .in-nw-d { grid-column: 2; grid-row: 1; font-size: var(--fs-md); }
+  .in-page .rd-pair { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+  .in-page .rd-pair > .in-w1 { flex: none; width: 64px; }
+  .in-page .rd-pair.in-whym > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .in-page .ipo-row.open .rd-pair.in-whym > span { display: block; }
+  .in-lead { padding: var(--sp-4); }
+  .in-vc { flex-direction: column; overflow: visible; }
+  .in-vc-st { min-width: 0; }
+  .in-vc-ar { justify-content: center; transform: rotate(90deg); }
+}
