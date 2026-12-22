@@ -218,11 +218,11 @@ function indFsKey(ref, name, given) {
 function inPickVals(key, x) {
   const ref = inRef(key, x), k = indFsKey(ref, x.name, x.factsheet), st = typeof fqState === 'function' && fqS.at && !fqS.err ? fqState(k) : null;
   let f = null; try { f = st?.fs ? fsFromReq(k, st.fs, x.name) : null; } catch { f = null; }
-  const own = fsReqNums({ finList: [{ years: x.fin }] }), fsn = f ? fsReqNums(f) : null, n = fsn && fsn.r25 != null ? fsn : own;
+  const own = fsReqNums({ finList: [{ years: x.fin }] }), fsn = f ? fsReqNums(f) : null, n = own.r25 != null || !fsn ? own : fsn; // 표는 리서치 값(DART로 맞춘 것) 먼저, 없으면 팩트시트
   const round = x.round ? `${x.round}${/^\d{4}-\d{2}/.test(x.roundAt) ? ` (${x.roundAt.slice(2, 7).replace('-', '.')})` : ''}` : '';
   // 팩트시트가 투자 이력을 못 찾았는데 리서치에 라운드가 있으면 리서치 값(예: 솔탑, 11월 팩트시트 뒤에 난 투자 기사)
-  const fst = f?.stage && !fsIsNA(f.stage) ? f.stage : '', blank = !fst || (!f.rounds?.length && round && !/없음/.test(x.round) && /없음|미확인|확인 ?필요|확인 ?불가/.test(fst));
-  return { ...n, ref, k, st, has: !!st?.fs, stage: blank ? round || fst : fst, inv: !!(f?.rounds?.length || x.raised), total: f?.total ? f.total : x.raised != null ? x.raised : f?.total ?? null };
+  const fst = f?.stage && !fsIsNA(f.stage) ? f.stage : '', blank = !fst || (!f.rounds?.length && round && !/^외부 투자/.test(x.round) && /없음|미확인|확인 ?필요|확인 ?불가/.test(fst));
+  return { ...n, ref, k, st, has: !!st?.fs, stage: blank ? round || fst : fst, inv: !!(f?.rounds?.length || x.raised), total: x.raised != null ? x.raised : f?.total ?? null };
 }
 const IN_PHEAD = '<div class="ipo-head fs-cols in-pk"><div>No.</div><div>회사</div><div class="fs-c-by">투자 방식</div><div class="fs-c-rev">최근 매출</div><div class="fs-c-opm">OPM</div><div class="fs-c-grow">매출 성장</div><div class="fs-c-stage">현재 투자 단계</div><div class="fs-c-total">누적 투자</div><div></div></div>';
 function inPickRow(key, x, no) {
