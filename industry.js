@@ -48,7 +48,7 @@ function inNorm(raw, key) {
     key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
     report: r ? {
       title: inStr(r.title), asof: inStr(r.asof), version: inStr(r.version), summary: (Array.isArray(r.summary) ? r.summary : []).map(inStr).filter(Boolean),
-      sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, title: inStr(x.title), md: inStr(x.md) })).filter((x) => x.title || x.md),
+      sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, title: inStr(x.title), sub: inStr(x.sub), md: inStr(x.md), blocks: inArr(x.blocks) })).filter((x) => x.title || x.md),
       sources: inSrcs(r.sources), doc: { md: inStr(doc.md), pdf: inStr(doc.pdf), web: inUrl(doc.web_url), team: inStr(doc.team) },
     } : null,
     vc: inArr(c.valuechain).map((x) => ({ stage: inStr(x.stage), desc: inStr(x.desc), margin: inStr(x.margin), players: inArr(x.players).map((p) => ({ name: inStr(p.name), listed: inStr(p.listed), ticker: inStr(p.ticker), note: inStr(p.note) })).filter((p) => p.name) })).filter((x) => x.stage),
@@ -106,7 +106,7 @@ async function inMount(host, key, id, info, draw) {
   root.addEventListener('click', async (ev) => { // 새로고침(다시 그려도 단추가 살아 있게 root에서 받음)
     const rb = ev.target.closest('.in-ref'); if (!rb || rb.disabled) return;
     rb.disabled = true; await inLoad(key, true);
-    if (inS.host === host && host.isConnected) root.innerHTML = inS.d[key].err ? inEmpty(inS.d[key].err) : draw(inS.d[key].data);
+    if (inS.host === host && host.isConnected) { root.innerHTML = inS.d[key].err ? inEmpty(inS.d[key].err) : draw(inS.d[key].data); if (root.querySelector('[data-ir]')) irBind(root); }
   });
   return root;
 }
@@ -139,16 +139,18 @@ function inBarHtml(d) {
 const inMd = (md) => { const t = md.replace(/^(#+\s*)\d+-\d+[.)]?\s*/gm, '$1'); return `<div class="sr-doc in-doc">${typeof srMd === 'function' ? srMd(t, {}) : `<p>${esc(t)}</p>`}</div>`; }; // 소제목 앞 '2-1.' 번호는 뗌
 // 본문 장: 제목 앞 번호는 떼고, 위쪽에 이미 있는 요약과 주목 기업 탭에 있는 표는 빼고, 세부 시장 막대는 시장 규모 장에 넣음
 function inParts(d, r) {
-  const parts = [], bar = inBarHtml(d); let barIn = false, base = '';
+  const deep = r.sections.some((s) => s.blocks.length), ids = deep ? irPrep(r.sections) : {}; // 딥다이브판(blocks)은 indrep.js가 그림
+  const parts = [], bar = deep ? '' : inBarHtml(d); let barIn = false, base = '';
   for (const s of r.sections) {
     const t = s.title.replace(/^\d+[.)]\s*/, '') || '본문';
+    if (s.blocks.length) { parts.push([s.id, t, irSection(s, ids)]); continue; }
     if (s.id === 'picks' || t === '주목 기업') continue;
     if (s.id === 'summary' || t === '요약') { base = s.md.split(/\r?\n\s*\r?\n/)[0]; continue; } // 요약 장에서는 첫 덩어리(근거, 단위, 이해상충)만 '작성 기준'으로
     const mk = !barIn && bar && (s.id === 'market' || /시장 규모/.test(t)); if (mk) barIn = true;
     parts.push([s.id, t, `${mk ? bar : ''}${inMd(s.md)}`]);
   }
   if (bar && !barIn) parts.unshift(['seg', '세부 시장', bar]);
-  if (d.supply.length && !r.sections.some((s) => /공급망/.test(s.title))) parts.push(['sup', '공급망', inTable(['구분', '품목', '국내', '해외', '의존과 병목'], d.supply.map((x) => `<tr><td>${x.tier ? esc(x.tier) : IN_NA}</td><td>${x.item ? esc(x.item) : IN_NA}</td><td>${x.korea.length ? esc(x.korea.join(', ')) : IN_NA}</td><td>${x.global.length ? esc(x.global.join(', ')) : IN_NA}</td><td>${x.dep ? esc(x.dep) : IN_NA}</td></tr>`))]);
+  if (!deep && d.supply.length && !r.sections.some((s) => /공급망/.test(s.title))) parts.push(['sup', '공급망', inTable(['구분', '품목', '국내', '해외', '의존과 병목'], d.supply.map((x) => `<tr><td>${x.tier ? esc(x.tier) : IN_NA}</td><td>${x.item ? esc(x.item) : IN_NA}</td><td>${x.korea.length ? esc(x.korea.join(', ')) : IN_NA}</td><td>${x.global.length ? esc(x.global.join(', ')) : IN_NA}</td><td>${x.dep ? esc(x.dep) : IN_NA}</td></tr>`))]);
   if (d.scope || base) parts.push(['base', '작성 기준', `${d.scope ? `<div class="sr-doc in-doc"><p>${esc(d.scope)}</p></div>` : ''}${base ? inMd(base) : ''}`]);
   if (r.sources.length) parts.push(['src', '출처', `<div class="in-srcs">${inSrcHtml(r.sources)}</div>`]);
   if (d.changelog.length) parts.push(['log', '갱신 기록', `<ul class="in-log">${d.changelog.map((x) => `<li><span class="in-log-d">${esc(inDay(x.date))}</span><span>${esc(x.text)}</span></li>`).join('')}</ul>`]);
@@ -176,6 +178,7 @@ function inReportHtml(d) {
 async function renderIndReport(host, key) {
   const root = await inMount(host, key, 'in-rep-root', 'industry/report', inReportHtml);
   if (!root) return;
+  if (root.querySelector('[data-ir]')) irBind(root);
   let hold = 0; // 목차를 눌러 내려가는 동안은 누른 장을 고른 채로
   const mark = (id) => root.querySelectorAll('[data-in-go]').forEach((b) => { const on = b.dataset.inGo === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   const spy = () => {
@@ -362,9 +365,11 @@ TAB_INFO['industry/report'] = {
   title: '산업보고서',
   asof: '자료 data/industry/<산업>.json(딜소싱 담당 조사, 매주 월요일 아침 갱신). 원문은 05. 딜소싱\\03. 섹터 리서치\\<산업>\\산업보고서',
   rows: [
-    ['무엇인가', ['산업마다 시장 규모와 성장, 밸류체인, 공급망, 세부 시장을 정리한 보고서입니다. 맨 위 줄은 핵심 요약입니다.']],
+    ['무엇인가', ['산업마다 시장이 왜 커지는지, 누가 사는지, 돈이 어느 단계에 남는지, 어떤 회사가 이기는지를 도표와 함께 따진 보고서입니다. 맨 위 줄은 핵심 요약입니다.']],
     ['어떻게 보나', [
+      '문단마다 굵은 첫 문장이 결론이고 뒤가 근거입니다. 왼쪽 여백의 요지만 읽어도 흐름이 이어집니다.',
       '왼쪽 목차를 누르면 그 장으로 갑니다. 밸류체인은 단계를 누르면 하는 일과 대표 업체가 아래에 펼쳐집니다.',
+      '도표에 마우스를 올리면 값이 나오고, 표로 보기를 누르면 숫자를 표로 봅니다. 본문의 도표 번호를 누르면 그 도표로 갑니다. 옅은 색 막대는 전망입니다.',
       '숫자는 출처와 기준 시점을 같이 적었고, 못 찾은 값은 확인 불가로 둡니다. 회사가 낸 숫자는 회사 주장으로 표시합니다.',
       '갱신 기록에 주마다 바뀐 것이 쌓입니다.',
     ]],
