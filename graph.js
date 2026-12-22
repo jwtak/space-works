@@ -64,8 +64,9 @@ const CFG = {
       'data/cogp_cases.json': '012DPUXZRMY6W4J72COBFIKRVSQHNDC5XL', // 출자사업 › Co-GP 첫 블라인드 사례(2026-12-17, 시장동향 담당)
       'data/cvc.json': '012DPUXZUEMVF2XJ5RRJFL6M72ZS4RS3IU', // 딜소싱 › 타깃 › CVC(2026-12-17, 딜소싱 담당이 같은 경로 덮어쓰기)
       'data/parent_views.json': '012DPUXZQILGDNCLQ65ZD2PPTANLOPZ2NF', // 파이프라인, 팩트시트 › 모회사 의견(2026-12-18, parent-chat 수집기가 같은 경로 덮어쓰기)
-      'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 매물 › 펀드 만기 › PE 앵글(2026-11-25)
+      'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 세컨더리 › 펀드 만기 › PE 앵글(2026-11-25, 12/22 매물에서 옮김)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
+      'data/secondary.json': '012DPUXZVVA5PYVJ45KBBKRR5NX5J37TPQ', // 딜소싱 › 세컨더리 › 세컨더리 펀드(2026-12-22, 딜레이더 secondary.py가 같은 경로 덮어쓰기)
     },
     folders: { 'data/cash/': '012DPUXZRJRGMBOJNZ2VHLDUVHP6OEM7VQ' /* 자금 메뉴 계좌·거래·계획, 대표님 두 분 읽기 공유(2026-12-10) */, 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */, 'data/ipoval/': '012DPUXZXD2ZOLT3OKVND3GJFBPVUFFB5A' /* 평가 결과 › 상장 밸류: index.json과 사례별 파일(2026-12-07) */ }, // 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
     writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json', 'data/peer_sets.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다

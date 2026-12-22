@@ -1,0 +1,74 @@
+/* 딜소싱 › 세컨더리 › 세컨더리 펀드 (secondary.js) — 요약 줄·필터·펼친 행·상자는 ipo.css, 필터 이름표·링크는 radar.css, 칩은 pe.css, seg는 ma.css(.ma-page).
+   표는 lp.css와 같은 모양: 왼쪽 정렬, 머리글과 값 시작선 일치, 숫자 tabular-nums. 이름 칸은 넓게, 값 칸은 같은 폭. 간격 4·8·12·16·24 */
+
+/* 시장 숫자: 시장동향 타일(#mk-host .mk-tile)과 같은 모양 */
+.scf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.scf-tile { min-width: 0; padding: var(--sp-4) var(--sp-5); border-radius: var(--r-lg); background: var(--fill); }
+.scf-tile small { display: block; font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 500; color: var(--text3); }
+.scf-tile strong { display: block; margin-top: var(--sp-1); font-size: var(--fs-4xl); line-height: var(--lh-4xl); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.scf-tile em { margin-left: var(--sp-1); font-style: normal; font-size: var(--fs-base); font-weight: 500; color: var(--text3); }
+.scf-tile p { margin: var(--sp-1) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+.scf-tile .rd-link { color: var(--text2); }
+
+.scf-card + .scf-card { margin-top: var(--sp-4); }
+.scf-h { border-bottom: 1px solid var(--line); }
+.scf-body { container-type: inline-size; }
+.scf-body > .empty { padding-left: 24px; padding-right: 24px; }
+
+/* 소식: 제목 | 구분 | 운용사 | 펀드 | 금액 | 날짜 | 출처 | 펼침. 값 칸 셋(구분, 금액, 날짜)은 같은 폭 */
+.scf-cols { display: grid; grid-template-columns: minmax(0, 3.4fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
+/* 매수자: 운용사 | 유형 | 최근 펀드 | 규모 | 소식 | 펼침. 값 칸 셋(유형, 규모, 소식)은 같은 폭 */
+.scf-bcols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
+.scf-head { min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); word-break: keep-all; }
+.scf-head + .ipo-row { border-top: 0; }
+.scf-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+.scf-line:hover { background: var(--hover); }
+.ipo-row.open > .scf-line { padding: 12px 11px; background: var(--primary-soft); } /* 펼친 행 상자(바깥 12 + 선 1)만큼 좌우 24에서 뺌, lp.css와 같음 */
+.ipo-row.open > .scf-line .pe-ds { background: var(--card); }
+.scf-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.scf-line .ipo-ttl { font-size: inherit; line-height: inherit; color: var(--ink); text-align: left; }
+.scf-line:hover .ipo-ttl, .ipo-row.open > .scf-line .ipo-ttl { color: var(--primary); }
+.scf-c-org, .scf-c-fund, .scf-c-src { color: var(--text2); }
+.scf-k { display: none; }
+.scf-v { display: block; }
+.scf-v b { font-weight: 700; }
+.scf-chev { display: flex; justify-content: flex-end; }
+
+/* 펼친 칸 안 기사, 소식 목록: 날짜 | 구분이나 매체 | 제목 */
+.scf-dkv { margin-bottom: var(--sp-4); }
+.scf-bnews { margin: 0; padding: 0; list-style: none; }
+.scf-bnews li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-md); line-height: 22px; }
+.scf-bnews li:last-child { border-bottom: 0; }
+.scf-bn-dt { color: var(--text3); font-variant-numeric: tabular-nums; }
+
+/* 카드가 1000보다 좁으면 출처 칸은 펼친 행으로 */
+@container (max-width: 999px) {
+  .scf-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 12px; }
+  .scf-c-src { display: none; }
+  .scf-bcols { gap: 12px; }
+}
+
+/* 760보다 좁으면(폰 포함) 줄 하나를 카드처럼: 제목·펼침 / 운용사·펀드(매수자는 최근 펀드) / 값 셋 */
+@container (max-width: 760px) {
+  .scf-head { display: none; }
+  .scf-cols, .scf-bcols { grid-template-columns: repeat(3, minmax(0, 1fr)) 16px; gap: 8px 12px; padding: 0 16px; align-items: start; }
+  .scf-line { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+  .ipo-row.open > .scf-line { padding: 16px 7px; }
+  .scf-c-tt { grid-column: 1 / 4; grid-row: 1; font-size: var(--fs-lg); }
+  .scf-chev { grid-column: 4; grid-row: 1; }
+  .scf-c-org, .scf-c-fund { grid-row: 2; font-size: var(--fs-md); line-height: 20px; }
+  .scf-cols .scf-c-org { grid-column: 1 / 2; }
+  .scf-cols .scf-c-fund { grid-column: 2 / -1; }
+  .scf-bcols .scf-c-fund { grid-column: 1 / -1; }
+  .scf-c { grid-row: 3; }
+  .scf-k { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
+  .scf-c { padding-top: var(--sp-1); }
+  .scf-body > .empty { padding-left: 16px; padding-right: 16px; }
+}
+
+@media (max-width: 760px) {
+  .scf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0 16px var(--sp-3); }
+  .scf-tile { padding: var(--sp-3) var(--sp-4); }
+  .scf-tile strong { font-size: var(--fs-3xl); line-height: 30px; }
+  .scf-card + .scf-card { margin-top: var(--sp-3); }
+}
