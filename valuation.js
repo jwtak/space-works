@@ -974,9 +974,12 @@ function vaFind(q) { // 주소의 회사 이름이나 종목코드 → 종목코
   const hit = [...by].filter(([, n]) => n === t);
   return hit.length === 1 ? hit[0][0] : null;
 }
+function vaHash(vt) { // 그 탭에서 지금 회사를 보는 주소. 탭 단추도 이 주소로 가야 새 버전을 받아 다시 열려도(updReload) 회사가 남음
+  const code = vt === 'ipo' ? null : vaCode(), name = code && vaRow(code)?.name, co = code && (vaFind(name) === code ? name : code); // 상장 밸류 탭은 회사를 따로 고름
+  return `#valuation${vt === 'mkt' ? '' : `/${vt}`}${co ? `?co=${encodeURIComponent(co)}` : ''}`;
+}
 function vaUrl() {
-  const code = vaS.vt === 'ipo' ? null : vaCode(), name = code && vaRow(code)?.name, co = code && (vaFind(name) === code ? name : code); // 상장 밸류 탭은 회사를 따로 고름
-  const want = `#valuation${vaS.vt === 'mkt' ? '' : `/${vaS.vt}`}${co ? `?co=${encodeURIComponent(co)}` : ''}`;
+  const want = vaHash(vaS.vt);
   if (location.hash !== want) { history.replaceState(history.state, '', want); hRoute = route(); }
 }
 function vaShow() { // 회사 줄을 다시 그리고 지금 탭 본문을 그 회사로 바꿈
@@ -1128,7 +1131,7 @@ function vaBind(host) {
     const rq = e.target.closest('[data-va-req]');
     if (rq) { rq.disabled = true; vaRequest(rq.dataset.vaReq); return; }
     const vt = e.target.closest('[data-va-vt]');
-    if (vt) { location.hash = `#valuation/${vt.dataset.vaVt}`; return; }
+    if (vt) { location.hash = vaHash(vt.dataset.vaVt); return; }
     const gp = e.target.closest('[data-va-grp]');
     if (gp) { vaS.gsel = { lv: vaS.lv && vaS.lv !== 'theme' ? vaS.lv : 'industry', name: gp.dataset.vaGrp }; vaDraw(); return; }
     if (e.target.closest('[data-va-gall]')) { vaS.gAll = !vaS.gAll; vaDraw(); return; }
@@ -1212,7 +1215,7 @@ async function renderValuation() {
     <div class="deal-seg va-vt" role="tablist">${VA_VT.map(([k, t, i]) => `<button type="button" role="tab" aria-selected="${k === top}" class="${k === top ? 'on' : ''}" data-vt="${k}">${ico(i)}${t}</button>`).join('')}</div>
     ${top === 'val' ? `<div class="va-sub" role="tablist">${VA_SUB.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === vt}" class="${k === vt ? 'on' : ''}" data-vt="${k}">${t}</button>`).join('')}</div>` : ''}
     <div id="va-host" class="mk va"><div class="card"><div class="empty">불러오는 중…</div></div></div>`;
-  PAGE.querySelectorAll('[data-vt]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.vt === 'val' ? vaS.vsub || 'sum' : b.dataset.vt; location.hash = k === 'mkt' ? '#valuation' : `#valuation/${k}`; })); // 가치평가는 마지막에 본 하위 탭으로
+  PAGE.querySelectorAll('[data-vt]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.vt === 'val' ? vaS.vsub || 'sum' : b.dataset.vt; location.hash = vaHash(k); })); // 가치평가는 마지막에 본 하위 탭으로
   const host = $('#va-host');
   vaBindCo($('#va-co'));
   vaColWatch();

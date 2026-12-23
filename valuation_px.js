@@ -85,7 +85,7 @@ function pxGo(id) {
   const code = pxS.sets.find((x) => x.id === id)?.code || (pxS.sets.some((x) => x.id === id) ? null : id);
   if (code && (vaS.mk?.by[code] || vaHasEval(code))) vaS.code = code; else { vaS.code = null; vaS.px.tid = id; }
   vaS.tab = 'px'; vaS.q = ''; pxS.q = ''; pxS.form = null; pxS.hl = null;
-  if (vaS.vt !== 'rel') { vaSave(); location.hash = '#valuation/rel'; return; }
+  if (vaS.vt !== 'rel') { vaSave(); location.hash = vaHash('rel'); return; }
   vaShow();
 }
 /* 저장: 화면에 먼저 반영하고 차례로 씀. 그사이 다른 분이 고쳤으면(409) 최신 목록을 다시 읽어 아직 안 쓴 고침을 얹어 다시 씀 */
