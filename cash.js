@@ -732,7 +732,7 @@ const CS_TAX = 0.154;
 const csTaxOf = (n) => Math.round((Number(n) || 0) * CS_TAX);
 const csDueTxt = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? yymd(s) : esc(s || ''));
 function csAllocHTML() {
-  // 2026-12-06 사용자 "신한은행 수시입출금, DB증권 MMF, DB증권 채권, 정기예금 12개월 이렇게 하고 펼쳤을 때 상세": 같은 grp는 한 줄로 묶고, 용도와 설명, 종목별 값은 펼친 줄에
+  // 2026-12-06 사용자 "신한은행 수시입출금, DB증권 MMF, DB증권 채권, 정기예금 12개월 이렇게 하고 펼쳤을 때 상세": 같은 grp는 한 줄로 묶고, 설명과 종목별 값은 펼친 줄에. 용도는 표에(2026-12-23 사용자 "용도도 넣어줘")
   const A = CS.f.plan.d.alloc || [], sum = (L, k) => L.reduce((s, a) => s + (Number(a[k]) || 0), 0), txOf = (L) => L.reduce((s, a) => s + csTaxOf(a.pre), 0);
   const G = [];
   for (const a of A) { const k = a.grp ? `g:${a.grp}` : a.id, g = G.find((x) => x.k === k); if (g) g.L.push(a); else G.push({ k, name: a.grp || a.name, L: [a] }); }
@@ -740,15 +740,14 @@ function csAllocHTML() {
   const dueOf = (L) => { const d = uniq(L, (a) => a.due).sort(); return d.length > 1 ? `${csDueTxt(d[0])}～${csDueTxt(d[d.length - 1])}` : csDueTxt(d[0] || ''); };
   const nums = (L, b) => { const p = sum(L, 'pre'), x = txOf(L), w = (v, c = '') => (b ? `<b class="cs-n ${c}">${csWon(v)}</b>` : `<span class="cs-n ${c}">${csAmt(v)}</span>`); return `${csTd('첫해 이자', w(p))}${csTd('원천징수', w(x))}${csTd('세후 이자', w(p - x, 'cs-in'))}`; };
   const det = (g) => {
-    const use = uniq(g.L, (a) => a.use).join(', ');
-    if (g.L.length === 1) { const a = g.L[0]; return `<div class="cs-adet-in"><dl>${use ? `<dt>용도</dt><dd>${esc(use)}</dd>` : ''}<dt>설명</dt><dd>${esc(a.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-aedit="${esc(a.id)}">고치기</button></div>`; }
-    return `${use ? `<dl><dt>용도</dt><dd>${esc(use)}</dd></dl>` : ''}<div class="cs-adet-list">${g.L.map((a) => `<div><span class="name">${esc(a.name)}</span><span class="cs-n">${csWon(a.amt)}</span><span class="cs-n">${csDueTxt(a.due)}</span><span class="cs-n">${esc(a.rate || '')}</span><span>${esc(a.memo || '')}</span><button type="button" class="btn sm" data-aedit="${esc(a.id)}">고치기</button></div>`).join('')}</div>`;
+    if (g.L.length === 1) { const a = g.L[0]; return `<div class="cs-adet-in"><dl><dt>설명</dt><dd>${esc(a.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-aedit="${esc(a.id)}">고치기</button></div>`; }
+    return `<div class="cs-adet-list">${g.L.map((a) => `<div><span class="name">${esc(a.name)}</span><span class="cs-n">${csWon(a.amt)}</span><span class="cs-n">${csDueTxt(a.due)}</span><span class="cs-n">${esc(a.rate || '')}</span><span>${esc(a.memo || '')}</span><button type="button" class="btn sm" data-aedit="${esc(a.id)}">고치기</button></div>`).join('')}</div>`;
   };
   return `<section class="card"><div class="card-head"><h2>운용 배분<span class="n">${G.length}</span></h2><div class="act"><span class="cs-unit">단위: 원</span><button type="button" class="btn sm" data-aadd>${ico('plus', 'sm')}항목 추가</button></div></div>
-    ${A.length ? `<table class="tbl cs-tbl cs-alloc"><thead><tr><th>통장, 상품</th><th>금액</th><th>만기</th><th>금리</th><th>첫해 이자</th><th>원천징수</th><th>세후 이자</th></tr></thead><tbody>
-      ${G.map((g) => `<tr class="row" data-aid="${esc(g.k)}" aria-expanded="false">${csTd('통장, 상품', `<span class="name">${esc(g.name.replace(/\s*\S+$/, ''))}${/\s/.test(g.name) ? ' ' : ''}<span class="cs-tail">${esc(g.name.match(/\S+$/)?.[0] || g.name)}${g.L.length > 1 ? `<span class="cs-cnt">${g.L.length}종목</span>` : ''}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('금액', `<span class="cs-n">${csWon(sum(g.L, 'amt'))}</span>`)}${csTd('만기', `<span class="cs-n">${dueOf(g.L)}</span>`)}${csTd('금리', `<span class="cs-n">${esc(uniq(g.L, (a) => a.rate).join(', '))}</span>`)}${nums(g.L)}</tr>
-      <tr class="cs-adet" data-adet="${esc(g.k)}" hidden><td colspan="7">${det(g)}</td></tr>`).join('')}
-      <tr class="cs-totr">${csTd('통장, 상품', '합계')}${csTd('금액', `<b class="cs-n">${csWon(sum(A, 'amt'))}</b>`)}${csTd('만기', '')}${csTd('금리', '')}${nums(A, 1)}</tr></tbody></table>` : '<div class="empty">배분 항목 없음</div>'}</section>`;
+    ${A.length ? `<table class="tbl cs-tbl cs-alloc"><thead><tr><th>통장, 상품</th><th>용도</th><th>금액</th><th>만기</th><th>금리</th><th>첫해 이자</th><th>원천징수</th><th>세후 이자</th></tr></thead><tbody>
+      ${G.map((g) => `<tr class="row" data-aid="${esc(g.k)}" aria-expanded="false">${csTd('통장, 상품', `<span class="name">${esc(g.name.replace(/\s*\S+$/, ''))}${/\s/.test(g.name) ? ' ' : ''}<span class="cs-tail">${esc(g.name.match(/\S+$/)?.[0] || g.name)}${g.L.length > 1 ? `<span class="cs-cnt">${g.L.length}종목</span>` : ''}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('용도', esc(uniq(g.L, (a) => a.use).join(', ')))}${csTd('금액', `<span class="cs-n">${csWon(sum(g.L, 'amt'))}</span>`)}${csTd('만기', `<span class="cs-n">${dueOf(g.L)}</span>`)}${csTd('금리', `<span class="cs-n">${esc(uniq(g.L, (a) => a.rate).join(', '))}</span>`)}${nums(g.L)}</tr>
+      <tr class="cs-adet" data-adet="${esc(g.k)}" hidden><td colspan="8">${det(g)}</td></tr>`).join('')}
+      <tr class="cs-totr">${csTd('통장, 상품', '합계')}${csTd('용도', '')}${csTd('금액', `<b class="cs-n">${csWon(sum(A, 'amt'))}</b>`)}${csTd('만기', '')}${csTd('금리', '')}${nums(A, 1)}</tr></tbody></table>` : '<div class="empty">배분 항목 없음</div>'}</section>`;
 }function csAllocEdit(id) {
   const x = (CS.f.plan.d.alloc || []).find((a) => a.id === id) || { id: '', name: '', grp: '', amt: '', use: '', due: '', rate: '', pre: '', memo: '' };
   openSheet(`<h3>${x.id ? '배분 항목 수정' : '배분 항목 추가'}</h3><form class="cs-form">

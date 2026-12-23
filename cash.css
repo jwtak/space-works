@@ -114,7 +114,7 @@
 .cs-savecard:has(.cs-savebody[hidden]) .card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 /* 가독성 점검(2026-12-08): 빈 상태 글자를 카드 안쪽 여백에 맞춤, 이름 열이 두 줄로 꺾이지 않게 열 폭 배분 */
 #cs-body .card > .empty, #cs-body .cs-savebody > .empty { padding-left: var(--pad-card); padding-right: var(--pad-card); }
-.cs-alloc th:nth-child(1) { width: 22%; } .cs-alloc th:nth-child(3) { width: 15%; } .cs-alloc th:nth-child(4) { width: 14%; }
+.cs-alloc th:nth-child(1) { width: 18%; } .cs-alloc th:nth-child(2) { width: 20%; } .cs-alloc th:nth-child(4) { width: 8%; } .cs-alloc th:nth-child(5) { width: 14%; }
 .cs-plan th:nth-child(1) { width: 26%; }
 .cs-pays th:nth-child(1) { width: 16%; } .cs-pays th:nth-child(2), .cs-pays th:nth-child(3) { width: 18%; }
 .cs-wct th:nth-child(1) { width: 34%; }
