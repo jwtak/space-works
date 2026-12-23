@@ -1372,8 +1372,8 @@ function mailDrawPane() {
       </div>
       <div class="mail-matts">
         <div class="mail-matts-h"><span>첨부 ${attN}개 <span class="muted">(${mailSize(attTotal)})</span></span><button type="button" class="mail-linkbtn" data-saveall>모두 저장</button></div>
-        ${m.atts.map((a) => `<button type="button" class="mail-matt" data-${mailPvKind(a) ? 'pv' : 'att'}="${esc(a.id)}">${mailFic(a.name)}<span class="mail-matt-n">${esc(a.name)}</span><span class="muted">(${mailSize(a.size)})</span><span class="mail-matt-dl">${mi(mailPvKind(a) ? 'eye' : 'dl')}</span></button>`).join('')}
-        ${big.map((b, i) => `<button type="button" class="mail-matt" ${b.expired ? 'disabled' : `data-big="${i}"`}>${mailFic(b.name)}<span class="mail-matt-n">${esc(b.name)}</span><span class="muted">(${mailSize(b.size)})</span>${bigTag(b)}<span class="mail-matt-dl">${mi('dl')}</span></button>`).join('')}
+        <div class="mail-matts-l">${m.atts.map((a) => `<button type="button" class="mail-matt" data-${mailPvKind(a) ? 'pv' : 'att'}="${esc(a.id)}">${mailFic(a.name)}<span class="mail-matt-n">${esc(a.name)}</span><span class="muted">(${mailSize(a.size)})</span><span class="mail-matt-dl">${mi(mailPvKind(a) ? 'eye' : 'dl')}</span></button>`).join('')}
+        ${big.map((b, i) => `<button type="button" class="mail-matt" ${b.expired ? 'disabled' : `data-big="${i}"`}>${mailFic(b.name)}<span class="mail-matt-n">${esc(b.name)}</span><span class="muted">(${mailSize(b.size)})</span>${bigTag(b)}<span class="mail-matt-dl">${mi('dl')}</span></button>`).join('')}</div>
       </div>` : ''}
       ${hasRemote && !m.remote ? '<div class="mail-remote">외부 이미지 차단됨 <button class="btn sm ghost" type="button" id="mail-remote">이미지 보기</button></div>' : ''}
     </div>
@@ -1877,6 +1877,7 @@ const mailSchedLabel = (s) => `${Number(s.date.slice(5, 7))}/${Number(s.date.sli
 
 function mailDrawCompose() {
   const c = ui.mail.compose, pane = $('#mail-pane'); if (!pane || !c) return;
+  const flTop = pane.querySelector('.mail-flist')?.scrollTop || 0; // 첨부 목록 스크롤 자리
   mailQuoteFlush(c); // 다시 그리면 원문 칸을 새로 만드니 고친 원문부터 담아 둔다
   const title = { new: '메일 쓰기', reply: '답장', replyAll: '전체 답장', forward: '전달', draft: '임시 저장한 메일' }[c.mode];
   const book = (key) => `<button type="button" class="mail-book" data-book="${key}" aria-label="주소록">${mi('plusc', 'bk-m')}${ico('plus', 'bk-d')}</button>`;
@@ -1936,6 +1937,9 @@ function mailDrawCompose() {
       </div>
     </form>`;
   const f = $('#mail-cf'), rte = $('#mail-rte');
+  const fl = f.querySelector('.mail-flist'); // 파일을 더하면 맨 아래, 빼면 보던 자리
+  if (fl) fl.scrollTop = c.flN != null && files.length > c.flN ? fl.scrollHeight : flTop;
+  c.flN = files.length;
   if (rte) { rte.innerHTML = c.html; mailRteInit(rte, c); }
   if (c.quote) { // 원문은 보통 메일처럼 본문 아래에 펼쳐 두고 본문처럼 고칠 수 있다(사용자 11/9, 12/22). 보낼 때는 mailMergeBody가 고친 원문을 붙인다
     const qf = f.querySelector('.mail-quote .mail-frame'), q = mailQuoteDoc(c.quote);
