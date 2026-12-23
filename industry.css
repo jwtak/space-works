@@ -1,18 +1,16 @@
 /* 산업 리서치(industry.js, 2026-12-22). 목록·펼친 행은 ipo.css, 표와 출처 링크는 sfund.css(.uf-tbl, .uf-src), 본문 마크다운은 spr.css(.sr-doc).
    표는 이름 칸만 넓게, 값 칸끼리 같은 폭, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격은 토큰(4의 배수) */
 
-/* 첫 줄 = 산업 묶음과 그 묶음의 산업, 둘째 줄 = 화면 묶음과 그 안 화면(style.css .deal-seg, .seg, .sub-row 그대로) */
-.in-pick { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-3); }
-.in-pick > .deal-seg { margin: 0; }
-.in-pick > .seg { flex: none; }
-.in-pick > .seg button { height: calc(var(--h-md) - 2px); }
-@media (min-width: 761px) { .in-ind button { display: inline-flex; padding: 0 var(--sp-5); } } /* 아이콘이 없어 style.css의 4칸 격자 대신 한 줄(news.css와 같음) */
+/* 첫 줄 = 산업마다 떨어진 단추(12/23), 둘째 줄 = 화면 묶음과 그 안 화면(style.css .sub-row 그대로) */
+.in-ind { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.in-ind button { flex: none; height: var(--h-md); padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text2); font-size: var(--fs-base); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.in-ind button:hover:not(.on) { background: var(--hover); color: var(--ink); }
+.in-ind button.on { background: color-mix(in srgb, var(--primary) 12%, var(--card)); border-color: color-mix(in srgb, var(--primary) 40%, var(--card)); color: var(--primary); font-weight: 600; }
 @media (max-width: 760px) {
-  .in-pick { display: block; margin: 0 0 12px; }
-  .in-pick > .deal-seg { display: flex; margin: 0 16px; gap: 0; overflow: visible; }
-  .in-pick > .deal-seg button { flex: 1 1 auto; justify-content: center; height: 40px; min-width: 0; padding: 0 4px; white-space: nowrap; }
-  .in-pick > .seg { display: flex; margin: 8px 16px 0; }
-  .in-pick > .seg button { flex: 1 1 auto; height: calc(var(--h-lg) - 2px); padding: 0 8px; }
+  .in-ind { flex-wrap: nowrap; margin: 0 0 12px; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .in-ind::-webkit-scrollbar { display: none; }
+  .in-ind button { height: var(--h-lg); }
+  .in-ind.ovf { padding-right: 40px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
 }
 .in-page { container-type: inline-size; }
 .in-page > .card + .card { margin-top: var(--sp-4); }

@@ -31,21 +31,13 @@ function inLoadList(force) {
   })().finally(() => { inS.listLoading = null; });
   return inS.listLoading;
 }
-// 산업 고르기: 산업이 열 곳이 되어 한 줄에 늘어놓지 않고 묶음 단추 + 그 묶음 안 산업(12/22). 묶음에 산업이 하나면 산업 이름을 그대로 씀.
-// 묶음을 누르면 그 묶음에서 마지막에 본 산업으로. app.js renderDeals가 부르고, 목록을 처음 읽어 산업이 늘었으면 다시 그림
-const IN_GRP = [['우주와 방산', ['space', 'defense']], ['AI와 IT', ['ai_infra', 'semi', 'security']], ['에너지', ['power', 'nuclear']], ['조선', ['ship']], ['소비재', ['kbeauty', 'kfood']]];
-function indGrps(l) {
-  const by = new Map(l.map((x) => [x.key, x])), used = new Set(IN_GRP.flatMap((g) => g[1]));
-  return [...IN_GRP.map(([name, ks]) => ({ name, l: ks.map((k) => by.get(k)).filter(Boolean) })), ...l.filter((x) => !used.has(x.key)).map((x) => ({ name: x.name, l: [x] }))].filter((g) => g.l.length);
-}
+// 산업 고르기: 묶음 없이 산업마다 단추 하나(12/23 사용자 "그냥 다 따로"). 가까운 산업끼리 이어지게 IN_ORD 순, 없는 산업은 맨 뒤.
+// 폰은 한 줄로 옆으로 밈(app.js segFit). app.js renderDeals가 부르고, 목록을 처음 읽어 산업이 늘었으면 다시 그림
+const IN_ORD = ['space', 'defense', 'ai_infra', 'semi', 'security', 'power', 'nuclear', 'ship', 'kbeauty', 'kfood'];
 function indSegHtml(cur) {
-  const l = indList();
+  const l = indList(), at = (x) => (IN_ORD.indexOf(x.key) + 1) || 99;
   if (!inS.listAt) inLoadList().then(() => { if (route().startsWith('industry') && (indList().map((x) => x.key + x.name).join() !== l.map((x) => x.key + x.name).join() || !indOk(cur))) render(); });
-  const gs = indGrps(l), g = gs.find((x) => x.l.some((y) => y.key === cur));
-  if (g) viewSet(`ind.last.${g.name}`, cur);
-  const btn = (key, name, on) => `<button type="button" role="tab" data-dt="#industry/${esc(key)}" aria-selected="${on}" class="${on ? 'on' : ''}">${esc(name)}</button>`;
-  const to = (x) => { const k = viewGet(`ind.last.${x.name}`, ''); return x.l.some((y) => y.key === k) ? k : x.l[0].key; };
-  return `<div class="in-pick"><div class="deal-seg in-ind" role="tablist" aria-label="산업 묶음">${gs.map((x) => btn(x === g ? cur : to(x), x.l.length > 1 ? x.name : x.l[0].name, x === g)).join('')}</div>${g && g.l.length > 1 ? `<div class="seg" role="tablist" aria-label="${esc(g.name)} 산업">${g.l.map((x) => btn(x.key, x.name, x.key === cur)).join('')}</div>` : ''}</div>`;
+  return `<div class="in-ind" role="tablist" aria-label="산업">${l.sort((a, b) => at(a) - at(b)).map((x) => `<button type="button" role="tab" data-dt="#industry/${esc(x.key)}" aria-selected="${x.key === cur}" class="${x.key === cur ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
 }
 function inNorm(raw, key) {
   const r = raw.report && typeof raw.report === 'object' ? raw.report : null, c = raw.chain && typeof raw.chain === 'object' ? raw.chain : {};
