@@ -966,11 +966,25 @@ function vaDraw0() { // 시장동향, 요약, 상대가치평가 탭 본문
 }
 const vaCase = () => { const code = vaCode(), cs = (vaS.data?.cases || []).filter((x) => x.target.code === code); return cs.find((x) => x.id === vaS.cid) || cs[0] || null; }; // 지금 보는 회사의 평가 사례
 
+// 주소에 보는 회사를 남김(2026-12-23 요청): #valuation/fin?co=삼성전자. 이름이 겹치는 회사는 종목코드로
+function vaFind(q) { // 주소의 회사 이름이나 종목코드 → 종목코드. 없거나 이름이 둘이면 null
+  const t = (q || '').trim(); if (!t) return null;
+  const by = new Map([...(vaS.mk?.list || []), ...vaDone()].map((x) => [x.code, x.name]));
+  if (by.has(t)) return t;
+  const hit = [...by].filter(([, n]) => n === t);
+  return hit.length === 1 ? hit[0][0] : null;
+}
+function vaUrl() {
+  const code = vaS.vt === 'ipo' ? null : vaCode(), name = code && vaRow(code)?.name, co = code && (vaFind(name) === code ? name : code); // 상장 밸류 탭은 회사를 따로 고름
+  const want = `#valuation${vaS.vt === 'mkt' ? '' : `/${vaS.vt}`}${co ? `?co=${encodeURIComponent(co)}` : ''}`;
+  if (location.hash !== want) { history.replaceState(history.state, '', want); hRoute = route(); }
+}
 function vaShow() { // 회사 줄을 다시 그리고 지금 탭 본문을 그 회사로 바꿈
   const co = $('#va-co'); if (co) { co.innerHTML = vaS.vt === 'ipo' ? '' : vaCoBar(); co.hidden = vaS.vt === 'ipo'; }
   if (vaS.vt === 'fin') vaFin(); else if (vaS.vt === 'dcf') vaDcf(); else if (vaS.vt === 'ipo') vaIpo(); else vaDraw();
   vaUpd();
   vaSave();
+  vaUrl();
 }
 function vaFresh() { // 회사를 바꿀 때마다 새 칸을 넘겨 이벤트가 겹치지 않게 함(재무분석, 절대가치평가)
   const old = $('#va-host'); if (!old) return null;
@@ -1189,6 +1203,7 @@ let vaRO = null; // 시장동향, 요약 탭 폭이 바뀌면(창 크기, 요청
 async function renderValuation() {
   const vt = (location.hash.match(/^#valuation\/(sf|fin|sum|rel|dcf|ipo)\b/) || [])[1] || 'mkt';
   vaS.vt = vt;
+  const co = new URLSearchParams(location.hash.split('?')[1] || '').get('co'); // 링크로 받은 회사
   if (/^#valuation\/rel\/px\b/.test(location.hash)) { vaS.tab = 'px'; history.replaceState(history.state, '', '#valuation/rel'); } // 주가 추이 바로 가기 주소
   const top = ['sum', 'rel', 'dcf', 'ipo'].includes(vt) ? 'val' : vt;
   if (top === 'val') vaS.vsub = vt;
@@ -1211,12 +1226,17 @@ async function renderValuation() {
     vaRO.observe(host);
   }
   await Promise.all([vaLoad(), vaLoadMkt(), typeof v3Load === 'function' ? v3Load().catch(() => {}) : null, vt === 'sf' && typeof sfLoad === 'function' ? sfLoad() : null, typeof pxLoadSets === 'function' ? pxLoadSets() : null, vt === 'rel' && vaS.tab === 'px' && typeof pxLoadIpo === 'function' ? pxLoadIpo() : null]);
-  if (!$('#va-co')?.isConnected) return; // 불러오는 사이 다른 화면으로 감
+  if (PAGE.querySelector('#va-host') !== host) return; // 불러오는 사이 다른 화면이나 탭으로 감
+  if (co) {
+    const code = vaFind(co);
+    if (!code) toast(`'${co}' 회사를 찾지 못했습니다`);
+    if (code !== vaS.code) { vaGo(code); return; }
+  }
   vaShow();
 }
 
 TAB_INFO.valuation = { title: '가치평가', rows: [
-  ['이 화면', 'PER 시장, 업종 실적, 재무분석, 평가 결과 네 탭이고, 평가 결과 안에 요약, 상대가치평가, 절대가치평가, 상장 밸류가 있습니다. 회사는 탭 위 줄에서 한 번 고르면 모든 탭이 그 회사를 봅니다. 처음에는 고른 회사가 없고, 이름 옆 ×로 선택을 풉니다.'],
+  ['이 화면', 'PER 시장, 업종 실적, 재무분석, 평가 결과 네 탭이고, 평가 결과 안에 요약, 상대가치평가, 절대가치평가, 상장 밸류가 있습니다. 회사는 탭 위 줄에서 한 번 고르면 모든 탭이 그 회사를 봅니다. 처음에는 고른 회사가 없고, 이름 옆 ×로 선택을 풉니다. 고른 회사는 주소에 남아, 주소를 복사해 보내면 같은 회사와 탭이 열립니다.'],
   ['평가 요청', '아직 평가하지 않은 회사를 고르면 PER 시장과 재무분석에서는 회사 이름 옆에, 평가 결과 탭에서는 본문에 「평가 요청」 단추가 나옵니다. 누르면 오른쪽 요청사항에 「[평가 요청] 회사 이름(종목코드)」 글이 남고, 반영 완료 전까지 「평가 요청함」으로 보입니다.'],
   ['탭', ['PER 시장: 회사를 고르지 않으면 시장과 업종끼리 PER 비교(전 상장사 분포, 코스피와 코스닥 중앙값 추이, 업종별 비교, 업종 안 분포). 고르면 그 회사가 어디쯤인지와 접힌 구역 둘(비교기업 위치 표, PER 회귀)', '업종 실적: 업종마다 매출, 영업이익, EBITDA, 순이익과 이익률. 고른 회사의 업종은 이름이 파랑', '재무분석: 고른 회사의 재무제표 분석', '평가 결과 › 요약: 결합 목표주가, 풋볼필드, 상대가치평가와 절대가치평가 핵심 값. 「자세히」로 각 탭에 감', '평가 결과 › 상대가치평가: 리서치한 평가가 있으면 결과, 배수 상세, 검증, 선정 근거, 주가 추이. 없으면 Peer 비교와 주가 추이', '평가 결과 › 절대가치평가: 고른 회사의 DCF 모델', '평가 결과 › 상장 밸류: 증권신고서 주관사 방식으로 추정한 상장 밸류. 회사 목록이 따로라 위 회사 줄은 감춤', '회사를 고르지 않은 재무분석과 평가 결과는 평가한 회사 목록. 줄을 누르면 그 회사로 감']],
   ['PER 시장 읽는 법', ['비상장 회사(이름 옆 「비상장」): 시장 데이터에 없어 회사 위치 없이 시장과 업종만 봄. 업종 안 분포는 그 회사 세부 업종. 요약과 절대가치평가의 현재가 자리는 최근 투자 라운드 주당 가격(예: 시리즈 C), 상승여력은 그 가격 대비. 재무분석 없음', '업종별 PER 비교의 줄을 누르면 업종 안 PER 분포가 그 업종으로 바뀜. 고른 줄은 파란 바탕, 고른 회사의 업종은 이름 옆 파란 점', '회사를 고르지 않았을 때 위 숫자: 시장 중앙값, 평균, 25～75%, 코스피와 코스닥 중앙값, PER 있는 종목 수', '고른 회사가 있을 때 위 숫자: 최근 4분기 PER, 추정 PER, 시장 안에서 PER이 낮은 쪽부터 몇 %에 있는지, 시장 중앙값, 업종별 비교에서 고른 분류의 중앙값, 시가총액. 추정 이익이 적자면 「적자」', '전체, 코스피, 코스닥과 최근 4분기 PER, 추정 PER 선택은 분포 두 칸, 업종별 비교, 위 숫자에 같이 적용. PER 추이는 늘 최근 4분기 PER', 'PER 분포: 코스피, 코스닥 전 종목(우선주, 스팩 제외) 가운데 PER 0～200배 종목을 구간별로 센 막대. 구간은 0, 3, 5, 8, 10, 13, 15, 20, 25, 30, 40, 50, 75, 200배에서 끊음. 실선은 중앙값, 점선은 평균, 파란 점선은 고른 회사이고 선마다 위에 이름표. PER이 없거나 200배 이상이면 선 없이 그림 아래에 적음', '업종별 PER 비교: 분류 단계(세부 업종과 FnGuide 소분류, 중분류, 대분류. 처음엔 세부 업종)와 순서를 고름. 한 줄에 업종, PER 25～75% 구간 막대(세로선은 중앙값), 1개월 상승률, PER 중앙값, 종목 수.', '순서: 기본 순서는 늘 같은 자리(세부 업종은 IT, 2차전지와 자동차, 콘텐츠, 산업재, 에너지와 소재, 헬스케어, 소비재, 금융 머리 아래, FnGuide는 대분류 순서 안에서 종목 수 순)이고 전부 보임. 1개월 상승률은 묶음 안 종목의 21거래일 상승률 중앙값이 높은 순, 거래대금은 최근 20거래일 거래대금 합이 큰 순(셋째 칸은 전체 거래대금 가운데 비중)이고 위 10개, 나머지는 펼쳐 봄. 보고 있는 업종이 10위 밖이면 맨 아래에 붙음', '파란 바탕 줄은 업종 안 분포로 보는 업종, 파란 점은 고른 회사 PER, 고른 회사의 업종은 이름 옆 파란 점', 'FnGuide 분류는 PER 있는 종목이 5곳 이상인 업종만(고른 회사와 누른 업종은 1곳이어도)', '세부 업종: 2차전지, 반도체, 화장품처럼 FnGuide 소분류와 다르게 나눈 50여 개 묶음. 네이버 테마를 묶어 만듦(2차전지는 소재, 장비, 전고체 등을 합침). 행사, 정책, 계절, 특정 회사, 지수 테마는 뺌. 한 종목이 여러 묶음에 듦. 회사를 고르지 않으면 전체, 고르면 그 회사가 든 묶음만', '업종 안 PER 분포: 업종별 비교에서 누른 업종의 종목만 모은 분포. 누르지 않았으면 고른 회사의 업종, 회사도 없으면 종목이 가장 많은 업종. 10곳 미만이면 회사별 PER 막대, 세로선은 중앙값', '업종 PER 추이: 업종 안 분포와 같은 업종의 최근 4분기 PER 중앙값(PER 0～200배, 그날 5곳 이상)과 코스피, 코스닥 중앙값(위 PER 추이와 같은 값, PER 2～500배, 금융 제외). 업종 구성은 지금 기준을 과거에도 그대로 씀(그 사이 상장, 업종 변경은 반영 안 됨). 과거는 손PB가 2016-05부터 모은 같은 네이버 PER(2025년까지 주 1회), 이동평균은 PER 추이와 같음', 'PER 추이: 고른 회사의 최근 4분기 PER과 그 회사 시장(코스피, 코스닥) 중앙값. 회사를 고르지 않으면 코스피와 코스닥 중앙값. 선 끝에 이름과 이동평균 마지막 값(좁은 화면은 값만 적고 위에 범례). 손PB와 같이 점이 200개 넘으면 10개, 아니면 4개씩 이동평균. 시장 중앙값은 PER 2～500배, 금융 업종 제외. 2026-11-16부터 전 거래일 KRX 정규장 종가 기준으로 쌓고(월～토 08:50), 그 전 기록은 손PB가 2016-05부터 모은 같은 네이버 PER(시장 중앙값과 리서치 사례 회사만, 2025년까지는 주 1회)', '시장 중앙값과 PER 추이의 차이: 시장 중앙값은 PER 0～200배 전 업종, PER 추이는 PER 2～500배에 금융 제외라 추이가 더 높게 나옴. 그래프 끝 숫자는 이동평균(점이 200개 넘으면 10개, 아니면 4개)', '추이 위 숫자: 고른 회사가 있으면 지금, 기간 중 PER 중앙값(이동평균 전 값), 시장 중앙값. 없으면 코스피와 코스닥 지금 중앙값', '위치 표: 리서치한 평가가 있으면 대상과 국내 비교기업, 없으면 고른 회사와 상대가치평가 탭에서 넣은 Peer. 이익 성장률은 최근 4분기 PER ÷ 추정 PER − 1, 괴리는 회귀 적정 PER ÷ 지금 PER − 1', 'PER 회귀: 이익 성장률이 같을 때 시장이 주는 PER을 보는 보조 지표. 손PB 상대가치 화면과 같은 식. log(PER) = 상수 + 성장률 계수 × 이익 성장률 + 베타 계수 × 베타 + 업종 더미. 표본은 최근 4분기 PER 2～500배, 추정 PER 0～200배, 성장률 0～500%, 베타 −1～4인 회사, 업종 5곳 미만은 기준 업종. 가로축은 200%에서 자름. 성장률이 0 이하인 회사는 직접 넣으면 단순 회귀 곡선으로 계산']],

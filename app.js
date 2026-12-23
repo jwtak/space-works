@@ -150,7 +150,7 @@ if (document.body) toastEl(); else document.addEventListener('DOMContentLoaded',
 // 오류 문구: Graph 오류면 그 요청을 오류 기록에 남기고, 영어 원문이면 한국어로 바꾼다(graph.js ERRLOG)
 function errShow(msg) {
   if (typeof ERRLOG !== 'object') return msg;
-  const r = (location.hash || '#home').slice(1).split('/')[0];
+  const r = (location.hash || '#home').slice(1).split(/[/?]/)[0];
   const a = document.querySelector(`#nav a[data-r="${r}"]`) || document.querySelector(`#nav a[href="#${r}"]`);
   const name = a ? [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : '';
   return ERRLOG.shown(msg, name || CRUMB[r] || r); // 사이드바에 없는 화면(GP 등록 탭)은 화면 이름으로
@@ -726,7 +726,7 @@ function render() {
     r = 'industry';
   }
   if (r === 'deals' || r.startsWith('deals/')) { ui.dealTab = dealSub(r.slice(6)); r = DEAL_PAGE[ui.dealTab] || 'deals'; if (SPACE_GROUPS.some((g) => g[3].includes(ui.dealTab))) ui.indKey = 'space'; } // #deals/spr 등 옛 스페이스테크 주소는 산업 리서치 › 스페이스테크 // #deals/ipo → 딜소싱 > 상장 > 신규상장, #deals/news → 뉴스
-  if (r.startsWith('valuation/')) r = 'valuation'; // 가치평가 > 상대가치평가(뒤에 DCF)
+  if (/^valuation[/?]/.test(r)) r = 'valuation'; // 가치평가 > 탭, 보는 회사는 ?co=<이름>(valuation.js vaUrl)
   if (r.startsWith('market/')) r = 'market'; // 시장동향 > Pre-IPO·PE 동향
   if (r.startsWith('cash/')) r = 'cash'; // 자금 > 계좌·수입·지출·자금계획
   if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 탁지원과 대표님 두 분만(cash.js CS_USERS, 대표님은 보기 전용)
