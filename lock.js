@@ -22,11 +22,11 @@ function lwBands(W) {
   const seg = (n, k, l) => (n ? `<i style="width:${w(n)}%;background:${LW_BAR[k]}" title="${esc(`${l} ${n}개월`)}" class="${k === 'rule' ? 'w' : ''}"><u>${esc(l)}</u> ${n}개월</i>` : '');
   const rows = B.map((b) => `<div class="r"><b>${esc(b.label)}</b><div class="bar">${seg(b.rule, 'rule', '규정')}${seg(b.krx, 'krx', '거래소 기준')}</div><strong>${lwMo(b.rule + b.krx)}</strong></div>`).join('');
   const flow = `<div class="lw-flow" role="img" aria-label="투자기간은 투자일부터 예심 청구일까지, 락업은 상장일부터 셉니다"><b>투자</b><span class="on">투자기간</span><b>예심 청구</b><span></span><b>상장</b><span class="on">락업</span><b>매도 가능</b></div>`;
-  const why = (W.basis || []).map((p) => `<div class="r"><b>${esc(p.t)}</b><div><p>“${esc(p.q)}”</p><small>${p.u ? lwA(p.u, p.b) : esc(p.b)}${p.n ? `. ${esc(p.n)}` : ''}</small></div></div>`).join('');
+  const sum = esc(W.summary || '').replace(/\[([^\]]+)\]\((\d{14})\)/g, (_, t, r) => `<a href="${lwDart(r)}" target="_blank" rel="noopener">${t}</a>`); // [회사](접수번호) → 신고서 링크
   const c = (W.cites || []).map((x) => lwA(lwDart(x.rcept), x.name)).join(', ');
   return mkSec('코스닥 신주 락업', `<span class="mk-dim mk-hd">벤처금융(기관전용 PEF 포함)</span>`, `${flow}<div class="lw-bars" role="img" aria-label="${esc(`투자기간별 락업. ${B.map((b) => `${b.label} ${lwMo(b.rule + b.krx)}`).join(', ')}`)}"><div class="r h"><span>투자기간</span><span></span><span>합계</span></div>${rows}</div>
     <div class="mk-legend lw-mleg"><span><i style="background:${LW_BAR.rule}"></i>규정</span><span><i style="background:${LW_BAR.krx}"></i>거래소 기준</span></div>
-    ${why ? `<div class="mk-sub">기간이 나온 근거</div><div class="lw-pts lw-why">${why}</div>` : ''}
+    ${sum ? `<p class="lw-sum">${sum}</p>` : ''}
     ${c ? `<p class="lw-src"><span>같은 기준이 적힌 증권신고서</span>${c}</p>` : ''}`);
 }
 function lwWays(W) {
