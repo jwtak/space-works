@@ -30,7 +30,7 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '목록 위 분류 칩으로 네 분류와 미분류를 나눠 봅니다.',
     '다음 할 일 날짜가 7일 안이거나 지난 딜은 대시보드 홈 카드에도 뜹니다.',
     '발굴, 검토 단계 딜은 하루 두 번 컨택 플랜이 자동으로 만들어집니다. 딜 화면의 컨택 플랜 묶음에 키맨, 연락 루트, 메일 초안, 전화 순서가 보입니다.',
-    '단계는 목록의 단계 칸을 눌러 바꿉니다.',
+    '단계는 목록의 단계 칸을 눌러 바꿉니다. 드롭이나 완료로 바꾼 딜은 목록에서 빠지고 위의 드롭, 완료 칸에서 볼 수 있습니다.',
     '회사를 누르면 그 딜 화면이 브라우저 새 탭으로 열립니다. 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료가 위에서 아래로 이어집니다.',
     '검토 노트, 딜 노트, 자료는 공용 폴더 06. 진행중인 딜 안의 딜 폴더 하나에 모입니다.',
     '주간회의 진행중인 딜은 01. 진행중인 딜 폴더에 \'번호. 회사명(구분)\'으로 있고, 번호는 주간회의 순서입니다. 주간회의에 아직 없는 딜은 00. 발굴 단계, 그만 본 딜은 99. DROP 폴더에 번호 없이 있습니다.',
@@ -1090,6 +1090,7 @@ function ppDraw() {
   h.querySelector('.pp-card')?.classList.toggle('pp-callmode', call);
   if (cb) { cb.classList.toggle('on', call); cb.setAttribute('aria-pressed', call); }
   ppCallN();
+  ppNavN();
   ppViewSave();
   ppFsAuto();
   if (ppS.focus) {
@@ -1142,6 +1143,7 @@ function ppPaint(id) {
     const by = row.querySelector('.pp-by'); if (by) by.innerHTML = ppBy(x);
   }
   const s = h.querySelector('#pp-sum'); if (s) s.innerHTML = ppSummary();
+  ppNavN();
   const nl = above && row.querySelector('.pp-line'), dy = nl ? nl.getBoundingClientRect().bottom - b0 : 0;
   if (Math.abs(dy) >= 0.5) sc.scrollTop += dy;
 }
@@ -1156,6 +1158,9 @@ function ppShow(id) {
   ppS.focus = id;
   ppDraw();
 }
+
+// 메뉴 '파이프라인' 숫자(home.js): 단계나 다음 연락일을 고치면 바로 다시 센다
+function ppNavN() { if (ppS.at && typeof hbSet === 'function' && typeof hbPipeN === 'function') hbSet('pipeline', ...hbPipeN()); }
 
 /* ---------- 입력 저장 ---------- */
 function ppCommit(el) {
@@ -1290,7 +1295,17 @@ function ppSelApply(el) {
   delete el.dataset.pend; delete el.dataset.kb;
   const id = el.closest('.pp-row')?.dataset.id; if (!id) return;
   if (el.matches('[data-pp-clsel]')) { const [k, ...co] = el.value.split('|'); el.value = ''; if (PP_CL[k]) ppClQuick(id, co.join('|'), k); return; }
-  if (PP_STAGES.includes(el.value)) ppSet(id, { stage: el.value });
+  if (!PP_STAGES.includes(el.value)) return;
+  const x = ppFind(id), was = x && ppStage(x);
+  ppSet(id, { stage: el.value });
+  if (was) ppMoved(id, was);
+}
+/* 단계를 바꿔 지금 보는 단계 칸에서 빠지는 딜은 목록에서 바로 뺀다(12/24 사용자 "드랍하면 안 보이게"). 잘못 골랐을 때 찾아가지 않게 알림에 되돌리기를 단다 */
+function ppMoved(id, was) {
+  const x = ppFind(id); if (!x || ppS.solo) return;
+  const st = ppStage(x); if (st === was || (ppS.stage === 'live' ? ppLive(x) : st === ppS.stage)) return;
+  ppDraw();
+  toast(`${x.name}, ${st} 칸으로 옮겼습니다`, { action: '되돌리기', onAction: () => { ppSet(id, { stage: was }); ppDraw(); } });
 }
 function ppSelKey(ev) {
   const el = ev.target; if (!el.matches?.(PP_SEL)) return;

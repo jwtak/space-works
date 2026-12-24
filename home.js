@@ -51,6 +51,12 @@ function hbFsSeenNow() {
 }
 const hbMine = (r) => { const me = (typeof fqMe === 'function' ? fqMe().email : '') || ''; return (!!me && String(r.byEmail || '').toLowerCase() === me) || (!!r.by && r.by === myName()); };
 
+// 파이프라인 숫자: 기한 지남 + 7일 안. pipeline.js ppNavN도 부른다
+function hbPipeN() {
+  const td = today(), lim = ymd(addDays(new Date(), 7));
+  const list = ppS.items.filter((x) => ppOk(x) && ppLive(x) && ppNext(x) && ppNext(x) <= lim);
+  return [list.length, list.some((x) => ppNext(x) < td)];
+}
 const HB_CALC = {
   cal: async () => {
     const s = new Date(); s.setHours(0, 0, 0, 0);
@@ -66,9 +72,7 @@ const HB_CALC = {
   pipeline: async () => {
     if (typeof pipeLoad !== 'function') return null;
     await pipeLoad();
-    const td = today(), lim = ymd(addDays(new Date(), 7));
-    const list = ppS.items.filter((x) => ppOk(x) && ppLive(x) && ppNext(x) && ppNext(x) <= lim);
-    return [list.length, list.some((x) => ppNext(x) < td)];
+    return hbPipeN();
   },
   facts: async () => {
     if (typeof fqLoad !== 'function') return null;
