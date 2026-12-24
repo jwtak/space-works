@@ -82,7 +82,7 @@ function rnNorm(raw) {
   const items = norm(raw.items, false), olds = norm(raw.old, true).filter((e) => e.gap);
   const alias = new Map();
   [...items, ...olds].forEach((e) => e.aliases.forEach((a) => { if (!seen.has(a) && !alias.has(a)) alias.set(a, e.id); }));
-  return { generated: rnStr(raw.generated), sources: raw.sources && typeof raw.sources === 'object' ? raw.sources : {}, items, olds, med: rnNum(raw.gapStat?.median), alias };
+  return { generated: rnStr(raw.generated), sources: raw.sources && typeof raw.sources === 'object' ? raw.sources : {}, items, olds, med: rnNum(raw.gapStat?.median), stat: raw.stat && typeof raw.stat === 'object' ? raw.stat : null, alias };
 }
 const rnId = (id) => rnS.data?.alias?.get(id) || id;
 // 컨택 상태·메모를 읽고 쓸 키: 대표 id에 표시가 없고 예전 id에 있으면 그 키를 그대로 쓴다(같은 회사가 두 줄로 갈리지 않게)

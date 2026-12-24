@@ -271,6 +271,24 @@ function vcHold(v) {
       <td class="vc-hpct">${pct(x.pct)}</td><td class="vc-hvia">${vcVia(x.via)}</td><td class="vc-hbasis">${x.basis ? esc(x.basis) : '<span class="mk-dim">-</span>'}</td><td class="vc-hdate">${x.date ? yymd(x.date) : '<span class="mk-dim">-</span>'}</td></tr>`).join('')}</tbody></table>${rest > 0 ? `<div class="vc-morewrap"><button type="button" class="btn sm" data-vc-hmore="${esc(v.id)}">나머지 ${rest.toLocaleString('ko-KR')}곳 보기</button></div>` : ''}</div></div>`;
 }
 
+/* ---------- 라운드별 금액과 기간(2026-12-24): 투자 라운드 자료(rounds.json stat, round.js가 읽음)의 기사 집계. 위 공시·필터와 따로다 ---------- */
+const VC_RS_MIN = 10; // 이보다 적은 건수는 중간값을 적지 않는다
+async function vcRsLoad(force) {
+  if (typeof rnLoad !== 'function') return;
+  try { await rnLoad(!!force); } catch { /* 이 두 표만 빠지고 공시 화면은 그대로 */ }
+  vcS.rs = rnS.data?.stat || null;
+}
+function vcRsHtml() {
+  const s = vcObj(vcS.rs), arr = (a) => (Array.isArray(a) ? a.map(vcObj) : []), ys = (Array.isArray(s.years) ? s.years : []).map(vcStr);
+  const am = arr(s.amount).filter((x) => +x.n >= VC_RS_MIN), gp = arr(s.gap).filter((x) => x.next && +x.n >= VC_RS_MIN);
+  const n = (x) => `<small>${(+x.n || 0).toLocaleString('ko-KR')}건</small>`, num = (v) => Math.round(+v).toLocaleString('ko-KR');
+  const yr = (x) => (+x.n >= VC_RS_MIN ? `${num(x.med)}억${n(x)}` : `<span class="mk-dim">–</span>${n(x)}`);
+  const from = /^(\d{4})-(\d{2})/.exec(vcStr(s.from)), hd = (t) => `<span class="mk-dim mk-hd">${t}</span>`;
+  const a = am.length ? mkSec('라운드별 투자금액', hd(from ? `${from[1]}년 ${+from[2]}월 이후 기사 기준, 중간값` : '기사 기준, 중간값'), `<div class="mk-scroll"><table class="mk-tbl vc-rs"><thead><tr><th class="st">라운드</th><th>전체</th><th class="vc-rs-r">가운데 절반</th>${ys.map((y) => `<th>${esc(y)}년</th>`).join('')}</tr></thead><tbody>${am.map((x) => `<tr><td class="st"><b>${esc(vcStr(x.round))}</b>${n(x)}</td><td class="strong">${num(x.med)}억</td><td class="vc-rs-r">${num(x.lo)}～${num(x.hi)}억</td>${ys.map((y) => `<td>${yr(vcObj(vcObj(x.year)[y]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`) : '';
+  const g = gp.length ? mkSec('다음 라운드까지 걸린 기간', hd('중간값'), `<div class="mk-scroll"><table class="mk-tbl vc-rs"><thead><tr><th class="st">구간</th><th>기간</th><th>가운데 절반</th></tr></thead><tbody>${gp.map((x) => `<tr><td class="st"><b>${esc(vcStr(x.round))}에서 ${esc(vcStr(x.next).replace(/^시리즈(?=[A-F]$)/, ''))}</b>${n(x)}</td><td class="strong">${num(x.med)}개월</td><td>${num(x.lo)}～${num(x.hi)}개월</td></tr>`).join('')}</tbody></table></div>`) : '';
+  return a || g ? `<div class="vc-rsg">${a}${g}</div>` : '';
+}
+
 /* ---------- 본문 ---------- */
 function vcBody() {
   if (vcS.err) return `<div class="card"><div class="empty">${esc(vcS.err)}</div></div>`;
@@ -297,6 +315,7 @@ function vcBody() {
       ${mkSec('지역별', '', vcHbars(vcAxisItems(cur.rows, 'region', false), { pick: 'region', on: f.region }))}
     </div>
     ${mkSec(mode === 'mon' ? `${y}년 월별 투자금액` : `${y}년 누적 투자금액 추이`, '<span class="mk-dim mk-hd">억원</span>', vcTrend(m, mode))}
+    ${vcRsHtml()}
     ${mkSec('투자사 목록', `<span class="mk-dim mk-hd">${cur.n.toLocaleString('ko-KR')}곳</span>`, vcTable(cur.rows), 'vc-list')}`;
 }
 
@@ -362,7 +381,7 @@ function vcBind(root) {
     const sb = t.closest('[data-vc-sort]');
     if (sb) { const k = sb.dataset.vcSort; if (vcS.sort === k) vcS.dir = vcS.dir === 'asc' ? 'desc' : 'asc'; else { vcS.sort = k; vcS.dir = k === 'name' ? 'asc' : 'desc'; } vcDraw(); return; }
     if (t.closest('#vc-reset')) { Object.assign(f, { major: '', minor: '', stage: '', region: '', q: '' }); refilter(true); return; }
-    if (t.closest('#vc-ref')) { vcLoad(true).then(() => vcDraw(true)).catch((e) => toast(e.message)); return; }
+    if (t.closest('#vc-ref')) { Promise.all([vcLoad(true), vcRsLoad(true)]).then(() => vcDraw(true)).catch((e) => toast(e.message)); return; }
     const hm = t.closest('[data-vc-hmore]'); if (hm) { vcS.hmore.add(hm.dataset.vcHmore); vcDraw(); return; }
     // 투자사 행을 누르면 보유 회사(공시)를 펼치고 접는다. 펼친 칸 안(링크·표)은 그대로
     if (t.closest('a, .vc-drow')) return;
@@ -401,6 +420,8 @@ async function renderVc(host) {
   }
   if (vcS.host !== host || !host.isConnected) return;
   vcDraw(true);
+  const had = !!vcS.rs; await vcRsLoad(); // 큰 파일이라 공시 화면을 먼저 그린 뒤
+  if (vcS.rs && !had && vcS.host === host && host.isConnected) vcDraw();
 }
 
 /* ---------- 화면 설명(ⓘ) — 형식은 vc_contract.md ---------- */
@@ -425,11 +446,14 @@ function vcInfo() {
         '비중 막대를 누르면 그 항목으로 거르고, 한 번 더 누르면 풀립니다.',
         '공시가 아직 안 올라온 투자사는 그 달 숫자에서 빠집니다. 최근 달은 공시가 다 모이기 전이라 작게 나올 수 있습니다.',
         '최근 공시월이 두 달 넘게 지나면 빨간 글씨로 표시합니다.',
+        '라운드별 투자금액과 다음 라운드까지 걸린 기간은 공시가 아니라 투자 라운드 화면의 기사 집계입니다. 위 필터와 상관없이 전체를 셉니다. 가운데 절반은 작은 쪽 25%와 큰 쪽 25%를 뺀 범위이고, 10건이 안 되면 중간값을 적지 않습니다.',
+        '걸린 기간은 다음 라운드까지 간 회사만 센 값이라 실제보다 짧게 나올 수 있습니다. 기사에 금액이 없는 라운드는 빠집니다.',
         '투자사 목록에서 투자사를 누르면 보유 회사(공시)가 펼쳐집니다. 회사의 감사보고서, 예심, 투자설명서, 대량보유 공시의 주주 명단에서 그 운용사나 운용 조합 이름을 찾은 것이라, 주요 주주로 적힌 회사만 나오고 전체 포트폴리오는 아닙니다.',
       ]],
       ['그래서 할 일', [
         '비중이 커진 업종에서 1～2년 전 시리즈 A, B를 받은 회사를 딜소싱 후보로 봅니다.',
         '한 업종에 많이 넣은 투자사는 그 업종의 구주 매각이나 공동투자를 물어볼 상대입니다.',
+        '검토하는 회사의 조달 금액을 같은 라운드의 가운데 절반과 견줘 큰 편인지 봅니다.',
         '업력 7년 넘는 회사로 가는 돈이 늘면 프리IPO 경쟁이 세진다는 신호로 봅니다.',
       ]],
     ],

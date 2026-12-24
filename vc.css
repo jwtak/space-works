@@ -100,6 +100,20 @@ button.vc-hr:hover { background: var(--hover); }
 .vc-lst.un { background: var(--t-blue); color: var(--t-blue-c); }
 .vc-via { display: block; }
 
+/* 라운드별 금액(넓게)과 걸린 기간. 좁으면 위아래로 */
+.vc-rsg { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.vc-rsg > .mk-sec { min-width: 0; }
+.vc-rs td { vertical-align: top; }
+.vc-rs .vc-rs-r { width: 128px; }
+.vc-rsg > .mk-sec:first-child .vc-rs .st { width: 120px; }
+@media (max-width: 900px) { .vc-rsg > .mk-sec:first-child .vc-rs-r { display: none; } }
+@media (max-width: 1400px) { .vc-rsg { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .vc-rsg { gap: 12px; }
+  .vc-rs .vc-rs-r { display: none; }
+  .vc-rsg > .mk-sec:first-child .vc-rs .st { width: 92px; }
+}
+
 @media (max-width: 760px) {
   .vc-fcard { margin-bottom: 12px; }
   .vc-body { gap: 12px; }
