@@ -29,11 +29,20 @@ function lwBands(W) {
   const vol = (b) => (b.vol ? `<i style="width:${w(b.vol[1])}%" class="v" title="${esc(`규정상 대상 아님, 자발적 확약 통상 ${tot(b)}`)}"><u>규정상 대상 아님, 자발적 확약</u> ${tot(b)}</i>` : '');
   const rows = B.map((b) => `<div class="r"><b>${esc(b.label)}</b><div class="bar">${seg(b.rule, 'rule', '상장규정')}${seg(b.krx, 'krx', '거래소 가이드라인')}${vol(b)}</div><strong>${tot(b)}</strong></div>`).join('');
   const flow = `<div class="lw-flow" role="img" aria-label="투자기간은 투자일부터 예심 청구일까지, 의무보유기간은 상장일부터 산정"><b>투자</b><span class="on">투자기간</span><b>예심 청구</b><span></span><b>상장</b><span class="on">의무보유</span><b>매각 가능</b></div>`;
-  const c = (W.cites || []).map((x) => lwA(lwDart(x.rcept), x.name)).join(', ');
   return mkSec('투자기간별 의무보유기간', '<span class="mk-dim mk-hd">코스닥 신주, 벤처금융(기관전용 PEF 포함)</span>', `${flow}<div class="lw-bars" role="img" aria-label="${esc(`투자기간별 의무보유기간. ${B.map((b) => `${b.label} ${b.vol ? '규정상 대상 아님, 자발적 확약 ' : ''}${tot(b)}`).join(', ')}`)}"><div class="r h"><span>투자기간</span><span></span><span>합계</span></div>${rows}</div>
     <div class="mk-legend lw-mleg"><span><i style="background:${LW_BAR.rule}"></i>상장규정</span><span><i style="background:${LW_BAR.krx}"></i>거래소 가이드라인</span>${B.some((b) => b.vol) ? '<span><i class="v"></i>자발적 확약(규정상 대상 아님)</span>' : ''}</div>
-    ${lwDef(W.summary, ' lw-note')}
-    ${c ? `<p class="lw-src"><span>가이드라인 인용 증권신고서</span>${c}</p>` : ''}`);
+    ${lwDef(W.summary, ' lw-note')}`);
+}
+// 거래소 가이드라인: 신주는 증권신고서 인용, 기술특례 구주는 2025년 검토안 보도(lock_base.json guide)
+function lwGuide(W) {
+  const G = W.guide; if (!G?.rows?.length) return '';
+  const cls = (v) => (/^(대상 아님|확인 불가|면제)/.test(v) ? 'mk-dim' : ''), C = G.cols;
+  const cites = (W.cites || []).map((x) => lwA(lwDart(x.rcept), x.name)).join(', ');
+  const th = C.map((c, i) => `<th>${esc(c)}${G.subs?.[i] ? `<small>${esc(G.subs[i])}</small>` : ''}</th>`).join('');
+  const rows = G.rows.map((r) => `<tr><td class="st"><b>${esc(r.t)}</b></td>${r.v.map(([v, s], i) => `<td data-h="${esc(C[i] + (G.subs?.[i] ? `(${G.subs[i]})` : ''))}"><span class="v ${cls(v)}">${esc(v)}</span>${s ? `<small>${esc(s)}</small>` : ''}</td>`).join('')}<td class="why" data-h="${esc(C[C.length - 1])}">${lwMd(r.c)}</td></tr>`).join('');
+  return mkSec('거래소 가이드라인', '<span class="mk-dim mk-hd">투자기간에 따른 의무보호예수기간 차등화 가이드라인, 코스닥</span>', `<div class="mk-scroll"><table class="mk-tbl mk-ref lw-ways lw-guide"><thead><tr><th class="st">투자기간</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${lwDef(G.points, ' lw-note')}
+    ${cites ? `<p class="lw-src"><span>인용 증권신고서</span>${cites}</p>` : ''}`);
 }
 function lwWays(W) {
   const T = W.ways; if (!T?.rows?.length) return '';
@@ -81,7 +90,7 @@ function lwNews(W) {
 }
 function mkLockHTML() {
   const W = mkS.ipoVal?.lock_watch || {};
-  return `${lwChanges(W)}${lwGrp('의무보유 규정', `${lwBands(W)}${lwWays(W)}${lwPoints(W)}`)}${lwGrp('통계', `${lwActual()}${lwFloat(W)}${mkFiLockHTML()}`)}${lwGrp('사례 및 기사', `${lwCases(W)}${lwNews(W)}`)}` || MK_NONE;
+  return `${lwChanges(W)}${lwGrp('의무보유 규정', `${lwBands(W)}${lwGuide(W)}${lwWays(W)}${lwPoints(W)}`)}${lwGrp('통계', `${lwActual()}${lwFloat(W)}${mkFiLockHTML()}`)}${lwGrp('사례 및 기사', `${lwCases(W)}${lwNews(W)}`)}` || MK_NONE;
 }
 
 // 화면 설명(ⓘ). 규정 해석은 05. 딜소싱\Pre-IPO 리서치 노트 2-2절이 원본

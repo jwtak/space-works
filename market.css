@@ -414,6 +414,11 @@ a.mk-hd:hover { color: var(--primary); }
 .lw-note { margin-top: var(--sp-6); padding-top: var(--sp-5); border-top: 1px solid var(--row); }
 .lw-pts p { word-break: keep-all; }
 .lw-ways th:last-child { width: 23%; }
+.lw-guide th small { display: block; margin-top: 2px; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
+.lw-guide th:last-child { width: 34%; }
+.lw-guide .why { font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); white-space: normal; }
+.lw-guide td a { color: var(--primary); text-decoration: none; }
+.lw-guide td a:hover { text-decoration: underline; }
 .lw-ways .why small:first-child { margin-top: 0; }
 .lw-src { margin: var(--sp-4) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
 .lw-src span { margin-right: var(--sp-2); color: var(--text3); }
