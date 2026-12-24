@@ -390,7 +390,7 @@ async function newsHomeBlock() {
 
 // ---------- 당사 및 모회사 기사(12/11) ----------
 /* 웍스 서버 news-watch(works-api, 10분마다)가 메일로 보낸 기사 누적. works 'nw-list'(news_watch_seen, sent_at 있는 줄)에서 읽음.
-   처음 잡은 시각(at) 최신순, 달별 묶음. 관련 없음(relevant=false)은 탁지원에게만 보이고 숨기기·되살리기(nw-hide)도 탁지원만.
+   처음 잡은 시각(at) 최신순, 달별 묶음. 관련 없음(relevant=false)은 목록에서 빠지고, 탁지원에게만 맨 아래 접힌 칸으로 보임(12/24). 숨기기·되살리기(nw-hide)도 탁지원만.
    팀 파일함 엑셀(NWO_XL, 표 이름 '기사')은 탁지원이 이 탭을 열 때(10분에 한 번) 빠진 기사를 Graph 표 행 추가로 맨 위에 넣고 비고 '관련 없음'을 맞춤.
    알림 서버 앱에는 SharePoint 권한이 없어 서버가 직접 못 씀(works-api README 「당사 및 모회사 관련 기사 감시」) */
 const NWO_XL = '00. 회사 공통자료/05. 언론 보도/당사 및 모회사 관련 기사.xlsx', NWO_TBL = '기사';
@@ -424,15 +424,18 @@ function nwoDraw(body, q) {
     if (!nwo.err && !nwo.p) nwoLoad().then(() => { if (nwS.cat === 'ours') nwDraw(); });
     return;
   }
-  const list = nwo.rows.filter((x) => !q || [x.title, x.source, x.snippet, x.terms].join(' ').toLowerCase().includes(q));
-  $('#nw-sum').innerHTML = `<span>${list.filter((x) => x.relevant !== false).length}건</span>`;
-  const bar = `<div class="nwo-bar"><button class="btn ghost" type="button" id="nwo-xlsx"${list.length ? '' : ' disabled'}>${ico('file', 'sm')}엑셀 다운로드</button>${nwo.xlUrl ? `<a class="btn ghost" href="${esc(nwo.xlUrl)}" target="_blank" rel="noopener noreferrer">${ico('folder', 'sm')}팀 파일함 엑셀</a>` : ''}</div>`;
-  if (!list.length) { body.innerHTML = bar + `<div class="empty">${q ? '검색 결과가 없습니다.' : '아직 모은 기사가 없습니다.'}</div>`; return; }
+  const hit = nwo.rows.filter((x) => !q || [x.title, x.source, x.snippet, x.terms].join(' ').toLowerCase().includes(q));
+  const list = hit.filter((x) => x.relevant !== false), offs = nwo.admin ? hit.filter((x) => x.relevant === false) : [];
+  const open = !!body.querySelector('.nwo-offs')?.open; // 되살린 뒤 다시 그려도 펼친 상태 유지
+  const fold = offs.length ? `<details class="nw-fold nwo-offs"${open ? ' open' : ''}><summary><b>관련 없음</b><span class="n">${offs.length}건</span></summary><ul class="nw-list">${offs.map(nwoRow).join('')}</ul></details>` : '';
+  $('#nw-sum').innerHTML = `<span>${list.length}건</span>`;
+  const bar = `<div class="nwo-bar"><button class="btn ghost" type="button" id="nwo-xlsx"${nwo.rows.length ? '' : ' disabled'}>${ico('file', 'sm')}엑셀 다운로드</button>${nwo.xlUrl ? `<a class="btn ghost" href="${esc(nwo.xlUrl)}" target="_blank" rel="noopener noreferrer">${ico('folder', 'sm')}팀 파일함 엑셀</a>` : ''}</div>`;
+  if (!list.length) { body.innerHTML = bar + `<div class="empty">${q ? '검색 결과가 없습니다.' : '아직 모은 기사가 없습니다.'}</div>` + fold; return; }
   const mon = (x) => { const d = new Date(x.at); return isNaN(d) ? '' : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
   body.innerHTML = bar + [...new Set(list.map(mon))].map((k) => {
     const its = list.filter((x) => mon(x) === k);
-    return `<div class="nw-grp"><b>${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : '날짜 없음'}</b><span class="n">${its.filter((x) => x.relevant !== false).length}건</span></div><ul class="nw-list">${its.map(nwoRow).join('')}</ul>`;
-  }).join('');
+    return `<div class="nw-grp"><b>${k ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : '날짜 없음'}</b><span class="n">${its.length}건</span></div><ul class="nw-list">${its.map(nwoRow).join('')}</ul>`;
+  }).join('') + fold;
 }
 async function nwoHide(b) {
   if (b.disabled) return;
