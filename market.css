@@ -388,7 +388,14 @@ a.mk-hd:hover { color: var(--primary); }
 #mk-host .mz-subrow .mk-seg button { height: var(--h-sm); padding: 0 var(--sp-3); font-size: var(--fs-md); }
 
 /* ---------- Pre-IPO › 락업(lock.js) ---------- */
-.lw-bars { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 880px; }
+.lw-h { margin: var(--sp-4) 0 0; font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 700; color: var(--ink); }
+.lw-h:first-child { margin-top: 0; }
+.lw-filt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-5); }
+.lw-filt > span { margin-right: var(--sp-2); font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
+.lw-filt button { min-width: 72px; height: var(--h-lg); padding: 0 var(--sp-4); border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); color: var(--text2); font-size: var(--fs-base); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.lw-filt button:hover:not(.on) { background: var(--hover); color: var(--ink); }
+.lw-filt button.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); font-weight: 700; }
+.lw-bars { display: flex; flex-direction: column; gap: var(--sp-3); }
 .lw-bars .r { display: grid; grid-template-columns: 168px minmax(0, 1fr) 72px; align-items: center; gap: var(--sp-4); }
 .lw-bars .r b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
 .lw-bars .r strong { font-size: var(--fs-xl); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -399,7 +406,6 @@ a.mk-hd:hover { color: var(--primary); }
 .lw-src span { margin-right: var(--sp-2); color: var(--text3); }
 .lw-src a, .lw-pts a, .lw-news small a, .lw-case a { color: var(--primary); text-decoration: none; }
 .lw-src a:hover, .lw-pts a:hover, .lw-news a:hover, .lw-case a:hover { text-decoration: underline; }
-.lw-stack { max-width: 880px; }
 .lw-stack .r { grid-template-columns: 40px minmax(0, 1fr) 56px 48px; gap: var(--sp-3); }
 .lw-stack .bar { height: 24px; gap: 2px; }
 .lw-stack .bar i { padding-left: 6px; font-size: var(--fs-md); line-height: 24px; font-style: normal; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; box-sizing: border-box; font-variant-numeric: tabular-nums; }
@@ -426,6 +432,7 @@ a.mk-hd:hover { color: var(--primary); }
 .lw-news .d, .lw-news .k { font-size: var(--fs-md); line-height: var(--lh-base); color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lw-more { margin-top: var(--sp-4); }
 @media (max-width: 760px) {
+  .lw-h { margin: var(--sp-4) 16px 0; }
   .lw-bars .r { grid-template-columns: 112px minmax(0, 1fr) 56px; gap: var(--sp-3); }
   .lw-bars .r b { font-size: var(--fs-md); line-height: var(--lh-sm); }
   .lw-stack .r { grid-template-columns: 36px minmax(0, 1fr) 48px 44px; gap: var(--sp-2); }

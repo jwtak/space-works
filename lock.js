@@ -7,6 +7,9 @@ const LW_RAMP = { 0: '#CBD5E1', 1: '#8FB8F3', 2: '#6496E6', 3: '#3A70CC', 6: '#1
 const lwDart = (r) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(r)}`;
 const lwA = (u, t) => (/^https:\/\//.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t));
 const lwD = (d) => String(d || '').replace(/-/g, '.').replace(/^20(\d\d)/, '$1');
+// 필터 줄: 카드 제목 옆 작은 세그먼트 대신 이름표 + 단추를 카드 첫 줄에(2026-12-24 사용자 '필터가 보기 쉽지 않음')
+const lwFilt = (label, key, opts, cur) => `<div class="lw-filt" role="group" aria-label="${esc(label)}"><span>${esc(label)}</span>${opts.map(([v, l]) => `<button type="button" data-mk-seg="${key}" data-v="${v}" aria-pressed="${String(cur) === String(v)}" class="${String(cur) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+const lwGrp = (t, body) => (body ? `<h2 class="lw-h">${t}</h2>${body}` : '');
 const lwMo = (n) => (n ? `${n}개월` : '없음');
 
 function lwChanges(W) {
@@ -42,7 +45,7 @@ function lwActual() {
   const L = (F.kq4_lead?.rows || []);
   const cols = [['1', '1개월'], ['2', '2개월'], ['3', '3개월'], ['x', '4개월 이상']];
   const pct = (r, k) => (k === 'x' ? order.filter(([o]) => +o >= 4).reduce((a, [o]) => a + (r.dist?.[o] || 0), 0) : r.dist?.[k]);
-  return mkSec('실제로 건 기간', mkSeg('lockGrp', [['all', '코스닥 전체'], ['tech', '기술특례']], g), `<div class="lk-stack lw-stack" role="img" aria-label="${esc(ys.map((r) => `${r.year}년 중앙값 ${r.median}개월, ${r.n}건`).join('. '))}"><div class="r h"><span>상장</span><span>투자기간 2년 미만 투자자</span><span>중앙값</span><span>건수</span></div>${bars}</div>
+  return mkSec('투자기간 2년 미만 투자자가 실제로 건 기간', '<span class="mk-dim mk-hd">코스닥, 벤처금융과 전문투자자</span>', `${lwFilt('상장 방식', 'lockGrp', [['all', '전체'], ['tech', '기술특례']], g)}<div class="lk-stack lw-stack" role="img" aria-label="${esc(ys.map((r) => `${r.year}년 중앙값 ${r.median}개월, ${r.n}건`).join('. '))}"><div class="r h"><span>상장</span><span>락업 기간별 비율</span><span>중앙값</span><span>건수</span></div>${bars}</div>
     <div class="mk-legend">${used.map(([k, l]) => `<span><i style="background:${LW_RAMP[k] || LW_RAMP[7]}"></i>${esc(l)}</span>`).join('')}</div>
     ${L.length ? `<div class="mk-sub">${esc(String(F.kq4_lead.year || last.year))}년 주관사별</div>${lkTbl(['주관사', '회사', '건수', '중앙값', ...cols.map(([, l]) => l)], L.map((r) => `<tr><td class="st"><b>${esc(r.lead)}</b></td><td>${r.cos}곳</td><td>${r.n}건</td><td>${mkNum(r.median, 0)}개월</td>${cols.map(([k]) => `<td>${lkShare(pct(r, k) || 0)}</td>`).join('')}</tr>`))}` : ''}`);
 }
@@ -60,7 +63,7 @@ function lwNews(W) {
 }
 function mkLockHTML() {
   const W = mkS.ipoVal?.lock_watch || {};
-  return `${lwChanges(W)}${lwBands(W)}${lwActual()}${lwWays(W)}${lwCases(W)}${lwPoints(W)}${mkFiLockHTML()}${lwNews(W)}` || MK_NONE;
+  return `${lwChanges(W)}${lwGrp('규정', `${lwBands(W)}${lwWays(W)}${lwPoints(W)}`)}${lwGrp('통계', `${lwActual()}${mkFiLockHTML()}`)}${lwGrp('사례와 기사', `${lwCases(W)}${lwNews(W)}`)}` || MK_NONE;
 }
 
 // 화면 설명(ⓘ). 규정 해석은 05. 딜소싱\Pre-IPO 리서치 노트 2-2절이 원본
@@ -83,7 +86,7 @@ function mkLockInfo(fiRowInfo) {
       '최대주주 등의 임원에는 업무집행지시자도 들어갑니다. 복수의결권주식을 발행한 회사는 최다의결권자 등도 포함됩니다.']],
     ['신주와 구주', ['코스닥에서 1개월만 묶이는 것은 벤처금융이 신주를 직접 받아 청구일까지 들고 있는 경우입니다. 실무서는 이미 발행된 주식을 중간에 산 경우를 빼 주지 않는다고 해석합니다.', '최대주주가 아닌 주주의 구주도 그 주식이 청구 전 1년 안에 제3자배정으로 발행된 것이면 6개월(기술특례 1년)일 수 있습니다.', '구주에 대한 거래소 기준은 검토안이 기사로 나왔지만 시행됐는지는 확인하지 못했습니다.']],
     ['CB와 BW', '코스닥은 사채를 취득한 날, 유가증권은 사채가 발행된 날로 판단합니다. 청구 1년 전보다 먼저 확보한 CB는 1년 안에 전환해도 신주 6개월 대상이 아닙니다. 최대주주에게서 산 CB나 투자기간 2년 미만인 벤처금융 지분은 다른 조항이 적용될 수 있습니다.'],
-    ['실제로 건 기간', '증권신고서에서 코스닥 규정 제26조①4호(투자기간 2년 미만 벤처금융, 전문투자자)로 묶인 투자자만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간입니다. 막대에 마우스를 올리면 비율이 나옵니다. 주관사는 올해 3곳 이상 상장시킨 곳만 있습니다.'],
+    ['투자기간 2년 미만 투자자가 실제로 건 기간', '증권신고서에서 코스닥 규정 제26조①4호(투자기간 2년 미만 벤처금융, 전문투자자)로 묶인 투자자만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간입니다. 막대에 마우스를 올리면 비율이 나옵니다. 주관사는 올해 3곳 이상 상장시킨 곳만 있습니다.'],
     ['신주 사례', '투자일과 락업 기간이 증권신고서에 함께 적힌 회사만 있습니다. 회사 이름을 누르면 신고서가 열립니다. 주관사가 직접 투자한 지분은 뺍니다.'],
     ['수요예측 확약', '상장 전 투자자의 의무보유와는 다른 제도입니다. 공모 때 기관이 스스로 거는 확약이고, 상장 후 주가 칸의 의무보유확약 비율이 이것입니다.'],
     ...(fiRowInfo ? [fiRowInfo] : []),

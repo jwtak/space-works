@@ -441,7 +441,7 @@ function fiRow(label, s, order, tip = '') {
 function mkFiLockHTML() {
   const F = mkS.ipoVal?.fi_lock, M = F?.markets?.[mkS.ipoMk];
   if (!F) return '';
-  if (!M?.all?.n) return mkSec('FI 락업 기간', mkMarketSeg(), '<div class="empty">데이터가 없습니다.</div>');
+  if (!M?.all?.n) return mkSec('FI 락업 기간', '', `${lwFilt('시장', 'ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}<div class="empty">데이터가 없습니다.</div>`);
   const order = F.dist_order || [];
   const head = (first) => [first, '건수', '평균', '중앙값', ...order.map(([, l]) => l), '연장'];
   const tbl = (first, rows) => lkTbl(head(first), rows.filter(Boolean));
@@ -455,7 +455,7 @@ function mkFiLockHTML() {
   const byHold = hold.length ? tbl('상장까지 보유', hold.map((r) => fiRow(r.label, r, order))) : '';
   const byYear = tbl('상장 연도', (M.by_year || []).map((r) => fiRow(String(r.year), r, order)));
   const dated = (M.hold || []).reduce((a, r) => a + (r.n || 0), 0);
-  return mkSec('FI 락업 기간', mkMarketSeg(), `<div class="mk-tiles mk-tiles4">${tiles}</div>
+  return mkSec('FI 락업 기간', '', `${lwFilt('시장', 'ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}<div class="mk-tiles mk-tiles4">${tiles}</div>
     <div class="mk-sub">투자 시점별</div>${byG}
     <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외. 코스닥에서 벤처금융과 전문투자자가 받은 신주는 투자기간 2년 미만에 포함</p>
     ${byHold ? `<div class="mk-sub">상장까지 보유기간별</div>${byHold}<p class="mk-dim mk-foot">취득일 확인 ${dated}건(${mkNum(M.dated_share, 0)}%)</p>` : ''}
