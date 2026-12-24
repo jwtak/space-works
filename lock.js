@@ -19,17 +19,20 @@ function lwChanges(W) {
 function lwBands(W) {
   const B = W.bands || []; if (!B.length) return '';
   const max = Math.max(...B.map((b) => b.rule + b.krx), 1), w = (n) => (n / max) * 100;
-  const seg = (n, k, l) => (n ? `<i style="width:${w(n)}%;background:${LW_BAR[k]}" title="${esc(`${l} ${n}개월`)}"></i>` : '');
+  const seg = (n, k, l) => (n ? `<i style="width:${w(n)}%;background:${LW_BAR[k]}" title="${esc(`${l} ${n}개월`)}" class="${k === 'rule' ? 'w' : ''}"><u>${esc(l)}</u> ${n}개월</i>` : '');
   const rows = B.map((b) => `<div class="r"><b>${esc(b.label)}</b><div class="bar">${seg(b.rule, 'rule', '규정')}${seg(b.krx, 'krx', '거래소 기준')}</div><strong>${lwMo(b.rule + b.krx)}</strong></div>`).join('');
+  const flow = `<div class="lw-flow" role="img" aria-label="투자기간은 투자일부터 예심 청구일까지, 락업은 상장일부터 셉니다"><b>투자</b><span class="on">투자기간</span><b>예심 청구</b><span></span><b>상장</b><span class="on">락업</span><b>매도 가능</b></div>`;
+  const why = (W.basis || []).map((p) => `<div class="r"><b>${esc(p.t)}</b><div><p>“${esc(p.q)}”</p><small>${p.u ? lwA(p.u, p.b) : esc(p.b)}${p.n ? `. ${esc(p.n)}` : ''}</small></div></div>`).join('');
   const c = (W.cites || []).map((x) => lwA(lwDart(x.rcept), x.name)).join(', ');
-  return mkSec('코스닥 신주 락업', `<span class="mk-dim mk-hd">벤처금융(기관전용 PEF 포함)</span>`, `<div class="lw-bars" role="img" aria-label="${esc(`투자기간별 락업. ${B.map((b) => `${b.label} ${lwMo(b.rule + b.krx)}`).join(', ')}`)}"><div class="r h"><span>투자기간</span><span></span><span>합계</span></div>${rows}</div>
-    <div class="mk-legend"><span><i style="background:${LW_BAR.rule}"></i>규정</span><span><i style="background:${LW_BAR.krx}"></i>거래소 기준(자발적 확약)</span></div>
-    ${c ? `<p class="lw-src"><span>거래소 기준이 적힌 증권신고서</span>${c}</p>` : ''}`);
+  return mkSec('코스닥 신주 락업', `<span class="mk-dim mk-hd">벤처금융(기관전용 PEF 포함)</span>`, `${flow}<div class="lw-bars" role="img" aria-label="${esc(`투자기간별 락업. ${B.map((b) => `${b.label} ${lwMo(b.rule + b.krx)}`).join(', ')}`)}"><div class="r h"><span>투자기간</span><span></span><span>합계</span></div>${rows}</div>
+    <div class="mk-legend lw-mleg"><span><i style="background:${LW_BAR.rule}"></i>규정</span><span><i style="background:${LW_BAR.krx}"></i>거래소 기준</span></div>
+    ${why ? `<div class="mk-sub">기간이 나온 근거</div><div class="lw-pts lw-why">${why}</div>` : ''}
+    ${c ? `<p class="lw-src"><span>같은 기준이 적힌 증권신고서</span>${c}</p>` : ''}`);
 }
 function lwWays(W) {
   const T = W.ways; if (!T?.rows?.length) return '';
   const cls = (v) => (v === '없음' ? 'mk-dim' : '');
-  return mkSec('들어가는 방법별 규정 락업', `<span class="mk-dim mk-hd">벤처금융(기관전용 PEF 포함)</span>`, `<div class="mk-scroll"><table class="mk-tbl mk-ref lw-ways"><thead><tr><th class="st">방법</th>${T.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${T.rows.map((r) => `<tr><td class="st"><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ''}</td>${r.v.map(([v, s], i) => `<td data-h="${esc(T.cols[i])}"><span class="v ${cls(v)}">${esc(v)}</span>${s ? `<small>${esc(s)}</small>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+  return mkSec('들어가는 방법별 규정 락업', `<span class="mk-dim mk-hd">벤처금융(기관전용 PEF 포함)</span>`, `<div class="mk-scroll"><table class="mk-tbl mk-ref lw-ways"><thead><tr><th class="st">방법</th>${T.cols.map((c) => `<th>${esc(c)}</th>`).join('')}<th>근거</th></tr></thead><tbody>${T.rows.map((r) => `<tr><td class="st"><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ''}</td>${r.v.map(([v, s], i) => `<td data-h="${esc(T.cols[i])}"><span class="v ${cls(v)}">${esc(v)}</span>${s ? `<small>${esc(s)}</small>` : ''}</td>`).join('')}<td class="why" data-h="근거">${String(r.b || '').split('\n').map((x) => `<small>${esc(x)}</small>`).join('')}</td></tr>`).join('')}</tbody></table></div>`);
 }
 function lwPoints(W) {
   if (!W.points?.length) return '';
