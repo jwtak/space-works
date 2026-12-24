@@ -1,4 +1,4 @@
-/* UNIVERSE WORKS — 시장동향 › LP 대체투자 (#market/lp, 2026-12-17 사용자 "국민연금 등 큰손이 투자한 섹터, 비상장에 집중해서")
+/* UNIVERSE WORKS — 시장동향 › LP 동향 (#market/lp, 2026-12-17 사용자 "국민연금 등 큰손이 투자한 섹터, 비상장에 집중해서")
    국민연금 같은 큰 기관이 어디(섹터)에 넣는지와 그 투자 건. 기본은 비상장(listed=false)만, '상장 포함'을 켜면 상장 투자도.
    자료는 시장동향 담당이 회사 OneDrive SPACE WORKS/data/lp_deals.json 에 올린다(이 화면은 읽기만, 형식은 아래 lpNorm).
      {generated, lps[{id,name,aum,altShare,src}], deals[{id,lp,date,asset,sector,sectorL1,region,country,listed,type,amt(억 원),partner,note,src[{t,u}]}],
@@ -72,9 +72,9 @@ function lpLoad(force) {
       const r = await STORE.readText(LP_FILE);
       if (r.text) {
         let raw = null;
-        try { raw = JSON.parse(r.text); } catch { err = 'LP 대체투자 자료 형식이 올바르지 않습니다'; }
+        try { raw = JSON.parse(r.text); } catch { err = 'LP 동향 자료 형식이 올바르지 않습니다'; }
         if (raw && typeof raw === 'object' && !Array.isArray(raw)) d = lpNorm(raw);
-        else if (!err) err = 'LP 대체투자 자료 형식이 올바르지 않습니다';
+        else if (!err) err = 'LP 동향 자료 형식이 올바르지 않습니다';
       }
     } catch (e) { if (e.status !== 404) err = e.message || '자료를 읽지 못했습니다'; }
     lpS.data = d; lpS.err = err; lpS.at = Date.now();
@@ -248,14 +248,14 @@ function lpInsHtml() {
 /* ---------- 엑셀(fund.js xoSave): 화면 필터와 상관없이 전체. 시트 섹터, 투자 건, 기관 ---------- */
 async function lpXlsx() {
   await lpLoad();
-  const d = lpS.data; if (!d || !d.deals.length) throw new Error('LP 대체투자 자료 준비 중입니다');
+  const d = lpS.data; if (!d || !d.deals.length) throw new Error('LP 동향 자료 준비 중입니다');
   if (typeof xoSave !== 'function') throw new Error('엑셀 도구를 불러오지 못했습니다');
   const ys = lpYears(), keep = lpS.f.l1; lpS.f.l1 = '';
   const secs = lpSectors(); lpS.f.l1 = keep;
   const lk = (n) => ({ label: n.t || n.u, url: n.u });
   const dn = Math.max(0, ...d.deals.map((x) => x.src.filter((n) => n.u).length)), ln = Math.max(0, ...d.lps.map((x) => x.src.filter((n) => n.u).length));
   const cntBy = new Map(); d.deals.forEach((x) => { const c = cntBy.get(x.lp) || { n: 0, u: 0 }; c.n += 1; if (!x.listed) c.u += 1; cntBy.set(x.lp, c); });
-  await xoSave('LP 대체투자', [
+  await xoSave('LP 동향', [
     { name: '섹터', cols: [{ h: '대분류', w: 12 }, { h: '섹터', w: 26 }, { h: '건수', w: 8, t: 'n' }, { h: '금액(억)', w: 12, t: 'n' }, ...ys.map((y) => ({ h: `${y} 건수`, w: 10, t: 'n' })), { h: '방향', w: 10 }, { h: '이유', w: 60 }],
       rows: secs.map((s) => [s.l1, s.sector, s.n, s.amt, ...ys.map((y) => s.by[y] ?? null), s.dirTxt || (s.dir === 'up' ? '늘어남' : s.dir === 'dn' ? '줄어듦' : ''), s.why]) },
     { name: '투자 건', cols: [{ h: '날짜', w: 11, t: 'd' }, { h: '기관', w: 18 }, { h: '자산', w: 32 }, { h: '대분류', w: 10 }, { h: '섹터', w: 20 }, { h: '지역', w: 8 }, { h: '국가', w: 10 }, { h: '상장', w: 8 },
@@ -360,7 +360,7 @@ async function renderLp(host) {
 function lpInfo() {
   const d = lpS.data;
   return {
-    title: 'LP 대체투자',
+    title: 'LP 동향',
     asof: `${d?.day ? `기준일 ${d.day}` : '기준일 –'}, 출처 각 기관 공시와 연차보고서, 딜 기사`,
     rows: [
       ['무엇인가', [
