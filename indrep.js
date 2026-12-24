@@ -200,8 +200,8 @@ function irChain(f, W) {
 }
 function irLife(f, W) {
   const has = (k) => f.steps.some((s) => s[k]), wd = (k, h, mx) => Math.ceil(Math.min(mx, Math.max(irW(h, 15), ...f.steps.map((s) => irW(s[k] || '', 15))) + 4)), pay = has('pay'), dur = has('dur');
-  return `<div class="ir-lf${W < 620 ? ' m' : ''}" style="--c:20px ${wd('when', '시점', 136)}px ${dur ? `${wd('dur', '기간', 112)}px ` : ''}minmax(0, 1fr)${pay ? ` ${Math.max(112, wd('pay', '들어오는 돈', 208))}px` : ''}">
-    <div class="hd"><span></span><span>시점</span>${dur ? '<span>기간</span>' : ''}<span>하는 일</span>${pay ? '<span>들어오는 돈</span>' : ''}</div>
+  return `<div class="ir-lf${W < 620 ? ' m' : ''}" style="--c:20px ${wd('when', '시점', 136)}px ${dur ? `${wd('dur', '기간', 112)}px ` : ''}minmax(0, 1fr)${pay ? ` ${Math.max(112, wd('pay', '대금 수취', 208))}px` : ''}">
+    <div class="hd"><span></span><span>시점</span>${dur ? '<span>기간</span>' : ''}<span>내용</span>${pay ? '<span>대금 수취</span>' : ''}</div>
     <ol>${f.steps.map((s) => `<li${s.pay && !/^(0원?|없음|[-–])/.test(s.pay) ? ' class="pay"' : ''}><i></i><span class="w">${irE(s.when)}</span>${dur ? `<span class="d">${irE(s.dur)}</span>` : ''}<div><b>${irE(s.title)}</b>${s.text ? `<p>${irE(s.text)}</p>` : ''}</div>${pay ? `<em>${irE(s.pay)}</em>` : ''}</li>`).join('')}</ol></div>`;
 }
 function irBody(f, W) {

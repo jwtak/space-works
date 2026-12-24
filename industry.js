@@ -99,6 +99,14 @@ function inDocLink(p, label) {
   const n = p.replace(/\\/g, '/'), m = /스페이스인베스트먼트 - 문서\/(.+)\/[^/]+$/.exec(n) || /^(_웍스\/.+)\/[^/]+$/.exec(n);
   return m ? `<a class="btn ghost sm" href="#files/${esc(m[1])}" title="${esc(n.split('/').pop())}">${ico('file', 'sm')}${esc(label)}</a>` : '';
 }
+// 보고서 pdf는 팀 파일함. SharePoint 보기 화면으로(창을 먼저 열어 팝업 차단을 피함, exit.js exPdf와 같음)
+async function inPdf(dir) {
+  const w = window.open('', '_blank');
+  try {
+    const j = await G.get(`/drives/${CFG.teamDrive}/root:/${`${dir}/산업보고서.pdf`.split('/').map(encodeURIComponent).join('/')}:?$select=webUrl`);
+    if (w) w.location = j.webUrl; else window.open(j.webUrl, '_blank', 'noopener');
+  } catch (e) { if (w) w.close(); toast(e.status === 404 ? 'PDF를 찾지 못했습니다' : e.message); }
+}
 const inEmpty = (t) => `<section class="card"><div class="empty">${esc(t)}</div></section>`;
 async function inMount(host, key, id, info, draw) {
   inS.host = host;
@@ -118,7 +126,7 @@ async function inMount(host, key, id, info, draw) {
 const inTop = (sum, info, extra = '') => `<div class="ipo-top"><div class="ipo-sumrow">${sum}</div>${infoBtn(info)}${extra}<button class="btn ghost in-ref" type="button">${ico('refresh', 'sm')}<span>새로고침</span></button></div>`;
 
 /* ---------- 산업보고서 ---------- */
-// 밸류체인 지도: 단계마다 수익성과 대표 업체를 바로 보이고, 주목 기업은 파랗게. 단계를 누르면 아래에 하는 일과 업체 비고(폰은 세로)
+// 밸류체인 지도: 단계마다 수익성과 대표 업체를 바로 보이고, 주목 기업은 파랗게. 단계를 누르면 아래에 주요 사업과 업체 비고(폰은 세로)
 const inKey = (n) => n.replace(/\(.*?\)|\s/g, '');
 function inVcHtml(d) {
   if (!d.vc.length) return '';
@@ -126,7 +134,7 @@ function inVcHtml(d) {
   const flow = d.vc.map((x, i) => `<button type="button" class="in-vc-st${i === sel ? ' on' : ''}" data-in-vc="${i}" aria-expanded="${i === sel}">
       <span class="in-vc-h">${esc(x.stage)}</span>
       <span class="in-vc-p">${x.players.map((p) => `<span${pk.has(inKey(p.name)) ? ' class="pk"' : ''}>${esc(p.name)}</span>`).join('')}</span></button>`).join('');
-  const pane = st ? `<div class="in-vc-pane"><h3>${esc(st.stage)}</h3>${inKv('하는 일', esc(st.desc))}${inKv('수익성', esc(st.margin))}
+  const pane = st ? `<div class="in-vc-pane"><h3>${esc(st.stage)}</h3>${inKv('주요 사업', esc(st.desc))}${inKv('수익성', esc(st.margin))}
     ${st.players.length ? inTable(['업체', '상장', '비고'], st.players.map((p) => `<tr><td>${pk.has(inKey(p.name)) ? `<button type="button" class="in-lnk" data-in-pick="${esc(inKey(p.name))}">${esc(p.name)}</button>` : esc(p.name)}</td><td>${p.listed ? esc(p.listed) : IN_NA}</td><td>${p.note ? esc(p.note) : IN_NA}</td></tr>`), ' in-tbl-vc') : ''}</div>` : '';
   return `<div class="in-vc" role="group" aria-label="밸류체인 단계">${flow}</div>${pane}`;
 }
@@ -168,7 +176,7 @@ function inReportHtml(d) {
   const r = d.report || { title: '', asof: '', version: '', summary: [], sections: [], sources: [], doc: {} };
   const parts = inParts(d, r), top = d.picks.slice(0, 5);
   const docs = [inDocLink(r.doc.web, '웹에서 열기'), inDocLink(r.doc.pdf, 'PDF'), inDocLink(r.doc.md, 'MD')].filter(Boolean).join('')
-    || (r.doc.team ? `<a class="btn ghost" href="#files/${esc(r.doc.team)}">${ico('folder', 'sm')}원문 폴더</a>` : '');
+    || (r.doc.team ? `<button type="button" class="btn ghost" data-in-pdf="${esc(r.doc.team)}">${ico('file', 'sm')}PDF 보기</button><a class="btn ghost" href="#files/${esc(r.doc.team)}">${ico('folder', 'sm')}원문 폴더</a>` : '');
   const day = r.asof || (/^\d{4}-\d{2}-\d{2}/.test(d.updated) ? d.updated : '');
   const toc = parts.map(([id, t, , c], i) => ({ id, t, no: c?.no && c.no !== '부록' ? c.no : '', part: c?.part || '', first: !!c?.part && c.part !== parts[i - 1]?.[3]?.part })), v2 = toc.some((x) => x.part);
   const pick = v2 ? `<select class="select in-tocs" aria-label="목차">${[...new Set(toc.map((x) => x.part))].map((g) => `<optgroup label="${esc(g)}">${toc.filter((x) => x.part === g).map((x) => `<option value="${esc(x.id)}">${x.no ? `${x.no}. ` : ''}${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select>` : ''; // 폭이 좁으면 묶음 목차 대신 고르기 칸
@@ -202,6 +210,8 @@ async function renderIndReport(host, key) {
   root.addEventListener('click', (ev) => {
     const g = ev.target.closest('[data-in-go]');
     if (g) { go(g.dataset.inGo); return; }
+    const pf = ev.target.closest('[data-in-pdf]');
+    if (pf) { inPdf(pf.dataset.inPdf); return; }
     const d = inS.d[key]?.data; if (!d) return;
     const p = ev.target.closest('[data-in-pick]');
     if (p) { const x = d.picks.find((y) => inKey(y.name) === p.dataset.inPick); location.hash = x ? indFocus(inRef(key, x)) : `#industry/${key}/ipick`; return; }
@@ -390,10 +400,11 @@ TAB_INFO['industry/report'] = {
   title: '산업보고서',
   asof: '자료 data/industry/<산업>.json(딜소싱 담당 조사, 매주 월요일 아침 갱신). 원문은 05. 딜소싱\\03. 섹터 리서치\\<산업>\\산업보고서',
   rows: [
-    ['무엇인가', ['산업마다 시장이 왜 커지는지, 누가 사는지, 돈이 어느 단계에 남는지, 어떤 회사가 이기는지를 도표와 함께 따진 보고서입니다. 맨 위 줄은 핵심 요약입니다.']],
+    ['무엇인가', ['산업별 시장 규모와 성장 요인, 수요처, 부문별 수익성, 경쟁 구도를 도표와 함께 분석한 보고서입니다. 맨 위 줄은 핵심 요약입니다.']],
     ['어떻게 보나', [
       '문단마다 굵은 첫 문장이 결론이고 뒤가 근거입니다. 왼쪽 여백의 요지만 읽어도 흐름이 이어집니다.',
-      '왼쪽 목차를 누르면 그 장으로 갑니다. 밸류체인은 단계를 누르면 하는 일과 대표 업체가 아래에 펼쳐집니다.',
+      '왼쪽 목차를 누르면 그 장으로 갑니다. 밸류체인은 단계를 누르면 주요 사업과 대표 업체가 아래에 펼쳐집니다.',
+      'PDF 보기를 누르면 같은 내용을 인쇄용 보고서로 봅니다.',
       '도표에 마우스를 올리면 값이 나오고, 표로 보기를 누르면 숫자를 표로 봅니다. 본문의 도표 번호를 누르면 그 도표로 갑니다. 옅은 색 막대는 전망입니다.',
       '숫자는 출처와 기준 시점을 같이 적었고, 못 찾은 값은 확인 불가로 둡니다. 회사가 낸 숫자는 회사 주장으로 표시합니다.',
       '갱신 기록에 주마다 바뀐 것이 쌓입니다.',
