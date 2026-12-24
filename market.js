@@ -4,7 +4,7 @@
    국내 관행대로 상승은 빨강, 하락은 파랑. */
 const MK_TTL = 600000;
 const mkS = { market: null, ipo: null, yesim: null, bids: null, at: 0, loading: null, tab: 'market', dd: 10, rate: 3, stock: 'KOSPI', sector: 'us', more: false, ipoMk: 'ALL', ipoQ: '', ipoAll: false, ipoVal: null, valQ: '', valAll: false, preSub: 'time', mezz: null };
-const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'mzBar', 'mzType', 'mzAll', 'mzInv', 'tlYr', 'tlGrp']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
+const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'lockGrp', 'mzBar', 'mzType', 'mzAll', 'mzInv', 'tlYr', 'tlGrp']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
 Object.assign(mkS, viewGet('mk', {}));
 
 function mkLoad(force) {
@@ -378,8 +378,8 @@ function mkAfterHTML() { // 상장 후 주가
     ${typeof MK_REF !== 'undefined' && MK_REF.length ? mkSec('참고 통계', MK_ALLMK, mkRefTbl(MK_REF)) : ''}`;
 }
 const mkPriceHTML = () => `${mkBandHTML()}${mkValHTML()}` ? `${mkIpoBar()}${mkBandHTML()}${mkValHTML()}` : MK_NONE; // 공모가
-const mkTimeHTML = () => `${mkExitHTML()}${mkTimelineHTML()}${mkFiLockHTML()}` || MK_NONE; // 회수 시간
-const MK_PRE = [['time', '회수 시간', mkTimeHTML], ['review', '심사 현황', () => mkYesimHTML() || MK_NONE], ['price', '공모가', mkPriceHTML], ['after', '상장 후 주가', mkAfterHTML]];
+const mkTimeHTML = () => `${mkExitHTML()}${mkTimelineHTML()}` || MK_NONE; // 회수 시간
+const MK_PRE = [['time', '회수 시간', mkTimeHTML], ['lock', '락업', () => mkLockHTML()], ['review', '심사 현황', () => mkYesimHTML() || MK_NONE], ['price', '공모가', mkPriceHTML], ['after', '상장 후 주가', mkAfterHTML]];
 const mkPre = () => MK_PRE.find(([k]) => k === mkS.preSub) || MK_PRE[0];
 
 // ---------- 보호예수 해제·공모가 확정 위치 ----------
@@ -457,7 +457,7 @@ function mkFiLockHTML() {
   const dated = (M.hold || []).reduce((a, r) => a + (r.n || 0), 0);
   return mkSec('FI 락업 기간', mkMarketSeg(), `<div class="mk-tiles mk-tiles4">${tiles}</div>
     <div class="mk-sub">투자 시점별</div>${byG}
-    <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외</p>
+    <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외. 코스닥에서 벤처금융과 전문투자자가 받은 신주는 투자기간 2년 미만에 포함</p>
     ${byHold ? `<div class="mk-sub">상장까지 보유기간별</div>${byHold}<p class="mk-dim mk-foot">취득일 확인 ${dated}건(${mkNum(M.dated_share, 0)}%)</p>` : ''}
     <div class="mk-sub">상장 연도별</div>${byYear}`);
 }
@@ -876,6 +876,9 @@ function mkPreInfo() {
       ['참고 통계', '기관마다 집계 기준이 달라 직접 비교는 피합니다. 출처에 마우스를 올리면 집계 기준 메모가 나옵니다.'],
     ],
   };
+  const cut = (k, t) => { const i = rows[k].findIndex((r) => r[0] === t); return i < 0 ? null : rows[k].splice(i, 1)[0]; };
+  const fi = cut('time', 'FI 락업 기간'), mkt = cut('time', '시장 선택'); // 락업 칸(lock.js)으로 옮긴 카드의 설명
+  rows.lock = mkLockInfo(fi ? [fi[0], [...[].concat(fi[1]), ...(mkt ? [].concat(mkt[1]) : [])]] : null);
   return { title: `Pre-IPO ${mkPre()[1]}`, rows: rows[mkPre()[0]] };
 }
 function mkPeInfo() {

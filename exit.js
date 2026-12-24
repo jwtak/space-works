@@ -347,7 +347,7 @@ const xiSave = () => viewSet('exit.xi', { c: [...exS.xi.c], s: [...exS.xi.s], ..
 
 // 웍스 탭 이름(예 '벤처투자', '딜소싱 › 상장 준비', '#market/vc') → 그 탭 주소. 쉼표로 여럿이면 링크 여럿
 const XI_MK = { 시장지표: '#market', 'Pre-IPO': '#market/preipo', PE동향: '#market/pe', 'M&A거래': '#market/ma', 회수사례: '#market/exit', 인사이트: '#market/exit/insight', 벤처투자: '#market/vc', 큰손투자: '#market/lp', 정책자금: '#market/policy',
-  회수시간: '#market/preipo/time', 심사현황: '#market/preipo/review', 공모가: '#market/preipo/price', 상장후주가: '#market/preipo/after' };
+  회수시간: '#market/preipo/time', 락업: '#market/preipo/lock', 심사현황: '#market/preipo/review', 공모가: '#market/preipo/price', 상장후주가: '#market/preipo/after' };
 function xiTabHref(name) {
   const n = name.replace(/\s+/g, '');
   if (XI_MK[n]) return XI_MK[n];
