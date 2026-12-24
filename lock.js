@@ -1,5 +1,6 @@
 /* 시장동향 › Pre-IPO › 락업(#market/preipo/lock) — 상장 전 투자자의 의무보유 규정, 거래소 기준, 실제 기간, 사례, 기사.
    데이터: mkS.ipoVal.lock_watch(규정·기준·사례·기사, 원본 market\ipo_lock_watch.py 매주 월 + 사람이 확인한 market\lock_base.json),
+           mkS.ipoVal.float(상장일 유통비율, market\ipo_float.py 평일),
            mkS.ipoVal.fi_lock.kq4·kq4_lead(코스닥 투자기간 2년 미만 통계, market\ipo_fi_lock.py 평일).
    market.js 도우미(mkSec·mkSeg·mkLegend·mkNum·lkShare·lkTbl·mkFiLockHTML·MK_NONE) 사용. */
 const LW_BAR = { rule: '#1F4C9E', krx: '#8FB8F3' };
@@ -52,6 +53,16 @@ function lwActual() {
     <div class="mk-legend">${used.map(([k, l]) => `<span><i style="background:${LW_RAMP[k] || LW_RAMP[7]}"></i>${esc(l)}</span>`).join('')}</div>
     ${L.length ? `<div class="mk-sub">${esc(String(F.kq4_lead.year || last.year))}년 주관사별</div>${lkTbl(['주관사', '회사', '건수', '중앙값', ...cols.map(([, l]) => l)], L.map((r) => `<tr><td class="st"><b>${esc(r.lead)}</b></td><td>${r.cos}곳</td><td>${r.n}건</td><td>${mkNum(r.median, 0)}개월</td>${cols.map(([k]) => `<td>${lkShare(pct(r, k) || 0)}</td>`).join('')}</tr>`))}` : ''}`);
 }
+// 상장일 유통비율: 막대 전체 = 증권신고서의 유통가능물량, 짙은 칸 = 기관 확약을 뺀 비율(market\ipo_float.py)
+function lwFloat(W) {
+  const Y = mkS.ipoVal?.float?.years; if (!Y?.all?.length) return '';
+  const g = Y[mkS.lockFlt]?.length ? mkS.lockFlt : 'all', ys = Y[g], p = (n) => `${mkNum(n, 1)}%`, max = Math.max(...Y.all.map((y) => y.mean), ...(Y.tech || []).map((y) => y.mean));
+  const rows = ys.map((y) => `<div class="r"><b>${y.year}</b><div class="bar"><i class="w" style="width:${(y.net_mean / max) * 100}%;background:${LW_BAR.rule}" title="${esc(`기관 확약 제외 ${p(y.net_mean)}`)}">${p(y.net_mean)}</i><i style="width:${((y.mean - y.net_mean) / max) * 100}%;background:${LW_BAR.krx}" title="${esc(`기관 확약 ${p(y.mean - y.net_mean)}`)}"></i></div><strong>${p(y.mean)}</strong><span>${y.n}곳</span></div>`).join('');
+  const c = ys[0], who = g === 'tech' ? '코스닥 기술특례 상장사' : '코스닥 상장사';
+  return mkSec('상장일 유통비율', '<span class="mk-dim mk-hd">코스닥, 상장예정주식수 대비 평균</span>', `${lwFilt('상장 방식', 'lockFlt', [['all', '전체'], ['tech', '기술특례']], g)}<div class="lk-stack lw-stack lw-float" role="img" aria-label="${esc(ys.map((y) => `${y.year}년 증권신고서 기준 ${p(y.mean)}, 기관 확약 제외 ${p(y.net_mean)}`).join(', '))}"><div class="r h"><span>상장</span><span></span><span>신고서</span><span>회사</span></div>${rows}</div>
+    <div class="mk-legend"><span><i style="background:${LW_BAR.rule}"></i>기관 확약을 뺀 비율</span><span><i style="background:${LW_BAR.krx}"></i>공모 때 기관이 확약한 몫</span></div>
+    <p class="lw-sum">${c.year}년 ${who} ${c.n}곳은 상장일에 팔 수 있는 주식이 증권신고서 기준 평균 ${p(c.mean)}이고, 공모 때 기관이 확약한 몫을 빼면 ${p(c.net_mean)}입니다. 확약을 빼고 25% 이하인 곳은 ${mkNum(c.net_le25, 0)}%입니다. ${esc(W.float_note || '')}</p>`);
+}
 function lwCases(W) {
   if (!W.cases?.length) return '';
   const days = (d) => (d.length > 1 ? `${Math.min(...d)}～${Math.max(...d)}일` : `${d[0]}일`);
@@ -66,7 +77,7 @@ function lwNews(W) {
 }
 function mkLockHTML() {
   const W = mkS.ipoVal?.lock_watch || {};
-  return `${lwChanges(W)}${lwGrp('규정', `${lwBands(W)}${lwWays(W)}${lwPoints(W)}`)}${lwGrp('통계', `${lwActual()}${mkFiLockHTML()}`)}${lwGrp('사례와 기사', `${lwCases(W)}${lwNews(W)}`)}` || MK_NONE;
+  return `${lwChanges(W)}${lwGrp('규정', `${lwBands(W)}${lwWays(W)}${lwPoints(W)}`)}${lwGrp('통계', `${lwActual()}${lwFloat(W)}${mkFiLockHTML()}`)}${lwGrp('사례와 기사', `${lwCases(W)}${lwNews(W)}`)}` || MK_NONE;
 }
 
 // 화면 설명(ⓘ). 규정 해석은 05. 딜소싱\Pre-IPO 리서치 노트 2-2절이 원본
@@ -90,6 +101,7 @@ function mkLockInfo(fiRowInfo) {
     ['신주와 구주', ['코스닥에서 1개월만 묶이는 것은 벤처금융이 신주를 직접 받아 청구일까지 들고 있는 경우입니다. 실무서는 이미 발행된 주식을 중간에 산 경우를 빼 주지 않는다고 해석합니다.', '최대주주가 아닌 주주의 구주도 그 주식이 청구 전 1년 안에 제3자배정으로 발행된 것이면 6개월(기술특례 1년)일 수 있습니다.', '구주에 대한 거래소 기준은 검토안이 기사로 나왔지만 시행됐는지는 확인하지 못했습니다.']],
     ['CB와 BW', '코스닥은 사채를 취득한 날, 유가증권은 사채가 발행된 날로 판단합니다. 청구 1년 전보다 먼저 확보한 CB는 1년 안에 전환해도 신주 6개월 대상이 아닙니다. 최대주주에게서 산 CB나 투자기간 2년 미만인 벤처금융 지분은 다른 조항이 적용될 수 있습니다.'],
     ['투자기간 2년 미만 투자자가 실제로 건 기간', '증권신고서에서 코스닥 규정 제26조①4호(투자기간 2년 미만 벤처금융, 전문투자자)로 묶인 투자자만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간입니다. 막대에 마우스를 올리면 비율이 나옵니다. 주관사는 올해 3곳 이상 상장시킨 곳만 있습니다.'],
+    ['상장일 유통비율', '증권신고서의 상장 직후 유통가능물량을 상장예정주식수로 나눈 값입니다. 신고서는 공모주를 모두 팔 수 있는 물량으로 적으므로, 증권발행실적보고서에 나온 기관 확약 배정분을 뺀 비율을 함께 냅니다. 두 자료를 모두 확인한 회사만 넣었고, 스팩과 리츠는 뺍니다.'],
     ['신주 사례', '투자일과 락업 기간이 증권신고서에 함께 적힌 회사만 있습니다. 회사 이름을 누르면 신고서가 열립니다. 주관사가 직접 투자한 지분은 뺍니다.'],
     ['수요예측 확약', '상장 전 투자자의 의무보유와는 다른 제도입니다. 공모 때 기관이 스스로 거는 확약이고, 상장 후 주가 칸의 의무보유확약 비율이 이것입니다.'],
     ...(fiRowInfo ? [fiRowInfo] : []),

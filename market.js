@@ -4,7 +4,7 @@
    국내 관행대로 상승은 빨강, 하락은 파랑. */
 const MK_TTL = 600000;
 const mkS = { market: null, ipo: null, yesim: null, bids: null, at: 0, loading: null, tab: 'market', dd: 10, rate: 3, stock: 'KOSPI', sector: 'us', more: false, ipoMk: 'ALL', ipoQ: '', ipoAll: false, ipoVal: null, valQ: '', valAll: false, preSub: 'time', mezz: null };
-const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'lockGrp', 'mzBar', 'mzType', 'mzAll', 'mzInv', 'tlYr', 'tlGrp']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
+const MK_VIEW = ['dd', 'rate', 'stock', 'sector', 'more', 'ipoMk', 'ipoQ', 'ipoAll', 'bandEra', 'valQ', 'valAll', 'preSub', 'lockGrp', 'lockFlt', 'mzBar', 'mzType', 'mzAll', 'mzInv', 'tlYr', 'tlGrp']; // 사용자가 고른 것: 새로 고침 뒤에도 그대로
 Object.assign(mkS, viewGet('mk', {}));
 
 function mkLoad(force) {
