@@ -567,7 +567,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
   .px-g3 { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------- 2026-12-06 가독성 손질(손PB 대비 '답답하고 흐리다') ---------- */
+/* ---------- 2026-12-06 가독성 손질 ---------- */
 /* 업종별 PER 비교: 이름과 숫자를 표 값 크기와 진한 글자로, 줄 높이 40, 머리글과 값 모두 왼쪽 */
 .va-gr, .va-grh { grid-template-columns: minmax(0, 1.2fr) minmax(64px, 1.4fr) 64px 60px 48px; gap: 0 var(--sp-3); }
 .va-gr { min-height: 40px; padding: var(--sp-2); }
