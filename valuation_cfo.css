@@ -1,0 +1,56 @@
+/* 가치평가 › 업종 실적의 재무비율 보기와 회사 비교(valuation_cfo.js). 표 바탕은 market.css .mk-tbl, 업종별 표는 valuation_sf.css .sf-tbl */
+.mk-tbl.sf-tbl td small { font-variant-numeric: tabular-nums; }
+.sf-tbl.rcmp-c7 { min-width: 1120px; }
+.va .mk-tbl.sf-tbl.rcmp-c7 .st { width: 22%; }
+
+.rcmp-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.rcmp-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: var(--fs-md); color: var(--text2); }
+.rcmp-f input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-td); font-variant-numeric: tabular-nums; }
+.rcmp-f input:focus { border-color: var(--primary); outline: 2px solid var(--primary-soft); }
+.rcmp-f.w { flex: 1 1 240px; max-width: 360px; }
+.rcmp-pick .btn { height: 40px; }
+.rcmp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.rcmp-chips button { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r); background: var(--fill2); color: var(--text2); font: inherit; font-size: var(--fs-md); font-weight: 500; cursor: pointer; }
+.rcmp-chips button:hover { color: var(--ink); }
+.rcmp-chips button.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.rcmp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 20px; }
+.rcmp-line b { font-size: var(--fs-base); font-weight: 700; color: var(--ink); }
+.rcmp-line .meta, .rcmp-act .meta { font-size: var(--fs-md); color: var(--text3); }
+.rcmp-line .mk-seg { margin-left: auto; }
+.rcmp-line .mk-seg button:disabled { opacity: .45; cursor: default; }
+.rcmp-note { margin: 12px 0 0; font-size: var(--fs-md); color: var(--text2); }
+
+.rcmp-tbl { min-width: 760px; }
+.va .mk-tbl.rcmp-tbl .st { width: 20%; }
+.rcmp-tbl.ask { min-width: 1080px; }
+.va .mk-tbl.rcmp-tbl.ask .st { width: 13%; }
+.rcmp-tbl.ask th:last-child { width: 32%; }
+.mk-tbl.rcmp-tbl td.rcmp-ask { white-space: normal; word-break: keep-all; color: var(--text2); }
+.mk-tbl.rcmp-tbl td.rcmp-bad { color: var(--danger); font-weight: 600; }
+.mk-tbl.rcmp-tbl tr.rcmp-gh td { padding-top: 20px; font-size: var(--fs-md); font-weight: 600; color: var(--text2); }
+.mk-tbl.rcmp-tbl tr.rcmp-gh:first-child td { padding-top: 12px; }
+/* 업종 안 위치: 왼쪽이 낮은 쪽, 회색 칸은 25～75% */
+.rcmp-pos { position: relative; display: block; width: 100%; max-width: 160px; height: 6px; margin: 4px 0; border-radius: var(--r-full); background: linear-gradient(90deg, var(--row) 25%, var(--line2) 25%, var(--line2) 75%, var(--row) 75%); }
+.rcmp-pos i { position: absolute; top: -2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--primary); }
+.rcmp-pos i.bad { background: var(--danger); }
+
+.rcmp-form { margin-top: 24px; border-top: 1px solid var(--line); }
+.rcmp-form summary { padding: 16px 0; font-size: var(--fs-base); font-weight: 600; color: var(--ink); cursor: pointer; }
+.rcmp-form summary .meta { font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
+.rcmp-form h4 { margin: 20px 0 8px; font-size: var(--fs-md); font-weight: 600; color: var(--text2); }
+.rcmp-fr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.rcmp-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 20px; }
+
+@media (max-width: 760px) {
+  .rcmp-f input, .rcmp-pick .btn { height: 44px; }
+  .rcmp-f input { font-size: 16px; } /* iOS 확대 방지 */
+  .rcmp-f.w { flex-basis: 100%; max-width: none; }
+  .rcmp-chips button { height: 40px; }
+  .rcmp-line .mk-seg { margin-left: 0; }
+  .va .mk-tbl.sf-tbl.rcmp-c7 .st { width: 152px; }
+  .rcmp-tbl { min-width: 640px; }
+  .rcmp-tbl.ask { min-width: 960px; }
+  .va .mk-tbl.rcmp-tbl .st, .va .mk-tbl.rcmp-tbl.ask .st { width: 112px; }
+  .mk-tbl.rcmp-tbl tr.rcmp-gh td { padding-left: 0; }
+  .rcmp-fr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
