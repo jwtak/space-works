@@ -409,13 +409,14 @@ a.mk-hd:hover { color: var(--primary); }
 .lw-flow span { position: relative; height: 22px; border-bottom: 2px solid var(--line2); margin-bottom: 20px; text-align: center; font-size: var(--fs-md); line-height: 20px; color: var(--primary); font-weight: 600; white-space: nowrap; }
 .lw-flow span.on { border-bottom-color: var(--primary); }
 #mk-host .lw-mleg { display: none; } /* PC는 막대 안에 이름이 있음 */
-.lw-sum { margin: var(--sp-6) 0 0; max-width: 860px; font-size: var(--fs-base); line-height: 1.7; color: var(--ink); word-break: keep-all; }
+.lw-note { margin-top: var(--sp-6); padding-top: var(--sp-5); border-top: 1px solid var(--row); }
+.lw-pts p { word-break: keep-all; }
 .lw-ways th:last-child { width: 23%; }
 .lw-ways .why small:first-child { margin-top: 0; }
 .lw-src { margin: var(--sp-4) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
 .lw-src span { margin-right: var(--sp-2); color: var(--text3); }
-.lw-sum a, .lw-src a, .lw-pts a, .lw-news small a, .lw-case a { color: var(--primary); text-decoration: none; }
-.lw-sum a:hover, .lw-src a:hover, .lw-pts a:hover, .lw-news a:hover, .lw-case a:hover { text-decoration: underline; }
+.lw-src a, .lw-pts a, .lw-news small a, .lw-case a { color: var(--primary); text-decoration: none; }
+.lw-src a:hover, .lw-pts a:hover, .lw-news a:hover, .lw-case a:hover { text-decoration: underline; }
 .lw-stack .r { grid-template-columns: 40px minmax(0, 1fr) 56px 48px; gap: var(--sp-3); }
 .lw-stack .bar { height: 24px; gap: 2px; }
 .lw-stack .bar i { padding-left: 6px; font-size: var(--fs-md); line-height: 24px; font-style: normal; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; box-sizing: border-box; font-variant-numeric: tabular-nums; }

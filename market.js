@@ -441,13 +441,13 @@ function fiRow(label, s, order, tip = '') {
 function mkFiLockHTML() {
   const F = mkS.ipoVal?.fi_lock, M = F?.markets?.[mkS.ipoMk];
   if (!F) return '';
-  if (!M?.all?.n) return mkSec('FI 락업 기간', '', `${lwFilt('시장', 'ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}<div class="empty">데이터가 없습니다.</div>`);
+  if (!M?.all?.n) return mkSec('FI 의무보유기간', '', `${lwFilt('시장', 'ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}<div class="empty">데이터가 없습니다.</div>`);
   const order = F.dist_order || [];
   const head = (first) => [first, '건수', '평균', '중앙값', ...order.map(([, l]) => l), '연장'];
   const tbl = (first, rows) => lkTbl(head(first), rows.filter(Boolean));
   const G = M.groups || [];
-  const gTip = { y1: '상장예비심사 청구 전 1년 안에 제3자배정 신주나 최대주주 지분을 취득. 코스닥 규정 6개월, 기술특례 1년', lt2: '청구일 기준 투자기간 2년 미만 벤처금융, 전문투자자. 코스닥 규정 1개월', none: '규정상 의무보유 대상이 아닌 FI. 투자기간 2년 이상, 유가증권시장 FI, 자발적 확약만 건 경우' };
-  const tiles = [mkTile('FI 락업 중앙값', mkNum(M.all.median, 1), '개월', mkKv([['평균', fiMo(M.all.mean)], ['건수', `${M.all.n}`]])),
+  const gTip = { y1: '예심 청구 전 1년 이내 제3자배정 신주 또는 최대주주 지분 취득. 코스닥 6개월, 기술특례 1년', lt2: '청구일 기준 투자기간 2년 미만 벤처금융, 전문투자자. 코스닥 1개월', none: '투자기간 2년 이상, 유가증권시장 FI, 자발적 확약만 있는 경우' };
+  const tiles = [mkTile('FI 의무보유 중앙값', mkNum(M.all.median, 1), '개월', mkKv([['평균', fiMo(M.all.mean)], ['건수', `${M.all.n}`]])),
     ...G.map((g) => (g.n ? mkTile(g.label, mkNum(g.median, 1), '개월', mkKv([['평균', fiMo(g.mean)], ['건수', `${g.n}`]])) : ''))].join('');
   const o = M.other || {};
   const byG = tbl('투자 시점', [fiRow('전체', M.all, order), ...G.map((g) => fiRow(g.label, g, order, gTip[g.g]))]);
@@ -455,9 +455,9 @@ function mkFiLockHTML() {
   const byHold = hold.length ? tbl('상장까지 보유', hold.map((r) => fiRow(r.label, r, order))) : '';
   const byYear = tbl('상장 연도', (M.by_year || []).map((r) => fiRow(String(r.year), r, order)));
   const dated = (M.hold || []).reduce((a, r) => a + (r.n || 0), 0);
-  return mkSec('FI 락업 기간', '', `${lwFilt('시장', 'ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}<div class="mk-tiles mk-tiles4">${tiles}</div>
+  return mkSec('FI 의무보유기간', '', `${lwFilt('시장', 'ipoMk', [['ALL', '전체'], ['KOSPI', '코스피'], ['KOSDAQ', '코스닥']], mkS.ipoMk)}<div class="mk-tiles mk-tiles4">${tiles}</div>
     <div class="mk-sub">투자 시점별</div>${byG}
-    <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외. 코스닥에서 벤처금융과 전문투자자가 받은 신주는 투자기간 2년 미만에 포함</p>
+    <p class="mk-dim mk-foot">근거 미기재 ${o.unknown || 0}건, 상장주선인 투자분 ${o.uw || 0}건 제외. 코스닥 벤처금융, 전문투자자의 신주 취득분은 투자기간 2년 미만에 포함</p>
     ${byHold ? `<div class="mk-sub">상장까지 보유기간별</div>${byHold}<p class="mk-dim mk-foot">취득일 확인 ${dated}건(${mkNum(M.dated_share, 0)}%)</p>` : ''}
     <div class="mk-sub">상장 연도별</div>${byYear}`);
 }
@@ -855,8 +855,8 @@ function mkPreInfo() {
         th?.mandate ? `주관사 선정일은 증권신고서 평가 일정 표의 대표주관계약 체결일입니다. 계약을 여러 번 했으면 가장 이른 날을 쓰고, 청구 6년 전보다 이른 날은 뺍니다. 증권신고서 ${th.mandate.target}곳 가운데 ${th.mandate.found}곳에서 찾았습니다. 주관사 선정 → 기평 신청은 기술특례 회사 가운데 두 날짜가 다 있는 곳만 셉니다. 아래 사례는 기사로 본 최근 주관사 선정이라 날짜 기준이 다릅니다.` : '',
         th ? '연도를 고르면 그해 상장한 회사로 다시 셉니다. 철회는 철회한 해 기준이고, 지금 심사 중과 기사로 본 사례는 최근 18개월에만 있습니다.' : '',
         th?.tech ? `기술성 평가는 기술특례 상장사 증권신고서에 적힌 기술평가(사업모델 평가 포함) 신청일과 결과 통지일로 계산합니다. 두 날짜는 따로 셉니다. 기술특례 ${th.tech.target}곳 가운데 신청일은 ${th.tech.apply}곳, 결과 통지일은 ${th.tech.result}곳에서 찾았고, 결과 통지일이 월까지만 적힌 곳은 15일로 봅니다. 나머지는 성장성 추천처럼 기술평가 없이 상장했거나 신고서에 날짜가 없는 회사입니다.` : ''].filter(Boolean)],
-      ['FI 락업 기간', ['증권신고서 유통가능물량 표에서 구분이 벤처금융, 전문투자자인 주주만 셉니다. 나눠 풀리면 전부 풀리는 가장 긴 기간이고, 평균 칸에 마우스를 올리면 주식 수 가중 평균이 나옵니다.', '투자 시점은 의무보유 근거 조항으로 나눕니다. 청구 전 1년 안 취득은 코스닥 제26조①2·3호와 유가 제27조①3·4호, 2년 미만은 코스닥 4호, 규정 의무 없음은 두 조항 모두 해당하지 않는 FI입니다.', '연장은 규정 기간(2년 미만 1개월, 1년 안 취득 6개월, 기술특례 1년, 의무 없음 0)보다 길게 건 비율입니다. 보유기간별은 신고서에 취득일이 나온 건만 셉니다.']],
-      ['시장 선택', '코스피, 코스닥 선택은 FI 락업 기간에만 적용됩니다.'],
+      ['FI 의무보유기간', ['증권신고서 유통가능물량 표의 벤처금융, 전문투자자 집계. 분할 해제 시 최종 해제일 기준이며, 평균 칸에 마우스를 올리면 주식 수 가중평균 표시', '투자 시점은 의무보유 근거 조항으로 구분. 청구 전 1년 이내 취득은 코스닥 제26조① 2호, 3호와 유가 제27조① 3호, 4호, 투자기간 2년 미만은 코스닥 제26조① 4호, 나머지는 규정상 대상 아님', '연장은 규정상 기간을 초과해 설정한 비율. 보유기간별은 증권신고서에 취득일이 기재된 건만 집계']],
+      ['시장 선택', '코스피, 코스닥 선택은 FI 의무보유기간에만 적용'],
     ],
     review: [
       ['대상', ['KIND 예비심사 목록에서 스팩과 재상장을 뺀 것입니다.', '월별 청구 건수와 상장주선인은 철회, 상장, 미승인의 경우 결과가 나온 지 180일 안인 회사만 들어 있어 앞쪽 달은 실제보다 적습니다.', '청구에서 승인까지 걸리는 기간은 회수 시간 칸에 있습니다.']],
@@ -877,7 +877,7 @@ function mkPreInfo() {
     ],
   };
   const cut = (k, t) => { const i = rows[k].findIndex((r) => r[0] === t); return i < 0 ? null : rows[k].splice(i, 1)[0]; };
-  const fi = cut('time', 'FI 락업 기간'), mkt = cut('time', '시장 선택'); // 락업 칸(lock.js)으로 옮긴 카드의 설명
+  const fi = cut('time', 'FI 의무보유기간'), mkt = cut('time', '시장 선택'); // 락업 칸(lock.js)으로 옮긴 카드의 설명
   rows.lock = mkLockInfo(fi ? [fi[0], [...[].concat(fi[1]), ...(mkt ? [].concat(mkt[1]) : [])]] : null);
   return { title: `Pre-IPO ${mkPre()[1]}`, rows: rows[mkPre()[0]] };
 }
