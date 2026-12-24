@@ -396,13 +396,15 @@ a.mk-hd:hover { color: var(--primary); }
 .lw-filt button:hover:not(.on) { background: var(--hover); color: var(--ink); }
 .lw-filt button.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); font-weight: 700; }
 .lw-bars { display: flex; flex-direction: column; gap: var(--sp-3); }
-.lw-bars .r { display: grid; grid-template-columns: 168px minmax(0, 1fr) 72px; align-items: center; gap: var(--sp-4); }
+.lw-bars .r { display: grid; grid-template-columns: 168px minmax(0, 1fr) 92px; align-items: center; gap: var(--sp-4); }
 .lw-bars .r b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
 .lw-bars .r strong { font-size: var(--fs-xl); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lw-bars .r.h, #mk-host .lw-stack .r.h { font-size: var(--fs-md); color: var(--text3); }
 .lw-bars .bar { display: flex; gap: 2px; height: 28px; border-radius: var(--r-xs); background: var(--row); overflow: hidden; }
 .lw-bars .bar i { display: block; height: 100%; padding-left: var(--sp-2); box-sizing: border-box; font-size: var(--fs-md); line-height: 28px; font-style: normal; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .lw-bars .bar i.w { color: #fff; }
+.lw-bars .bar i.v, .lw-mleg i.v { background: var(--card, #fff); border: 1px dashed #5b8def; border-radius: var(--r-xs); }
+.lw-bars .bar i.v { line-height: 26px; }
 .lw-bars .bar u { text-decoration: none; }
 .lw-flow { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto minmax(24px, 1fr) auto minmax(40px, 1fr) auto; align-items: center; gap: var(--sp-2); max-width: 720px; margin-bottom: var(--sp-6); font-size: var(--fs-base); }
 .lw-flow b { font-weight: 600; color: var(--ink); white-space: nowrap; }
@@ -448,7 +450,7 @@ a.mk-hd:hover { color: var(--primary); }
   .lw-bars .bar u { display: none; }
   #mk-host .lw-mleg { display: flex; }
   #mk-host .mk-ref.lw-ways td.why { flex: 1 1 100%; max-width: 100%; }
-  .lw-bars .r { grid-template-columns: 112px minmax(0, 1fr) 56px; gap: var(--sp-3); }
+  .lw-bars .r { grid-template-columns: 112px minmax(0, 1fr) 76px; gap: var(--sp-3); }
   .lw-bars .r b { font-size: var(--fs-md); line-height: var(--lh-sm); }
   .lw-stack .r { grid-template-columns: 36px minmax(0, 1fr) 48px 44px; gap: var(--sp-2); }
   .lw-stack .bar i.s { padding: 0; font-size: 0; }

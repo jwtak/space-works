@@ -23,13 +23,15 @@ function lwChanges(W) {
 }
 function lwBands(W) {
   const B = W.bands || []; if (!B.length) return '';
-  const max = Math.max(...B.map((b) => b.rule + b.krx), 1), w = (n) => (n / max) * 100;
+  const max = Math.max(...B.map((b) => Math.max(b.rule + b.krx, b.vol?.[1] || 0)), 1), w = (n) => (n / max) * 100;
   const seg = (n, k, l) => (n ? `<i style="width:${w(n)}%;background:${LW_BAR[k]}" title="${esc(`${l} ${n}개월`)}" class="${k === 'rule' ? 'w' : ''}"><u>${esc(l)}</u> ${n}개월</i>` : '');
-  const rows = B.map((b) => `<div class="r"><b>${esc(b.label)}</b><div class="bar">${seg(b.rule, 'rule', '상장규정')}${seg(b.krx, 'krx', '거래소 가이드라인')}</div><strong>${lwMo(b.rule + b.krx)}</strong></div>`).join('');
+  const tot = (b) => (b.vol ? `${b.vol.join('～')}개월` : lwMo(b.rule + b.krx));
+  const vol = (b) => (b.vol ? `<i style="width:${w(b.vol[1])}%" class="v" title="${esc(`규정상 대상 아님, 자발적 확약 통상 ${tot(b)}`)}"><u>규정상 대상 아님, 자발적 확약</u> ${tot(b)}</i>` : '');
+  const rows = B.map((b) => `<div class="r"><b>${esc(b.label)}</b><div class="bar">${seg(b.rule, 'rule', '상장규정')}${seg(b.krx, 'krx', '거래소 가이드라인')}${vol(b)}</div><strong>${tot(b)}</strong></div>`).join('');
   const flow = `<div class="lw-flow" role="img" aria-label="투자기간은 투자일부터 예심 청구일까지, 의무보유기간은 상장일부터 산정"><b>투자</b><span class="on">투자기간</span><b>예심 청구</b><span></span><b>상장</b><span class="on">의무보유</span><b>매각 가능</b></div>`;
   const c = (W.cites || []).map((x) => lwA(lwDart(x.rcept), x.name)).join(', ');
-  return mkSec('투자기간별 의무보유기간', '<span class="mk-dim mk-hd">코스닥 신주, 벤처금융(기관전용 PEF 포함)</span>', `${flow}<div class="lw-bars" role="img" aria-label="${esc(`투자기간별 의무보유기간. ${B.map((b) => `${b.label} ${lwMo(b.rule + b.krx)}`).join(', ')}`)}"><div class="r h"><span>투자기간</span><span></span><span>합계</span></div>${rows}</div>
-    <div class="mk-legend lw-mleg"><span><i style="background:${LW_BAR.rule}"></i>상장규정</span><span><i style="background:${LW_BAR.krx}"></i>거래소 가이드라인</span></div>
+  return mkSec('투자기간별 의무보유기간', '<span class="mk-dim mk-hd">코스닥 신주, 벤처금융(기관전용 PEF 포함)</span>', `${flow}<div class="lw-bars" role="img" aria-label="${esc(`투자기간별 의무보유기간. ${B.map((b) => `${b.label} ${b.vol ? '규정상 대상 아님, 자발적 확약 ' : ''}${tot(b)}`).join(', ')}`)}"><div class="r h"><span>투자기간</span><span></span><span>합계</span></div>${rows}</div>
+    <div class="mk-legend lw-mleg"><span><i style="background:${LW_BAR.rule}"></i>상장규정</span><span><i style="background:${LW_BAR.krx}"></i>거래소 가이드라인</span>${B.some((b) => b.vol) ? '<span><i class="v"></i>자발적 확약(규정상 대상 아님)</span>' : ''}</div>
     ${lwDef(W.summary, ' lw-note')}
     ${c ? `<p class="lw-src"><span>가이드라인 인용 증권신고서</span>${c}</p>` : ''}`);
 }
