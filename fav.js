@@ -202,7 +202,7 @@ const CT_KIND = {
   ipo: { set: (id, s) => ipoSetStatus(id, s), get: (id) => ipoSt(id), wait: () => ipoState.saving }, // 신규상장(ipo_marks.json)
   pe: { set: (id, s) => peSetStatus(id, s), get: (id) => { const x = peFind(id); return x ? peSt(x.key) : ''; }, wait: () => peS.saving }, // 오너기업·중복상장
   tg: { set: (id, s) => tgSetStatus(id, s), get: (id) => tgSt(id), wait: () => tgS.saving }, // 소비재·딥테크
-  rn: { set: (id, s) => rnSetStatus(id, s), get: (id) => { const e = rnAll().find((y) => y.id === id); return e ? rnSt(e) : ''; }, wait: () => tgS.saving }, // 투자 라운드
+  rn: { set: (id, s) => rnSetStatus(id, s), get: (id) => { const e = rnFind(id); return e ? rnSt(e) : ''; }, wait: () => tgS.saving }, // 투자 라운드
   si: { set: (id, s) => siSetStatus(id, s), get: (id) => { const e = siFind(id); return e ? siSt(e) : ''; }, wait: () => tgS.saving }, // SI 타깃
 };
 const ctS = new Map(); // `${kind}|${tab}|${id}` → 'busy' | 'err'

@@ -57,3 +57,21 @@
     .rd-page.rn-page .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr) 100px; }
   }
 }
+
+/* 기간 경과 보기(2026-12-24): 회사 | 경과 | 마지막 라운드 | 매출 | 기존 투자사 | 컨택 상태. 1000보다 좁으면 기존 투자사(rd-c2)를 접는다 */
+/* 폰과 700 미만은 첫 칸을 날짜 칸으로 보고 감추므로(radar.css, ipo.css) 빈 첫 칸을 둔다 */
+.rd-page.rn-page .ipo-line > .rn-d0:nth-child(1) { display: none; }
+.rn-gm { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rn-bar { position: relative; height: 8px; margin-top: var(--sp-2); border-radius: var(--r-full); background: var(--fill2); }
+.rn-bar > i { display: block; height: 100%; border-radius: var(--r-full); background: var(--primary); }
+.rn-bar > b { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; background: var(--ink); }
+.rn-med { cursor: help; }
+.rn-page .rn-g .rn-pair > .rn-p1 { width: 88px; }
+@media (min-width: 761px) {
+  @container (min-width: 1000px) {
+    .rd-page.rn-page .ipo-cols.rn-g { grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr) 100px; }
+  }
+  @container (min-width: 700px) and (max-width: 999px) {
+    .rd-page.rn-page .ipo-cols.rn-g { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 100px; }
+  }
+}

@@ -7,12 +7,15 @@
    dt는 YYYY-MM-DD 또는 연월만(YYYY-MM, 딥테크·소비재 웹 조사). 연월만이면 목록에 yy.mm, 최근순 정렬은 같은 달 일자 있는 행 뒤(rnDk). 저장은 tgt.js 의 tgS.marks·tgSaveMarks를 같이 쓴다.
    펼친 칸 머리에는 fsq.js fqHead(같은 키라 팩트시트·관심 기업·파이프라인이 같은 회사로 본다), 파이프라인은 pipeline.js pipeAdd·pipeHas.
    홈 카드 '이번 주 새로 걸린 후보'(prenew.json)도 여기서 그린다: prenewHomeBlock().
+   기간 경과(2026-12-24 사용자 "투자 라운드 탭에 기간 경과 보기"): 시리즈B 이상·프리IPO를 마친 지 12~30개월이고 그 뒤 소식이 없는 회사. rounds.json의 gap(items·old)을 그대로 그린다.
+     old = 마지막 라운드가 2년을 넘은 회사라 이 보기에만 나온다(rnPool). 막대 눈금은 0~30개월, 세로선은 gapStat.median.
    진입: renderRound(host) — host 안에만 그린다. 목록·펼친 행은 ipo.css, 좁은 폭 배치·묶음 제목은 radar.css(.rd-page·.rd-grp), 여기 것만 round.css. */
 
 const RN_FILE = 'data/rounds.json';
 const RN_TTL = 5 * 60000;
 // co: 주요 투자사(딜레이더 major_investors.json) VC·PE 두 곳 이상, 펀드 만기 › 공동 투자와 같은 자료(radar.js coOfRound, 2026-11-25)
-const RN_QUICK = [['all', '전체'], ['pe', 'PE 참여'], ['co', '주요 투자사 2곳 이상'], ['deep', '딥테크'], ['cons', '소비재'], ['good', '흑자']];
+const RN_QUICK = [['all', '전체'], ['gap', '기간 경과'], ['pe', 'PE 참여'], ['co', '주요 투자사 2곳 이상'], ['deep', '딥테크'], ['cons', '소비재'], ['good', '흑자']];
+const RN_GAP_MAX = 30, RN_GAP_REV = 100; // 막대 끝(개월), 위 묶음 기준(매출 억, 영업흑자)
 const rnCoOf = (e) => (typeof coOfRound === 'function' ? coOfRound([e.id, ...(e.aliases || [])]) : null);
 const RN_ST = [['', '전체'], ['완료', '완료'], ['진행 중', '진행 중'], ['추진', '추진']];
 const RN_STG = [['', '전체'], ['a', 'A 이하'], ['b', 'B'], ['c', 'C'], ['d', 'D 이상'], ['pre', 'Pre-IPO']];
@@ -20,16 +23,17 @@ const RN_AMT = [['', '전체'], ['100', '100억+'], ['300', '300억+'], ['1000',
 const RN_PROF = [['', '전체'], ['turn', '흑자 전환']]; // 흑자(영업이익 0억 이상)·매출·성장률은 공용 슬라이더(filt.js, 2026-11-24)
 const RN_IPO = [['', '전체'], ['1', '있음']];
 const RN_SORT = [['dt', '최근 라운드순'], ['amt', '금액순'], ['val', '기업가치순'], ['rev', '매출순'], ['op', '영업이익순'], ['gr', '성장률순']];
+const RN_GSORT = [['dt', '경과 짧은 순'], ['gap', '경과 긴 순'], ...RN_SORT.filter(([k]) => k !== 'dt' && k !== 'val')]; // 기간 경과 보기의 정렬
 const RN_BIG = 3000; // 기업가치 3,000억 이상은 '대형' 표시만(거르지 않음)
 const RN_KEYS = ['q', 'k', 'st', 'sec', 'stg', 'amt', 'rev', 'op', 'opMode', 'gr', 'nn', 'prof', 'ipo', 'sp', 'sort'];
 
 const rnS = (() => {
   const v = viewGet('rn2', null) || {};
-  const s = { q: '', k: 'all', st: '', sec: '', stg: '', amt: '', rev: '', op: '', opMode: 'a', gr: '', nn: '', prof: '', ipo: '', sp: '', sort: 'dt', open: new Set(), host: null, err: '', data: null, at: 0, loading: null, field: null };
+  const s = { q: '', k: 'all', st: '', sec: '', stg: '', amt: '', rev: '', op: '', opMode: 'a', gr: '', nn: '', prof: '', ipo: '', sp: '', sort: 'dt', open: new Set(), host: null, vis: [], err: '', data: null, at: 0, loading: null, field: null };
   RN_KEYS.forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; });
   if (!RN_QUICK.some(([x]) => x === s.k)) s.k = 'all';
   if (s.prof === 'black') { s.prof = ''; if (!s.op) s.op = 'a:0'; } // 옛 '흑자' 칩 → 영업이익 0억 이상
-  if (!RN_SORT.some(([x]) => x === s.sort)) s.sort = 'dt';
+  if (!(s.k === 'gap' ? RN_GSORT : RN_SORT).some(([x]) => x === s.sort)) s.sort = 'dt';
   if (Array.isArray(v.open)) s.open = new Set(v.open.filter((x) => typeof x === 'string'));
   return s;
 })();
@@ -48,9 +52,15 @@ const rnDk = (d) => (d && d.length === 7 ? `${d}-00` : d || '');
 const rnDesc = (a, b) => { const x = rnDk(a), y = rnDk(b); return x === y ? 0 : x < y ? 1 : -1; };
 const rnCo = (s) => rnStr(s).replace(/\(주\)|㈜|주식회사/g, '').replace(/[\s·.,\-()[\]]/g, '').toLowerCase();
 
+// 기간 경과: 마지막으로 마친 라운드와 지난 달수, 기존 투자사(ask = 주주 명단에서 확인된 곳, 없으면 기사 투자자)
+function rnGapN(g) {
+  if (!g || typeof g !== 'object' || rnNum(g.m) == null) return null;
+  return { m: g.m, dt: rnDay(g.dt), round: rnStr(g.round), stage: rnStr(g.stage), amount: rnNum(g.amount), investors: rnStr(g.investors), tag: rnStr(g.tag),
+    ask: rnArr(g.ask).map((a) => ({ gp: rnStr(a.gp), pct: rnNum(a.pct) })).filter((a) => a.gp) };
+}
 function rnNorm(raw) {
   const seen = new Set();
-  const items = rnArr(raw.items).map((x) => {
+  const norm = (list, old) => rnArr(list).map((x) => {
     const id = rnStr(x.id), name = rnStr(x.name);
     if (!id || !name || seen.has(id)) return null;
     seen.add(id);
@@ -64,14 +74,15 @@ function rnNorm(raw) {
       round: rnStr(x.round), n: rnNum(x.stageN), status: rnStr(x.status), dt: rnDay(x.dt), amount: rnNum(x.amount), amountTxt: rnStr(x.amountTxt), goal: rnNum(x.goal),
       val: rnNum(x.val), valTxt: rnStr(x.valTxt), investors: rnStr(x.investors), pe: x.pe === true, target: rnStr(x.target), broker: rnStr(x.broker),
       p: rnPerf(x.perf), inv: rnNum(x.inv), rounds, news, from: (Array.isArray(x.from) ? x.from : []).map(rnStr).filter(Boolean),
-      isNew: x.isNew === true, newAt: rnDay(x.newAt), src: 'rounds', aliases, tags: (Array.isArray(x.tags) ? x.tags : []).map(rnStr).filter(Boolean),
+      gap: rnGapN(x.gap), old, isNew: x.isNew === true, newAt: rnDay(x.newAt), src: 'rounds', aliases, tags: (Array.isArray(x.tags) ? x.tags : []).map(rnStr).filter(Boolean),
     };
-    e.q = [name, ...aliases.map((a) => a.slice(6)), e.brand, e.sector, e.line, e.round, e.status, e.investors, e.target, e.broker, ...e.from, ...rounds.map((r) => r.investors)].join(' ').toLowerCase();
+    e.q = [name, ...aliases.map((a) => a.slice(6)), e.brand, e.sector, e.line, e.round, e.status, e.investors, e.target, e.broker, ...e.from, ...rounds.map((r) => r.investors), ...(e.gap ? e.gap.ask.map((a) => a.gp) : [])].join(' ').toLowerCase();
     return e;
   }).filter(Boolean).filter((e) => !e.listed);
+  const items = norm(raw.items, false), olds = norm(raw.old, true).filter((e) => e.gap);
   const alias = new Map();
-  items.forEach((e) => e.aliases.forEach((a) => { if (!seen.has(a) && !alias.has(a)) alias.set(a, e.id); }));
-  return { generated: rnStr(raw.generated), sources: raw.sources && typeof raw.sources === 'object' ? raw.sources : {}, items, alias };
+  [...items, ...olds].forEach((e) => e.aliases.forEach((a) => { if (!seen.has(a) && !alias.has(a)) alias.set(a, e.id); }));
+  return { generated: rnStr(raw.generated), sources: raw.sources && typeof raw.sources === 'object' ? raw.sources : {}, items, olds, med: rnNum(raw.gapStat?.median), alias };
 }
 const rnId = (id) => rnS.data?.alias?.get(id) || id;
 // 컨택 상태·메모를 읽고 쓸 키: 대표 id에 표시가 없고 예전 id에 있으면 그 키를 그대로 쓴다(같은 회사가 두 줄로 갈리지 않게)
@@ -127,8 +138,9 @@ function rnOk(e, s, skipQuick) {
     if (s.k === 'deep' && !e.from.includes('딥테크')) return false;
     if (s.k === 'cons' && !e.from.includes('소비재')) return false;
     if (s.k === 'good' && !e.p.black) return false;
+    if (s.k === 'gap' && !e.gap) return false;
   }
-  if (s.st && e.status !== s.st) return false;
+  if (s.st && s.k !== 'gap' && e.status !== s.st) return false; // 기간 경과는 모두 마친 라운드라 상태를 고르지 않는다
   if (s.sec && e.sector !== s.sec) return false;
   if (s.stg && rnStgOf(e.n) !== s.stg) return false;
   if (s.amt && !(e.amount != null && e.amount >= +s.amt)) return false;
@@ -139,13 +151,19 @@ function rnOk(e, s, skipQuick) {
   return true;
 }
 function rnAll() { return rnS.data ? rnS.data.items : rnFromTg(); }
+const rnPool = () => (rnS.data?.olds?.length ? [...rnAll(), ...rnS.data.olds] : rnAll()); // 기간 경과 보기와 id로 찾을 때: 2년 넘은 회사까지
+const rnFind = (id) => rnPool().find((y) => y.id === id);
+const rnTop = (e) => e.p.rev != null && e.p.rev >= RN_GAP_REV && e.p.op != null && e.p.op > 0;
 // 관심 없음(사람별, fav.js): 펼친 칸 머리와 같은 ref(e.key = round:… 또는 예전 자료 deep:… · cons:…)로 본다. 합친 회사는 예전 id(aliases)로 표시한 것도 같은 회사
 const rnRef = (e) => [e.key, ...(e.aliases || [])].find((r) => typeof fvSkip === 'function' && fvSkip(r)) || e.key;
 const rnFv = (list) => (typeof fvSplit === 'function' ? fvSplit(list, rnRef) : [list, []]);
 function rnRows(all) {
   const s = rnS, q = s.q.trim().toLowerCase();
   const dt = (a, b) => rnDesc(a.dt, b.dt);
-  const v = { amt: (e) => e.amount, val: (e) => e.val, rev: (e) => e.p.rev, op: (e) => e.p.op, gr: (e) => e.p.gr }[s.sort];
+  const gap = s.k === 'gap';
+  const v = { amt: (e) => (gap ? e.gap.amount : e.amount), val: (e) => e.val, rev: (e) => e.p.rev, op: (e) => e.p.op, gr: (e) => e.p.gr }[s.sort];
+  if (gap && s.sort === 'gap') return all.filter((e) => rnOk(e, s) && (!q || e.q.includes(q))).sort((a, b) => rnTop(b) - rnTop(a) || rnDesc(b.gap.dt, a.gap.dt) || a.name.localeCompare(b.name, 'ko'));
+  if (gap) return all.filter((e) => rnOk(e, s) && (!q || e.q.includes(q))).sort((a, b) => rnTop(b) - rnTop(a) || (v ? (v(b) ?? -Infinity) - (v(a) ?? -Infinity) : 0) || rnDesc(a.gap.dt, b.gap.dt) || a.name.localeCompare(b.name, 'ko'));
   const by = v ? (a, b) => (v(b) ?? -Infinity) - (v(a) ?? -Infinity) || dt(a, b) : dt;
   return all.filter((e) => rnOk(e, s) && (!q || e.q.includes(q))).sort((a, b) => by(a, b) || a.name.localeCompare(b.name, 'ko'));
 }
@@ -164,7 +182,32 @@ const rnChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', '
 const rnStChip = (st) => (st ? `<span class="pe-ds${st === '완료' ? '' : ' on'}">${esc(st)}</span>` : '');
 const RN_HEAD = '<div class="ipo-head ipo-cols"><div>날짜</div><div>회사</div><div>라운드</div><div>금액</div><div class="rd-c2">투자자</div><div>매출</div><div class="rd-h-st">컨택 상태</div></div>';
 
+/* ---------- 기간 경과 보기: 회사 | 경과 | 마지막 라운드 | 매출 | 기존 투자사 | 컨택 상태 ---------- */
+const RN_GHEAD = '<div class="ipo-head ipo-cols rn-g"><div>회사</div><div>경과</div><div>마지막 라운드</div><div>매출</div><div class="rd-c2">기존 투자사</div><div class="rd-h-st">컨택 상태</div></div>';
+const rnGapBar = (m) => { const med = rnS.data?.med, w = (x) => `${Math.min(100, (x / RN_GAP_MAX) * 100).toFixed(1)}%`;
+  return `<div class="rn-bar" aria-hidden="true"><i style="width:${w(m)}"></i>${med != null ? `<b style="left:${w(med)}"></b>` : ''}</div>`; };
+const rnAskTxt = (g, n) => g.ask.slice(0, n).map((a) => `${a.gp}${a.pct != null ? ` ${a.pct.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}%` : ''}`).join(', ');
+function rnGapRow(e) {
+  const g = e.gap, open = rnS.open.has(e.id), p = e.p, ask = rnAskTxt(g, 3);
+  const tags = `${g.tag ? `<span class="rd-fs-tag">${esc(g.tag)}</span>` : ''}${typeof spBadge === 'function' ? spBadge(rnSp(e)) : ''}${typeof coBadge === 'function' ? coBadge(rnCoOf(e)) : ''}`;
+  const sub = [e.sector, e.line || e.brand].filter(Boolean).join(', '), last = [g.round, g.amount != null ? rnEok(g.amount) : ''].filter(Boolean).join(' ');
+  return `<div class="ipo-row${open ? ' open' : ''}${typeof tgDoneCls === 'function' ? tgDoneCls(rnSt(e)) : ''}" data-id="${esc(e.id)}">
+    <div class="ipo-line ipo-cols rn-g"><div class="rn-d0"></div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${tgNm(e.name)}</button>${tags}${sub ? `<div class="ipo-sub">${esc(sub)}</div>` : ''}<div class="rn-pair"><span class="rn-p1">${g.m}개월 경과</span><span>${esc(last) || '–'}</span></div></div>
+      <div class="rd-mh"><div class="rn-gm">${g.m}개월</div>${rnGapBar(g.m)}</div>
+      <div class="rd-mh">${esc(last) || RN_NA}<div class="ipo-sub">${esc(rnYmd(g.dt))}</div></div>
+      <div class="rd-mh">${p.rev != null ? rnEok(p.rev) : RN_NA}${p.op != null ? `<div class="ipo-sub">영업이익 ${rnOp(p.op)}</div>` : ''}</div>
+      <div class="rd-mh rd-c2">${ask ? `<div class="rd-clamp">${esc(ask)}</div>` : g.investors ? `<div class="rd-clamp">${esc(g.investors)}</div><div class="ipo-sub">기사 기준</div>` : RN_NA}</div>
+      <div class="ipo-c-st">${typeof ctSel === 'function' ? ctSel('rn', e.id, rnSt(e), e.key) : rnChip(e)}${rnChev()}</div>
+    </div>${open ? rnDetail(e) : ''}</div>`;
+}
+const rnGapGrp = (x) => `<div class="rd-grp"><b>${x.grp}</b><span>${x.n}곳</span></div>`;
+const rnGapGroups = (list) => { const n = list.filter(rnTop).length, rest = list.length - n; // 머리 줄을 목록에 끼워 100건씩 보기에 같이 태운다
+  return [...(n ? [{ grp: '매출 100억 이상 흑자', n }, ...list.slice(0, n)] : []), ...(rest ? [{ grp: '그 밖', n: rest }, ...list.slice(n)] : [])]; };
+
 function rnRow(e) {
+  if (e.grp) return rnGapGrp(e);
+  if (rnS.k === 'gap' && e.gap) return rnGapRow(e);
   const open = rnS.open.has(e.id), p = e.p;
   const tags = `${e.isNew ? '<span class="rd-fs-tag">신규</span>' : ''}${e.pe ? '<span class="rd-fs-tag">PE 참여</span>' : ''}${e.val != null && e.val >= RN_BIG ? '<span class="rd-fs-tag rd-big">대형</span>' : ''}${typeof spBadge === 'function' ? spBadge(rnSp(e)) : ''}${typeof coBadge === 'function' ? coBadge(rnCoOf(e)) : ''}`;
   const sub = [e.sector, e.line || e.brand].filter(Boolean).join(', ');
@@ -209,7 +252,8 @@ function rnRoundsTbl(e) {
 function rnDetail(e) {
   if (e.tg && !e.rounds.length && typeof tgRoundsBox === 'function') return rnDetailTg(e);
   const p = e.p;
-  const inv = `${rnKv('라운드', esc(e.round))}${rnKv('상태', rnStChip(e.status))}${rnKv('날짜', esc(e.dt))}${rnKv('금액', rnAmt(e))}${rnKv('목표 조달', e.goal != null ? rnEok(e.goal) : '')}
+  const g = e.gap;
+  const inv = `${rnKv('마지막 라운드 뒤', g ? `${g.m}개월` : '')}${rnKv('기존 투자사', g ? esc(rnAskTxt(g, 4)) : '')}${rnKv('라운드', esc(e.round))}${rnKv('상태', rnStChip(e.status))}${rnKv('날짜', esc(e.dt))}${rnKv('금액', rnAmt(e))}${rnKv('목표 조달', e.goal != null ? rnEok(e.goal) : '')}
     ${rnKv('기업가치', esc(e.valTxt || (e.val != null ? rnEok(e.val) : '')))}${rnKv('투자자', esc(e.investors))}${rnKv('누적 투자', e.inv != null ? rnEok(e.inv) : '')}${rnKv('PE 참여', e.pe ? '라운드 참여 후보' : '')}`;
   const co = `${rnKv('업종', esc(e.sector))}${rnKv('내용', esc(e.line))}${rnKv('브랜드', esc(e.brand))}${rnKv('상장 목표', esc(e.target))}${rnKv('주관사', esc(e.broker))}${rnKv('출처', esc(e.from.join(', ')))}
     <div class="ipo-links"><a class="ipo-a" href="https://dart.fss.or.kr/dsab007/main.do?option=corp&textCrpNm=${encodeURIComponent(e.name)}" target="_blank" rel="noopener noreferrer">DART 검색${ico('ext', 'sm')}</a></div>`;
@@ -257,13 +301,13 @@ function rnTouch(e, patch) {
   return true;
 }
 function rnSetStatus(id, st) {
-  const e = rnAll().find((y) => y.id === id); if (!e || !TG_STATUS.includes(st)) return;
+  const e = rnFind(id); if (!e || !TG_STATUS.includes(st)) return;
   let v = st;
   if (rnSt(e) === v) { if (v !== TG_STATUS[4]) return; v = TG_STATUS[0]; }
   if (rnTouch(e, { status: v })) rnRedrawRow(id);
 }
 function rnSetNote(id, val) {
-  const e = rnAll().find((y) => y.id === id); if (!e) return;
+  const e = rnFind(id); if (!e) return;
   const note = String(val || '').trim().slice(0, 300);
   if ((tgMark(rnMk(e))?.note || '') === note) return;
   rnTouch(e, { note });
@@ -276,6 +320,11 @@ function rnSummary(all) {
   const g = d?.generated ? new Date(d.generated) : null, ok = g && !isNaN(g);
   const gl = ok ? `${ymd(g) === today() ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집` : '';
   const fails = d ? Object.entries(d.sources).filter(([, v]) => /^실패/.test(rnStr(v))).map(([k]) => `<span class="ipo-stale">${esc(k)} 실패</span>`) : [];
+  if (rnS.k === 'gap' && d) {
+    const gs = rnS.vis.filter((e) => e.gap);
+    return [gl ? `<span>${gl}</span>` : '', `<span><b>${gs.length}</b>곳</span>`, `<span>매출 100억 이상 흑자 <b>${gs.filter(rnTop).length}</b></span>`,
+      d.med != null ? `<span class="rn-med" title="시리즈B를 마치고 다음 단계 라운드까지 간 회사의 중간값">다음 라운드까지 보통 <b>${d.med}개월</b></span>` : '', ...fails].join('');
+  }
   return [gl ? `<span class="${ok && Date.now() - g > 36 * 3600000 ? 'ipo-stale' : ''}">${gl}</span>` : '',
     `<span><b>${all.length}</b>곳</span>`,
     d ? `<span>신규 <b>${all.filter((e) => e.isNew).length}</b></span>` : '',
@@ -283,7 +332,7 @@ function rnSummary(all) {
     `<span>컨택 <b>${all.filter((e) => rnSt(e) !== '미접촉').length}</b></span>`, ...fails].join('');
 }
 function rnQuickHtml(all) {
-  return RN_QUICK.map(([k, l]) => { const n = all.filter((e) => rnOk(e, { ...rnS, k, st: '', sec: '', stg: '', amt: '', rev: '', op: '', gr: '', prof: '', ipo: '', sp: '' })).length;
+  return RN_QUICK.filter(([k]) => k !== 'gap' || rnS.k === 'gap' || rnS.vis.some((e) => e.gap)).map(([k, l]) => { const n = (k === 'gap' ? rnS.vis : all).filter((e) => rnOk(e, { ...rnS, k, st: '', sec: '', stg: '', amt: '', rev: '', op: '', gr: '', prof: '', ipo: '', sp: '' })).length;
     return `<button type="button" class="${rnS.k === k ? 'on' : ''}" aria-pressed="${rnS.k === k}" data-rn-k="${k}">${esc(l)}<span class="rd-qn">${n}</span></button>`; }).join('');
 }
 const rnSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
@@ -296,7 +345,7 @@ function rnFilterHtml(all) {
   if (s.sec && !secs.has(s.sec)) secs.set(s.sec, 0);
   const secOpts = [['', '업종 전체'], ...[...secs].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).map(([k, n]) => [k, `${k} ${n}`])];
   return `<div class="ipo-filter" id="rn-f1"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="rn-q" type="search" placeholder="회사, 업종, 투자사로 검색" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>
-    ${rnSeg('rn-st', RN_ST, s.st)}${rnSel('rn-sec', '업종', secOpts, s.sec)}${rnSel('rn-sort', '정렬', RN_SORT, s.sort)}</div>
+    ${s.k === 'gap' ? '' : rnSeg('rn-st', RN_ST, s.st)}${rnSel('rn-sec', '업종', secOpts, s.sec)}${rnSel('rn-sort', '정렬', s.k === 'gap' ? RN_GSORT : RN_SORT, s.sort)}</div>
     <div class="ipo-filter rd-finf" id="rn-f2">${rg('sp', '테마')}<div class="rd-fing"><span class="rd-finl">라운드</span>${rnSeg('rn-stg', RN_STG, s.stg)}</div>
     <div class="rd-fing"><span class="rd-finl">금액</span>${rnSeg('rn-amt', RN_AMT, s.amt)}</div>
     ${rg('rev', '매출')}${rg('op', '영업이익')}${rg('gr', '매출 성장')}
@@ -310,15 +359,16 @@ function rnBody(all) {
   if (!rnS.data && !tgS.deep.data && !tgS.cons.data) return '<div class="empty">투자 라운드 목록을 준비하고 있습니다. 자료가 올라오면 여기에 보입니다.</div>';
   const [list, skip] = rnFv(rnRows(all));
   if (!list.length && !skip.length) return '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
-  const f = rnS.focus; // 100건씩(app.js moreList). 검색, 필터, 정렬이 바뀌면 처음부터
-  return RN_HEAD + moreList('round', list, (e) => rnRow(e), { sig: JSON.stringify(RN_KEYS.map((k) => rnS[k])), focus: f ? (e) => e.id === f : null }) + (skip.length ? fvSkipTail(skip, 'round', (e) => rnRow(e)) : '');
+  const gap = rnS.k === 'gap', f = rnS.focus; // 100건씩(app.js moreList). 검색, 필터, 정렬이 바뀌면 처음부터
+  return (gap ? RN_GHEAD : RN_HEAD) + moreList('round', gap ? rnGapGroups(list) : list, (e) => rnRow(e), { isRow: (e) => !e.grp, sig: JSON.stringify(RN_KEYS.map((k) => rnS[k])), focus: f ? (e) => e.id === f : null }) + (skip.length ? fvSkipTail(skip, 'round', (e) => rnRow(e)) : '');
 }
 
 function rnDraw(full) {
   const h = rnS.host; if (!h || !h.isConnected) return;
   const ae = document.activeElement;
   if (ae && ae.matches?.('[data-rn-note]') && h.contains(ae)) { rnS.redraw = true; return; } // 메모를 쓰는 중이면 칸을 떠날 때 다시 그린다
-  const all = typeof spOnly === 'function' && spOnly() ? rnAll().filter((e) => rnSp(e).sp) : rnAll(), vis = rnFv(all)[0]; // 요약 숫자·빠른 보기·업종 숫자는 관심 없음을 뺀 목록으로(스페이스테크 › 기업 › 딜은 우주·방산만)
+  const only = (l) => (typeof spOnly === 'function' && spOnly() ? l.filter((e) => rnSp(e).sp) : l);
+  const all = only(rnS.k === 'gap' ? rnPool() : rnAll()), vis = rnFv(only(rnAll()))[0]; rnS.vis = rnFv(only(rnPool()))[0]; // 요약 숫자·빠른 보기·업종 숫자는 관심 없음을 뺀 목록으로(스페이스테크 › 기업 › 딜은 우주·방산만)
   if (full) h.querySelector('#rn-filter').innerHTML = rnFilterHtml(vis);
   h.querySelector('#rn-quick').innerHTML = rnQuickHtml(vis);
   h.querySelector('#rn-sum').innerHTML = rnSummary(vis);
@@ -327,14 +377,14 @@ function rnDraw(full) {
   if (rnS.focus) {
     const r = [...h.querySelectorAll('#rn-body .ipo-row[data-id]')].find((x) => x.dataset.id === rnS.focus);
     rnS.focus = null;
-    if (r) r.scrollIntoView({ block: 'start' });
+    if (r) { if (typeof rdReveal === 'function') rdReveal(r); else r.scrollIntoView({ block: 'start' }); }
   }
 }
 
 function rnRedrawRow(id) {
   const h = rnS.host; if (!h) return;
   const row = [...h.querySelectorAll('#rn-body .ipo-row[data-id]')].find((r) => r.dataset.id === id);
-  const e = rnAll().find((y) => y.id === id);
+  const e = rnFind(id);
   if (!row) return;
   if (!e) { row.remove(); return; }
   const t = document.createElement('template'); t.innerHTML = rnRow(e).trim();
@@ -354,7 +404,7 @@ function rnToggle(row) {
 }
 
 async function rnPipeAdd(btn) {
-  const id = btn.closest('.ipo-row')?.dataset.id, e = rnAll().find((y) => y.id === id);
+  const id = btn.closest('.ipo-row')?.dataset.id, e = rnFind(id);
   if (!e || btn.disabled || typeof pipeAdd !== 'function') return;
   btn.disabled = true;
   const src = e.src === 'deep' ? '딥테크' : e.src === 'cons' ? '소비재' : '투자 라운드';
@@ -366,7 +416,7 @@ function rnBind(root) {
   const segOn = (sel, on) => root.querySelectorAll(sel).forEach((b) => { b.classList.toggle('on', b === on); b.setAttribute('aria-pressed', b === on); });
   root.addEventListener('click', (ev) => {
     const t = ev.target;
-    const kb = t.closest('[data-rn-k]'); if (kb) { rnS.k = kb.dataset.rnK; rnDraw(); return; }
+    const kb = t.closest('[data-rn-k]'); if (kb) { const g0 = rnS.k === 'gap'; rnS.k = kb.dataset.rnK; const g1 = rnS.k === 'gap'; if (g0 !== g1) rnS.sort = 'dt'; rnDraw(g0 !== g1); return; } // 기간 경과를 드나들면 정렬 칸이 바뀐다
     const cb = t.closest('[data-rn-cst]'); if (cb) { rnSetStatus(cb.closest('.ipo-row').dataset.id, cb.dataset.rnCst); return; }
     for (const f of ['st', 'stg', 'amt', 'prof', 'ipo']) {
       const b = t.closest(`[data-rn-${f}]`);
@@ -438,6 +488,10 @@ async function renderRound(host) {
 
 // 펼친 행·이동할 행이 예전 id(합치기 전)로 남아 있으면 대표 id로
 function rnFixIds() {
+  rnFixIds0();
+  if (rnS.focus && rnFind(rnS.focus)?.old) Object.assign(rnS, { k: 'gap', sort: 'dt' }); // 2년 넘은 회사는 기간 경과 보기에만 있다
+}
+function rnFixIds0() {
   if (!rnS.data?.alias?.size) return;
   rnS.open = new Set([...rnS.open].map(rnId));
   if (rnS.focus) rnS.focus = rnId(rnS.focus);
@@ -449,7 +503,8 @@ function roundFocus(ref) {
   if (!id) return '';
   Object.assign(rnS, { q: '', k: 'all', st: '', sec: '', stg: '', amt: '', rev: '', op: '', gr: '', prof: '', ipo: '', sp: '' });
   rnS.open.add(id); rnS.focus = id;
-  const e = rnAll().find((y) => y.id === id);
+  const e = rnFind(id);
+  if (e?.old) Object.assign(rnS, { k: 'gap', sort: 'dt' }); else if (rnS.sort === 'gap') rnS.sort = 'dt';
   if (typeof fvSkip === 'function' && fvSkip(e ? rnRef(e) : id)) viewSet('fv.sk.round', true); // 관심 없음 회사면 맨 아래 묶음을 펼쳐 둔다
   rnSave();
   return '#deals/round';
@@ -500,7 +555,9 @@ function rnInfo() {
       ['왜 보나', ['상장 준비에 들어가기 전 단계의 회사를 미리 찾아 다음 라운드, 구주, 공동투자 기회를 보기 위한 목록입니다.',
         'PE 참여는 사모펀드가 소수지분으로 들어가거나 PE 컨소시엄이 조달을 추진하는 라운드입니다. 컨소시엄 LP나 2차 클로징으로 같이 들어갈 여지가 있습니다.']],
       ['어떻게 보나', [
-        '맨 위 버튼으로 전체, PE 참여, 주요 투자사 2곳 이상, 딥테크, 소비재, 흑자 회사를 바로 고릅니다.',
+        '맨 위 버튼으로 전체, 기간 경과, PE 참여, 주요 투자사 2곳 이상, 딥테크, 소비재, 흑자 회사를 바로 고릅니다.',
+        '기간 경과는 시리즈B 이상이나 프리IPO를 마친 지 12개월에서 30개월이 된 회사입니다. 그 뒤 모집 기사가 있거나 예비심사를 청구한 회사, 경영권이 팔린 회사는 빠집니다. 막대의 세로선은 시리즈B에서 다음 라운드까지 걸린 기간의 중간값입니다.',
+        '기존 투자사는 주주 명단에서 확인된 운용사와 지분이고, 명단에 없으면 기사에 나온 투자자를 보여 줍니다. 기사로 확인되지 않은 라운드가 있을 수 있어 연락 전에 확인이 필요합니다.',
         '\'주요 투자사 n\'은 이름 있는 VC·PE 가운데 n곳이 이 회사에 들어가 있다는 표시입니다. 기준과 목록은 펀드 만기 › 공동 투자와 같습니다.',
         '상태, 업종, 라운드 단계, 금액, 영업이익(흑자, 흑자 전환), 상장 목표로 좁히고 최근 라운드, 금액, 기업가치, 매출, 영업이익, 성장률 순으로 정렬합니다.',
         '기업가치 3,000억 이상은 대형으로 표시만 하고 거르지 않습니다. 신규는 이번 주에 처음 들어온 회사입니다.',
