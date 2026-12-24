@@ -71,6 +71,18 @@
 .ipo-tbl.rd-tbl-h th:nth-child(3) { width: 64px; }
 /* 공동 투자 주요 투자사 표(투자사 | 구분 | 근거): 세 칸 같은 폭 */
 .ipo-tbl.rd-tbl-h.rd-tbl-co th { width: calc(100% / 3); }
+/* 조기 신호 펼친 칸: 신호(신호 | 내용 | 날짜), 조합(조합 | 운용사 | 지분 | 결성 | 만기). 운용사별 펼친 칸: 회사 표 일곱 칸 */
+.ipo-tbl.rd-tbl-h.rd-tbl-er th:nth-child(1) { width: 120px; }
+.ipo-tbl.rd-tbl-h.rd-tbl-er th:nth-child(2) { width: auto; }
+.ipo-tbl.rd-tbl-h.rd-tbl-er th:nth-child(3) { width: 200px; }
+.ipo-tbl.rd-tbl-h.rd-tbl-er5 th:nth-child(n) { width: 14%; }
+.ipo-tbl.rd-tbl-h.rd-tbl-er5 th:nth-child(1) { width: 34%; }
+.ipo-tbl.rd-tbl-h.rd-tbl-er5 th:nth-child(2) { width: 24%; }
+.ipo-tbl.rd-tbl-h.rd-tbl-gp th:nth-child(n) { width: 12%; }
+.ipo-tbl.rd-tbl-h.rd-tbl-gp th:nth-child(1) { width: 18%; }
+.ipo-tbl.rd-tbl-h.rd-tbl-gp th:nth-child(2) { width: 22%; }
+.rd-gp-sc { overflow-x: auto; }
+.rd-er-k > div { white-space: nowrap; }
 .ipo-tbl.rd-tbl-n th:nth-child(1) { width: 104px; }
 .ipo-tbl.rd-tbl-n th:nth-child(2) { width: auto; }
 /* 매체 칸은 가장 긴 매체 이름(서울이코노미뉴스 95px)이 한 줄에 들어가게 120 */
@@ -319,3 +331,9 @@
 #rd-root .ipo-row:not(.open) { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 @media (min-width: 761px) { #rd-root.rd-sell .ipo-row:not(.open) { contain-intrinsic-size: auto 84px; } }
 @media (max-width: 760px) { #rd-root .ipo-row:not(.open) { contain-intrinsic-size: auto 78px; } }
+/* 조기 신호·운용사별 표를 좁은 폭에서: 칸을 줄이지 않고 옆으로 밀어 봄 */
+@media (max-width: 760px) {
+  .ipo-tbl.rd-tbl-h.rd-tbl-gp { min-width: 720px; }
+  .ipo-tbl.rd-tbl-h.rd-tbl-er th:nth-child(1) { width: 88px; }
+  .ipo-tbl.rd-tbl-h.rd-tbl-er th:nth-child(3) { width: 96px; }
+}

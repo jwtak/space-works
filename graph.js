@@ -66,6 +66,7 @@ const CFG = {
       'data/parent_views.json': '012DPUXZQILGDNCLQ65ZD2PPTANLOPZ2NF', // 파이프라인, 팩트시트 › 모회사 의견(2026-12-18, parent-chat 수집기가 같은 경로 덮어쓰기)
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 세컨더리 › 펀드 만기 › PE 앵글(2026-11-25, 12/22 매물에서 옮김)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
+      'data/sell_early.json': '012DPUXZTW7PG7QAM6ENCLWUFY5N7X3YMV', // 펀드 만기 › 조기 신호, 운용사별(2026-12-24, 딜레이더 sell_early.py가 같은 경로 덮어쓰기)
       'data/secondary.json': '012DPUXZVVA5PYVJ45KBBKRR5NX5J37TPQ', // 딜소싱 › 세컨더리 › 세컨더리 펀드(2026-12-22, 딜레이더 secondary.py가 같은 경로 덮어쓰기)
     },
     folders: { 'data/cash/': '012DPUXZRJRGMBOJNZ2VHLDUVHP6OEM7VQ' /* 자금 메뉴 계좌·거래·계획, 대표님 두 분 읽기 공유(2026-12-10) */, 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */, 'data/ipoval/': '012DPUXZXD2ZOLT3OKVND3GJFBPVUFFB5A' /* 평가 결과 › 상장 밸류: index.json과 사례별 파일(2026-12-07) */, 'data/industry/': '012DPUXZTRNDMIUZGVNZFKRCNBQDUFTR7T' /* 산업 리서치: index.json과 산업별 <key>.json(2026-12-22, 00. 대시보드\industry\ind_weekly.py) */ },// 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)

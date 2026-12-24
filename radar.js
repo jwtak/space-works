@@ -25,7 +25,17 @@ const RD_PE_FILE = 'data/sell_pe.json';
 // 공동 투자(2026-11-25 사용자 "이름 있는 SV인베 등등 해서 2군데가 동시 투자한 기업 있으면 볼 수 있게", 같은 날 "시리즈A 완료하면 시리즈B 라운드니까"로 시리즈A 이상) =
 // 주요 투자사 목록(딜레이더 major_investors.json)의 VC·PE 두 곳 이상이 라운드나 주주 명단에 같이 있는 시리즈A 이상 비상장사(co_invest.py → data/co_invest.json). 행 id 'co:<고유번호>', 컨택 키 sell:co:<…>
 const RD_CO_FILE = 'data/co_invest.json';
-const RD_ANG = [['vc', 'VC 앵글'], ['pe', 'PE 앵글'], ['co', '공동 투자']];
+// 조기 신호·운용사별(2026-12-24): 조합 만기보다 먼저 오는 구주 신호(딜레이더 sell_early.py → data/sell_early.json). 행 id 'er:<고유번호>'.
+// 운용사별은 같은 목록을 운용사로 묶은 것(파일 따로 없음), 행 id 'gp:<운용사>'. 컨택 키는 sell:er:<…>, sell:gp:<…>
+const RD_ER_FILE = 'data/sell_early.json';
+const RD_ANG = [['er', '조기 신호'], ['gp', '운용사별'], ['vc', 'VC 앵글'], ['pe', 'PE 앵글'], ['co', '공동 투자']];
+const rdIsEr = (id) => String(id).startsWith('er:');
+const rdIsGp = (id) => String(id).startsWith('gp:');
+const RD_ER_K = [['', '전체'], ['주주', '주주 변동'], ['지연', '상장 지연'], ['라운드', '라운드 직후'], ['4년', '4년 넘은 조합']];
+const RD_ER_KL = Object.fromEntries(RD_ER_K);
+const RD_ER_OK = [['', '전체'], ['1', '매출 100억 이상 흑자']];
+const RD_ER_MUL = [['', '전체'], ['1', '2개 이상']];
+const RD_GP_AGAIN = 90; // 운용사는 분기마다 다시 물으므로 연락한 지 이 날수가 지나면 '컨택한 곳'에서 위로 올림
 const rdIsPe = (id) => String(id).startsWith('pe:');
 const rdIsCo = (id) => String(id).startsWith('co:');
 const RD_CO_STG = [['', '전체'], ['a', '시리즈A'], ['b', '시리즈B'], ['c', '시리즈C 이상'], ['est', '추정']];
@@ -48,6 +58,7 @@ const RD_SP_IN = {
   // 펀드 만기 PE 앵글·공동 투자: 스페이스테크 › 기업 › 딜에서만 거른다(원래 화면에는 테마 묶음이 없음)
   spe: (x) => ({ name: x.name, sector: x.sector === 'defense' ? '방산·항공우주' : '', text: [x.sub], fund: x.fund }),
   sco: (x) => ({ name: x.name, sector: x.sector, text: [x.line] }),
+  ser: (x) => ({ name: x.name, sector: x.sector, ind: x.biz, text: [x.line], fund: x.holders.map((h) => h.fund).join(' ') }),
 };
 const rdSp = (tab, x) => (typeof spOf === 'function' && RD_SP_IN[tab] ? spOf(x, RD_SP_IN[tab]) : { sp: false, coi: false });
 // 스페이스테크 › 기업 › 상장(spClsOk 우주 분류)·딜(spOnly 테마 우주·방산) 안이면 그 회사만. 목록, 요약 숫자, 칩·묶음 숫자가 같은 기준을 쓴다
@@ -201,8 +212,22 @@ Object.assign(TAB_INFO, {
     ]],
   ] },
   'deals/sell': { title: '펀드 만기', rows: [
-    ['무엇인가', '다른 PE·VC가 펀드 만기를 앞두고 지분을 팔아야 하거나 팔려는 신호를 모은 목록입니다. VC 앵글은 벤처 조합 만기와 FI 소수지분, PE 앵글은 PE가 경영권을 가진 포트폴리오 회사, 공동 투자는 이름 있는 VC·PE 두 곳 이상이 같이 들어간 회사입니다. 상장 주식 블록은 사지 않으므로 지분 축소 공시, 락업 해제, 타법인 EB는 넣지 않습니다.'],
+    ['무엇인가', '다른 PE·VC가 펀드 만기를 앞두고 지분을 팔아야 하거나 팔려는 신호를 모은 목록입니다. VC 앵글은 벤처 조합 만기와 FI 소수지분, 조기 신호와 운용사별은 만기 전에 먼저 물어볼 회사와 운용사, PE 앵글은 PE가 경영권을 가진 포트폴리오 회사, 공동 투자는 이름 있는 VC·PE 두 곳 이상이 같이 들어간 회사입니다. 상장 주식 블록은 사지 않으므로 지분 축소 공시, 락업 해제, 타법인 EB는 넣지 않습니다.'],
     ['왜 보나', '파는 쪽이 급할수록 구주·세컨더리를 할인된 값에 살 수 있습니다. 신생 GP가 딜을 얻는 현실적인 경로입니다.'],
+    ['조기 신호', [
+      '조합 만기보다 먼저 오는 신호입니다. 만기가 가까워진 뒤에는 구주가 이미 돌고 난 경우가 많아 따로 모읍니다.',
+      '주주 변동: 감사보고서 두 해를 비교해 FI가 빠졌거나 지분이 줄어든 회사입니다. 신주 발행으로 다 같이 희석된 것은 뺍니다.',
+      '상장 지연: 기사에 나온 상장 목표 연도가 됐는데 아직 상장하지 않았거나 목표가 뒤로 밀린 회사입니다.',
+      '라운드 직후: 시리즈B 이상이나 프리IPO를 마친 지 6개월 안인 회사입니다. 새 투자자가 들어올 때 기존 주주 구주가 같이 돕니다.',
+      '4년 넘은 조합: 결성한 지 4년이 넘은 조합이 주주인 회사입니다.',
+      '최근 매출 100억 이상 영업흑자인 회사가 먼저 나오고, 그 안에서 신호가 많은 순, FI 지분이 큰 순입니다. 예심 심사 중이거나 상장한 회사는 뺍니다.',
+      '지분은 최근 감사보고서 기준이라 그 뒤에 이미 팔렸을 수 있습니다. 매도 의사는 확인하지 않은 목록입니다.',
+    ]],
+    ['운용사별', [
+      '조기 신호 회사를 들고 있는 운용사로 묶은 목록입니다. 심사역 한 분에게 여러 회사를 한 번에 물을 때 봅니다.',
+      '지분 칸에 라운드 이름이 있으면 기사에 나온 투자사라 지금도 들고 있는지 먼저 확인합니다.',
+      '연락함, 미팅, 보류로 남긴 운용사는 90일이 지나면 \'다시 연락\' 표시와 함께 위로 올라옵니다.',
+    ]],
     ['VC 앵글', [
       '만기: 만기가 1년 안에 지났거나 6개월 안에 오는 투자조합과 그 조합이 가진 회사입니다. 매도 후보는 그 조합입니다.',
       '근거의 \'예심 주주\'는 예심을 청구한 회사의 주주, \'투자설명서 주주\'는 상장했거나 상장 직전인 회사의 주주, \'감사보고서\'는 비상장 외감 회사 감사보고서 주석에 적힌 주요 주주입니다.',
@@ -261,14 +286,14 @@ Object.assign(TAB_INFO, {
 });
 
 // 새로 고친 뒤에도 보던 검색어·필터·정렬·펼친 행을 이어 보게 창마다 기억한다(app.js viewGet·viewSet). 자료에 없는 id는 그리지 않을 뿐이다
-const RD_VIEW = { yesim: ['q', 'f', 'sort', 'rev', 'op', 'opMode', 'nn', 'br', 'sp'], sell: ['q', 'f', 'rev', 'op', 'opMode', 'gr', 'nn', 'prof', 'pre', 'ipo', 'audit', 'sp', 'ang', 'pf', 'yr', 'lst', 'cst', 'csame', 'cinv', 'cof'], bids: ['q', 'view', 'fit', 'stage'] };
+const RD_VIEW = { yesim: ['q', 'f', 'sort', 'rev', 'op', 'opMode', 'nn', 'br', 'sp'], sell: ['q', 'f', 'rev', 'op', 'opMode', 'gr', 'nn', 'prof', 'pre', 'ipo', 'audit', 'sp', 'ang', 'pf', 'yr', 'lst', 'cst', 'csame', 'cinv', 'cof', 'ek', 'eok', 'emul'], bids: ['q', 'view', 'fit', 'stage'] };
 const rdView = (tab, s) => {
   const v = viewGet(`rd:${tab}`, null) || {}; RD_VIEW[tab].forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; }); s.open = new Set(Array.isArray(v.open) ? v.open : []);
   if (tab === 'yesim' && !RD_YS_F.some(([k]) => k === s.f)) s.f = 'all'; // 없앤 '가린 회사'(hidden) 등 기억된 옛 필터
   // 11/24 칩 → 슬라이더: 옛 영업이익률 칩(opm '0' 흑자, '5' 5%+)과 구주 매물 '흑자'(prof black)는 영업이익 슬라이더 값으로
   if (tab === 'yesim' && typeof v.opm === 'string' && v.opm && !s.op) s.op = v.opm === '0' ? 'a:0' : `m:${v.opm}`;
   if (tab === 'sell' && s.prof === 'black') { s.prof = ''; if (!s.op) s.op = 'a:0'; }
-  if (tab === 'sell' && !RD_ANG.some(([k]) => k === s.ang)) s.ang = 'vc';
+  if (tab === 'sell' && !RD_ANG.some(([k]) => k === s.ang)) s.ang = 'er';
   ['rev', 'gr'].forEach((k) => { if (k in s && s[k] && !Number.isFinite(+s[k])) s[k] = ''; });
   return s;
 };
@@ -277,7 +302,7 @@ const rdS = {
   tab: null, host: null, field: null, // field = 쓰고 있는 메모 칸 {el, tab}
   marks: { items: [], version: null }, dirty: new Map(), saving: Promise.resolve(),
   yesim: rdView('yesim', { data: null, at: 0, loading: null, q: '', f: 'all', sort: 'filed', rev: '', op: '', opMode: 'a', nn: '', br: '', sp: '', open: new Set(), focus: null }),
-  sell: rdView('sell', { data: null, at: 0, loading: null, q: '', f: 'all', rev: '', op: '', opMode: 'a', gr: '', nn: '', prof: '', pre: '', ipo: '', audit: '', sp: '', ang: 'vc', pf: 'all', yr: '', lst: '', cst: '', csame: '', cinv: '', cof: '', open: new Set(), focus: null }),
+  sell: rdView('sell', { data: null, at: 0, loading: null, q: '', f: 'all', rev: '', op: '', opMode: 'a', gr: '', nn: '', prof: '', pre: '', ipo: '', audit: '', sp: '', ang: 'er', pf: 'all', yr: '', lst: '', cst: '', csame: '', cinv: '', cof: '', ek: '', eok: '', emul: '', open: new Set(), focus: null }),
   bids: rdView('bids', { data: null, at: 0, loading: null, q: '', view: 'deal', fit: '', stage: '', open: new Set(), focus: null }),
 };
 
@@ -288,11 +313,12 @@ function rdLoad(tab, force) {
   if (!s.loading) {
     s.loading = (async () => {
       // 저장 대기 중에 읽으면 대기 변경이 덮이므로 저장이 끝난 뒤 읽고, 아직 못 보낸 변경은 다시 얹는다
-      let d, mk, sv, pd;
+      let d, mk, sv, pd, ed;
       do {
         sv = rdS.saving; await sv.catch(() => {});
-        [d, mk, , pd] = await Promise.all([STORE.readText(RD_TAB[tab].file), rdReadMarks(), typeof spLoad === 'function' && tab !== 'bids' ? spLoad(force) : null,
-          tab === 'sell' ? STORE.readText(RD_PE_FILE).catch(() => ({ text: '' })) : null, tab === 'sell' ? coLoad(force) : null]); // PE 앵글·공동 투자 자료는 없거나 못 읽어도 VC 앵글은 그린다
+        [d, mk, , pd, , ed] = await Promise.all([STORE.readText(RD_TAB[tab].file), rdReadMarks(), typeof spLoad === 'function' && tab !== 'bids' ? spLoad(force) : null,
+          tab === 'sell' ? STORE.readText(RD_PE_FILE).catch(() => ({ text: '' })) : null, tab === 'sell' ? coLoad(force) : null,
+          tab === 'sell' ? STORE.readText(RD_ER_FILE).catch(() => ({ text: '' })) : null]); // PE 앵글·공동 투자 자료는 없거나 못 읽어도 VC 앵글은 그린다
       } while (sv !== rdS.saving);
       let raw = null;
       if (d.text) { try { raw = JSON.parse(d.text); } catch { throw new Error(`${RD_TAB[tab].label} 자료 형식이 올바르지 않습니다`); } }
@@ -301,8 +327,11 @@ function rdLoad(tab, force) {
         let pr = null;
         try { pr = pd?.text ? JSON.parse(pd.text) : null; } catch { pr = null; }
         const pe = pr && typeof pr === 'object' ? rdNormPe(pr) : null;
-        if (!s.data && (pe || CO.data)) s.data = { generated: '', sources: null, items: [], funds: [] };
-        if (s.data) { s.data.pe = pe; s.data.co = CO.data; }
+        let er = null;
+        try { er = ed?.text ? JSON.parse(ed.text) : null; } catch { er = null; }
+        er = er && typeof er === 'object' ? rdNormEr(er) : null;
+        if (!s.data && (pe || CO.data || er)) s.data = { generated: '', sources: null, items: [], funds: [] };
+        if (s.data) { s.data.pe = pe; s.data.co = CO.data; s.data.er = er; }
       }
       rdS.marks = { items: rdApplyDirty(mk.items), version: mk.version };
       s.at = Date.now();
@@ -531,6 +560,43 @@ function rdNormPe(raw) {
   return { generated: rdStr(raw.generated), sources: raw.sources, items };
 }
 
+// 조기 신호(sell_early.json). sigs[].k = 주주|지연|라운드|4년, gps = 물어볼 운용사(src 주주 = 조합 지분 확인, 기사 = 라운드 기사 투자사)
+function rdNormEr(raw) {
+  const ob = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null), ls = (v) => (Array.isArray(v) ? v : []).map(rdStr).filter(Boolean);
+  const items = rdUniq(rdArr(raw.items).filter((x) => rdStr(x.name) && rdIsEr(rdStr(x.id))).map((x) => {
+    const ipo = ob(x.ipo);
+    const o = {
+      id: rdStr(x.id), isEr: true, name: rdStr(x.name), cc: rdStr(x.cc), biz: rdStr(x.biz), sector: rdStr(x.sector), line: rdStr(x.line), ok: x.ok === true,
+      sigs: rdArr(x.sigs).filter((g) => RD_ER_KL[rdStr(g.k)]).map((g) => ({ k: rdStr(g.k), dt: rdDay(g.dt), t: rdStr(g.t), url: rdHttp(rdStr(g.url)) ? rdStr(g.url) : '', hist: ls(g.hist),
+        moved: rdArr(g.moved).map((m) => ({ name: rdStr(m.name), from: rdNum(m.from), to: rdNum(m.to) })) })),
+      holders: rdArr(x.holders).map((h) => ({ fund: rdStr(h.fund), gp: ls(h.gp), pct: rdNum(h.pct), formed: rdDay(h.formed), expiry: rdDay(h.expiry), basis: rdStr(h.basis) })),
+      fi: rdNum(x.fi), gps: rdArr(x.gps).filter((g) => rdStr(g.gp)).map((g) => ({ gp: rdStr(g.gp), pct: rdNum(g.pct), funds: ls(g.funds), src: rdStr(g.src), round: rdStr(g.round) })),
+      round: rdStr(x.round), roundDt: rdDay(x.roundDt), ipo: ipo ? { broker: rdStr(ipo.broker), target: rdStr(ipo.target), selected: rdDay(ipo.selected) } : null,
+      p: rdPerfN(x.perf) || RD_P0, rid: rdStr(x.rid), sid: rdStr(x.sid), links: [],
+    };
+    o.q = rdQ(o.name, o.biz, o.sector, o.line, o.gps.map((g) => g.gp), o.holders.map((h) => h.fund), o.sigs.map((g) => RD_ER_KL[g.k]), o.ipo ? [o.ipo.broker, '상장'] : '');
+    return o;
+  }).filter((x) => x.sigs.length));
+  return { generated: rdStr(raw.generated), sources: raw.sources, items, gp: new Map() };
+}
+// 회사 목록 → 운용사별 묶음. 매출 100억 이상 흑자 회사가 많은 운용사 먼저
+function rdGpGroup(list) {
+  const by = new Map();
+  list.forEach((x) => x.gps.forEach((g) => {
+    let o = by.get(g.gp);
+    if (!o) by.set(g.gp, o = { id: `gp:${g.gp}`, isGp: true, name: g.gp, cos: [], links: [] });
+    const hs = x.holders.filter((h) => g.funds.includes(h.fund));
+    o.cos.push({ x, g, hs, formed: hs.map((h) => h.formed).filter(Boolean).sort()[0] || '', expiry: hs.map((h) => h.expiry).filter(Boolean).sort()[0] || '' });
+  }));
+  const out = [...by.values()];
+  out.forEach((o) => {
+    o.cos.sort((a, b) => b.x.ok - a.x.ok || (b.g.src === '주주') - (a.g.src === '주주') || b.x.sigs.length - a.x.sigs.length || (b.g.pct ?? 0) - (a.g.pct ?? 0) || a.x.name.localeCompare(b.x.name, 'ko'));
+    o.okN = o.cos.filter((c) => c.x.ok).length;
+    o.mulN = o.cos.filter((c) => c.x.sigs.length > 1).length;
+    o.formed = o.cos.map((c) => c.formed).filter(Boolean).sort()[0] || '';
+  });
+  return out.sort((a, b) => b.okN - a.okN || b.cos.length - a.cos.length || a.name.localeCompare(b.name, 'ko'));
+}
 // 공동 투자(co_invest.json). 투자 라운드(round.js)와 VC 앵글 행의 '주요 투자사 n' 표시도 이 자료를 rid(rounds id)·sids(sell 만기 행 id)로 찾는다
 const CO = { data: null, at: 0, loading: null };
 function rdNormCo(raw) {
@@ -584,7 +650,9 @@ const rdIsSkip = (tab, id) => typeof fvSkip === 'function' && fvSkip(rdKey(tab, 
 const rdSplitSkip = (tab, list) => (typeof fvSplit === 'function' ? fvSplit(list, (x) => (x.grp != null ? null : rdKey(tab, x.id))) : [list, []]);
 const rdSkipTail = (tab, skip, rowFn) => (skip.length && typeof fvSkipTail === 'function' ? fvSkipTail(skip, tab, rowFn) : '');
 // 예심청구 화면의 주관사 선정 행(id = mandate:…)은 mandates에서 찾는다. key는 rdKey 그대로 yesim:mandate:… 라 예심 행 key와 겹치지 않는다
-const rdFind = (tab, id) => (tab === 'yesim' && rdIsMn(id) ? rdS.yesim.data?.mandates : tab === 'sell' && rdIsPe(id) ? rdS.sell.data?.pe?.items : tab === 'sell' && rdIsCo(id) ? rdS.sell.data?.co?.items : rdS[tab].data?.items)?.find((x) => x.id === id);
+const rdFind = (tab, id) => (tab === 'yesim' && rdIsMn(id) ? rdS.yesim.data?.mandates : tab === 'sell' && rdIsPe(id) ? rdS.sell.data?.pe?.items : tab === 'sell' && rdIsCo(id) ? rdS.sell.data?.co?.items : tab === 'sell' && rdIsEr(id) ? rdS.sell.data?.er?.items : tab === 'sell' && rdIsGp(id) ? rdGpAll() : rdS[tab].data?.items)?.find((x) => x.id === id);
+// 운용사 행은 마지막으로 그린 묶음에서(필터에 걸러진 회사 수 그대로), 거기 없으면 전체에서
+const rdGpAll = () => { const d = rdS.sell.data?.er; return d ? [...d.gp.values(), ...rdGpGroup(d.items).filter((g) => !d.gp.has(g.id))] : []; };
 // 표시 찾기는 key → 항목 Map으로(행마다 수백 건을 훑지 않게). 표시 목록이 새 배열이 되거나 길이가 바뀌면 다시 만들고, 제자리에서 바꾸는 되돌리기(rdRollback)는 직접 비운다
 let rdMarkIx = { src: null, len: -1, map: null };
 const rdMark = (key) => {
@@ -769,14 +837,14 @@ function rdDhead(tab, x, sum, extra = '') {
       ${sum ? `<p class="ipo-sum1">${esc(sum)}</p>` : '<p></p>'}
       <div class="ipo-acts"${x.guess ? ' title="분류가 끝난 뒤 남길 수 있습니다"' : ''}><div class="seg ipo-seg">${RD_STATUS.map((s) => `<button type="button" class="${s === st ? 'on' : ''}" aria-pressed="${s === st}" data-rd-st="${s}"${off}>${s}</button>`).join('')}</div>
         <input class="input ipo-note" data-rd-note placeholder="메모" maxlength="300" value="${esc(m?.note || '')}" aria-label="메모"${off}>
-        <span class="ipo-by">${esc(rdByText(m))}</span>${extra}${x.guess ? '' : fqHead(key, x)}</div>${rdPipe(tab, x)}
+        <span class="ipo-by">${esc(rdByText(m))}</span>${extra}${x.guess || x.isGp ? '' : fqHead(key, x)}</div>${rdPipe(tab, x)}
     </div>`;
 }
 
 const RD_PIPE_SRC = { yesim: '상장 준비', sell: '펀드 만기', bids: '입찰딜' };
 // '있음' 링크의 data-pp-ref = 파이프라인 화면이 그 딜을 펼쳐 보여 줄 때 쓰는 ref. 분류 전 임시 카드는 올리기 버튼이 없다
 function rdPipe(tab, x) {
-  if (typeof pipeAdd !== 'function') return '';
+  if (typeof pipeAdd !== 'function' || x.isGp) return '';
   const ref = rdKey(tab, x.id);
   let has = false;
   try { has = typeof pipeHas === 'function' && !!pipeHas(ref); } catch { /* 모르면 올리기 버튼 */ }
@@ -1231,6 +1299,93 @@ function rdCoDetail(x) {
   </div>`;
 }
 
+/* ---------- 펀드 만기 › 조기 신호 ---------- */
+function rdErOk(x, s) {
+  const p = x.p;
+  if (!rdSpIn('ser', x)) return false;
+  if (typeof ffOk === 'function' && !ffOk(s, { rev: p.rev, op: p.op, gr: p.gr })) return false;
+  if (s.ek && !x.sigs.some((g) => g.k === s.ek)) return false;
+  if (s.eok && !x.ok) return false;
+  return !(s.emul && x.sigs.length < 2);
+}
+// 정렬은 자료 순서 그대로: 매출 100억 이상 흑자 먼저, 신호 많은 순, FI 지분 큰 순(sell_early.py)
+function rdErList() {
+  const s = rdS.sell, d = s.data?.er; if (!d) return [];
+  const q = s.q.trim().toLowerCase();
+  return d.items.filter((x) => (!q || x.q.includes(q)) && rdErOk(x, s));
+}
+// 칸: 신호 | 회사 | 운용사 | FI 지분 | 매출 | 영업이익 | 조합 만기 | 컨택 상태(공동 투자와 같은 폭 .rd-co)
+const RD_ER_HEAD = '<div class="ipo-head ipo-cols rd-co"><div>신호</div><div>회사</div><div>운용사</div><div class="rd-c2">FI 지분</div><div>매출</div><div>영업이익</div><div class="rd-c2">조합 만기</div><div class="rd-h-st">컨택 상태</div></div>';
+const rdErKs = (x) => x.sigs.map((g) => RD_ER_KL[g.k]);
+const rdErExp = (x) => x.holders.map((h) => h.expiry).filter(Boolean).sort()[0] || '';
+
+function rdErRow(x) {
+  const open = rdS.sell.open.has(x.id), st = rdSt(rdKey('sell', x.id)), p = x.p, names = x.gps.map((g) => g.gp).join(', '), ex = rdErExp(x), ks = rdErKs(x);
+  return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" data-id="${esc(x.id)}">
+    <div class="ipo-line ipo-cols rd-co">
+      <div class="rd-er-k">${ks.map((k) => `<div>${k}</div>`).join('')}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${x.line || x.biz ? `<div class="ipo-sub">${esc(x.line || x.biz)}</div>` : ''}${rdPair([[ks[0] + (ks.length > 1 ? ` 외 ${ks.length - 1}` : ''), 'rd-w2'], [p.rev != null ? `<span class="rd-lb">매출</span> ${rdEok(p.rev)}` : rdNm(names)]])}</div>
+      <div class="rd-mh">${names ? `<div class="rd-clamp" title="${esc(names)}">${rdNm(names)}</div>` : RD_NA}</div>
+      <div class="rd-mh rd-c2">${x.fi != null ? esc(rdPct(x.fi)) : RD_NA}</div>
+      <div class="rd-mh">${p.rev != null ? rdEok(p.rev) : RD_NA}${p.fy ? `<div class="ipo-sub">${esc(p.fy)}년</div>` : ''}</div>
+      <div class="rd-mh">${p.op != null ? rdOp(p.op) : RD_NA}${p.turn ? `<div class="ipo-sub">${RD_TURN}</div>` : ''}</div>
+      <div class="rd-mh rd-c2">${ex ? `${rdMd(ex)}${diffDays(ex, today()) <= 730 ? `<div class="ipo-sub">${rdExp(ex)}</div>` : ''}` : RD_NA}</div>
+      <div class="ipo-c-st">${rdStSel('sell', x, st)}${rdChev()}</div>
+    </div>${open ? rdErDetail(x) : ''}</div>`;
+}
+
+function rdErDetail(x) {
+  const p = x.p;
+  const sig = (g) => `<tr><td>${RD_ER_KL[g.k]}</td><td>${[g.moved.length ? '' : esc(g.t), ...g.moved.map((m) => `${rdNm(m.name)} ${rdPct(m.from)}에서 ${m.to ? rdPct(m.to) : '빠짐'}`), ...g.hist.map((h) => `<span class="muted">${esc(h)}</span>`)].filter(Boolean).join('<br>')}</td>
+    <td>${esc(g.dt) || '–'}${g.url ? ` <a class="rd-link" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">${/dart\.fss/.test(g.url) ? '감사보고서' : '기사'}</a>` : ''}</td></tr>`;
+  const sb = rdBox('신호', `<table class="ipo-tbl rd-tbl-h rd-tbl-er"><thead><tr><th>신호</th><th>내용</th><th>날짜</th></tr></thead><tbody>${x.sigs.map(sig).join('')}</tbody></table>`);
+  const hb = x.holders.length ? rdBox('들고 있는 조합', `<table class="ipo-tbl rd-tbl-h rd-tbl-er5"><thead><tr><th>조합</th><th>운용사</th><th>지분</th><th>결성</th><th>만기</th></tr></thead><tbody>${x.holders.map((h) => `<tr><td>${rdNm(h.fund)}</td><td>${rdNm(h.gp.join(', '))}</td><td>${esc(rdPct(h.pct))}</td><td>${rdMd(h.formed) || '–'}</td><td>${rdMd(h.expiry) || '–'}</td></tr>`).join('')}</tbody></table>`, esc(x.holders[0].basis)) : '';
+  const nw = x.gps.filter((g) => g.src === '기사');
+  const iv = `${rdKv('업종', esc(x.biz || x.sector))}${rdKv('내용', esc(x.line))}${rdKv('최근 라운드', esc([x.round, rdMd(x.roundDt)].filter(Boolean).join(' ')))}${rdKv('기사 투자사', rdNm(nw.map((g) => g.gp).join(', ')))}
+      ${x.ipo ? `${rdKv('주관사', rdNm(x.ipo.broker))}${rdKv('상장 목표', esc(x.ipo.target))}` : ''}`;
+  const go = `${x.rid && typeof roundFocus === 'function' ? `<a class="ipo-a" href="#deals/round" data-rd-rn="${esc(x.rid.replace(/^round:/, ''))}">투자 라운드에서 보기${ico('right', 'sm')}</a>` : ''}${x.sid ? `<a class="ipo-a" href="#deals/sell" data-rd-tovc="${esc(x.sid)}">VC 앵글에서 보기${ico('right', 'sm')}</a>` : ''}`;
+  const pn = p.fin ? rdPnl(p.fin, p.years) : '', cb = iv.trim() ? rdBox('회사', iv) : '';
+  return `<div class="ipo-detail">${rdDhead('sell', x, x.line || x.biz)}
+    <div class="ipo-pane"><div class="ipo-stack">${fqBox(rdKey('sell', x.id), x, '펀드 만기')}${sb}${hb}
+      ${pn && cb ? `<div class="ipo-two-col"><div class="ipo-stack">${cb}</div><div class="ipo-stack">${pn}</div></div>` : cb + pn}
+      ${go ? `<div class="ipo-links">${go}</div>` : ''}
+    </div></div>
+  </div>`;
+}
+
+/* ---------- 펀드 만기 › 운용사별: 조기 신호 목록(같은 필터)을 운용사로 묶어 한 번에 여러 회사를 묻게 ---------- */
+function rdGpList() {
+  const s = rdS.sell, d = s.data?.er; if (!d) return [];
+  const q = s.q.trim().toLowerCase();
+  const base = d.items.filter((x) => !rdIsSkip('sell', x.id) && rdErOk(x, s));
+  const out = rdGpGroup(base).filter((g) => !q || g.name.toLowerCase().includes(q) || g.cos.some((c) => c.x.q.includes(q)));
+  d.gp = new Map(out.map((g) => [g.id, g]));
+  return out;
+}
+const rdGpAgain = (x) => { const m = x.isGp ? rdMark(rdKey('sell', x.id)) : null; return !!m && rdLowSt(rdSt(m.key)) && !!m.at && diffDays(today(), m.at.slice(0, 10)) >= RD_GP_AGAIN; };
+// 칸: 회사 수 | 운용사 | 물어볼 회사 | 매출 100억 이상 흑자 | 신호 2개 이상 | 가장 오래된 조합 | 컨택 상태
+const RD_GP_HEAD = '<div class="ipo-head ipo-cols"><div>회사 수</div><div>운용사</div><div>물어볼 회사</div><div>100억 이상 흑자</div><div>신호 2개 이상</div><div class="rd-c2">첫 조합 결성</div><div class="rd-h-st">컨택 상태</div></div>';
+function rdGpRow(x) {
+  const open = rdS.sell.open.has(x.id), st = rdSt(rdKey('sell', x.id)), names = x.cos.map((c) => c.x.name).join(', ');
+  return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" data-id="${esc(x.id)}">
+    <div class="ipo-line ipo-cols">
+      <div>${x.cos.length}곳</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${rdNm(x.name)}</button>${rdGpAgain(x) ? '<span class="rd-fs-tag">다시 연락</span>' : ''}${rdPair([[`${x.cos.length}곳`, 'rd-w3'], [rdNm(names)]])}</div>
+      <div class="rd-mh"><div class="rd-clamp" title="${esc(names)}">${rdNm(names)}</div></div>
+      <div class="rd-mh">${x.okN ? `${x.okN}곳` : RD_NA}</div>
+      <div class="rd-mh">${x.mulN ? `${x.mulN}곳` : RD_NA}</div>
+      <div class="rd-mh rd-c2">${rdMd(x.formed) || RD_NA}</div>
+      <div class="ipo-c-st">${rdStSel('sell', x, st)}${rdChev()}</div>
+    </div>${open ? rdGpDetail(x) : ''}</div>`;
+}
+function rdGpDetail(x) {
+  const tr = ({ x: c, g, formed, expiry }) => `<tr><td><a class="rd-link" href="#deals/sell" data-rd-toer="${esc(c.id)}">${rdNm(c.name)}</a></td><td>${rdErKs(c).join(', ')}</td><td>${c.p.rev != null ? rdEok(c.p.rev) : '–'}</td><td>${c.p.op != null ? rdOp(c.p.op) : '–'}</td>
+    <td>${g.src === '기사' ? `<span class="muted">${esc(g.round || '기사')}</span>` : esc(rdPct(g.pct))}</td><td>${rdMd(formed) || '–'}</td><td>${rdMd(expiry) || '–'}</td></tr>`;
+  return `<div class="ipo-detail">${rdDhead('sell', x, x.okN ? `매출 100억 이상 흑자 ${x.okN}곳` : '매출 100억 이상 흑자 회사 없음')}
+    <div class="ipo-pane"><div class="ipo-stack">${rdBox('물어볼 회사', `<div class="rd-gp-sc"><table class="ipo-tbl rd-tbl-h rd-tbl-gp"><thead><tr><th>회사</th><th>신호</th><th>매출</th><th>영업이익</th><th>지분</th><th>조합 결성</th><th>조합 만기</th></tr></thead><tbody>${x.cos.map(tr).join('')}</tbody></table></div>`, `${x.cos.length}곳`)}</div></div>
+  </div>`;
+}
+
 /* 목록 아래: 만기 2년 안 조합(참고). 전체·만기 보기에서만 */
 function rdFunds() {
   const s = rdS.sell, d = s.data;
@@ -1322,9 +1477,9 @@ function rdStageOpts() {
 }
 
 /* ---------- 그리기 ---------- */
-const RD_LIST = { yesim: rdYsList, sell: () => (rdS.sell.ang === 'pe' ? rdPeList() : rdS.sell.ang === 'co' ? rdCoList() : rdSellList()), bids: rdBidsList };
+const RD_LIST = { yesim: rdYsList, sell: () => (rdS.sell.ang === 'pe' ? rdPeList() : rdS.sell.ang === 'co' ? rdCoList() : rdS.sell.ang === 'er' ? rdErList() : rdS.sell.ang === 'gp' ? rdGpList() : rdSellList()), bids: rdBidsList };
 const RD_SELL_EXP_MAX = 183; // 다가오는 만기는 6개월(183일) 안만 보인다
-const RD_ROW = { yesim: (x) => (x.grp != null ? rdGrpRow(x) : x.mn ? rdMnRow(x) : rdYsRow(x)), sell: (x) => (x.isPe ? rdPeRow(x) : x.isCo ? rdCoRow(x) : rdSellRow(x)), bids: (x) => (x.grp != null ? `<div class="rd-grp"><b>${esc(x.grp)}</b><span>${x.n}건</span></div>` : rdBidsRow(x, false)) };
+const RD_ROW = { yesim: (x) => (x.grp != null ? rdGrpRow(x) : x.mn ? rdMnRow(x) : rdYsRow(x)), sell: (x) => (x.isPe ? rdPeRow(x) : x.isCo ? rdCoRow(x) : x.isEr ? rdErRow(x) : x.isGp ? rdGpRow(x) : rdSellRow(x)), bids: (x) => (x.grp != null ? `<div class="rd-grp"><b>${esc(x.grp)}</b><span>${x.n}건</span></div>` : rdBidsRow(x, false)) };
 const RD_HEAD = { yesim: RD_YS_HEAD, sell: RD_SELL_HEAD, bids: RD_BIDS_HEAD };
 // 컨택한 곳(연락함·미팅·보류)은 맨 아래 '컨택한 곳' 묶음으로 내리고 흐리게(사용자 2026-11-10). 검토 완료는 제자리에 진한 회색으로 둔다(11-16).
 // 묶음 머리가 있는 목록(예심청구 전체·주관사순, 구주 매물 우선순)은 남은 행 수로 머리를 다시 세고, 다 빠진 묶음은 지운다(관심 없음을 뗀 뒤에도)
@@ -1339,7 +1494,7 @@ function rdRecount(list) {
   return out;
 }
 function rdSink(tab, list) {
-  const low = list.filter((x) => x.grp == null && rdLowSt(rdSt(rdKey(tab, x.id))));
+  const low = list.filter((x) => x.grp == null && rdLowSt(rdSt(rdKey(tab, x.id))) && !rdGpAgain(x));
   if (!low.length) return rdRecount(list);
   return [...rdRecount(list.filter((x) => !low.includes(x))), { grp: '__low', n: low.length }, ...low];
 }
@@ -1347,9 +1502,9 @@ const rdLowRow = (x) => `<div class="rd-grp rd-low"><b>컨택한 곳</b><span>${
 const rdRowEl = (root, id) => [...root.querySelectorAll('.ipo-row[data-id]')].find((r) => r.dataset.id === id);
 
 function rdSummary(tab) {
-  const pe = tab === 'sell' && rdS.sell.ang === 'pe', co = tab === 'sell' && rdS.sell.ang === 'co', d = pe ? rdS.sell.data?.pe : co ? rdS.sell.data?.co : rdS[tab].data;
+  const pe = tab === 'sell' && rdS.sell.ang === 'pe', co = tab === 'sell' && rdS.sell.ang === 'co', gp = tab === 'sell' && rdS.sell.ang === 'gp', er = gp || (tab === 'sell' && rdS.sell.ang === 'er'), d = pe ? rdS.sell.data?.pe : co ? rdS.sell.data?.co : er ? rdS.sell.data?.er : rdS[tab].data;
   if (!d) return '';
-  const cls = (x) => rdSpIn(pe ? 'spe' : co ? 'sco' : tab, x); // 스페이스테크 › 기업 › 상장·딜은 거른 회사만 센다
+  const cls = (x) => rdSpIn(pe ? 'spe' : co ? 'sco' : er ? 'ser' : tab, x); // 스페이스테크 › 기업 › 상장·딜은 거른 회사만 센다
   const g = d.generated ? new Date(d.generated) : null, ok = g && !isNaN(g), it = d.items.filter(cls);
   const gl = ok ? `${ymd(g) === today() ? '오늘' : `${g.getMonth() + 1}/${g.getDate()}`} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집` : '';
   const n = (f) => it.filter(f).length;
@@ -1357,15 +1512,16 @@ function rdSummary(tab) {
   const parts = {
     yesim: () => [...(d.hasMn ? [['주관사 선정', mn.length]] : []), ['심사 중', n((x) => x.status === '심사중')], ['승인', n((x) => x.status === '승인')], ['새 소식', n((x) => x.isNew)]],
     sell: () => (pe ? [['매각 신호', n((x) => x.sig && x.st !== 'done')], ...Object.entries(RD_PE_ST).map(([k, l]) => [l, n((x) => x.st === k)])]
+      : er ? [...RD_ER_K.slice(1).map(([k, l]) => [l, n((x) => x.sigs.some((g) => g.k === k))]), ['매출 100억 이상 흑자', n((x) => x.ok)]]
       : co ? [['3곳 이상', n((x) => x.n >= 3)], ['같은 라운드', n((x) => x.same)]]
       : [...RD_KINDS.map((k) => [k, n((x) => x.kind === k)]), ...(it.some((x) => x.pre) ? [['Pre-IPO 후보', n((x) => x.pre)]] : [])]),
     bids: () => [['적합도 상', n((x) => x.fit === '상')], ['자문사', d.advisors.length]],
   }[tab]();
-  const done = [...it, ...mn].filter((x) => rdSt(rdKey(tab, x.id)) !== '미접촉').length;
+  const done = (gp ? rdGpAll() : [...it, ...mn]).filter((x) => rdSt(rdKey(tab, x.id)) !== '미접촉').length;
   // 실패한 출처만 이름으로. 분류(Claude 단계)는 출처가 아니라 뺀다(sheets.py와 같은 기준), '출처 · 운용사' 같은 세부 출처는 앞 이름으로 묶고, 실패 원문은 싣지 않는다
   const fails = d.sources && typeof d.sources === 'object'
     ? [...new Set(Object.entries(d.sources).filter(([k, v]) => k !== '분류' && /^실패/.test(rdStr(v))).map(([k]) => k.split(' · ')[0]))] : [];
-  return `${gl ? `<span class="ipo-gen${ok && Date.now() - g > 36 * 3600000 ? ' ipo-stale' : ''}">${gl}</span>` : ''}<span class="rd-sc">${it.length}${pe || co ? '곳' : RD_TAB[tab].unit}</span>`
+  return `${gl ? `<span class="ipo-gen${ok && Date.now() - g > 36 * 3600000 ? ' ipo-stale' : ''}">${gl}</span>` : ''}<span class="rd-sc">${it.length}${pe || co || er ? '곳' : RD_TAB[tab].unit}</span>`
     + `${parts.map(([l, v]) => `<span class="rd-sc">${l} <b>${v}</b></span>`).join('')}<span>컨택 <b>${done}</b></span>`
     + fails.map((k) => `<span class="ipo-stale">${esc(k)} 실패</span>`).join('');
 }
@@ -1406,12 +1562,13 @@ function rdBody(tab) {
   const [raw, skip] = rdSplitSkip(tab, RD_LIST[tab]());
   if (tab === 'bids' && s.view === 'adv') return rdAdvBody(raw, skip);
   const list = rdSink(tab, tab === 'bids' ? rdBidsGroups(raw) : raw), tail = rdSkipTail(tab, skip, RD_ROW[tab]);
-  const pe = tab === 'sell' && s.ang === 'pe', co = tab === 'sell' && s.ang === 'co';
+  const pe = tab === 'sell' && s.ang === 'pe', co = tab === 'sell' && s.ang === 'co', gp = tab === 'sell' && s.ang === 'gp', er = tab === 'sell' && s.ang === 'er';
   if (pe && !s.data.pe) return '<div class="empty">PE 앵글 자료를 준비하고 있습니다.</div>';
+  if ((er || gp) && !s.data.er) return '<div class="empty">조기 신호 자료를 준비하고 있습니다.</div>';
   if (co && !s.data.co) return '<div class="empty">공동 투자 자료를 준비하고 있습니다.</div>';
-  if (!list.length && !tail) return `<div class="empty">조건에 맞는 ${tab === 'yesim' || pe || co ? '회사가' : tab === 'sell' ? '신호가' : '딜이'} 없습니다.</div>`;
+  if (!list.length && !tail) return `<div class="empty">조건에 맞는 ${gp ? '운용사가' : tab === 'yesim' || pe || co || er ? '회사가' : tab === 'sell' ? '신호가' : '딜이'} 없습니다.</div>`;
   // 예심청구 전체는 주관사 선정(선정일)과 예심(청구일)이 섞이므로 첫 칸 머리를 '날짜'로
-  const head = pe ? RD_PE_HEAD : co ? RD_CO_HEAD : tab !== 'yesim' ? RD_HEAD[tab] : s.f === 'mandate' ? RD_MN_HEAD : s.f === 'all' ? RD_YS_HEAD.replace('청구일', '날짜') : RD_HEAD[tab];
+  const head = pe ? RD_PE_HEAD : co ? RD_CO_HEAD : er ? RD_ER_HEAD : gp ? RD_GP_HEAD : tab !== 'yesim' ? RD_HEAD[tab] : s.f === 'mandate' ? RD_MN_HEAD : s.f === 'all' ? RD_YS_HEAD.replace('청구일', '날짜') : RD_HEAD[tab];
   // 위 목록은 100건씩(펀드 만기 VC 앵글이 1,400곳 넘어 한 번에 그리면 화면을 열 때마다 0.2초 넘게 멈춤). 더 보기는 다시 그리지 않고 아래에 붙임. 보기 링크로 온 회사가 뒤쪽이면 그 회사까지
   const li = list.findIndex((x) => x.grp === '__low'), main = li < 0 ? list : list.slice(0, li), low = li < 0 ? [] : list.slice(li), row = (x) => (x.grp === '__low' ? rdLowRow(x) : RD_ROW[tab](x));
   return head + moreList(`rd-${tab}`, main, row, { sig: JSON.stringify(RD_VIEW[tab].map((k) => s[k])), isRow: (x) => x.grp == null, focus: s.focus != null ? (x) => x.grp == null && String(x.id) === String(s.focus) : null })
@@ -1553,6 +1710,9 @@ function rdFilterHtml(tab) {
     const invs = [['', '투자사 전체'], ...[...cnt].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).map(([k, n]) => [k, `${k} ${n}`])];
     return search('회사·투자사·조합 검색') + seg('rd-cst', RD_CO_STG, s.cst) + sel('rd-cinv', '투자사', invs, s.cinv);
   }
+  if (tab === 'sell' && (s.ang === 'er' || s.ang === 'gp')) return search(s.ang === 'gp' ? '운용사·회사 검색' : '회사·운용사·조합 검색') + seg('rd-ek', RD_ER_K, s.ek);
+  if (tab === 'sell-fin' && ['er', 'gp'].includes(rdS.sell.ang)) return `<div class="rd-fing"><span class="rd-finl">실적</span>${seg('rd-eok', RD_ER_OK, rdS.sell.eok)}</div>`
+    + `<div class="rd-fing"><span class="rd-finl">신호 수</span>${seg('rd-emul', RD_ER_MUL, rdS.sell.emul)}</div>` + rg('rev', '최근 매출') + rg('op', '영업이익') + rg('gr', '매출 성장') + rg('nn', '값 없음');
   if (tab === 'sell-fin' && rdS.sell.ang === 'co') return rg('rev', '최근 매출') + rg('op', '영업이익') + rg('gr', '매출 성장')
     + `<div class="rd-fing"><span class="rd-finl">같이 투자</span>${seg('rd-csame', RD_CO_SAME, rdS.sell.csame)}</div>` + rg('nn', '값 없음');
   if (tab === 'sell-fin' && rdS.sell.ang === 'pe') return rg('rev', '최근 매출') + rg('op', '영업이익') + rg('gr', '매출 성장')
@@ -1580,12 +1740,14 @@ function rdBind(root, tab) {
     if (ab) { if (s.ang !== ab.dataset.rdAng) { s.ang = ab.dataset.rdAng; rdAngSwitch(root); } return; }
     const pf = t.closest('[data-rd-pf]');
     if (pf) { s.pf = pf.dataset.rdPf; segOn('[data-rd-pf]', pf); rdDraw(); return; }
-    const rb = t.closest('[data-rd-prof], [data-rd-pre], [data-rd-ipo], [data-rd-audit], [data-rd-yr], [data-rd-lst], [data-rd-cst], [data-rd-csame], [data-rd-cof]');
-    if (rb) { const k = ['prof', 'pre', 'ipo', 'audit', 'yr', 'lst', 'cst', 'csame', 'cof'].find((f) => `rd${f[0].toUpperCase()}${f.slice(1)}` in rb.dataset); s[k] = rb.dataset[`rd${k[0].toUpperCase()}${k.slice(1)}`]; segOn(`[data-rd-${k}]`, rb); rdDraw(); return; }
+    const rb = t.closest('[data-rd-prof], [data-rd-pre], [data-rd-ipo], [data-rd-audit], [data-rd-yr], [data-rd-lst], [data-rd-cst], [data-rd-csame], [data-rd-cof], [data-rd-ek], [data-rd-eok], [data-rd-emul]');
+    if (rb) { const k = ['prof', 'pre', 'ipo', 'audit', 'yr', 'lst', 'cst', 'csame', 'cof', 'ek', 'eok', 'emul'].find((f) => `rd${f[0].toUpperCase()}${f.slice(1)}` in rb.dataset); s[k] = rb.dataset[`rd${k[0].toUpperCase()}${k.slice(1)}`]; segOn(`[data-rd-${k}]`, rb); rdDraw(); return; }
     const rl = t.closest('[data-rd-rn]');
     if (rl) { ev.preventDefault(); location.hash = roundFocus(`round:${rl.dataset.rdRn}`) || '#deals/round'; return; }
     const vl = t.closest('[data-rd-tovc]');
     if (vl) { ev.preventDefault(); radarFocus(`sell:${vl.dataset.rdTovc}`); rdAngSwitch(root); return; } // 같은 탭 안 보기 전환이라 주소는 그대로
+    const el = t.closest('[data-rd-toer]');
+    if (el) { ev.preventDefault(); radarFocus(`sell:${el.dataset.rdToer}`); rdAngSwitch(root); return; }
     const yl = t.closest('[data-rd-ys]');
     if (yl) { const y = rdS.yesim; Object.assign(y, { q: yl.dataset.rdYs, f: 'all', rev: '', opm: '', br: '' }); rdViewSave('yesim'); return; } // 링크(#deals/yesim)가 옮긴다
     const vb = t.closest('[data-rd-view]');
@@ -1693,7 +1855,8 @@ async function rdRender(tab, host) {
 function rdAngHtml() {
   const s = rdS.sell, d = s.data;
   const n = { vc: d ? d.items.filter((x) => !rdIsSkip('sell', x.id) && rdSpIn('sell', x)).length : null, pe: d?.pe ? d.pe.items.filter((x) => x.st !== 'done' && !rdIsSkip('sell', x.id) && rdSpIn('spe', x)).length : null,
-    co: d?.co ? d.co.items.filter((x) => !rdIsSkip('sell', x.id) && rdSpIn('sco', x)).length : null };
+    co: d?.co ? d.co.items.filter((x) => !rdIsSkip('sell', x.id) && rdSpIn('sco', x)).length : null,
+    er: d?.er ? d.er.items.filter((x) => !rdIsSkip('sell', x.id) && rdSpIn('ser', x)).length : null };
   return `<div class="seg" role="tablist">${RD_ANG.map(([k, l]) => `<button type="button" role="tab" data-rd-ang="${k}" class="${s.ang === k ? 'on' : ''}" aria-selected="${s.ang === k}">${l}${n[k] != null ? `<span class="pe-gn">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
 }
 function rdAngSwitch(root) {
@@ -1718,7 +1881,7 @@ function radarFocus(ref) {
   s.q = ''; // 검색·필터에 걸려 목록에서 빠져 있으면 펼칠 수 없으므로 풀어 둔다
   if (m[1] === 'bids') { s.view = 'deal'; s.fit = ''; s.stage = ''; } else s.f = m[1] === 'yesim' && rdIsMn(m[2]) ? 'mandate' : 'all';
   if (m[1] === 'yesim') { s.rev = ''; s.op = ''; s.sp = ''; }
-  if (m[1] === 'sell') { s.rev = ''; s.op = ''; s.gr = ''; s.prof = ''; s.pre = ''; s.ipo = ''; s.audit = ''; s.sp = ''; s.ang = rdIsPe(m[2]) ? 'pe' : rdIsCo(m[2]) ? 'co' : 'vc'; s.pf = 'all'; s.yr = ''; s.lst = ''; s.cst = ''; s.csame = ''; s.cinv = ''; s.cof = ''; }
+  if (m[1] === 'sell') { s.rev = ''; s.op = ''; s.gr = ''; s.prof = ''; s.pre = ''; s.ipo = ''; s.audit = ''; s.sp = ''; s.ang = rdIsPe(m[2]) ? 'pe' : rdIsCo(m[2]) ? 'co' : rdIsEr(m[2]) ? 'er' : rdIsGp(m[2]) ? 'gp' : 'vc'; s.pf = 'all'; s.yr = ''; s.lst = ''; s.cst = ''; s.csame = ''; s.cinv = ''; s.cof = ''; s.ek = ''; s.eok = ''; s.emul = ''; }
   s.open.add(m[2]); s.focus = m[2];
   rdViewSave(m[1]);
   return `#deals/${m[1]}`;
