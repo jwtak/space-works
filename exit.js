@@ -6,7 +6,7 @@
    위쪽 '시사점'·'후보' 칸(2026-12-16 대표님 요청 후속): 시장동향 담당이 만든 insights.json, 후보.json을 exit_cases_publish.py가
    data/exit_insights.json, data/exit_cands.json으로 올린다. 원문 pdf는 팀 파일함 _웍스/회수 사례/. 파일이 없으면 칸만 안 보인다.
    '사례 | 인사이트' 하위 탭(2026-12-18 배청준 대표님 "2～3년 뒤 뜰 섹터를 2～3년 전에 잡아 투자"): #market/exit = 사례, #market/exit/insight = 인사이트.
-   탭 줄은 market.js가 exSubTabs()로 그린다(Pre-IPO와 같은 .deal-sub). 인사이트 자료는 시장동향 담당이 data/exit_sector_timing.json에 올린다(형식은 exStNorm). 없으면 '준비 중' */
+   탭 줄은 market.js mkGroups가 그린다. 인사이트 자료는 시장동향 담당이 data/exit_sector_timing.json에 올린다(형식은 exStNorm). 없으면 '준비 중' */
 
 const EX_FILE = 'data/exit_cases.json';
 const EX_TTL = 5 * 60000;
@@ -535,11 +535,6 @@ function xiBind(root) {
   });
 }
 // 회수 사례 아래 하위 탭 줄(market.js가 탭 줄 아래에 끼움)
-const EX_SUBS = [['cases', '사례'], ['insight', '인사이트']];
-const exSubTabs = () => { const v = exView(); return `<div class="deal-sub" role="tablist">${EX_SUBS.map(([k, t]) => `<button type="button" role="tab" data-mx="${k}" aria-selected="${v === k}" class="${v === k ? 'on' : ''}">${t}</button>`).join('')}</div>`; };
-const exSubHash = (k) => (k === 'insight' ? '#market/exit/insight' : '#market/exit');
-const exLastSub = () => (viewGet('exit.sub', 'cases') === 'insight' ? 'insight' : 'cases');
-
 /* ---------- 그리기 ---------- */
 function exDraw() {
   const h = exS.host; if (!h || !h.isConnected) return;
@@ -589,7 +584,7 @@ async function renderExit(host) {
   exS.host = host;
   const r = route();
   if (/^market\/exit\//.test(r) && exView() !== 'insight') history.replaceState(history.state, '', '#market/exit'); // 모르는 칸 주소는 사례로
-  exS.view = exView(); viewSet('exit.sub', exS.view);
+  exS.view = exView();
   if (exS.view === 'insight') {
     host.innerHTML = `<div class="ipo-page ma-page ex-page xi-page" id="ex-root">
     <div class="ipo-top"><div class="ipo-sumrow" id="ex-sum">${xiSummary()}</div>

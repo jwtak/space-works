@@ -928,6 +928,14 @@ function mkTblW(root) {
     if ([...t.querySelectorAll('td:not(.st)')].some((c) => c.scrollWidth > c.clientWidth + 1)) t.style.maxWidth = ''; // 글자 칸(매각자, 투자자)이 잘리면 줄이지 않음
   });
 }
+// 위 줄 다섯 묶음, 아래 줄 그 묶음의 화면(12/24 사용자 "가로로 너무 많은 것도, 밑에 잘 안 보이는 것도"). 주소는 예전 그대로
+const mkGroups = () => [
+  ['idx', '시장 지표', 'chart', [['#market', '시장 지표']]],
+  ['pre', 'Pre-IPO', 'spark', MK_PRE.map(([k, t]) => [`#market/preipo/${k}`, t])],
+  ['pema', 'PE·M&A', 'link', [['#market/pe', 'PE 동향'], typeof renderMa === 'function' && ['#market/ma', 'M&A 거래'], ...(typeof renderExit === 'function' ? [['#market/exit', '회수 사례'], ['#market/exit/insight', '회수 인사이트']] : [])].filter(Boolean)],
+  ['vclp', 'VC·LP', 'box', [typeof renderVc === 'function' && ['#market/vc', '벤처투자'], typeof renderLp === 'function' && ['#market/lp', 'LP 동향']].filter(Boolean)],
+  ['pol', '정책', 'bell', [typeof renderGov === 'function' && ['#market/gov', '정부 발표'], typeof renderPolicy === 'function' && ['#market/policy', '정책자금']].filter(Boolean)],
+].filter((g) => g[3].length);
 async function renderMarket() {
   let r = route();
   if (/^market\/(ipo|preipo)(\/|$)/.test(r)) { // 옛 주소 #market/ipo와 칸이 안 적힌 주소는 보던 칸(처음이면 회수 시간) 주소로 바꿔 둔다. 칸을 주소에 남겨 뒤로 가기로 전환
@@ -938,15 +946,14 @@ async function renderMarket() {
     r = 'market/preipo'; TAB_INFO[r] = mkPreInfo();
   }
   mkS.tab = r === 'market/preipo' ? 'preipo' : r === 'market/pe' ? 'pe' : r === 'market/ma' && typeof renderMa === 'function' ? 'ma' : /^market\/exit(\/|$)/.test(r) && typeof renderExit === 'function' ? 'exit' : r === 'market/vc' && typeof renderVc === 'function' ? 'vc' : r === 'market/lp' && typeof renderLp === 'function' ? 'lp' : r === 'market/gov' && typeof renderGov === 'function' ? 'gov' : r === 'market/policy' && typeof renderPolicy === 'function' ? 'policy' : 'market';
-  const tabs = [['market', '시장 지표', 'chart'], ['preipo', 'Pre-IPO', 'spark'], ['pe', 'PE 동향', 'flag'], ...(typeof renderMa === 'function' ? [['ma', 'M&A 거래', 'link']] : []), ...(typeof renderExit === 'function' ? [['exit', '회수 사례', 'ext']] : []), ...(typeof renderVc === 'function' ? [['vc', '벤처투자', 'box']] : []), ...(typeof renderLp === 'function' ? [['lp', 'LP 동향', 'globe']] : []), ...(typeof renderGov === 'function' ? [['gov', '정부 발표', 'bell']] : []), ...(typeof renderPolicy === 'function' ? [['policy', '정책자금', 'wallet']] : [])];
+  const groups = mkGroups(), at = `#${r === 'market/preipo' ? `market/preipo/${mkS.preSub}` : mkS.tab === 'exit' ? (exView() === 'insight' ? 'market/exit/insight' : 'market/exit') : mkS.tab === 'market' ? 'market' : `market/${mkS.tab}`}`, grp = groups.find((g) => g[3].some(([h]) => h === at)) || groups[0];
+  viewSet(`market.${grp[0]}`, at); // 묶음을 다시 누르면 마지막으로 본 화면으로
   PAGE.innerHTML = `<div class="page-head"><h1>시장동향</h1><span class="mk-hr"><span class="mk-upd" id="mk-upd"></span>${['ma', 'exit', 'vc', 'lp', 'gov', 'policy'].includes(mkS.tab) ? '' : infoBtn(mkS.tab === 'market' ? 'market' : `market/${mkS.tab}`)}</span></div>
-    <div class="deal-seg mk-tabs" role="tablist">${tabs.map(([k, t, i]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${mkS.tab === k}" class="${mkS.tab === k ? 'on' : ''}">${ico(i)}${t}</button>`).join('')}</div>
-    ${mkS.tab === 'preipo' ? `<div class="deal-sub" role="tablist">${MK_PRE.map(([k, t]) => `<button type="button" role="tab" data-mp="${k}" aria-selected="${mkS.preSub === k}" class="${mkS.preSub === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
-    ${mkS.tab === 'exit' && typeof exSubTabs === 'function' ? exSubTabs() : ''}
+    <div class="deal-seg mk-tabs" role="tablist" aria-label="묶음">${groups.map(([k, t, i]) => `<button type="button" role="tab" data-mg="${k}" aria-selected="${k === grp[0]}" class="${k === grp[0] ? 'on' : ''}">${ico(i)}${t}</button>`).join('')}</div>
+    ${grp[3].length < 2 ? '' : `<div class="deal-sub" role="tablist" aria-label="${grp[1]} 화면">${grp[3].map(([h, t]) => `<button type="button" role="tab" data-mh="${h}" aria-selected="${h === at}" class="${h === at ? 'on' : ''}">${t}</button>`).join('')}</div>`}
     <div id="mk-host" class="mk"><div class="card"><div class="empty">불러오는 중…</div></div></div>`;
-  PAGE.querySelectorAll('[data-mt]').forEach((b) => b.addEventListener('click', () => { if (mkS.tab !== b.dataset.mt) location.hash = b.dataset.mt === 'market' ? '#market' : b.dataset.mt === 'preipo' ? `#market/preipo/${mkPre()[0]}` : b.dataset.mt === 'exit' && typeof exLastSub === 'function' ? exSubHash(exLastSub()) : `#market/${b.dataset.mt}`; }));
-  PAGE.querySelectorAll('[data-mp]').forEach((b) => b.addEventListener('click', () => { if (mkS.preSub !== b.dataset.mp) location.hash = `#market/preipo/${b.dataset.mp}`; }));
-  PAGE.querySelectorAll('[data-mx]').forEach((b) => b.addEventListener('click', () => { if (!b.classList.contains('on')) location.hash = exSubHash(b.dataset.mx); })); // 회수 사례 › 사례 | 인사이트
+  PAGE.querySelectorAll('[data-mg]').forEach((x) => x.addEventListener('click', () => { const g = groups.find(([k]) => k === x.dataset.mg), last = viewGet(`market.${g[0]}`, ''); if (g !== grp) location.hash = g[3].some(([h]) => h === last) ? last : g[3][0][0]; }));
+  PAGE.querySelectorAll('[data-mh]').forEach((x) => x.addEventListener('click', () => { if (x.dataset.mh !== at) location.hash = x.dataset.mh; }));
   $('#mk-host').addEventListener('click', (e) => {
     const s = e.target.closest('[data-mk-seg]');
     if (s) { const k = s.dataset.mkSeg, v = s.dataset.v; mkS[k] = v === 'null' ? null : ['dd', 'rate'].includes(k) ? +v : v; mkDraw(); return; }
