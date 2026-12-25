@@ -609,7 +609,7 @@ function csForecast(n = 12) { // rows[].by: 항목별 금액('p:'+계획 id, 'w:
   const IV = typeof ciPlanMap === 'function' && CS.f.inv?.d ? ciPlanMap() : { m: new Map(), paid: new Map() };
   for (const [c, v] of IV.paid) used.set(c, (used.get(c) || 0) + v); // 이번 달 거래 짝까지 맞춘 몫은 '이미 오간 금액'에서 다시 빼지 않음
   const done0 = csPaidSet();
-  let bal = csStart();
+  let bal = csStart(), va0 = csVarAct(ym0); // va0: 이번 달에 이미 쓴 변동비(예산에서 뺌)
   for (let i = 0; i < n; i++) {
     const ym = csYmAdd(ym0, i), by = new Map(), iv = new Set();
     let inn = 0, out = 0;
@@ -618,7 +618,8 @@ function csForecast(n = 12) { // rows[].by: 항목별 금액('p:'+계획 id, 'w:
       if (!hit && (!csOccurs(p, ym) || (ov && (p.freq || '매월') === '한 번'))) continue;
       let a = hit ? ov.get(ym) : Number(p.amt) || 0;
       if (hit) iv.add(`p:${p.id}`);
-      if (i === 0 && p.cat) { const done = act0.get(p.cat) || 0, u = used.get(p.cat) || 0, take = Math.min(a, Math.max(0, done - u)); used.set(p.cat, u + take); a -= take; } // 이번 달은 이미 나간·들어온 만큼 뺀다
+      if (i === 0 && !hit && csIsBud(p)) { const take = Math.min(a, va0); va0 -= take; a -= take; }
+      else if (i === 0 && p.cat) { const done = act0.get(p.cat) || 0, u = used.get(p.cat) || 0, take = Math.min(a, Math.max(0, done - u)); used.set(p.cat, u + take); a -= take; } // 이번 달은 이미 나간·들어온 만큼 뺀다
       if (i === 0 && done0.has(`p:${p.id}`)) continue;
       by.set(`p:${p.id}`, a);
       if (p.type === '수입') inn += a; else out += a;
@@ -641,6 +642,9 @@ const csGap = (ym) => { const o = Number(csChk().opex) || 0; return o ? Math.max
 const csRate = (s) => { const m = String(s || '').match(/(\d+(?:\.\d+)?)\s*%/); return m ? Number(m[1]) : null; };
 const csFoldName = (s) => `<span class="name">${esc(s.replace(/\s*\S+$/, ''))}${/\s/.test(s) ? ' ' : ''}<span class="cs-tail">${esc(s.match(/\S+$/)?.[0] || s)}<span class="cs-tog" aria-hidden="true"></span></span></span>`;
 const CS_VAR = ['접대비', '여비교통비', '소모품비', '도서인쇄비', '교육훈련비', '차량유지비', '기타 지출']; // 변동비로 보는 분류(자금 점검)
+const csIsBud = (p) => p.type !== '수입' && CS_VAR.includes(p.cat) && (p.freq || '매월') !== '한 번'; // 변동비 예산 항목
+// 그 달 변동비 실적: 변동비 분류와 복리후생비(법인카드 식대) 지출에서 계획에 따로 있는 것(일회성 비품, 정수기 렌탈)을 뺌
+const csVarAct = (ym) => { const a = csActual(ym); return [...CS_VAR, '복리후생비'].reduce((t, k) => t + Math.max(0, (a.get(k) || 0) - (CS.f.plan.d.items || []).reduce((u, p) => u + (p.type !== '수입' && p.cat === k && !csIsBud(p) && csOccurs(p, ym) ? Number(p.amt) || 0 : 0), 0)), 0); };
 const CS_BM = { call: '콜금리', cd: 'CD 91일', ktb1: '국고채 1년' };
 function csCheckHTML(f) {
   const P = CS.f.plan.d, c = csChk(), bm = c.bm || {}, opex = Number(c.opex) || 0, heads = Number(c.heads) || 0, cap = csCap(), ym0 = csThisYm(), rows = [];
@@ -670,10 +674,10 @@ function csCheckHTML(f) {
     '월세(부가세 포함)와 관리비 ÷ 인원, 다음 달부터 12개월 평균. 같은 창투사 19곳의 1인당 월 임차료 중앙값 73만, 상위 4분의 1 경계 144만');
   const fixM = avg12(exI.filter((p) => !isVar(p) && !once(p))), varM = avg12(exI.filter((p) => isVar(p) && !once(p))), pm = csYmAdd(ym0, -1), hasTx = CS.f.tx.d.items.some((x) => csYm(x.date) === pm);
   let vAct = null;
-  if (hasTx) { const a = csActual(pm); vAct = Math.max(0, CS_VAR.reduce((t, k) => t + (a.get(k) || 0), 0) - exI.filter((p) => isVar(p) && once(p) && csOccurs(p, pm)).reduce((t, p) => t + (Number(p.amt) || 0), 0)); }
+  if (hasTx) vAct = csVarAct(pm);
   const vr = varM && vAct != null ? vAct / varM * 100 : null;
   add('고정비와 변동비', `고정 ${man(fixM)}, 변동 ${varM ? `${man(varM)}${vr == null ? '' : `(지난달 ${vr.toFixed(0)}% 사용)`}` : '예산 없음'}`, '변동비 예산 100% 이하 좋음, 120% 넘으면 위험', !varM ? '주의' : vr == null ? '' : lv(vr, 100, 120, false),
-    `월평균. 고정비는 계약대로 나가는 월세, 렌탈, 통신, 기장료, 구독료. 변동비는 ${CS_VAR.join(', ')} 분류의 반복 항목. ${varM ? '지난달 사용은 수입·지출 탭 기준(비품 같은 일회성 제외)' : '변동비 예산이 없으면 많이 쓰는지 판단할 수 없고 위의 1인당 비용도 실제보다 적게 나옴. 고정비·수입 계획에 매월 항목으로 넣으면 계산됨'}. 120%는 재량 지출을 월 20%부터 따지는 실무 기준을 옮긴 것, 고정비 비중 자체의 업계 기준은 못 찾음`);
+    `월평균. 고정비는 계약대로 나가는 월세, 렌탈, 통신, 기장료, 구독료. 변동비는 ${CS_VAR.join(', ')} 분류의 반복 항목. ${varM ? '지난달 사용은 수입·지출 탭 기준이고 법인카드 식대(복리후생비)도 포함, 계획에 따로 있는 비품과 정수기 렌탈은 제외' : '변동비 예산이 없으면 많이 쓰는지 판단할 수 없고 위의 1인당 비용도 실제보다 적게 나옴. 고정비·수입 계획에 매월 항목으로 넣으면 계산됨'}. 120%는 재량 지출을 월 20%부터 따지는 실무 기준을 옮긴 것, 고정비 비중 자체의 업계 기준은 못 찾음`);
   const ivs = typeof ciLive === 'function' && CS.f.inv?.d ? ciLive() : [], m3 = [-2, -1, 0].map((i) => csYmAdd(ym0, i));
   const fx = ivs.map((x) => [ciPlanOf(x), x]).filter(([p, x]) => p && !once(p) && !isVar(p) && m3.includes(ciPayYm(x)) && csOccurs(p, ciPayYm(x)) && Number(p.amt)).map(([p, x]) => ({ n: p.name, d: (ciAmt(x) / Number(p.amt) - 1) * 100 }));
   const fw = fx.slice().sort((a, b) => b.d - a.d)[0];
