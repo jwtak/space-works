@@ -133,7 +133,7 @@ function nwBriefLine(l, star) { // "주체: 상황 — 액션"을 주체 칸, �
   const inner = `<span class="nb"><b class="nb-s">${esc(subj)}</b><span class="nb-b">${esc(body)}</span>${act ? `<span class="nb-a">${esc(act)}</span>` : ''}${meta}</span>`; // 회사 | 상황, 그 아래 할 일, 출처
   const on = star && x && nwMarked(x.id), mk = on ? nwM.items.find((y) => y.id === x.id) : null;
   const btn = star && x ? `<button type="button" class="nw-star${on ? ' on' : ''}" data-nw-star="${esc(x.id)}" aria-pressed="${!!on}" aria-label="중요" title="${on && mk?.by ? esc(`${mk.by} 체크`) : '중요'}">${NW_STAR}</button>` : '';
-  return `<li${btn ? ' class="nb-li"' : ''}>${x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${inner}</a>` : inner}${btn}</li>`;
+  return `<li${btn ? ' class="nb-li"' : ''}>${x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${inner}</a>` : inner}${btn}${star && x ? nwFree(x) : ''}</li>`;
 }
 
 // 출처 칸('매체 유료 외 n곳') + 시간 칸, 전체·중요 탭에서는 칸 이름 칩 하나(Others는 칩 없음),
