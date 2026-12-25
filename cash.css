@@ -129,7 +129,7 @@
 }
 
 /* 대표님 보기 전용(2026-12-10, cash.js csRO): 고치는 버튼은 숨기고 편집이 열리던 줄은 손가락 모양 없앰 */
-.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit], [data-ipair], [data-iunpair], [data-ipid], [data-noev], [data-noev-undo], [data-xdraft], [data-xmail], [data-xadd], [data-xedit], [data-xoff], [data-eadd], [data-eedit]) { display: none; }
+.cs-ro button:is([data-acc-add], [data-up], [data-cats], [data-imps], [data-sug-ok], [data-paydel], [data-cedit], [data-padd], [data-pedit], [data-aadd], [data-aedit], [data-sadd], [data-sedit], [data-wadd], [data-wedit], [data-ci-scan], [data-iedit], [data-ipair], [data-iunpair], [data-ipid], [data-noev], [data-noev-undo], [data-xdraft], [data-xmail], [data-xadd], [data-xedit], [data-xoff], [data-eadd], [data-eedit], [data-kadd]) { display: none; }
 .cs-ro tr:is([data-acc], [data-pid], [data-wid], [data-cedit]) { cursor: default; }
 
 /* 세금계산서 탭(2026-12-11, cashinv.js): 공급자 열은 내용에 맞게, 값 열은 같은 폭 */
@@ -176,3 +176,14 @@
 /* 비품 탭(2026-12-20, cashequip.js): 품목, 모델은 내용에 맞게 넓게, 값 열 여섯은 같은 폭 */
 .ce-tbl th:nth-child(1) { width: 16%; } .ce-tbl th:nth-child(2) { width: 22%; }
 .ce-card h2 { white-space: nowrap; }
+
+/* 법인카드 탭(2026-12-25, cashcard.js): 사용처, 용도는 넓게, 값 열 다섯은 같은 폭 */
+.ck-tbl th:nth-child(3) { width: 21%; } .ck-tbl th:nth-child(6) { width: 26%; }
+.ck-tbl td { word-break: keep-all; } .ck-card h2 { white-space: nowrap; }
+.ck-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--fill); font-size: var(--fs-md); line-height: var(--lh-md); }
+.ck-info dt { color: var(--text3); } .ck-info dd { margin: 0; }
+@media (max-width: 720px) {
+  .ck-card .cs-unit { display: none; }
+  .ck-card .card-head { flex-wrap: wrap; }
+  .ck-card .card-head .act { flex-basis: 100%; justify-content: flex-start; }
+}

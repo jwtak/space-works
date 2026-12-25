@@ -10,10 +10,10 @@
    plan.json { items[{ id, name, type: '지출'|'수입', cat, amt, freq, start: 'YYYY-MM', end, memo }], wc[{ id, name, type: '받을 돈'|'줄 돈'|'출자 약정'|'보증금', amt, due, memo }],
              alloc[{ id, name, grp?(같은 값끼리 표에서 한 줄), amt, use, due(날짜 또는 '수시' 같은 글), rate(글), pre(첫해 세전 이자), memo }],
              save[{ id, name, now(지금 글), alt(대안 글), yr(1년에 아끼는 돈), how(할 일), st: CS_SAVE_ST 중 하나, memo }] }
-   invoices.json은 cashinv.js, xfer.json(이체 요청, 2026-12-16)은 cashxfer_engine.js, equip.json(비품, 2026-12-20)은 cashequip.js 머리 주석 */
+   invoices.json은 cashinv.js, xfer.json(이체 요청, 2026-12-16)은 cashxfer_engine.js, equip.json(비품, 2026-12-20)은 cashequip.js, cards.json(법인카드, 2026-12-25)은 cashcard.js 머리 주석 */
 const CS_USERS = ['jw.tak@universeinvest.co.kr', 'jw.tak@spaceinve.com', 'sunyeul.yu@universeinvest.co.kr', 'sunyeul.yu@spaceinve.com', 'chungjun.bae@universeinvest.co.kr', 'chungjun.bae@spaceinve.com'];
 const csRO = () => !G.isOwner; // 대표님 두 분은 보기 전용(자료 주인 탁지원만 고침)
-const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid],[data-ci-scan],[data-iedit],[data-ipair],[data-iunpair],[data-ipid],[data-noev],[data-noev-undo],[data-xdraft],[data-xmail],[data-xadd],[data-xedit],[data-xoff],[data-eadd],[data-eedit]';
+const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid],[data-ci-scan],[data-iedit],[data-ipair],[data-iunpair],[data-ipid],[data-noev],[data-noev-undo],[data-xdraft],[data-xmail],[data-xadd],[data-xedit],[data-xoff],[data-eadd],[data-eedit],[data-kadd],[data-kedit]';
 const csAllowed = () => CS_USERS.includes((G.account?.username || '').toLowerCase());
 const CS_DIR = 'data/cash/';
 const CS_KINDS = ['보통예금', 'CMA', '정기예금', '적금', 'MMF', '기타'];
@@ -26,11 +26,11 @@ const CS_CATS0 = [
   ...['자본금', '계좌 이체', '카드대금'].map((name) => ({ name, type: '제외' })),
 ];
 const CS_FREQ = ['매월', '분기', '반기', '매년', '한 번'];
-const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file'], ['inv', '세금계산서', 'inbox'], ['xfer', '이체 요청', 'send'], ['equip', '비품', 'pkg']]; // 세금계산서(cashinv.js, 2026-12-11), 이체 요청(cashxfer.js, 2026-12-16), 비품(cashequip.js, 2026-12-20)
-const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }), xf: () => ({ mail: { to: [], cc: [] }, acct: {}, mons: {} }), eq: () => ({ items: [] }) };
-const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices', xf: 'xfer', eq: 'equip' };
+const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file'], ['card', '법인카드', 'card'], ['inv', '세금계산서', 'inbox'], ['xfer', '이체 요청', 'send'], ['equip', '비품', 'pkg']]; // 세금계산서(cashinv.js, 2026-12-11), 이체 요청(cashxfer.js, 2026-12-16), 비품(cashequip.js, 2026-12-20), 법인카드(cashcard.js, 2026-12-25)
+const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }), xf: () => ({ mail: { to: [], cc: [] }, acct: {}, mons: {} }), eq: () => ({ items: [] }), cd: () => ({ items: [], accts: [], cards: ['공용', '탁지원'], at: '' }) };
+const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices', xf: 'xfer', eq: 'equip', cd: 'cards' };
 const CS = {
-  f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null }, inv: { d: null, v: null }, xf: { d: null, v: null }, eq: { d: null, v: null } },
+  f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null }, inv: { d: null, v: null }, xf: { d: null, v: null }, eq: { d: null, v: null }, cd: { d: null, v: null } },
   loaded: false, loading: null, err: '', busy: 0, q: Promise.resolve(),
   mon: viewGet('cash.mon', ''), cat: viewGet('cash.cat', ''), src: viewGet('cash.src', ''), q2: viewGet('cash.q', ''), sum: viewGet('cash.sum', 'mon'), pva: viewGet('cash.pva', ''), pg: viewGet('cash.pg', 'mon'), lim: 300,
 };
@@ -126,7 +126,7 @@ async function csRead(k) {
   return { d: out, v: r.version };
 }
 function csLoad() {
-  return (CS.loading ||= Promise.all(['acc', 'tx', 'plan', 'inv', 'xf', 'eq'].map(async (k) => { CS.f[k] = await csRead(k); }))
+  return (CS.loading ||= Promise.all(['acc', 'tx', 'plan', 'inv', 'xf', 'eq', 'cd'].map(async (k) => { CS.f[k] = await csRead(k); }))
     .then(() => { CS.loaded = true; CS.err = ''; })
     .catch((e) => { CS.err = e.message; })
     .finally(() => { CS.loading = null; }));
@@ -190,7 +190,7 @@ function csDraw() {
   const b = $('#cs-body'); if (!b) return;
   if (!CS.loaded) { b.innerHTML = `<section class="card"><div class="empty">${esc(CS.err || '불러오는 중…')}</div></section>`; return; }
   const t = csTab(), y = $('.scroll')?.scrollTop;
-  b.innerHTML = t === 'tx' ? csTxHTML() : t === 'plan' ? csPlanHTML() : t === 'inv' ? csInvHTML() : t === 'xfer' ? csXferHTML() : t === 'equip' ? csEquipHTML() : csAccHTML();
+  b.innerHTML = t === 'tx' ? csTxHTML() : t === 'plan' ? csPlanHTML() : t === 'inv' ? csInvHTML() : t === 'xfer' ? csXferHTML() : t === 'equip' ? csEquipHTML() : t === 'card' ? csCardHTML() : csAccHTML();
   if (y != null) $('.scroll').scrollTop = y;
 }
 const csTile = (h, v, cls = 'blue', s2 = '') => `<div class="tile ${cls}"><div class="top"><span class="h">${esc(h)}</span></div><div><div class="v">${v}</div>${s2 ? `<div class="s2">${s2}</div>` : ''}</div></div>`;
