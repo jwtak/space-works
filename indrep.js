@@ -4,7 +4,7 @@
    차트 색은 색각 검증을 통과한 순서(dataviz validate_palette, 흰 바탕). 두 축은 겹치지 않고 위아래 두 칸으로 나눠 그림 */
 const IR_C = ['#2563EB', '#D97706', '#0891B2', '#BE185D', '#65840F', '#7C3AED'];
 const irE = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const irS = { figs: [], print: false };
+const irS = { figs: [], print: false, src: null }; // src(파일 이름) → 사진 주소(약속도 됨). 웍스는 industry.js, PDF는 ind_report.py가 넣음
 const irCol = (i, s) => (s?.rest ? '#A3ABB8' : IR_C[i % IR_C.length]);
 
 /* ---------- 숫자와 글자 ---------- */
@@ -204,7 +204,22 @@ function irLife(f, W) {
     <div class="hd"><span></span><span>시점</span>${dur ? '<span>기간</span>' : ''}<span>내용</span>${pay ? '<span>대금 수취</span>' : ''}</div>
     <ol>${f.steps.map((s) => `<li${s.pay && !/^(0원?|없음|[-–])/.test(s.pay) ? ' class="pay"' : ''}><i></i><span class="w">${irE(s.when)}</span>${dur ? `<span class="d">${irE(s.dur)}</span>` : ''}<div><b>${irE(s.title)}</b>${s.text ? `<p>${irE(s.text)}</p>` : ''}</div>${pay ? `<em>${irE(s.pay)}</em>` : ''}</li>`).join('')}</ol></div>`;
 }
+// 실제 사진(photo, 2026-12-25 사용자 "실제 사진들 있으면 좋을 듯"): 한 줄에 1～3장. 자리는 비율로 먼저 잡고, 그림은 화면에 가까워지면 irPhotos가 받아 넣음
+function irPhoto(f) {
+  return `<div class="ir-ph n${Math.min(3, f.items.length)}">${f.items.map((s) => `<div><div class="im${s.fit === 'contain' ? ' ct' : ''}" data-ir-img="${irE(s.file)}" data-alt="${irE(s.title)}"></div><p><b>${irE(s.title)}</b>${s.text ? ` ${irE(s.text)}` : ''}</p></div>`).join('')}</div>`;
+}
+function irPhotos(el) {
+  const put = async (b) => {
+    const im = new Image(); im.alt = b.dataset.alt;
+    try { im.src = await irS.src(b.dataset.irImg); await im.decode(); b.replaceChildren(im); } catch { b.textContent = '사진을 불러오지 못했습니다'; }
+  };
+  const l = [...el.querySelectorAll('[data-ir-img]')]; if (!l.length || !irS.src) return;
+  if (irS.print) { l.forEach((b) => { b.innerHTML = `<img src="${irE(irS.src(b.dataset.irImg))}" alt="">`; }); return; }
+  const ob = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { ob.unobserve(e.target); put(e.target); } }), { rootMargin: '600px' });
+  l.forEach((b) => ob.observe(b));
+}
 function irBody(f, W) {
+  if (f.kind === 'photo') return irPhoto(f);
   if (f.kind === 'table') return irTable(f.head, f.rows, W, f.hl);
   if (f.kind === 'flow') return `<ol class="ir-flow">${f.steps.map((s) => `<li${s.hl ? ' class="hl"' : ''}><b>${irE(s.title)}</b><span>${irE(s.who)}</span><em>${irE(s.money)}</em></li>`).join('')}</ol>`;
   if (f.kind === 'timeline') return `<ol class="ir-tl${f.items.length > 5 && W > 640 ? ' two' : ''}" style="--r:${Math.ceil(f.items.length / 2)}">${f.items.map((s) => `<li${s.hl ? ' class="hl"' : ''}><span>${irE(s.date)}</span><p>${irE(s.text)}</p></li>`).join('')}</ol>`;
@@ -247,7 +262,7 @@ const irChart = (f) => ['bar', 'line', 'stack', 'hbar', 'scatter'].includes(f.ki
 function irFig(f) {
   const u = f.unit && irChart(f) && f.kind !== 'scatter' && !f.series.some((s) => s.axis === 'r') ? `<span class="u">단위 ${irE(f.unit)}</span>` : '';
   return `<figure class="ir-fig" id="ir-f${f.no}"><figcaption><b>도표 ${f.no}. ${irE(f.title)}</b>${u}${irChart(f) && !irS.print ? `<button type="button" class="ir-tg" data-ir-tb="${f.no}" aria-pressed="false">표로 보기</button>` : ''}</figcaption>
-    <div class="ir-b" data-ir="${f.no}"></div><p class="ir-src">자료: ${irE(f.source)}${f.note ? `<br>${irE(f.note)}` : ''}</p></figure>`;
+    <div class="ir-b" data-ir="${f.no}"></div><p class="ir-src">${f.kind === 'photo' ? '사진' : '자료'}: ${irE(f.source)}${f.note ? `<br>${irE(f.note)}` : ''}</p></figure>`;
 }
 function irSection(s, ids) {
   const o = []; let two = [];
@@ -266,8 +281,9 @@ function irSection(s, ids) {
 function irDraw(root, force) {
   root.querySelectorAll('[data-ir]').forEach((el) => {
     const f = irS.figs[+el.dataset.ir - 1], W = Math.floor(el.clientWidth); if (!f || !W || !force && +el.dataset.w === W) return;
+    if (f.kind === 'photo' && el.dataset.w && !irS.print) return; // 사진 폭은 CSS가 맞춤
     el.dataset.w = W;
-    try { el.innerHTML = irLegend(f) + irBody(f, W); if (f.kind === 'draw') irFit(el.firstElementChild); } catch { el.innerHTML = '<p class="ir-src">도표 자료 형식이 올바르지 않습니다</p>'; }
+    try { el.innerHTML = irLegend(f) + irBody(f, W); if (f.kind === 'draw') irFit(el.firstElementChild); if (f.kind === 'photo') irPhotos(el); } catch { el.innerHTML = '<p class="ir-src">도표 자료 형식이 올바르지 않습니다</p>'; }
   });
 }
 // PDF 쪽 나눔(ind_report.py pdf만 부름): 쪽 높이 H로 어디서 넘어갈지 어림해, 도표가 안 들어가 쪽 아래가 비면 그 도표 뒤 문단을 앞으로 당겨 채움. 소제목은 넘지 않음. 쪽의 반이 넘는 표만 줄 사이에서 나눔

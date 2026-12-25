@@ -151,6 +151,17 @@
 .ir-lf.m li em { margin-top: var(--sp-1); }
 .ir-lf.m li em::before { content: '들어오는 돈'; margin-right: var(--sp-2); font-size: var(--fs-md); font-weight: 400; color: var(--text2); }
 
+/* 실제 사진: 칸 비율을 먼저 잡아 두고 채움. ct = 흰 바탕 제품 사진(자르지 않음) */
+.ir-ph { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: var(--sp-4); }
+.ir-ph.n2 { --n: 2; } .ir-ph.n3 { --n: 3; }
+.ir-ph .im { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--row); font-size: var(--fs-md); color: var(--text3); }
+.ir-ph.n1 .im { aspect-ratio: 2 / 1; }
+.ir-ph .im.ct { background: #fff; }
+.ir-ph img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.ir-ph .ct img { object-fit: contain; }
+.ir-ph p { margin: var(--sp-2) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); word-break: keep-all; }
+.ir-ph p b { color: var(--ink); }
+
 .ir-tip { position: fixed; z-index: 60; min-width: 140px; max-width: 280px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: 0 4px 16px rgba(15, 23, 42, .12); font-size: var(--fs-md); line-height: var(--lh-md); pointer-events: none; }
 .ir-tip strong { display: block; color: var(--ink); }
 .ir-tip div { display: flex; align-items: center; gap: 6px; color: var(--text2); }
@@ -161,6 +172,7 @@
   .ir-p { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .ir-two { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ir-dl > div { grid-template-columns: 104px minmax(0, 1fr); }
+  .ir-ph.n2, .ir-ph.n3 { --n: 1; }
   .ir-flow { flex-direction: column; }
   .ir-flow li + li::before { left: 50%; top: -14px; margin: 0 0 0 -4px; transform: rotate(135deg); }
   .ir-fig figcaption { flex-wrap: wrap; gap: 0 var(--sp-3); }

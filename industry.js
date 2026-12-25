@@ -192,7 +192,16 @@ function inReportHtml(d) {
       <article class="card in-main">${parts.map(([id, t, body, c]) => `<section class="in-sec" id="in-${esc(id)}"><h2>${c?.no ? `${c.no}. ` : ''}${esc(t)}</h2>${body}</section>`).join('')}</article>
     </div>`;
 }
+// 보고서 사진: 팀 파일함 '_웍스/산업 리서치/<산업>/사진'에서 받아 blob 주소로(한 번 받은 것은 다시 안 받음)
+const inPh = new Map();
+function inPhoto(key, f) {
+  const dir = inS.d[key]?.data?.report?.doc?.team; if (!dir) return Promise.reject(new Error('사진 자리 없음'));
+  const p = `${dir}/사진/${f}`;
+  if (!inPh.has(p)) { const q = G.get(`/drives/${CFG.teamDrive}/root:/${p.split('/').map(encodeURIComponent).join('/')}:/content`, { type: 'blob' }).then((b) => URL.createObjectURL(b)); q.catch(() => inPh.delete(p)); inPh.set(p, q); }
+  return inPh.get(p);
+}
 async function renderIndReport(host, key) {
+  irS.src = (f) => inPhoto(key, f);
   const root = await inMount(host, key, 'in-rep-root', 'industry/report', inReportHtml);
   if (!root) return;
   if (root.querySelector('[data-ir]')) irBind(root);
