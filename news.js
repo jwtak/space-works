@@ -152,12 +152,18 @@ function nwRel(x) { // 같은 사건 다른 기사: 접어 두고 펼치면 제�
   const md = (y) => { const d = new Date(y.published); return nwDay(y.published) === nwDay(x.published) || isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} `; };
   return `<details class="nw-rel" data-nw-rel="${esc(x.id)}"${nwRelOpen.has(x.id) ? ' open' : ''}><summary>관련 기사 ${rs.length}건</summary><ul>${rs.map((y) => `<li><a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer">${esc(y.title)}</a><span class="nw-meta">${y.source ? `<span class="nw-src">${esc(y.source)}${y.paid ? '<span class="nw-paid" title="유료회원 전용">유료</span>' : ''}</span>` : ''}<span class="nw-tm">${md(y)}${nwTime(y.published)}</span></span></li>`).join('')}</ul></details>`;
 }
+function nwFree(x) { // 유료 기사 아래 비슷한 무료 기사 최대 3건(12/25, 수집기 free_news.py → news.json free): 매체 이름을 누르면 원문, 옆에 날짜
+  const fs = x.paid && Array.isArray(x.free) ? x.free.filter((f) => f && /^https?:\/\//i.test(f.url || '')).slice(0, 3) : [];
+  if (!fs.length) return '';
+  const md = (d) => { const m = /^\d{4}-(\d\d)-(\d\d)/.exec(d || ''); return m ? ` <span class="nw-tm">${Number(m[1])}/${Number(m[2])}</span>` : ''; };
+  return `<div class="nw-free"><span>비슷한 무료 기사</span>${fs.map((f) => `<span class="nw-fr"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" title="${esc(f.title || '')}">${esc(f.source || '기사')}</a>${md(f.date)}</span>`).join('')}</div>`;
+}
 function nwRow(x, pick) { // 아침 메일과 같은 모양: 점수, 제목, 출처, 요약
   const on = nwMarked(x.id), mk = on ? nwM.items.find((m) => m.id === x.id) : null;
   return `<li class="nw-row"><span class="nw-score" title="딜 소싱 관점 점수">${x.score ?? ''}</span>
     <div class="nw-main"><a class="nw-ttl" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>
       <div class="nw-meta">${nwMeta(x, pick)}</div>
-      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}${nwRel(x)}</div>
+      ${x.why ? `<div class="nw-why">${esc(x.why)}</div>` : ''}${nwFree(x)}${nwRel(x)}</div>
     <button type="button" class="nw-star${on ? ' on' : ''}" data-nw-star="${esc(x.id)}" aria-pressed="${on}" aria-label="중요" title="${on && mk?.by ? esc(`${mk.by} 체크`) : '중요'}">${NW_STAR}</button></li>`;
 }
 

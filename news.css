@@ -64,6 +64,11 @@
 .nw-src { white-space: nowrap; }
 .nw-paid { display: inline-block; margin: 1px 0 0 4px; padding: 0 4px; vertical-align: top; border: 1px solid var(--line2); border-radius: var(--r-xs); font-size: var(--fs-md); line-height: var(--lh-xs); color: var(--text3); }
 .nw-body > .empty { padding: 48px 24px; }
+/* 유료 기사의 비슷한 무료 기사(12/25, news.js nwFree) */
+.nw-free { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin-top: var(--sp-1); font-size: var(--fs-md); line-height: 28px; color: var(--text3); }
+.nw-free a { display: inline-block; font-weight: 600; color: var(--primary); text-decoration: none; }
+.nw-free a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nw-fr { white-space: nowrap; }
 /* 같은 사건 관련 기사(12/10, news.js nwRel): 대표 기사 줄 아래 접는 칸 */
 .nw-rel { margin-top: var(--sp-2); }
 .nw-rel > summary { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 28px; font-size: var(--fs-md); font-weight: 600; color: var(--text2); cursor: pointer; list-style: none; }
