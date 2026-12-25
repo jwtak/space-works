@@ -6,7 +6,7 @@
    본문 마크다운은 spr.js srMd(제목, 문단, 표, 목록, 인용, 각주)와 spr.css .sr-doc를 그대로 씀. 목록과 펼친 칸은 ipo.css, 표는 sfund.css .uf-tbl */
 const IN_DEF = [{ key: 'space', name: '스페이스테크', order: 1 }, { key: 'security', name: '보안', order: 2 }]; // index.json이 없을 때
 const IN_TTL = 5 * 60 * 1000;
-const inS = { list: null, listAt: 0, listLoading: null, d: {}, open: new Set(viewGet('in.rsn', [])), vc: {}, q: '', ls: '', ag: '', nq: '', tag: '', host: null, focus: '' };
+const inS = { list: null, listAt: 0, listLoading: null, d: {}, open: new Set(viewGet('in.rsn', [])), vc: {}, q: '', ls: '', ag: '', gp: '', nq: '', tag: '', host: null, focus: '' };
 
 /* ---------- 자료 ---------- */
 const inStr = (v) => (v == null || typeof v === 'object' ? '' : String(v).trim());
@@ -43,14 +43,14 @@ function inNorm(raw, key) {
   const r = raw.report && typeof raw.report === 'object' ? raw.report : null, c = raw.chain && typeof raw.chain === 'object' ? raw.chain : {};
   const doc = r?.doc && typeof r.doc === 'object' ? r.doc : {};
   const picks = inArr(raw.picks).map((x) => ({
-    name: inStr(x.name), listed: inStr(x.listed), ticker: inStr(x.ticker), stage: inStr(x.stage), why: inStr(x.why), numbers: inStr(x.numbers), angle: inStr(x.angle),
+    name: inStr(x.name), listed: inStr(x.listed), ticker: inStr(x.ticker), stage: inStr(x.stage), group: inStr(x.group), why: inStr(x.why), numbers: inStr(x.numbers), angle: inStr(x.angle),
     risk: inStr(x.risk), score: inNum(x.score), ipo: inStr(x.ipo), factsheet: inStr(x.factsheet), round: inStr(x.round), roundAt: inStr(x.round_at), raised: inNum(x.raised_eok), fin: x.fin && typeof x.fin === 'object' && !Array.isArray(x.fin) ? x.fin : {}, added: inStr(x.added), changed: inStr(x.changed), sources: inSrcs(x.sources),
   })).filter((x) => x.name).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name, 'ko'));
   const rv = raw.rivals && typeof raw.rivals === 'object' ? raw.rivals : null;
   const rivals = rv ? { title: inStr(rv.title), asof: inStr(rv.asof), basis: (Array.isArray(rv.basis) ? rv.basis : []).map(inStr).filter(Boolean),
     rows: inArr(rv.rows).map((x) => ({ name: inStr(x.name), listed: inStr(x.listed), level: inStr(x.level), areas: inNames(x.areas), what: inStr(x.what), why: inStr(x.why), note: inStr(x.note), sources: inSrcs(x.sources) })).filter((x) => x.name) } : null;
   return {
-    rivals, key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
+    rivals, groups: (Array.isArray(raw.groups) ? raw.groups : []).map(inStr).filter(Boolean), key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
     report: r ? {
       title: inStr(r.title), asof: inStr(r.asof), version: inStr(r.version), summary: (Array.isArray(r.summary) ? r.summary : []).map(inStr).filter(Boolean),
       sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, part: inStr(x.part), title: inStr(x.title), sub: inStr(x.sub), md: inStr(x.md), blocks: inArr(x.blocks) })).filter((x) => x.title || x.md),
@@ -290,22 +290,26 @@ function inPickDetail(key, x, v = inPickVals(key, x)) {
     <div class="in-pacts">${inPipeHtml(key, x)}</div></div>`;
 }
 const inAgs = (d) => { const m = new Map(); d.picks.forEach((x) => { if (x.angle) m.set(x.angle, (m.get(x.angle) || 0) + 1); }); return [...m].sort((p, q) => q[1] - p[1]).map(([k]) => k); };
+// 구분(뷰티 브랜드, 향수, 용기 등): 자료의 groups 순서, 목록에 없는 구분은 뒤에. 회사가 있는 구분만
+const inGps = (d) => { const m = new Map(d.groups.map((g) => [g, 0])); d.picks.forEach((x) => { if (x.group) m.set(x.group, (m.get(x.group) || 0) + 1); }); return [...m].filter(([, n]) => n); };
 function inPicksBody(d) {
   if (!d || !d.picks.length) return '<div class="empty">자료 준비 중</div>';
   const q = inS.q.toLowerCase().replace(/\s+/g, '');
-  const l = d.picks.filter((x) => inLsOk(x) && (!inS.ag || x.angle === inS.ag) && (!q || [x.name, x.stage, x.why, x.angle, x.listed, x.round].join(' ').toLowerCase().replace(/\s+/g, '').includes(q)));
+  const l = d.picks.filter((x) => inLsOk(x) && (!inS.gp || x.group === inS.gp) && (!inS.ag || x.angle === inS.ag) && (!q || [x.name, x.stage, x.group, x.why, x.angle, x.listed, x.round].join(' ').toLowerCase().replace(/\s+/g, '').includes(q)));
   return l.length ? IN_PHEAD + l.map((x, i) => inPickRow(d.key, x, i + 1)).join('') : '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
 }
 function inPicksHtml(d) {
   if (!d || !d.picks.length) return inEmpty('자료 준비 중');
   const un = d.picks.filter((x) => /비상장/.test(x.listed)).length, ch = d.picks.filter((x) => x.changed).length;
   if (inS.ag && !inAgs(d).includes(inS.ag)) inS.ag = '';
+  const gps = inGps(d); if (inS.gp && !gps.some(([g]) => g === inS.gp)) inS.gp = '';
   const sum = `<span>주목 <b>${d.picks.length}</b></span><span>비상장 <b>${un}</b></span>${ch ? `<span>이번 주 바뀜 <b>${ch}</b></span>` : ''}${/^\d{4}-\d{2}-\d{2}/.test(d.updated) ? `<span>${esc(inDay(d.updated))} 기준</span>` : ''}`;
   return `${inTop(sum, 'industry/picks')}
     <section class="card ipo-card"><div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="in-q" type="search" placeholder="회사, 분야, 이유로 검색" value="${esc(inS.q)}" autocomplete="off" aria-label="검색"></div>
     </div>
       <div class="ipo-filter rd-finf"><div class="rd-fing"><span class="rd-finl">투자 방식</span><div class="seg" role="group">${['', ...inAgs(d)].map((v) => `<button type="button" data-in-ag="${esc(v)}" class="${inS.ag === v ? 'on' : ''}" aria-pressed="${inS.ag === v}">${v ? esc(v) : '전체'}</button>`).join('')}</div></div>
         <div class="rd-fing"><span class="rd-finl">상장 여부</span><div class="seg" role="group">${IN_LS.map(([v, t]) => `<button type="button" data-in-ls="${v}" class="${inS.ls === v ? 'on' : ''}" aria-pressed="${inS.ls === v}">${t}</button>`).join('')}</div></div></div>
+      ${gps.length > 1 ? `<div class="in-gps" role="group" aria-label="구분">${[['', 0], ...gps].map(([v, n]) => `<button type="button" data-in-gp="${esc(v)}" class="${inS.gp === v ? 'on' : ''}" aria-pressed="${inS.gp === v}">${v ? `${esc(v)} <span>${n}</span>` : '전체'}</button>`).join('')}</div>` : ''}
       <div class="ipo-body" id="in-pbody">${inPicksBody(d)}</div></section>
     ${d.watch.length ? `<section class="card in-watch"><div class="card-head"><h2>관찰</h2><span class="meta">${d.watch.length}곳</span></div><div class="card-body">${inTable(['회사', '관찰 이유'], d.watch.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.why ? esc(x.why) : IN_NA}</td></tr>`), ' in-tbl-1')}</div></section>` : ''}`;
 }
@@ -319,6 +323,8 @@ async function renderIndPicks(host, key) {
   root.addEventListener('click', async (ev) => {
     const t = ev.target, ls = t.closest('[data-in-ls]');
     if (ls) { inS.ls = ls.dataset.inLs; root.querySelectorAll('[data-in-ls]').forEach((b) => { b.classList.toggle('on', b === ls); b.setAttribute('aria-pressed', b === ls); }); redraw(); return; }
+    const gp = t.closest('[data-in-gp]');
+    if (gp) { inS.gp = gp.dataset.inGp; root.querySelectorAll('[data-in-gp]').forEach((b) => { b.classList.toggle('on', b === gp); b.setAttribute('aria-pressed', b === gp); }); redraw(); return; }
     const ag = t.closest('[data-in-ag]');
     if (ag) { inS.ag = ag.dataset.inAg; root.querySelectorAll('[data-in-ag]').forEach((b) => { b.classList.toggle('on', b === ag); b.setAttribute('aria-pressed', b === ag); }); redraw(); return; }
     const pb = t.closest('[data-in-pipe]');
@@ -343,7 +349,7 @@ async function renderIndPicks(host, key) {
 // 파이프라인 '원래 탭으로'(pipeline.js ppGoTab): ref ind:<산업>:<이름> → 그 산업 주목 기업에서 그 회사를 펼침
 function indFocus(ref) {
   const m = /^ind:([\w-]+):(.+)$/.exec(String(ref || '')); if (!m) return '';
-  Object.assign(inS, { q: '', ls: '', ag: '', focus: ref }); inS.open.add(ref); viewSet('in.rsn', inS.open);
+  Object.assign(inS, { q: '', ls: '', ag: '', gp: '', focus: ref }); inS.open.add(ref); viewSet('in.rsn', inS.open);
   ui.indKey = m[1]; viewSet('ind.key', m[1]);
   return `#industry/${m[1]}/ipick`;
 }
@@ -418,7 +424,7 @@ TAB_INFO['industry/picks'] = {
     ['무엇인가', ['그 산업에서 우리 투자 방식(Pre-IPO, 시리즈B 이상 성장투자, 구주, 메자닌, 바이아웃)에 맞는 회사를 점수 높은 순으로 모은 것입니다. 관찰은 아직 점수를 매기지 않고 지켜보는 회사입니다.']],
     ['어떻게 보나', [
       '회사를 누르면 팩트시트가 새 창으로 열립니다. 이유 보기를 누르면 주목 이유, 자세한 투자 단계, 위험, 상장 일정, 출처가 그 자리에 펼쳐집니다.',
-      '필터에서 투자 방식과 상장 여부를 고릅니다.',
+      '필터에서 투자 방식과 상장 여부를 고릅니다. K뷰티는 검색 아래 줄에서 뷰티 브랜드, 향수, 용기 같은 구분으로도 고릅니다.',
       '매출과 누적 투자는 공시로 맞춰 본 리서치 값이고, 없으면 팩트시트 값입니다. 매출은 2025년 기준이고 다른 해면 연도를 붙입니다.',
       '주목 기업에 새로 오른 회사는 팩트시트가 자동으로 요청되고 매일 11:00, 16:00에 만들어집니다. 바뀜 표시는 이번 갱신에서 내용이 바뀐 회사입니다.',
       '파이프라인에 올리기를 누르면 출처 산업 리서치로 파이프라인에 올라갑니다.',

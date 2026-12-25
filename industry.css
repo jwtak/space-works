@@ -205,3 +205,15 @@ a.in-nw-t:hover { color: var(--primary); text-decoration: underline; text-underl
   .in-bar-t { grid-column: 1 / -1; grid-row: 2; height: 8px; margin-top: var(--sp-1); }
   .in-srcs .uf-srcs { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 주목 기업 구분(뷰티 브랜드, 향수, 용기 등) 단추 줄. 필터 접기(filt.js)에 안 들어가게 .ipo-filter 밖에 둠. 폰은 한 줄로 옆으로 밈 */
+.in-gps { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
+.in-gps button { flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--text2); font: inherit; font-size: var(--fs-md); white-space: nowrap; cursor: pointer; }
+.in-gps button:hover:not(.on) { background: var(--hover); }
+.in-gps button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.in-gps button span { margin-left: 2px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .in-gps { flex-wrap: nowrap; padding: 12px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .in-gps::-webkit-scrollbar { display: none; }
+  .in-gps button { height: 44px; padding: 0 14px; }
+}
