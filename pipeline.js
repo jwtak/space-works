@@ -33,7 +33,7 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '단계는 목록의 단계 칸을 눌러 바꿉니다. 드롭이나 완료로 바꾼 딜은 목록에서 빠지고 위의 드롭, 완료 칸에서 볼 수 있습니다.',
     '회사를 누르면 그 딜 화면이 브라우저 새 탭으로 열립니다. 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료가 위에서 아래로 이어집니다.',
     '검토 노트, 딜 노트, 자료는 공용 폴더 06. 진행중인 딜 안의 딜 폴더 하나에 모입니다.',
-    '주간회의 진행중인 딜은 01. 진행중인 딜 폴더에 \'번호. 회사명(구분)\'으로 있고, 번호는 주간회의 순서입니다. 주간회의에 아직 없는 딜은 00. 발굴 단계 폴더에 올린 순서 번호로, 그만 본 딜은 99. DROP 폴더에 번호 없이 있습니다.',
+    '주간회의 진행중인 딜은 01. 진행중인 딜 폴더에 \'번호. 회사명(분류)\'로 있습니다. 분류는 M&A, Pre-IPO, Growth Cap 셋이고, 번호는 주간회의 순서입니다. 주간회의에 아직 없는 딜은 00. 발굴 단계 폴더에 올린 순서 번호로, 그만 본 딜은 99. DROP 폴더에 번호 없이 있습니다.',
     '딜 폴더 번호와 자리는 매주 화요일 오후 1시에 자동으로 정리됩니다.',
     '딜 노트는 그 폴더의 02. 작성자료에 저장되고 업무일지·회의록 목록에도 \'딜\' 표시로 함께 보입니다.',
     '파이프라인에 올린 딜은 팩트시트를 자동으로 요청합니다. 오전 11시와 오후 4시에 만들어집니다.',
@@ -426,9 +426,15 @@ function ppFsAuto() {
   fqLoad().then(() => fqEnsure(list.map((x) => ({ key: ppFsKey(x), name: x.name, label: ppFsLabel(x), hint: ppFsHint(x) })))).catch(() => {}); // 키는 요청 목록을 읽은 뒤에 정한다(ppFsHas)
 }
 const ppSafe = (v) => String(v || '').replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim();
-// 새 딜 폴더 = 00. 발굴 단계/회사명(구분). 회사명은 딜 이름에서 괄호 부분을 뺀 것(여신티켓(패스트레인) → 여신티켓)
+// 새 딜 폴더 = 00. 발굴 단계/회사명(분류). 회사명은 딜 이름에서 괄호 부분을 뺀 것(여신티켓(패스트레인) → 여신티켓)
+// 폴더 괄호 = M&A, Pre-IPO, Growth Cap(12/25 사용자). 분류를 따르고 비면 구분으로 정함. deal_order.py category와 같은 규칙
+const ppDirCat = (x) => {
+  const t = ppType(x), k = String(x.kind || ''); if (!k) return '';
+  if (t) return t === '바이아웃' ? 'M&A' : t;
+  return /buy ?-?out|bolt|m&a|바이아웃|볼트온/i.test(k) ? 'M&A' : /pre-?ipo/i.test(k) ? 'Pre-IPO' : /growth|series|시리즈/i.test(k) ? 'Growth Cap' : k;
+};
 const ppDealDir = (x) => {
-  const co = ppSafe(String(x.name || '').replace(/\([^)]*\)/g, ' ')) || ppSafe(x.name), k = ppSafe(x.kind).replace(/[()]/g, '');
+  const co = ppSafe(String(x.name || '').replace(/\([^)]*\)/g, ' ')) || ppSafe(x.name), k = ppSafe(ppDirCat(x)).replace(/[()]/g, '');
   return `${PP_DEAL_DIR}/${co}${k ? `(${k})` : ''}`;
 };
 // 딜 폴더 이름에서 회사명만(검토 노트, 딜 노트 파일 이름): 앞 번호(01. 02-1.)와 옛 (섹터)를 빼고, 구분이 있으면 끝의 (구분)도 뺀다
