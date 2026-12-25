@@ -177,10 +177,12 @@
 .ce-tbl th:nth-child(1) { width: 16%; } .ce-tbl th:nth-child(2) { width: 22%; }
 .ce-card h2 { white-space: nowrap; }
 
-/* 법인카드 탭(2026-12-25, cashcard.js): 사용처, 용도는 넓게, 값 열 다섯은 같은 폭 */
-.ck-tbl th:nth-child(3) { width: 21%; } .ck-tbl th:nth-child(6) { width: 26%; }
+/* 법인카드 탭(2026-12-25, cashcard.js): 사용처, 용도는 넓게, 값 열 여섯은 같은 폭 */
+.ck-tbl th:nth-child(3) { width: 19%; } .ck-tbl th:nth-child(6) { width: 23%; }
 .ck-tbl td { word-break: keep-all; } .ck-card h2 { white-space: nowrap; }
 .ck-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--fill); font-size: var(--fs-md); line-height: var(--lh-md); }
+.ck-rc { list-style: none; margin: 0; padding: 0; } .ck-rc li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: var(--fs-md); } .ck-rc li > :first-child { min-width: 0; overflow-wrap: anywhere; } .ck-rc .btn { flex: none; } .ck-rc + .btn { display: inline-flex; align-self: flex-start; justify-self: start; width: max-content; margin: 4px 0 0; }
+.ck-tbl a, .ck-rc a { color: var(--primary); }
 .ck-info dt { color: var(--text3); } .ck-info dd { margin: 0; }
 @media (max-width: 720px) {
   .ck-card .cs-unit { display: none; }
