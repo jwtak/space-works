@@ -229,7 +229,8 @@ function csAccEdit(id) {
     <div class="cs-pair"><div class="field"><label>잔고</label><input class="input cs-money" name="bal" value="${x.bal === '' ? '' : csWon(x.bal)}" inputmode="numeric" autocomplete="off"></div>
       <div class="field"><label>잔고 기준일</label><input class="input" type="date" name="balAt" value="${esc(x.balAt || '')}"></div></div>
     ${lb ? `<div class="cs-lb">거래내역 잔액 <b class="cs-n">${csWon(lb.bal)}</b> <span class="cs-sub">${yymd(lb.date)}</span><button type="button" class="btn sm" data-lb>적용</button></div>` : ''}
-    <div class="field"><label>만기</label><input class="input" type="date" name="due" value="${esc(x.due || '')}"></div>
+    <div class="cs-pair"><div class="field"><label>만기</label><input class="input" type="date" name="due" value="${esc(x.due || '')}"></div>
+      <div class="field"><label>운용 배분 항목</label><select class="select" name="al"><option value="">없음</option>${(CS.f.plan.d.alloc || []).map((a) => `<option value="${esc(a.id)}" ${a.id === x.al ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div></div>
     <div class="field"><label>메모</label><input class="input" name="memo" value="${esc(x.memo || '')}" maxlength="200" autocomplete="off"></div>
     <div class="cs-foot">${x.id ? '<button type="button" class="btn ghost cs-del" data-del>삭제</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
     const f = el.querySelector('form');
@@ -248,7 +249,7 @@ function csAccEdit(id) {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f));
       if (v.last4 && !/^\d{4}$/.test(v.last4)) { toast('계좌번호는 끝 4자리만'); return; }
-      const rec = { id: x.id || uid(), name: v.name.trim(), bank: v.bank.trim(), kind: v.kind, last4: v.last4, bal: csNum(v.bal), balAt: fixYmd(v.balAt) || today(), balSrc: src, rate: v.rate.trim() === '' ? '' : Number(v.rate.replace(/[^\d.]/g, '')) || 0, due: fixYmd(v.due) || '', memo: v.memo.trim() };
+      const rec = { id: x.id || uid(), name: v.name.trim(), bank: v.bank.trim(), kind: v.kind, last4: v.last4, bal: csNum(v.bal), balAt: fixYmd(v.balAt) || today(), balSrc: src, rate: v.rate.trim() === '' ? '' : Number(v.rate.replace(/[^\d.]/g, '')) || 0, due: fixYmd(v.due) || '', memo: v.memo.trim(), ...(v.al ? { al: v.al } : {}) };
       close();
       csAct('acc', (d) => { const i = d.items.findIndex((a) => a.id === rec.id); if (i >= 0) d.items[i] = rec; else d.items.push(rec); });
     });
@@ -593,11 +594,20 @@ function csActual(ym) { // 그 달 분류별 실제 금액(지출 분류는 출�
 }
 // 운전자본 줄: plan.json wc에 화면 계산 때만 계획 연결이 없는 미지급 세금계산서를 더한다(cashinv.js ciWcVirt, 저장 안 함)
 const csWcAll = () => [...(CS.f.plan.d?.wc || []), ...(typeof ciWcVirt === 'function' && CS.f.inv?.d ? ciWcVirt() : [])];
+// 이미 나간 항목(2026-12-25): 잔고가 실제 값일 때 예측에서 또 빼지 않게. 이체 요청 탭의 '이체 완료' 줄과 이번 달에 지급 완료된 세금계산서의 계획 항목
+function csPaidSet() {
+  const s = new Set(), ym0 = csThisYm();
+  if (!csTotal()) return s; // 계좌 등록 전에는 운용 배분 합계에서 출발하니 그대로 뺌
+  for (const [m, M] of Object.entries(CS.f.xf.d?.mons || {})) for (const [ref, r] of Object.entries(M.rows || {})) if (r.st === '이체 완료' && !r.off && (ref.startsWith('w:') || (ref.startsWith('p:') && m === ym0))) s.add(ref);
+  if (typeof ciLive === 'function' && CS.f.inv?.d) for (const x of ciLive()) if (x.st === '지급 완료' && x.pid && x.pid !== '-' && ciPayYm(x) === ym0) s.add(`p:${x.pid}`);
+  return s;
+}
 function csForecast(n = 12) { // rows[].by: 항목별 금액('p:'+계획 id, 'w:'+받을 돈·줄 돈 id), rows[].iv: 세금계산서 금액으로 바뀐 칸
   const P = CS.f.plan.d, W = csWcAll(), ym0 = csThisYm(), act0 = csActual(ym0), used = new Map(), rows = [];
   // 계획 항목에 연결한 세금계산서(cashinv.js ciPlanMap): 그 달 값은 세금계산서 합계, 한 번짜리 항목은 원래 달 대신 세금계산서 달로
   const IV = typeof ciPlanMap === 'function' && CS.f.inv?.d ? ciPlanMap() : { m: new Map(), paid: new Map() };
   for (const [c, v] of IV.paid) used.set(c, (used.get(c) || 0) + v); // 이번 달 거래 짝까지 맞춘 몫은 '이미 오간 금액'에서 다시 빼지 않음
+  const done0 = csPaidSet();
   let bal = csStart();
   for (let i = 0; i < n; i++) {
     const ym = csYmAdd(ym0, i), by = new Map(), iv = new Set();
@@ -608,17 +618,18 @@ function csForecast(n = 12) { // rows[].by: 항목별 금액('p:'+계획 id, 'w:
       let a = hit ? ov.get(ym) : Number(p.amt) || 0;
       if (hit) iv.add(`p:${p.id}`);
       if (i === 0 && p.cat) { const done = act0.get(p.cat) || 0, u = used.get(p.cat) || 0, take = Math.min(a, Math.max(0, done - u)); used.set(p.cat, u + take); a -= take; } // 이번 달은 이미 나간·들어온 만큼 뺀다
+      if (i === 0 && done0.has(`p:${p.id}`)) continue;
       by.set(`p:${p.id}`, a);
       if (p.type === '수입') inn += a; else out += a;
     }
     const gap = csGap(ym); if (gap) { by.set('x:gap', gap); out += gap; }
-    for (const w of W) { const wy = w.due ? csYm(w.due) : ym0; if ((i === 0 && wy <= ym0) || wy === ym) { by.set(`w:${w.id}`, Number(w.amt) || 0); if (w.type === '받을 돈') inn += Number(w.amt) || 0; else out += Number(w.amt) || 0; } }
+    for (const w of W) { if (done0.has(`w:${w.id}`)) continue; const wy = w.due ? csYm(w.due) : ym0; if ((i === 0 && wy <= ym0) || wy === ym) { by.set(`w:${w.id}`, Number(w.amt) || 0); if (w.type === '받을 돈') inn += Number(w.amt) || 0; else out += Number(w.amt) || 0; } }
     bal += inn - out; rows.push({ ym, inn, out, bal, by, iv });
   }
   const avg = (t) => { let s = 0; for (let i = 0; i < 12; i++) { const ym = csYmAdd(ym0, i); for (const p of P.items) if (p.type === t && csOccurs(p, ym)) s += Number(p.amt) || 0; } return s / 12; };
   let gapS = 0; for (let i = 0; i < 12; i++) gapS += csGap(csYmAdd(ym0, i));
   const aOut = avg('지출') + gapS / 12, aIn = avg('수입'), burn = aOut - aIn;
-  const tied = W.reduce((s, w) => s + (w.type === '받을 돈' ? -1 : 1) * (Number(w.amt) || 0), 0); // 출자 약정, 보증금, 미지급금은 이미 쓸 곳이 정해진 돈
+  const tied = W.filter((w) => !done0.has(`w:${w.id}`)).reduce((s, w) => s + (w.type === '받을 돈' ? -1 : 1) * (Number(w.amt) || 0), 0); // 출자 약정, 보증금, 미지급금은 이미 쓸 곳이 정해진 돈
   return { rows, aOut, aIn, burn, runway: burn > 0 ? Math.max(0, csStart() - tied) / burn : null, short: rows.find((r) => r.bal < 0)?.ym || '' };
 }
 /* 자금 점검(2026-12-06 사용자 "기준을 찾아서, 돈을 잘 쓰고 있는지"): 지표와 기준값 근거는 01. 법인 설립\자금 점검 조사\ A(운영비), B(정책 LP 재무 요건), C(재무관리 지표).
@@ -809,6 +820,27 @@ function csSaveEdit(id) {
     });
   });
 }
+/* 현재 상황(2026-12-25 사용자 "자금계획, 점검 전에 현재 상황(실제 현재 집행)이 먼저 나와야"): 자금계획 탭 맨 위.
+   ① 운용 배분 계획과 계좌 탭의 실제 잔고(계좌의 al = 배분 항목 id) ② 이번 달 이체 요청 목록의 집행 여부. 급여는 목록에 넣지 않음(잔고에만 반영) */
+function csNowHTML() {
+  const A = CS.f.plan.d.alloc || [], xs = csAccs(), ids = new Set(A.map((a) => a.id)), n = (v, b = '') => `<span class="cs-n ${b}">${csWon(v)}</span>`, num = (L, k) => L.reduce((s, x) => s + (Number(x[k]) || 0), 0);
+  if (!A.length && !xs.length) return '';
+  const row = (name, pl, L) => {
+    const cur = num(L, 'bal'), df = cur - (pl || 0), at = L.map((x) => x.balAt).filter(Boolean).sort().pop();
+    const st = !L.length ? ['가입 전', 'line'] : pl && cur > pl * 1.1 ? ['옮기기 전', 'amber'] : ['운용 중', 'green'];
+    return `<tr>${csTd('통장, 상품', `<span class="name">${esc(name)}</span>`)}${csTd('계획', pl == null ? '' : n(pl))}${csTd('현재', `<b class="cs-n">${csWon(cur)}</b>`)}${csTd('차이', pl == null ? '' : n(df, df < 0 ? 'cs-neg' : ''))}${csTd('기준일', at ? `<span class="cs-n">${yymd(at)}</span>` : '')}${csTd('상태', `<span class="chip ${st[1]}">${st[0]}</span>`)}</tr>`;
+  };
+  const rest = xs.filter((x) => !ids.has(x.al)), pT = num(A, 'amt'), cT = csTotal(), lastAt = xs.map((x) => x.balAt).filter(Boolean).sort().pop();
+  const now = `<section class="card"><div class="card-head"><h2>현재 상황${lastAt ? `<span class="cs-cardsum">${yymd(lastAt)} 잔고</span>` : ''}</h2><div class="act"><span class="cs-unit">단위: 원</span><button type="button" class="btn sm" data-cst="accounts">계좌</button></div></div>
+    <table class="tbl cs-tbl cs-now"><thead><tr><th>통장, 상품</th><th>계획</th><th>현재</th><th>차이</th><th>기준일</th><th class="chip-col">상태</th></tr></thead><tbody>${A.map((a) => row(a.name, Number(a.amt) || 0, xs.filter((x) => x.al === a.id))).join('')}${rest.map((x) => row(x.name, null, [x])).join('')}
+    <tr class="cs-totr">${csTd('통장, 상품', '합계')}${csTd('계획', `<b class="cs-n">${csWon(pT)}</b>`)}${csTd('현재', `<b class="cs-n">${csWon(cT)}</b>`)}${csTd('차이', `<b class="cs-n ${cT < pT ? 'cs-neg' : ''}">${csWon(cT - pT)}</b>`)}${csTd('기준일', '')}${csTd('상태', '')}</tr></tbody></table></section>`;
+  const ym = csThisYm(), inv = (r) => (r.inv ? (CS.f.inv.d.items || []).find((x) => x.id === r.inv) : null);
+  const L = (typeof xfRows === 'function' ? xfRows(ym) : []).map((r) => { const x = inv(r), ok = r.st === '이체 완료'; return { ...r, ok, d: (ok && (x?.paid || r.paid)) || XFE.payDay(ym) }; }).filter((r) => !r.off || (r.ok && r.inv)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  if (!L.length) return now;
+  const okL = L.filter((r) => r.ok);
+  return `${now}<section class="card"><div class="card-head"><h2>${Number(ym.slice(5))}월 집행<span class="cs-cardsum">완료 ${okL.length}건 ${csWon(num(okL, 'amt'))}원${okL.length < L.length ? `, 남은 ${L.length - okL.length}건 ${csWon(num(L, 'amt') - num(okL, 'amt'))}원` : ''}</span></h2><div class="act"><button type="button" class="btn sm" data-cst="xfer">이체 요청</button></div></div>
+    <table class="tbl cs-tbl cs-nowx"><thead><tr><th>내용</th><th>받는 곳</th><th>금액</th><th>날짜</th><th class="chip-col">상태</th></tr></thead><tbody>${L.map((r) => `<tr>${csTd('내용', `<span class="name">${esc(r.desc || r.to)}</span>`)}${csTd('받는 곳', esc(r.to))}${csTd('금액', n(r.amt))}${csTd('날짜', `<span class="cs-n">${yymd(r.d)}</span>`)}${csTd('상태', r.ok ? '<span class="chip green">집행</span>' : xfStChip({ ...r, off: false }))}</tr>`).join('')}</tbody></table></section>`;
+}
 function csPlanHTML() {
   const P = CS.f.plan.d, f = csForecast(), tot = csTotal(), W = csWcAll();
   const recv = W.filter((w) => w.type === '받을 돈').reduce((s, w) => s + (Number(w.amt) || 0), 0), pay = W.filter((w) => w.type === '줄 돈').reduce((s, w) => s + (Number(w.amt) || 0), 0), cmt = P.wc.filter((w) => w.type === '출자 약정').reduce((s, w) => s + (Number(w.amt) || 0), 0), dep = P.wc.filter((w) => w.type === '보증금').reduce((s, w) => s + (Number(w.amt) || 0), 0);
@@ -824,7 +856,7 @@ function csPlanHTML() {
     ${W.length ? `<table class="tbl cs-tbl cs-fold cs-wct"><thead><tr><th>항목</th><th>구분</th><th>금액</th><th>예정일</th></tr></thead><tbody>
       ${W.map((w) => w.inv ? `<tr class="row" data-ivgo="${esc(w.inv)}">${csTd('항목', `<span class="name">${esc(w.name)}</span>`)}${csTd('구분', '미지급금')}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}</tr>` : `<tr class="row" data-wrow="${esc(w.id)}" aria-expanded="false">${csTd('항목', `<span class="name">${esc(w.name.replace(/\s*\S+$/, ''))}${/\s/.test(w.name) ? ' ' : ''}<span class="cs-tail">${esc(w.name.match(/\S+$/)?.[0] || w.name)}<span class="cs-tog" aria-hidden="true"></span></span></span>`)}${csTd('구분', esc(CS_WC_LBL[w.type] || w.type))}${csTd('금액', `<span class="cs-n">${csWon(w.amt)}</span>`)}${csTd('예정일', w.due ? `<span class="cs-n">${yymd(w.due)}</span>` : '')}</tr>
       <tr class="cs-adet" data-wdet="${esc(w.id)}" hidden><td colspan="4"><div class="cs-adet-in"><dl><dt>메모</dt><dd>${esc(w.memo || '없음')}</dd></dl><button type="button" class="btn sm" data-wedit="${esc(w.id)}">고치기</button></div></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
-  return tiles + csCheckHTML(f) + csSheetHTML() + csAllocHTML() + plan + csPayHTML() + csPvaHTML() + wc + csSaveHTML();
+  return csNowHTML() + tiles + csCheckHTML(f) + csSheetHTML() + csAllocHTML() + plan + csPayHTML() + csPvaHTML() + wc + csSaveHTML();
 }
 /* 결제 수단별 월 지출(2026-12-14 대표님 "임차료, 인건비는 계좌이체지? 그거 제외하고 합산 한번 해볼래?"): 매월 지출 항목만 결제 수단(plan.items pay: '카드'|'계좌이체', 없으면 미정)별로.
    기준 달 = 매월 지출 항목이 모두 시작된 달(이번 달보다 앞이면 이번 달), 그 달에 나가는 항목만. 월세(분류 임차료 중 이름에 월세)와 인건비(분류 급여, 4대보험 또는 이름에 인건비, 급여)는 셋째 칸에서 뺌. 관리비는 대표님 목록대로 비용에 둠 */
@@ -1006,6 +1038,7 @@ document.addEventListener('drop', (e) => {
 TAB_INFO.cash = {
   title: '자금',
   rows: [
+    ['현재 상황', ['자금계획 탭 맨 위. 운용 배분 계획과 계좌 탭의 실제 잔고를 나란히 보임. 계좌를 고칠 때 운용 배분 항목을 고르면 그 줄에 들어감', '이번 달 집행은 이체 요청 탭의 목록과 상태. 급여와 카드 사용액은 목록에 없고 잔고에만 반영', '이체 완료로 바꾼 항목은 월별 표의 이번 달 유출과 런웨이에서 다시 빼지 않음']],
     ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표, 비용 절감 표, 운전자본 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록으로 맨 아래에 접혀 있고, 제목을 누르면 펼쳐짐. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = (현금성 자산 - 출자 약정, 보증금, 미지급금) / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '자금 점검은 런웨이, 결성 여유, 자본잠식률, 소진 속도, 1인당 운영비, 임차 비용, 결제 통장, 운용 금리를 업계 기준과 비교. 줄을 누르면 근거가 펼쳐짐. 월 운영비 계획과 기준금리는 기준 고치기에서 바꾸고, 월 운영비 계획에서 고정비 표에 없는 몫은 월별 표에 인건비 등 기타 운영비로 들어감', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
     ['계좌', ['예치 통장, CMA, 정기예금을 직접 등록. 계좌번호는 끝 4자리만', '잔고는 직접 고치거나, 은행 거래내역을 올리면 그 계좌의 마지막 잔액으로 바뀜', '만기 30일 안은 주황색']],
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],

@@ -118,6 +118,8 @@
 .cs-plan th:nth-child(1) { width: 26%; }
 .cs-pays th:nth-child(1) { width: 16%; } .cs-pays th:nth-child(2), .cs-pays th:nth-child(3) { width: 18%; }
 .cs-wct th:nth-child(1) { width: 34%; }
+.cs-now th:nth-child(1), .cs-nowx th:nth-child(1) { width: 26%; } .cs-nowx th:nth-child(2) { width: 26%; } .cs-now td, .cs-nowx td { word-break: keep-all; }
+.cs-now .cs-totr td { border-top: 1px solid var(--line2); }
 .cs-save th:nth-child(1) { width: 15%; } .cs-save th:nth-child(2) { width: 19%; } .cs-save th:nth-child(3) { width: 23%; } .cs-save th:nth-child(4) { width: 11%; } .cs-save th:nth-child(5) { width: 22%; } .cs-save th:nth-child(6) { width: 10%; }
 @media (max-width: 760px) {
   #cs-body .card > .empty, #cs-body .cs-savebody > .empty { padding-left: 16px; padding-right: 16px; }
