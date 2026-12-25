@@ -640,23 +640,48 @@ const csRecur = (ym) => (CS.f.plan.d.items || []).reduce((s, p) => s + (p.type !
 const csGap = (ym) => { const o = Number(csChk().opex) || 0; return o ? Math.max(0, o - csRecur(ym)) : 0; }; // 월 운영비 계획 가운데 계획 표에 따로 없는 몫(인건비 등)
 const csRate = (s) => { const m = String(s || '').match(/(\d+(?:\.\d+)?)\s*%/); return m ? Number(m[1]) : null; };
 const csFoldName = (s) => `<span class="name">${esc(s.replace(/\s*\S+$/, ''))}${/\s/.test(s) ? ' ' : ''}<span class="cs-tail">${esc(s.match(/\S+$/)?.[0] || s)}<span class="cs-tog" aria-hidden="true"></span></span></span>`;
+const CS_VAR = ['접대비', '여비교통비', '소모품비', '도서인쇄비', '교육훈련비', '차량유지비', '기타 지출']; // 변동비로 보는 분류(자금 점검)
 const CS_BM = { call: '콜금리', cd: 'CD 91일', ktb1: '국고채 1년' };
 function csCheckHTML(f) {
   const P = CS.f.plan.d, c = csChk(), bm = c.bm || {}, opex = Number(c.opex) || 0, heads = Number(c.heads) || 0, cap = csCap(), ym0 = csThisYm(), rows = [];
   const add = (name, val, std, st, why) => rows.push({ name, val, std, st, why });
   const lv = (v, good, warn, hi = true) => (hi ? (v >= good ? '좋음' : v >= warn ? '주의' : '위험') : (v <= good ? '좋음' : v <= warn ? '주의' : '위험'));
   const rw = f.runway;
-  add('런웨이', rw == null ? '흑자' : `${rw >= 100 ? '100+' : rw.toFixed(1)}개월`, '18개월 이상 좋음, 12개월 미만 위험', rw == null ? '좋음' : lv(rw, 18, 12),
-    '현금성 자산에서 GP 출자 약정, 보증금, 미지급금을 빼고 향후 12개월 월평균 순유출로 나눔. 18개월과 12개월은 스타트업 회계법인 Kruze의 투자자 점수표, 12개월은 감사기준의 계속기업 평가 기간');
+  const nl = opex ? '' : '(인건비 제외)', nlw = opex ? '' : '. 계획에 인건비가 없어 실제보다 길고 좋게 나옴'; // 월 운영비 계획이 비어 있으면 인건비가 빠진 값
+  add(`런웨이${nl}`, rw == null ? '흑자' : `${rw >= 100 ? '100+' : rw.toFixed(1)}개월`, '18개월 이상 좋음, 12개월 미만 위험', rw == null ? '좋음' : lv(rw, 18, 12),
+    '현금성 자산에서 GP 출자 약정, 보증금, 미지급금을 빼고 향후 12개월 월평균 순유출로 나눔. 18개월과 12개월은 스타트업 회계법인 Kruze의 투자자 점수표, 12개월은 감사기준의 계속기업 평가 기간' + nlw);
   const fst = P.wc.filter((w) => w.type === '출자 약정' && w.due).map((w) => csYm(w.due)).sort()[0];
   const mg = rw != null && fst ? rw - csYmDiff(ym0, fst) : null;
-  add('결성 여유', !fst ? '출자 약정 없음' : mg == null ? '흑자' : `${mg >= 100 ? '100+' : mg.toFixed(1)}개월`, '12개월 이상 좋음, 6개월 미만 위험', !fst ? '' : mg == null ? '좋음' : lv(mg, 12, 6),
-    `런웨이에서 첫 GP 출자 약정월(${fst ? csYmTxt(fst) : '없음'})까지 남은 개월을 뺀 값. 첫 출자 약정월을 1호 결성과 첫 관리보수 시점으로 봄. 런웨이가 10～12개월 남았을 때 조달을 준비하고(Kruze) 조달에 3～6개월이 걸린다는(CRV) 기준을 GP에 옮김. 결성이 1년 늦으면 결손이 약 3억 더 쌓임`);
+  add(`결성 여유${nl}`, !fst ? '출자 약정 없음' : mg == null ? '흑자' : `${mg >= 100 ? '100+' : mg.toFixed(1)}개월`, '12개월 이상 좋음, 6개월 미만 위험', !fst ? '' : mg == null ? '좋음' : lv(mg, 12, 6),
+    `런웨이에서 첫 GP 출자 약정월(${fst ? csYmTxt(fst) : '없음'})까지 남은 개월을 뺀 값. 첫 출자 약정월을 1호 결성과 첫 관리보수 시점으로 봄. 런웨이가 10～12개월 남았을 때 조달을 준비하고(Kruze) 조달에 3～6개월이 걸린다는(CRV) 기준을 GP에 옮김. 결성이 1년 늦으면 결손이 약 3억 더 쌓임${nlw}`);
   let loss = 0;
   for (const r of f.rows.slice(0, 12)) for (const [k, a] of r.by) { if (k.startsWith('w:')) continue; loss += P.items.find((x) => `p:${x.id}` === k)?.type === '수입' ? -a : a; }
   const fee = P.items.some((p) => p.type === '수입' && /관리보수/.test(`${p.cat || ''} ${p.name}`)), er = cap ? Math.max(0, loss) / cap * 100 : null;
-  add('12개월 뒤 자본잠식률', er == null ? '-' : `${er.toFixed(0)}%`, '20% 미만 좋음, 40% 이상 위험', er == null ? '' : lv(er, 20, 40, false),
-    `향후 12개월 계획 손실 ${csWon(loss)}원 ÷ 자본금. 잠식률 50% 이상(누적 결손 5억)이면 모태펀드 선정배제, 노란우산 지원 불가, 첫 손실부터 과학기술인공제회 정량평가 감점. 4억 근처에서 증자나 비용 조정을 정함. GP 출자와 보증금은 자산이라 손실에서 뺌${fee ? '' : '. 관리보수 수입이 계획에 없어 보수적으로 계산'}`);
+  add(`12개월 뒤 자본잠식률${nl}`, er == null ? '-' : `${er.toFixed(0)}%`, '20% 미만 좋음, 40% 이상 위험', er == null ? '' : lv(er, 20, 40, false),
+    `향후 12개월 계획 손실 ${csWon(loss)}원 ÷ 자본금. 잠식률 50% 이상(누적 결손 5억)이면 모태펀드 선정배제, 노란우산 지원 불가, 첫 손실부터 과학기술인공제회 정량평가 감점. 4억 근처에서 증자나 비용 조정을 정함. GP 출자와 보증금은 자산이라 손실에서 뺌${fee ? '' : '. 관리보수 수입이 계획에 없어 보수적으로 계산'}${nlw}`);
+  /* 지출 수준과 통제(2026-12-25 사용자 "과도한 지출을 하고 있지는 않은지, 변동비/고정비가 잘 되고 있는지"). 인건비 없이도 볼 수 있는 값만. 근거는 자금 운용 노트 10절
+     고정비 = 매월, 분기, 반기, 매년 계획 항목 가운데 분류가 CS_VAR이 아닌 것, 변동비 = CS_VAR 분류, 일회성 = '한 번' */
+  const man = (v) => `${csWon(Math.round(v / 1e4))}만 원`, exI = P.items.filter((p) => p.type !== '수입' && !/급여|4대보험/.test(p.cat || '') && !/인건비|급여/.test(p.name)), isVar = (p) => CS_VAR.includes(p.cat), once = (p) => (p.freq || '매월') === '한 번';
+  const nx = Array.from({ length: 12 }, (_, i) => csYmAdd(ym0, i + 1)), avg12 = (L) => nx.reduce((t, m) => t + L.reduce((u, p) => u + (csOccurs(p, m) ? Number(p.amt) || 0 : 0), 0), 0) / 12;
+  const pc = heads ? avg12(exI) / heads : null, pr = heads ? avg12(exI.filter((p) => /임차|관리비/.test(p.cat || ''))) / heads : null;
+  add('1인당 월 비용(인건비 제외)', pc == null ? '인원 입력 필요' : man(pc), '291만 원 이하 좋음, 389만 원 넘으면 위험', pc == null ? '' : lv(pc, 291e4, 389e4, false),
+    '다음 달부터 12개월 계획 지출(일회성 포함, 보증금과 출자 제외) ÷ 12 ÷ 인원. 설립 2022～2024, 자본금 30억 이하 창투사 20곳의 2025년 영업비용에서 인건비를 뺀 1인당 월 금액이 중앙값 291만, 상위 4분의 1 경계 389만. 창투사 비용에는 조합 관련 비용도 들어 있어 우리보다 높게 나오는 편');
+  add('1인당 월 임차 비용', pr == null ? '인원 입력 필요' : man(pr), '73만 원 이하 좋음, 144만 원 넘으면 위험', pr == null ? '' : lv(pr, 73e4, 144e4, false),
+    '월세(부가세 포함)와 관리비 ÷ 인원, 다음 달부터 12개월 평균. 같은 창투사 19곳의 1인당 월 임차료 중앙값 73만, 상위 4분의 1 경계 144만');
+  const fixM = avg12(exI.filter((p) => !isVar(p) && !once(p))), varM = avg12(exI.filter((p) => isVar(p) && !once(p))), pm = csYmAdd(ym0, -1), hasTx = CS.f.tx.d.items.some((x) => csYm(x.date) === pm);
+  let vAct = null;
+  if (hasTx) { const a = csActual(pm); vAct = Math.max(0, CS_VAR.reduce((t, k) => t + (a.get(k) || 0), 0) - exI.filter((p) => isVar(p) && once(p) && csOccurs(p, pm)).reduce((t, p) => t + (Number(p.amt) || 0), 0)); }
+  const vr = varM && vAct != null ? vAct / varM * 100 : null;
+  add('고정비와 변동비', `고정 ${man(fixM)}, 변동 ${varM ? `${man(varM)}${vr == null ? '' : `(지난달 ${vr.toFixed(0)}% 사용)`}` : '예산 없음'}`, '변동비 예산 100% 이하 좋음, 120% 넘으면 위험', !varM ? '주의' : vr == null ? '' : lv(vr, 100, 120, false),
+    `월평균. 고정비는 계약대로 나가는 월세, 렌탈, 통신, 기장료, 구독료. 변동비는 ${CS_VAR.join(', ')} 분류의 반복 항목. ${varM ? '지난달 사용은 수입·지출 탭 기준(비품 같은 일회성 제외)' : '변동비 예산이 없으면 많이 쓰는지 판단할 수 없고 위의 1인당 비용도 실제보다 적게 나옴. 고정비·수입 계획에 매월 항목으로 넣으면 계산됨'}. 120%는 재량 지출을 월 20%부터 따지는 실무 기준을 옮긴 것, 고정비 비중 자체의 업계 기준은 못 찾음`);
+  const ivs = typeof ciLive === 'function' && CS.f.inv?.d ? ciLive() : [], m3 = [-2, -1, 0].map((i) => csYmAdd(ym0, i));
+  const fx = ivs.map((x) => [ciPlanOf(x), x]).filter(([p, x]) => p && !once(p) && !isVar(p) && m3.includes(ciPayYm(x)) && csOccurs(p, ciPayYm(x)) && Number(p.amt)).map(([p, x]) => ({ n: p.name, d: (ciAmt(x) / Number(p.amt) - 1) * 100 }));
+  const fw = fx.slice().sort((a, b) => b.d - a.d)[0];
+  add('고정비 계약 대비', !fw ? '첫 청구 뒤' : fw.d <= 0.5 ? `${fx.length}건 모두 계획 이내` : `${fw.n} +${fw.d.toFixed(0)}%`, '5% 이하 좋음, 10% 넘으면 위험', !fw ? '' : lv(fw.d, 5, 10, false),
+    '최근 3개월 세금계산서 금액을 연결된 계획 항목과 비교해 가장 많이 늘어난 것. 월세, 렌탈처럼 계약 금액인 것은 달라지면 안 되고, 관리비는 전기 사용량 때문에 5% 안쪽은 봐줌. 10%는 예산 차이를 따지는 관행');
+  const un = ivs.filter((x) => !ciPlanOf(x) && m3.includes(ciPayYm(x))), unS = un.reduce((t, x) => t + ciAmt(x), 0), unX = un.reduce((t, x) => Math.max(t, ciAmt(x)), 0);
+  add('계획에 없던 지출', un.length ? `${un.length}건 ${csWon(unS)}원` : '없음', '합계 50만 원 이하 좋음, 한 건 100만 원 이상 위험', unX >= 1e6 ? '위험' : unS > 5e5 ? '주의' : '좋음',
+    `최근 3개월 세금계산서 가운데 계획 항목에 연결되지 않은 것${un.length ? `(${un.map((x) => x.sup || '공급자').join(', ')})` : ''}. 50만 원과 100만 원은 월 비용 규모에 맞춰 정한 값. 카드 사용액은 세금계산서가 없어 여기에 안 잡힘`);
   const mons = [...new Set(CS.f.tx.d.items.map((x) => csYm(x.date)))].filter((m) => m < ym0).sort().slice(-3);
   let sp = null;
   if (opex && mons.length) { let a = 0; for (const m of mons) for (const [k, v] of csActual(m)) if (csCatType(k) === '지출') a += v; sp = a / (opex * mons.length) * 100; }
