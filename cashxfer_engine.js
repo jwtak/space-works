@@ -4,7 +4,7 @@
    2026-12-18부터 1주일 전 유선열 대표님께 비용집계표 엑셀(대표님 양식)을 붙여 보내고 대표님이 모회사 자금팀에 전달. 그 전에는 모회사 팀장 앞으로 직접 보냈음.
    비용집계표의 급여 줄은 대표님과 회계법인이 채움(보수 금액은 웍스에 두지 않음).
    지출일 = 그 달 25일, 주말·공휴일이면 전 영업일. 요청일 = 18일, 주말·공휴일이면 전 영업일(01. 법인 설립\자금 운용 노트 8-1).
-   xfer.json { mail{ to[], cc[], greet(첫 인사, 없으면 '팀장님, 매니저님, 안녕하세요.'), note }, acct{ <받는 곳 열쇠>: { to, bank, no, basis } }, mons{ 'YYYY-MM': { rows{ <ref>: { amt, off, st, desc, basis, memo } },
+   xfer.json { mail{ to[], cc[], greet(첫 인사, 없으면 '팀장님, 매니저님, 안녕하세요.'), note }, acct{ <받는 곳 열쇠>: { to, bank, no, basis } }, mons{ 'YYYY-MM': { rows{ <ref>: { amt, off, st, desc, basis, memo, paid(출금일), tx(맞춘 통장 거래) } }, paidp{ 'p:'계획 id: { dt, tx } }(자동이체와 카드 고정비 출금, 00. 대시보드\cash-bal\match.mjs가 넣음),
              add[{ id, to, bank, no, amt, desc, basis, st, memo }], draft{ id, conv, at, by: 'auto'|'hand', n, tot, sent }, auto(자동 실행한 시각) } } }
    ref: 'i:'세금계산서 id, 'p:'계획 항목 id, 'w:'운전자본 id, 'a:'직접 더한 줄. 받는 곳 열쇠: 세금계산서는 'n:'공급자 이름, 계획 'p:'id, 운전자본 'w:'id. 계좌는 한 번 넣으면 다음 달에도 씀
    공개 저장소라 이름, 계좌, 금액은 코드에 두지 않는다(xfer.json에만) */
@@ -73,14 +73,14 @@ const XFE = (() => {
       const linked = live.filter((x) => x.pid === p.id);
       if (linked.some((x) => invM.get(x.id) === m) || ((p.freq || '매월') === '한 번' && linked.length)) continue; // 세금계산서 줄이 대신함
       const ref = `p:${p.id}`, r = R[ref] || {}, key = `p:${p.id}`, a = A[key] || {};
-      out.push({ ref, src: 'plan', key, to: a.to || '', bank: a.bank || '', no: a.no || '', amt0: Number(p.amt) || 0, amt: r.amt ?? (Number(p.amt) || 0), desc: r.desc ?? p.name, basis: r.basis ?? a.basis ?? '', st: r.st || '요청 전', off: !!r.off, memo: r.memo || '' });
+      out.push({ ref, src: 'plan', key, to: a.to || '', bank: a.bank || '', no: a.no || '', amt0: Number(p.amt) || 0, amt: r.amt ?? (Number(p.amt) || 0), desc: r.desc ?? p.name, basis: r.basis ?? a.basis ?? '', st: r.st || '요청 전', off: !!r.off, memo: r.memo || '', paid: r.paid || '' });
     }
     for (const w of P.wc || []) {
       if (!['줄 돈', '보증금', '출자 약정'].includes(w.type) || !w.due || ym(w.due) !== m) continue;
       const ref = `w:${w.id}`, r = R[ref] || {}, key = `w:${w.id}`, a = A[key] || {};
-      out.push({ ref, src: 'wc', key, to: a.to || '', bank: a.bank || '', no: a.no || '', amt0: Number(w.amt) || 0, amt: r.amt ?? (Number(w.amt) || 0), desc: r.desc ?? w.name, basis: r.basis ?? a.basis ?? '', st: r.st || '요청 전', off: !!r.off, memo: r.memo || '', due: w.due });
+      out.push({ ref, src: 'wc', key, to: a.to || '', bank: a.bank || '', no: a.no || '', amt0: Number(w.amt) || 0, amt: r.amt ?? (Number(w.amt) || 0), desc: r.desc ?? w.name, basis: r.basis ?? a.basis ?? '', st: r.st || '요청 전', off: !!r.off, memo: r.memo || '', due: w.due, paid: r.paid || '' });
     }
-    for (const x of mon.add || []) out.push({ ref: `a:${x.id}`, src: 'add', key: '', to: x.to || '', bank: x.bank || '', no: x.no || '', amt0: Number(x.amt) || 0, amt: Number(x.amt) || 0, desc: x.desc || '', basis: x.basis || '', st: x.st || '요청 전', off: false, memo: x.memo || '' });
+    for (const x of mon.add || []) out.push({ ref: `a:${x.id}`, src: 'add', key: '', to: x.to || '', bank: x.bank || '', no: x.no || '', amt0: Number(x.amt) || 0, amt: Number(x.amt) || 0, desc: x.desc || '', basis: x.basis || '', st: x.st || '요청 전', off: false, memo: x.memo || '', paid: x.paid || '' });
     for (const r of out) r.need = !(r.to && r.bank && r.no);
     return out;
   }

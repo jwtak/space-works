@@ -63,7 +63,7 @@ function xfEdit(ref) {
       close();
       if (r.src === 'add') {
         const id = add ? uid() : ref.slice(2);
-        csAct('xf', (d) => { const M = xfMonD(d, m), x = { id, to, bank, no, amt, desc, basis, st, memo }, i = M.add.findIndex((y) => y.id === id); if (i >= 0) M.add[i] = x; else M.add.push(x); });
+        csAct('xf', (d) => { const M = xfMonD(d, m), x = { id, to, bank, no, amt, desc, basis, st, memo }, i = M.add.findIndex((y) => y.id === id); if (i >= 0) Object.assign(M.add[i], x); else M.add.push(x); });
         return;
       }
       csAct('xf', (d) => {

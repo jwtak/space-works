@@ -599,6 +599,7 @@ function csPaidSet() {
   const s = new Set(), ym0 = csThisYm();
   if (!csTotal()) return s; // 계좌 등록 전에는 운용 배분 합계에서 출발하니 그대로 뺌
   for (const [m, M] of Object.entries(CS.f.xf.d?.mons || {})) for (const [ref, r] of Object.entries(M.rows || {})) if (r.st === '이체 완료' && !r.off && (ref.startsWith('w:') || (ref.startsWith('p:') && m === ym0))) s.add(ref);
+  for (const ref of Object.keys(CS.f.xf.d?.mons?.[ym0]?.paidp || {})) s.add(ref); // 통장 출금과 맞춘 자동이체, 카드 고정비
   if (typeof ciLive === 'function' && CS.f.inv?.d) for (const x of ciLive()) if (x.st === '지급 완료' && x.pid && x.pid !== '-' && ciPayYm(x) === ym0) s.add(`p:${x.pid}`);
   return s;
 }
@@ -836,6 +837,8 @@ function csNowHTML() {
     <tr class="cs-totr">${csTd('통장, 상품', '합계')}${csTd('계획', `<b class="cs-n">${csWon(pT)}</b>`)}${csTd('현재', `<b class="cs-n">${csWon(cT)}</b>`)}${csTd('차이', `<b class="cs-n ${cT < pT ? 'cs-neg' : ''}">${csWon(cT - pT)}</b>`)}${csTd('기준일', '')}${csTd('상태', '')}</tr></tbody></table></section>`;
   const ym = csThisYm(), inv = (r) => (r.inv ? (CS.f.inv.d.items || []).find((x) => x.id === r.inv) : null);
   const L = (typeof xfRows === 'function' ? xfRows(ym) : []).map((r) => { const x = inv(r), ok = r.st === '이체 완료'; return { ...r, ok, d: (ok && (x?.paid || r.paid)) || XFE.payDay(ym) }; }).filter((r) => !r.off || (r.ok && r.inv)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  for (const [ref, v] of Object.entries(CS.f.xf.d?.mons?.[ym]?.paidp || {})) { const p = (CS.f.plan.d.items || []).find((x) => `p:${x.id}` === ref); if (p) L.push({ desc: p.name, to: p.pay === '카드' ? '법인카드' : '자동이체', amt: Number(p.amt) || 0, ok: true, d: v.dt }); }
+  L.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   if (!L.length) return now;
   const okL = L.filter((r) => r.ok);
   return `${now}<section class="card"><div class="card-head"><h2>${Number(ym.slice(5))}월 집행<span class="cs-cardsum">완료 ${okL.length}건 ${csWon(num(okL, 'amt'))}원${okL.length < L.length ? `, 남은 ${L.length - okL.length}건 ${csWon(num(L, 'amt') - num(okL, 'amt'))}원` : ''}</span></h2><div class="act"><button type="button" class="btn sm" data-cst="xfer">이체 요청</button></div></div>
@@ -1038,7 +1041,7 @@ document.addEventListener('drop', (e) => {
 TAB_INFO.cash = {
   title: '자금',
   rows: [
-    ['현재 상황', ['자금계획 탭 맨 위. 운용 배분 계획과 계좌 탭의 실제 잔고를 나란히 보임. 계좌를 고칠 때 운용 배분 항목을 고르면 그 줄에 들어감', '이번 달 집행은 이체 요청 탭의 목록과 상태. 급여와 카드 사용액은 목록에 없고 잔고에만 반영', '이체 완료로 바꾼 항목은 월별 표의 이번 달 유출과 런웨이에서 다시 빼지 않음']],
+    ['현재 상황', ['자금계획 탭 맨 위. 운용 배분 계획과 계좌 탭의 실제 잔고를 나란히 보임. 계좌를 고칠 때 운용 배분 항목을 고르면 그 줄에 들어감', '이번 달 집행은 이체 요청 탭의 목록과 상태. 매일 아침 통장 출금과 금액이 같으면 이체 완료로 바뀜. 급여와 카드 사용액은 목록에 없고 잔고에만 반영', '이체 완료로 바꾼 항목은 월별 표의 이번 달 유출과 런웨이에서 다시 빼지 않음']],
     ['자금계획', ['맨 위 표는 항목별 금액을 12개월 또는 8개 분기로 봄. 줄을 누르면 그 항목을 고침', '운용 배분은 자본금을 둘 통장, 상품의 계획. 원천징수 15.4%를 빼 세후 이자를 계산. 줄을 누르면 용도와 설명이 펼쳐지고, 묶음으로 합친 줄은 종목별로 보임. 고치기 단추는 그 안에. 실제 잔고는 계좌 탭', '매달 나가는 고정비와 수입을 주기별로 넣으면 맨 위 표의 기말 현금을 계산. 계좌 등록 전에는 운용 배분 합계에서 출발. 계획 표, 비용 절감 표, 운전자본 표는 줄을 누르면 메모가 펼쳐지고 고치기 단추는 그 안에', '자본금 대비 누적 증감과 잔존율은 운용 배분 합계를 자본금으로 보고 계산', '비용 절감은 고정비와 세금에서 아낄 방법의 목록으로 맨 아래에 접혀 있고, 제목을 누르면 펼쳐짐. 합계는 안 함을 뺀 1년 절감액, 적용으로 바꾼 것은 고정비 계획도 같이 고침','이번 달은 이미 오간 금액을 뺀 남은 계획만 반영', '런웨이 = (현금성 자산 - 출자 약정, 보증금, 미지급금) / (월평균 지출 - 월평균 수입), 향후 12개월 평균', '자금 점검은 런웨이, 결성 여유, 자본잠식률, 소진 속도, 1인당 운영비, 임차 비용, 결제 통장, 운용 금리를 업계 기준과 비교. 줄을 누르면 근거가 펼쳐짐. 월 운영비 계획과 기준금리는 기준 고치기에서 바꾸고, 월 운영비 계획에서 고정비 표에 없는 몫은 월별 표에 인건비 등 기타 운영비로 들어감', '계획 대비 실적은 수입·지출 탭의 분류별 실제 금액과 비교', '순운전자본 = 현금성 자산 + 미수금 - 미지급금. 출자 약정(GP 출자금)과 보증금(돌려받는 자산)은 순운전자본에서 빼고 따로 보임. 미수금, 미지급금, 출자 약정, 보증금은 예정일 달의 현금흐름에도 들어감']],
     ['계좌', ['예치 통장, CMA, 정기예금을 직접 등록. 계좌번호는 끝 4자리만', '잔고는 직접 고치거나, 은행 거래내역을 올리면 그 계좌의 마지막 잔액으로 바뀜', '만기 30일 안은 주황색']],
     ['수입·지출', ['은행 거래내역과 법인카드 이용내역 엑셀(xlsx, xls, csv)을 올림. 같은 거래는 다시 올려도 한 번만 들어감', '열 이름으로 날짜, 내용, 입금, 출금, 잔액(카드는 금액)을 찾고, 못 찾으면 직접 고름. 고른 열은 같은 양식에 다시 씀', '같은 거래처는 지난 분류를 제안(회색). 분류를 고르거나 제안 확정을 누르면 확정', '급여, 상여, 성과급, 퇴직금 거래는 받는 분, 적요, 건별 금액 없이 계좌와 달별 급여 합계 한 줄로만 저장. 그 달 다른 거래의 잔액도 지움. 다른 거래를 급여로 바꾸면 그때 합쳐지고 되돌릴 수 없음', '제외 분류(자본금, 계좌 이체, 카드대금)는 수입, 지출 합계에서 뺌. 카드로 쓴 돈과 그 카드대금 출금이 두 번 잡히지 않게 하려는 것', '장부는 회계법인이 아마란스10에서 작성. 여기 숫자는 월 결산과 맞춰 보는 참고 값']],
