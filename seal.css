@@ -226,7 +226,7 @@
 .sl-view.placing .sl-ov { cursor: crosshair; }
 .sl-pno { position: absolute; right: var(--sp-2); bottom: var(--sp-2); padding: 0 var(--sp-2); border-radius: var(--r-sm); background: rgba(17, 24, 39, .6); color: #fff; font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .sl-mk { position: absolute; display: flex; align-items: center; justify-content: center; border: 2px dashed #DC2626; background: rgba(220, 38, 38, .08); border-radius: var(--r-xs); touch-action: none; user-select: none; }
-.sl-mk.sign { border-color: var(--primary); background: rgba(37, 99, 235, .08); }
+.sl-mk.sign, .sl-mk.name { border-color: var(--primary); background: rgba(37, 99, 235, .08); }
 .sl-mk.edit { cursor: move; }
 .sl-mk.drag { opacity: .85; }
 .sl-mk img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -235,7 +235,7 @@
 .sl-mk img { pointer-events: none; }
 .sl-mk.has-img .sl-mk-t { position: absolute; left: -2px; bottom: calc(100% + 4px); }
 .sl-mk-t { padding: 0 var(--sp-1); border-radius: var(--r-xs); background: rgba(255, 255, 255, .9); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--danger); white-space: nowrap; pointer-events: none; }
-.sl-mk.sign .sl-mk-t { color: var(--primary); }
+.sl-mk.sign .sl-mk-t, .sl-mk.name .sl-mk-t { color: var(--primary); }
 .sl-mk-x { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--ink); color: #fff; font-size: var(--fs-lg); line-height: 24px; cursor: pointer; }
 .sl-mk-rs { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: var(--r-xs); background: var(--ink); cursor: nwse-resize; }
 .sl-mk-w { position: absolute; left: -2px; top: calc(100% + var(--sp-1)); padding: 0 var(--sp-1); border-radius: var(--r-xs); background: var(--danger-soft); border: 1px solid var(--danger); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--danger); white-space: nowrap; pointer-events: none; }
