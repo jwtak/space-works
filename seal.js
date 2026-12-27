@@ -12,7 +12,7 @@
                 work { path, sha, n } 공동 서명 중간본(옛 방식), signed { path, sha, size, at, by, no, srv, copy, send }, cancel { at, by },
                 signed.send { path, sha, size, at, by, srv, copy } 송부용(12/10): 날인본에서 감사 기록 쪽을 뺀 상대방 발송본. 해시는 seal_log step 'ext',
                 flow: 2(12/09 새 방식), imgs[{ who, t, path, sha, by, at }] 날인 자리에 얹을 이미지 사본,
-                comments[{ id, who, at, text(300자) }] 결재선 사람 누구나 언제든 남기는 의견(12/09 하이웍스 의견달기). seal_log에는 안 남김,
+                comments[{ id, who, at, text(300자), re? 답글이면 원댓글 키(의견 id, 결재 의견은 'line:<순번>') }] 결재선 사람 누구나 언제든 남기는 의견(12/09 하이웍스 의견달기). seal_log에는 안 남김,
                 cc[메일] 참조(12/20): 결재선 밖에서 문서를 보고 알림만 받음(결재 요청, 반려, 완료, 의견). 결재 차례와 재알림 없음 }
        12/09 새 방식(flow 2, 사용자 결정 「사용인감은 내가 이미지로 바로 첨부, 대표님은 승인만」):
          기안자가 결재 요청 때 내 도장의 사용인감을 요청 폴더에 사본으로 붙이고(최종 결재자 자리 도장 = 사용인감), 최종 결재자는 승인만.
@@ -1616,23 +1616,26 @@ function slHistItems(r, srv) {
    결재선에 있는 사람(기안자, 승인자, 서명자, 최종 승인자)만 달고, 완료, 반려, 취소 문서에도 닮. 본인 것만 지움. 결재 기록이 아니라 seal_log에는 안 남김 */
 const SL_CMT_MAX = 300;
 const slCanCmt = (r) => isMe(r.by) || r.line.some((s) => isMe(s.who)) || slIsCc(r);
-const slNotes = (r) => [...r.line.filter((s) => s.note).map((s) => ({ who: s.who, at: s.at, text: s.note, s })), ...(r.comments || []).map((c) => ({ who: c.who, at: c.at, text: c.text, c }))]
+// 답글(12/27): 의견과 결재 의견 모두에 달림. key로 원댓글을 가리키고(re), 화면은 답글의 답글도 맨 위 의견 아래 한 단으로 모음. 알림은 그 의견을 쓴 사람에게(서버 seal_notify.ts)
+const slNotes = (r) => [...r.line.flatMap((s, i) => (s.note ? [{ key: `line:${i}`, who: s.who, at: s.at, text: s.note, s }] : [])), ...(r.comments || []).map((c) => ({ key: c.id, re: c.re, who: c.who, at: c.at, text: c.text, c }))]
   .sort((a, b) => (new Date(a.at).getTime() || 0) - (new Date(b.at).getTime() || 0));
-async function slCmtAdd(id, text) {
-  const st = slStamp(), c = { id: uid().slice(0, 8), who: st.by, at: st.at, text: text.slice(0, SL_CMT_MAX) };
-  const x = await slSave((d) => { const y = d.reqs.find((q) => q.id === id); if (!y || !slCanCmt(y)) throw new Error('의견을 달 수 없는 문서입니다'); (y.comments ||= []).push(c); return y; });
+async function slCmtAdd(id, text, re) {
+  const st = slStamp(), c = { id: uid().slice(0, 8), who: st.by, at: st.at, text: text.slice(0, SL_CMT_MAX), ...(re ? { re } : {}) };
+  const x = await slSave((d) => { const y = d.reqs.find((q) => q.id === id); if (!y || !slCanCmt(y)) throw new Error('의견을 달 수 없는 문서입니다'); if (re && !slNotes(y).some((n) => n.key === re)) throw new Error('지워진 의견입니다'); (y.comments ||= []).push(c); return y; });
   slNotify(x, 'cmt', { cid: c.id }); // 기다리지 않음(실패하면 경고와 notifyFail)
   return x;
 }
 async function slCmtDel(id, cid) {
-  return slSave((d) => { const y = d.reqs.find((q) => q.id === id), i = (y?.comments || []).findIndex((c) => c.id === cid); if (i < 0) return y; if (!isMe(y.comments[i].who)) throw new Error('본인 의견만 지울 수 있습니다'); y.comments.splice(i, 1); return y; });
+  return slSave((d) => { const y = d.reqs.find((q) => q.id === id), i = (y?.comments || []).findIndex((c) => c.id === cid); if (i < 0) return y; if (!isMe(y.comments[i].who)) throw new Error('본인 의견만 지울 수 있습니다'); if (y.comments.some((c) => c.re === cid)) throw new Error('답글이 있는 의견은 지울 수 없습니다'); y.comments.splice(i, 1); return y; });
 }
 const slAv = (m) => `<span class="sl-av" aria-hidden="true">${esc((slName(m) || '?').slice(0, 1))}</span>`;
 function slRecHTML(r, srv, tab) {
   if (tab === 'note') {
-    const ns = slNotes(r);
-    const li = (x) => `<li>${slAv(x.who)}<div class="sl-rc"><div class="sl-rh"><b>${esc(slName(x.who))}</b><span class="sl-n">${slWhen(x.at)}</span>${x.s ? `<span class="sl-ha${x.s.st === 'rej' ? ' rej' : ''}">${esc(slDone(x.s, r) || SL_APV[x.s.role])}</span>` : ''}${x.c && isMe(x.who) ? `<button type="button" class="sl-lk sl-cdel" data-cdel="${esc(x.c.id)}">삭제</button>` : ''}</div><div class="sl-hn">${esc(x.text)}</div></div></li>`;
-    return `${ns.length ? `<ul class="sl-rec">${ns.map(li).join('')}</ul>` : '<div class="sl-rec-none">의견 없음</div>'}${slCanCmt(r) ? `<form class="sl-cmt" data-cmt><textarea class="area" name="t" rows="2" maxlength="${SL_CMT_MAX}" placeholder="댓글을 남겨주세요." aria-label="의견"></textarea><button type="submit" class="btn primary">등록</button></form>` : ''}`;
+    const ns = slNotes(r), can = slCanCmt(r), by = new Map(ns.map((n) => [n.key, n]));
+    const root = (x) => { let y = x; for (let k = 0; y.re && by.has(y.re) && k < ns.length; k++) y = by.get(y.re); return y; };
+    const li = (x) => `<li>${slAv(x.who)}<div class="sl-rc"><div class="sl-rh"><b>${esc(slName(x.who))}</b><span class="sl-n">${slWhen(x.at)}</span>${x.s ? `<span class="sl-ha${x.s.st === 'rej' ? ' rej' : ''}">${esc(slDone(x.s, r) || SL_APV[x.s.role])}</span>` : ''}${by.has(x.re) && by.get(x.re) !== root(x) ? `<span class="sl-n">${esc(slName(by.get(x.re).who))}님께</span>` : ''}${can ? `<button type="button" class="sl-lk sl-cre" data-cre="${esc(x.key)}">답글</button>` : ''}${x.c && isMe(x.who) && !ns.some((n) => n.re === x.key) ? `<button type="button" class="sl-lk sl-cdel" data-cdel="${esc(x.c.id)}">삭제</button>` : ''}</div><div class="sl-hn">${esc(x.text)}</div>${root(x) === x ? reps(x) : ''}</div></li>`;
+    const reps = (x) => { const rs = ns.filter((n) => n !== x && root(n) === x); return rs.length ? `<ul class="sl-rep">${rs.map(li).join('')}</ul>` : ''; };
+    return `${ns.length ? `<ul class="sl-rec">${ns.filter((n) => root(n) === n).map(li).join('')}</ul>` : '<div class="sl-rec-none">의견 없음</div>'}${can ? `<form class="sl-cmt" data-cmt><textarea class="area" name="t" rows="2" maxlength="${SL_CMT_MAX}" placeholder="댓글을 남겨주세요." aria-label="의견"></textarea><button type="submit" class="btn primary">등록</button></form>` : ''}`;
   }
   const it = slHistItems(r, srv);
   return it.length ? `<ul class="sl-rec">${it.map((x) => `<li>${slAv(x.who)}<div><div class="sl-rh"><b>${esc(slName(x.who))}</b><span class="sl-n">${slWhen(x.at)}</span><span class="sl-ha${x.act === '반려' ? ' rej' : ''}">${esc(x.act)}</span>${x.srv ? '<span class="sl-hs">서버 기록</span>' : ''}</div>${x.note ? `<div class="sl-hn">${esc(x.note)}</div>` : ''}</div></li>`).join('')}</ul>` : '<div class="sl-rec-none">기록 없음</div>';
@@ -1714,6 +1717,16 @@ function slDoc(host, id) {
       try { const x = await slCmtDel(id, cd.dataset.cdel); if (art.isConnected) cmtDraw(x); } catch (er) { cd.disabled = false; toast(errShow(er.message)); }
       return;
     }
+    const cr = e.target.closest('[data-cre]');
+    if (cr) { // 답글 칸: 한 번에 하나, 다시 누르면 닫힘
+      const k = cr.dataset.cre, o = art.querySelector('.sl-ref'), same = o?.dataset.re === k;
+      if (o?.elements.t.value.trim() && !confirm('쓰던 답글을 지울까요?')) return;
+      o?.remove();
+      if (same) return;
+      cr.closest('.sl-rec > li').querySelector('.sl-rc').insertAdjacentHTML('beforeend', `<form class="sl-cmt sl-ref" data-cmt data-re="${esc(k)}"><textarea class="area" name="t" rows="2" maxlength="${SL_CMT_MAX}" placeholder="답글을 남겨주세요." aria-label="답글"></textarea><button type="submit" class="btn primary">등록</button></form>`);
+      art.querySelector('.sl-ref textarea').focus();
+      return;
+    }
     if (e.target.closest('[data-print]')) { window.print(); return; }
     const rn = e.target.closest('[data-renotify]');
     if (rn) {
@@ -1776,7 +1789,7 @@ function slDoc(host, id) {
     const t = f.elements.t.value.trim(), go = f.querySelector('[type=submit]');
     if (!t) { f.elements.t.focus(); return; }
     go.disabled = true;
-    try { const x = await slCmtAdd(id, t); toast('의견을 남겼습니다'); if (art.isConnected) cmtDraw(x); } catch (er) { go.disabled = false; toast(errShow(er.message)); }
+    try { const re = f.dataset.re, x = await slCmtAdd(id, t, re); toast(re ? '답글을 남겼습니다' : '의견을 남겼습니다'); if (art.isConnected) cmtDraw(x); } catch (er) { go.disabled = false; toast(errShow(er.message)); }
   });
   // 다시 로그인하고 돌아왔으면 고르던 결재 창을 다시 띄움
   if (my && slReauthOk(id)) { let p = null; try { p = JSON.parse(sessionStorage.getItem(slDecKey(id)) || 'null'); } catch { p = null; } if (p) setTimeout(() => { if (art.isConnected) slDecide(r, my, p); }, 50); }
@@ -2060,7 +2073,7 @@ TAB_INFO.seal = {
   rows: [
     ['왼쪽 메뉴', ['작성하기: 날인 요청 쓰기', '대기: 지금 내 차례', '예정: 결재선에 있고 아직 차례 전', '진행: 내가 올렸거나 이미 처리했고 아직 안 끝난 요청', '완료, 반려, 참조, 전체: 문서함', '임시저장: 결재 요청 전에 저장한 내 문서, 나만 보임', '구분: 그 요청에서 내 역할(기안, 승인, 서명, 참조)']],
     ['작성하기', ['기본 설정: 문서 종류, 상대방, 용도, 모회사 거래, 결재 방식, 문서함', '결재선: 기안, 승인, 최종 승인(배청준 대표 고정), 공동 서명이면 서명 행', '참조: 결재 차례 없이 보고 알림만 받음, 유선열 대표 기안이면 탁지원 자동', '별첨: PDF 끌어다 놓기, 첨부 추가', '사용인감 자리: 내 도장의 사용인감이 그 자리에 얹힘, 결재 요청 때 요청에 붙음', '임시저장: 결재선 알림 없이 저장, 다시 열어 고친 뒤 결재 요청', '결재 방식: 순차 결재(승인 뒤 최종 승인), 승인만(날인 자리 없이 승인), 공동 서명(서명자 전원 뒤 최종 승인)', '실물 날인: 법인인감처럼 실제 도장을 찍는 문서를 찍기 전에 결재, 직인 자리와 이미지 없음, 문서마다 날인 부수와 인감증명서 부수', '등기, GP 등록, 은행과 관공서 서류는 실물 날인만', '엑셀 날인 예정 불러오기: 인감대장 비고가 날인 예정인 줄을 문서 목록으로', '승인만: 외부 전자계약처럼 이미 서명한 문서의 대표님 승인용, 사용인감 사본 안 붙음', '문서함: 팀 파일함 폴더 고르기나 경로 붙여 넣기, 비우면 _웍스/날인/문서 번호']],
-    ['문서 보기', ['머리 표: 문서 종류, 문서 번호, 기안 부서, 기안자, 보존 연한, 문서함, 기안 일시, 완료 일시', '문서함: 누르면 SharePoint 폴더가 새 탭으로', '본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 직위, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
+    ['문서 보기', ['머리 표: 문서 종류, 문서 번호, 기안 부서, 기안자, 보존 연한, 문서함, 기안 일시, 완료 일시', '문서함: 누르면 SharePoint 폴더가 새 탭으로', '본문: PDF에 사용인감을 얹은 모습', '승인 전: 미리보기만, 날인본 없음', '결재란: 직위, 도장(승인, 서명, 반려)과 날짜, 이름', '내 차례면 내 칸의 결재 단추로 승인이나 서명, 반려와 의견(300자)', '승인과 서명 직전 다시 로그인', '의견: 결재선에 있는 사람이면 차례, 완료, 반려와 상관없이 등록, 본인 의견만 삭제, 다른 사람에게 메일과 폰 알림', '답글: 의견과 결재 의견마다 답글 단추, 그 의견을 쓴 사람에게 메일과 폰 알림, 답글이 달린 의견은 삭제 안 됨', '이력: 사람, 시각, 처리', '기안복사: 내가 올린 요청을 같은 내용으로 새로 작성']],
     ['날인본', ['최종 승인 때 만들어짐, 대장 번호 부여', '요청 폴더에 저장, 문서함을 따로 골랐으면 그 폴더에도 한 부', '기안자에게 메일과 폰 알림', '끝에 감사 기록 한 쪽: 원본 SHA-256, 결재 이력, 서버 기록 시각, 다시 로그인과 2단계 인증 여부', '날인본 SHA-256은 날인 대장과 웍스 서버 기록', '송부용: 감사 기록 쪽과 웍스 표시를 뺀 상대방 발송본, 날인본과 같은 폴더에 함께 저장', '송부용이 없는 문서는 문서 보기의 송부용 만들기']],
     ['승인만', ['최종 승인 때 날인본, 송부용 없이 감사 기록 한 쪽(감사기록.pdf)만 저장, 대장 번호 부여', '원본은 그대로, 문서함을 따로 골랐으면 원본과 감사 기록을 그 폴더에도 한 부씩', '대장 날인 칸 승인만, 해시는 원본', '기안자에게 메일과 폰 알림']],
     ['법인카드 지출결의서', ['문서 종류에서 고르면 PDF 대신 카드, 사용일, 사용처, 계정과목, 사용 목적, 지출 내역 칸', '카드: 목록에서 고르면 본문에 사용카드 법인(카드사) 끝 4자리', '카드 관리: 별칭, 카드사, 끝 4자리만 저장, 세 분 누구나 고침', '지출 내역: 구매 내역 또는 단가 × 인원, 복리후생비와 접대비를 고르면 단가 × 인원으로', '단가 × 인원: 참석자 이름을 넣으면 인원과 금액 자동, 이름 단추로 우리 회사 참석자 넣고 빼기, 소속 추가로 외부 참석자', '구매 내역: 품명, 수량, 단가, 금액은 자동 계산, 과세면 공급가액과 부가세를 합계에서 나눔', '증빙: 영수증, 카드 전표 첨부', '결재 방식은 승인만 고정, 임시저장과 결재 요청 때 칸 내용으로 원본 PDF 한 쪽을 만듦', '보존 연한 5년, 최종 승인해도 날인 대장에는 안 올라감']],

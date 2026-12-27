@@ -174,6 +174,10 @@
 .sl-rh .sl-cdel { margin-left: auto; font-size: var(--fs-md); color: var(--text3); }
 .sl-cmt { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
 .sl-cmt textarea { flex: 1; min-width: 0; min-height: var(--h-lg); resize: vertical; background: var(--card); }
+.sl-rh .sl-cre { margin-left: auto; font-size: var(--fs-md); color: var(--text3); }
+.sl-rh .sl-cre + .sl-cdel { margin-left: 0; }
+.sl-rec .sl-rep { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
+.sl-rec .sl-rep li { padding: var(--sp-2) 0; border-top: 0; }
 .sl-cmt .btn { flex: none; align-self: flex-start; height: var(--h-lg); }
 
 /* 결재 창 */
@@ -259,7 +263,7 @@
 /* 인쇄: 문서 보기만 */
 @media print {
   body:has(.sl-dv) .side, body:has(.sl-dv) .topbar, body:has(.sl-dv) .tabbar, body:has(.sl-dv) .req, body:has(.sl-dv) .page-head,
-  body:has(.sl-dv) .sl-side, body:has(.sl-dv) .sl-links, body:has(.sl-dv) .sl-rtabs, body:has(.sl-dv) .sl-dview, body:has(.sl-dv) .mh, body:has(.sl-dv) .sl-cmt, body:has(.sl-dv) .sl-cdel { display: none !important; }
+  body:has(.sl-dv) .sl-side, body:has(.sl-dv) .sl-links, body:has(.sl-dv) .sl-rtabs, body:has(.sl-dv) .sl-dview, body:has(.sl-dv) .mh, body:has(.sl-dv) .sl-cmt, body:has(.sl-dv) .sl-cre, body:has(.sl-dv) .sl-cdel { display: none !important; }
   body:has(.sl-dv) .sl-shell { display: block; border: 0; min-height: 0; }
   body:has(.sl-dv) .sl-main { padding: 0; }
   body:has(.sl-dv) .sl-recbox { margin: 0; background: none; }
