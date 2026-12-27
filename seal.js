@@ -67,7 +67,7 @@ const slKeep = (k) => k.keep || '영구';
 /* 12/16 법인카드 지출결의서(사용자 「공용 법인카드로 쿠팡에서 A4용지랑 스테이플러를 산다면?」, 참고 다른 회사 그룹웨어 화면).
    PDF를 올리지 않고 칸을 채우면 임시저장과 결재 요청 때 그 내용으로 한 쪽짜리 원본.pdf를 만들고(slCardPdf) 승인만 흐름을 그대로 탐.
    예산항목(잔액)과 프로젝트명은 뺌(사용자), 합의와 참조 행은 없음(카드는 자동이체라 모회사 재무팀 합의 불필요, 12/16 추천대로).
-   최종 승인해도 날인 대장에는 올리지 않음(날인이 아님). req.card { card, date, vendor, acct, use, tax: 'tax'|'free', items[{ n, q, p }] }, party = 사용처, purpose = 사용 목적
+   최종 승인해도 날인 대장에는 올리지 않음(날인이 아님). req.card { card, date, vendor, acct, use, tax: 'tax'|'free', items[{ n, q, p, u? 상품 주소(12/27, 품명에 링크. 원본 PDF에도 걸림) }] }, party = 사용처, purpose = 사용 목적
    12/20 사용자 「클릭클릭 하면 표가 자동으로, 법카도 리스트 중에서 선택하면 거기에 자동으로」(참고 하이웍스 법인카드 지출결의서, design-ref/hiworks-261220):
    지출 방식 how 'buy' 구매 내역 | 'pp' 단가 × 인원(식대, 회의비). pp { p 단가, n 인원 }, att[{ g 소속, w '이름 직위, 이름 직위' }], 인원은 참석자 수로 자동.
    요약 표는 하이웍스처럼 두 칸(항목, 내용) 세로 표, 본문 '다. 사용카드: 법인(신한) 1234 (공용)'.
@@ -80,6 +80,7 @@ const slIsCard = (k) => k === 'card';
 const slCards = () => SL.d?.cards || [];
 const slCardOf = (c) => c?.ci || slCards().find((x) => x.id === c?.card) || SL_CARDS0.find((x) => x.id === c?.card) || {};
 const slCardName = (x) => `${x.co ? `법인(${x.co})` : '법인카드'}${x.l4 ? ` ${x.l4}` : ''}${x.nm ? ` (${x.nm})` : ''}`;
+const slItUrl = (x) => { const u = String(x?.u || '').trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; };
 const slCardOpt = (x) => [x.nm, x.co, x.l4].filter(Boolean).join(' ');
 const slNum = (v) => Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
 const slWon = (n) => Math.round(n || 0).toLocaleString('ko-KR');
@@ -107,13 +108,13 @@ function slCardBody(c, memo, nAtt) {
 function slCardHTML(r) {
   const c = r.card || {}, s = slCardSum(c);
   const top = slCardTop(c);
-  const items = `<table class="sl-cit"><thead><tr><th>품명</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${s.items.map((x) => `<tr><td>${esc(x.n || '')}</td><td class="sl-n">${slWon(slNum(x.q))}</td><td class="sl-n">${slWon(slNum(x.p))}</td><td class="sl-n">${slWon(slNum(x.q) * slNum(x.p))}</td></tr>`).join('')}</tbody></table>`;
+  const items = `<table class="sl-cit"><thead><tr><th>품명</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${s.items.map((x) => `<tr><td>${slItUrl(x) ? `<a href="${esc(slItUrl(x))}" target="_blank" rel="noopener">${esc(x.n || slItUrl(x))}</a>` : esc(x.n || '')}</td><td class="sl-n">${slWon(slNum(x.q))}</td><td class="sl-n">${slWon(slNum(x.p))}</td><td class="sl-n">${slWon(slNum(x.q) * slNum(x.p))}</td></tr>`).join('')}</tbody></table>`;
   return `<table class="sl-ctop"><tbody>${top.map(([k, v]) => `<tr><th scope="row">${k}</th><td${k === '사용금액' || k === '사용일' ? ' class="sl-n"' : ''}>${esc(v)}</td></tr>`).join('')}</tbody></table>
     <div class="sl-cbody">${slCardBody(c, r.memo, (r.atts || []).length).map(([lv, t]) => (lv === 'items' ? items : `<p class="sl-cl${lv}">${esc(t)}</p>`)).join('')}</div>`;
 }
 /* 원본.pdf 한 쪽(A4). 감사 기록처럼 웍스 글꼴로 캔버스에 그려 이미지로 붙임(한글 글꼴을 PDF에 넣지 않음).
-   d { id, title, by, at, line[이름], card, memo, nAtt } */
-async function slCardPng(d) {
+   d { id, title, by, at, line[이름], card, memo, nAtt }, links가 있으면 상품 링크 자리 [x, y, 폭, 높이, 주소]를 담아 줌 */
+async function slCardPng(d, links) {
   const K = 2.5, W = 595.28, H = 841.89, L = 48, R = W - 48;
   const cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
   const g = cv.getContext('2d'); g.scale(K, K); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -134,7 +135,8 @@ async function slCardPng(d) {
         const th = (o.head && ri === 0) || o.thCols?.includes(ci);
         if (th) { g.fillStyle = TH; g.fillRect(x, y, cols[ci], h); }
         g.strokeStyle = LINE; g.lineWidth = 0.6; g.strokeRect(x, y, cols[ci], h);
-        cells[ci].forEach((ln, li) => { g.font = F(th ? 600 : 400, fs); g.fillStyle = th ? SUB : INK; g.fillText(ln, o.center?.includes(ci) && th ? x + (cols[ci] - g.measureText(ln).width) / 2 : x + pad, y + 15 + li * lh); });
+        const u = !th && !ci && o.url?.[ri]; if (u) links?.push([x, y, cols[ci], h, u]);
+        cells[ci].forEach((ln, li) => { g.font = F(th ? 600 : 400, fs); g.fillStyle = th ? SUB : u ? '#1D4ED8' : INK; g.fillText(ln, o.center?.includes(ci) && th ? x + (cols[ci] - g.measureText(ln).width) / 2 : x + pad, y + 15 + li * lh); });
         x += cols[ci];
       });
       y += h;
@@ -153,7 +155,7 @@ async function slCardPng(d) {
     if (lv === 0 && i) y += 8;
     if (lv === 'items') {
       y -= 4; const x0 = L + IND[3], w0 = R - x0, vw = 80;
-      table(x0, [w0 - vw * 3, vw, vw, vw], [['품명', '수량', '단가', '금액'], ...s.items.map((x) => [x.n || '', slWon(slNum(x.q)), slWon(slNum(x.p)), slWon(slNum(x.q) * slNum(x.p))])], { head: true });
+      table(x0, [w0 - vw * 3, vw, vw, vw], [['품명', '수량', '단가', '금액'], ...s.items.map((x) => [x.n || '', slWon(slNum(x.q)), slWon(slNum(x.p)), slWon(slNum(x.q) * slNum(x.p))])], { head: true, url: ['', ...s.items.map(slItUrl)] });
       y += 16; continue;
     }
     const x0 = L + IND[lv];
@@ -165,8 +167,9 @@ async function slCardPng(d) {
 }
 async function slCardPdf(d) {
   const PL = await slPdfLib(), doc = await PL.PDFDocument.create();
-  const png = await doc.embedPng(await slCardPng(d));
-  doc.addPage([595.28, 841.89]).drawImage(png, { x: 0, y: 0, width: 595.28, height: 841.89 });
+  const links = [], png = await doc.embedPng(await slCardPng(d, links)), pg = doc.addPage([595.28, 841.89]);
+  pg.drawImage(png, { x: 0, y: 0, width: 595.28, height: 841.89 });
+  if (links.length) pg.node.set(PL.PDFName.of('Annots'), doc.context.obj(links.map(([x, y, w, h, u]) => doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [x, 841.89 - y - h, x + w, 841.89 - y], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: PL.PDFString.of(u) } })))));
   doc.setTitle(d.title); doc.setSubject(`UNIVERSE WORKS 전자서명 ${d.id}`); doc.setProducer('UNIVERSE WORKS');
   return doc.save({ useObjectStreams: false });
 }
@@ -1315,7 +1318,7 @@ function slWrite(host) {
     $e('[data-items]').innerHTML = `<div class="sl-ir sl-ih" aria-hidden="true"><span>품명</span><span>수량</span><span>단가</span><span>금액</span><span></span></div>${F.card.items.map((x, i) => `<div class="sl-ir" data-i="${i}">
       <input class="input" data-f="n" maxlength="60" placeholder="품명" value="${esc(x.n || '')}" aria-label="품명"><input class="input sl-n" data-f="q" inputmode="numeric" maxlength="6" placeholder="수량" value="${esc(String(x.q ?? ''))}" aria-label="수량">
       <input class="input sl-n" data-f="p" inputmode="numeric" maxlength="13" placeholder="단가" value="${x.p === '' || x.p == null ? '' : esc(slWon(slNum(x.p)))}" aria-label="단가"><span class="sl-iam sl-n" data-am>${slWon(slNum(x.q) * slNum(x.p))}</span>
-      <button type="button" class="sl-x" data-idel="${i}" aria-label="줄 빼기"${one ? ' hidden' : ''}>×</button></div>`).join('')}`;
+      <button type="button" class="sl-x" data-idel="${i}" aria-label="줄 빼기"${one ? ' hidden' : ''}>×</button><input class="input" data-f="u" type="url" maxlength="500" placeholder="상품 링크" value="${esc(x.u || '')}" aria-label="상품 링크"></div>`).join('')}`;
     sumDraw();
   };
   // 12/20 카드 고르기: 목록(날인.json cards)에서 지운 카드로 쓴 임시저장이면 그 카드를 맨 앞에 그대로 둠
@@ -1347,7 +1350,7 @@ function slWrite(host) {
     const pp = F.card.how === 'pp', p = slNum(F.card.pp.p), n = slNum(F.card.pp.n);
     return { card: F.card.card, ci: ciOf(), date: F.card.date, vendor: F.card.vendor.trim(), acct: F.card.acct, use: F.card.use.trim(), tax: F.card.tax, how: F.card.how,
       ...(pp ? { pp: { p, n }, att: F.card.att.map((a) => ({ g: String(a.g || '').trim(), w: slNames(a.w).join(', ') })).filter((a) => a.w), items: [{ n: '1인당', q: n, p }] }
-        : { items: F.card.items.filter((x) => String(x.n || '').trim() || slNum(x.p)).map((x) => ({ n: String(x.n || '').trim(), q: slNum(x.q), p: slNum(x.p) })) }) };
+        : { items: F.card.items.filter((x) => String(x.n || '').trim() || slNum(x.p)).map((x) => ({ n: String(x.n || '').trim(), q: slNum(x.q), p: slNum(x.p), ...(slItUrl(x) ? { u: slItUrl(x) } : {}) })) }) };
   };
   // 12/22 실물 날인 대상: 문서마다 날인 부수와 인감증명서(사용인감계) 부수. 문서명은 한 줄이면 비워도 제목으로
   const pdDraw = () => {
