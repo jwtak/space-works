@@ -3,7 +3,7 @@
    매일 08:20 cash-bal\run.py(또는 '새로고침'을 누르면 회사 PC의 watch.py)가 아마란스 카드 내역을 이 파일로 가져오고, 여기서 적은 것(dirty)을 아마란스 카드 내역의 계정과 적요로 올린다. 전표발행은 회계법인이 함.
    법인카드.json { items[{ id, key(아마란스 '승인일자_순번', 아직 내역이 없으면 ''), date, time, card, store, amt, acctCd, acctNm, use, dirty, up(올린 시각), docu(전표 처리됨), late(전표가 먼저 나가 못 올림),
                         rc[{ id(파일 항목), name, url }](영수증, 웍스에만) }],
-                accts[[코드, 이름]], cards[카드 별칭], lim{ 이름: [[시작 월, 월 한도]] }, at(마지막 확인) }. 내역이 들어오기 전에 직접 적은 건은 카드, 금액, 날짜(하루 차이까지)로 짝을 맞춤(cards.py).
+                accts[[코드, 이름]], cards[카드 별칭], lim{ 이름: [[시작 월, 월 한도]] }, rule{ title, asof, rows }('사용 규정' 단추, TAB_INFO 모양. 저장소가 공개라 문구를 자료에만 둠), at(마지막 확인) }. 내역이 들어오기 전에 직접 적은 건은 카드, 금액, 날짜(하루 차이까지)로 짝을 맞춤(cards.py).
    영수증 파일은 팀 파일함 '03. 자금 관리/01. 월별 지출 증빙/YYYY-MM'에 'YYMMDD_법인카드 영수증_상호(금액원)'으로 둠(slPut). 아마란스에는 올리지 않음 */
 const CK_TOP = ['복리후생비', '접대비', '여비교통비', '회의비', '소모품비', '사무용품비', '도서인쇄비', '통신비', '지급수수료'];
 const CK = { mon: '', card: '', err: '', rf: false };
@@ -25,6 +25,14 @@ const ckLeft = (v) => (v < 0 ? `<span class="ck-over">${csWon(v)}</span>` : csWo
 // 자금 탭에서 보이는 카드: 카드를 쓰는 두 사람은 전부, 배청준 대표 계정은 공용만(2026-12-27 사용자 "자금 탭 개인 카드 내역도 안 보이게")
 const ckSee = () => (ckAllowed() ? ckD().cards : ['공용']);
 
+// 사용 규정(2026-12-27 사용자 "법인카드 사용 규정 넣어놓으면"): 카드별 한도는 카드를 쓰는 두 사람에게만 보임
+function ckRule() {
+  const r = ckD().rule; if (!r) return;
+  const lim = ckAllowed() ? CK_HOLD.map((n) => [n, ckLim(n, csThisYm())]).filter(([, v]) => v).map(([n, v]) => `${n} 월 ${csWon(v)}원`) : [];
+  TAB_INFO.ckrule = { ...r, rows: r.rows.map(([h, t], i) => (i || !lim.length ? [h, t] : [h, [lim.join(', '), ...t]])) };
+  infoOpen('ckrule');
+}
+
 function ckTable(L, all, mine, ed) {
   const d = ckD(), mons = [...new Set(all.map((x) => csYm(x.date)))].sort().reverse();
   const body = L.map((x) => {
@@ -33,7 +41,7 @@ function ckTable(L, all, mine, ed) {
   }).join('');
   const pick = (k, now, opts, any, name) => (opts.length > 1 ? `<select class="select sm" ${k} aria-label="${name}"><option value="">${any}</option>${opts.map(([v, t]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : '');
   const sel = `${mine ? '' : pick('data-kcard', CK.card, ckSee().map((c) => [c, c]), '전체 카드', '카드')}${pick('data-kmon', CK.mon, mons.map((m) => [m, csYmTxt(m)]), '전체 기간', '월')}`;
-  return `<section class="card ck-card"><div class="card-head"><h2>사용 내역<span class="n">${L.length}</span></h2><div class="act">${d.at ? `<span class="cs-unit">아마란스 확인 ${yymd(d.at)} ${esc(d.at.slice(11, 16))}</span>` : ''}<span class="cs-unit">단위: 원</span>${sel}${ckAllowed() ? `<button type="button" class="btn sm" data-kref${CK.rf ? ' disabled' : ''}>${ico('refresh', 'sm')}${CK.rf ? '받는 중…' : '새로고침'}</button>` : ''}${ed ? `<button type="button" class="btn primary sm" data-kadd>${ico('plus', 'sm')}사용 내역 추가</button>` : ''}</div></div>
+  return `<section class="card ck-card"><div class="card-head"><h2>사용 내역<span class="n">${L.length}</span></h2><div class="act">${d.at ? `<span class="cs-unit">아마란스 확인 ${yymd(d.at)} ${esc(d.at.slice(11, 16))}</span>` : ''}<span class="cs-unit">단위: 원</span>${sel}${d.rule ? '<button type="button" class="btn sm" data-krule>사용 규정</button>' : ''}${ckAllowed() ? `<button type="button" class="btn sm" data-kref${CK.rf ? ' disabled' : ''}>${ico('refresh', 'sm')}${CK.rf ? '받는 중…' : '새로고침'}</button>` : ''}${ed ? `<button type="button" class="btn primary sm" data-kadd>${ico('plus', 'sm')}사용 내역 추가</button>` : ''}</div></div>
     ${L.length ? `<table class="tbl cs-tbl ck-tbl"><thead><tr><th>사용일</th>${mine ? '' : '<th>카드</th>'}<th class="ck-w1">사용처</th><th>금액</th><th>계정과목</th><th class="ck-w2">용도</th><th>영수증</th><th class="chip-col">상태</th></tr></thead><tbody>${body}</tbody></table>` : '<div class="empty">카드 사용 내역 없음</div>'}</section>`;
 }
 const ckPick = (all) => {
@@ -118,7 +126,7 @@ function ckEdit(id) {
       <div class="field"><label>금액</label><input class="input cs-money" name="amt" value="${x.amt === '' ? '' : csWon(x.amt)}" inputmode="numeric" required autocomplete="off"></div></div>`}
     ${x.docu ? '' : `<div class="field"><label>계정과목</label><select class="select" name="acct"><option value="">선택</option>${lost}<optgroup label="자주 쓰는 계정">${top.map(opt).join('')}</optgroup><optgroup label="그 밖">${rest.map(opt).join('')}</optgroup></select></div>
     <div class="field"><label>용도</label><input class="input" name="use" value="${esc(x.use || '')}" maxlength="80" placeholder="예: 주말 근무 식대" autocomplete="off"></div>`}
-    <div class="field"><label>영수증</label><ul class="ck-rc" data-rcl></ul><label class="btn sm">${ico('clip', 'sm')}사진이나 PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rcf></label></div>
+    <div class="field"><label>영수증</label><ul class="ck-rc" data-rcl></ul><label class="btn sm">${ico('clip', 'sm')}사진이나 PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rcf></label><span class="ck-paste">캡처한 그림은 Ctrl+V로 붙여넣기</span></div>
     <div class="cs-foot">${x.id && !x.key ? '<button type="button" class="btn ghost cs-del" data-del>삭제</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
     const f = el.querySelector('form'); csMoneyInputs(f); csSheetGuard(el, close);
     f.querySelector('[data-close]').onclick = () => close();
@@ -129,6 +137,14 @@ function ckEdit(id) {
     };
     draw();
     f.querySelector('[data-rcf]').addEventListener('change', (e) => { add.push(...e.target.files); e.target.value = ''; draw(); });
+    // 복사한 그림이나 파일을 Ctrl+V로(2026-12-27). 창 안 어디에 있어도 받고, 글자 붙여넣기는 그대로 둠(엑셀에서 복사한 글자에는 그림도 딸려 와서 입력 칸이면 글자를 먼저 봄)
+    const paste = (e) => {
+      if (!f.isConnected) { document.removeEventListener('paste', paste); return; }
+      const got = [...(e.clipboardData?.files || [])].filter((x) => /^image\/|^application\/pdf$/.test(x.type));
+      if (!got.length || f.querySelector('[type=submit]').disabled || (e.target.matches?.('input, textarea') && e.clipboardData.getData('text/plain'))) return;
+      e.preventDefault(); add.push(...got.map((x) => (/^image\.(png|jpe?g)$/i.test(x.name) ? new File([x], `붙여 넣은 그림 ${++pn}.${x.type === 'image/png' ? 'png' : 'jpg'}`, { type: x.type }) : x))); draw();
+    };
+    let pn = 0; document.addEventListener('paste', paste);
     list.addEventListener('click', (e) => { const k = e.target.closest('[data-rcx]')?.dataset.rcx; if (k) { (k[0] === 'k' ? keep : add).splice(Number(k.slice(1)), 1); draw(); } });
     f.querySelector('[data-del]')?.addEventListener('click', () => {
       if (!confirm(`${x.store} ${csWon(x.amt)}원 내역을 지울까요?`)) return;
@@ -162,6 +178,7 @@ function ckEdit(id) {
   });
 }
 
+document.addEventListener('click', (e) => { if (e.target.closest('#ck-root [data-krule], #cs-root [data-krule]')) ckRule(); });
 document.addEventListener('click', (e) => { if (e.target.closest('#ck-root [data-kref], #cs-root [data-kref]') && ckAllowed()) ckRefresh(); });
 document.addEventListener('click', (e) => {
   if (ckOn() ? !ckAllowed() || !e.target.closest('#ck-root') : !csOn() || csRO() || csTab() !== 'card' || !e.target.closest('#cs-root')) return;
