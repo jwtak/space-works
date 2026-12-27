@@ -10,7 +10,7 @@
    plan.json { items[{ id, name, type: '지출'|'수입', cat, amt, freq, start: 'YYYY-MM', end, memo }], wc[{ id, name, type: '받을 돈'|'줄 돈'|'출자 약정'|'보증금', amt, due, memo }],
              alloc[{ id, name, grp?(같은 값끼리 표에서 한 줄), amt, use, due(날짜 또는 '수시' 같은 글), rate(글), pre(첫해 세전 이자), memo }],
              save[{ id, name, now(지금 글), alt(대안 글), yr(1년에 아끼는 돈), how(할 일), st: CS_SAVE_ST 중 하나, memo }] }
-   invoices.json은 cashinv.js, xfer.json(이체 요청, 2026-12-16)은 cashxfer_engine.js, equip.json(비품, 2026-12-20)은 cashequip.js, cards.json(법인카드, 2026-12-25)은 cashcard.js 머리 주석 */
+   invoices.json은 cashinv.js, xfer.json(이체 요청, 2026-12-16)은 cashxfer_engine.js, equip.json(비품, 2026-12-20)은 cashequip.js, 법인카드(2026-12-25, 12/27부터 팀 파일함)는 cashcard.js 머리 주석 */
 const CS_USERS = ['jw.tak@universeinvest.co.kr', 'jw.tak@spaceinve.com', 'sunyeul.yu@universeinvest.co.kr', 'sunyeul.yu@spaceinve.com', 'chungjun.bae@universeinvest.co.kr', 'chungjun.bae@spaceinve.com'];
 const csRO = () => !G.isOwner; // 대표님 두 분은 보기 전용(자료 주인 탁지원만 고침)
 const CS_EDIT = '[data-acc-add],[data-acc],[data-up],[data-cats],[data-imps],[data-sug-ok],[data-paydel],[data-cedit],[data-padd],[data-pedit],[data-pid],[data-aadd],[data-aedit],[data-sadd],[data-sedit],[data-wadd],[data-wedit],[data-wid],[data-ci-scan],[data-iedit],[data-ipair],[data-iunpair],[data-ipid],[data-noev],[data-noev-undo],[data-xdraft],[data-xmail],[data-xadd],[data-xedit],[data-xoff],[data-eadd],[data-eedit],[data-kadd],[data-kedit]';
@@ -27,8 +27,10 @@ const CS_CATS0 = [
 ];
 const CS_FREQ = ['매월', '분기', '반기', '매년', '한 번'];
 const CS_TABS = [['plan', '자금계획', 'chart'], ['accounts', '계좌', 'wallet'], ['tx', '수입·지출', 'file'], ['card', '법인카드', 'card'], ['inv', '세금계산서', 'inbox'], ['xfer', '이체 요청', 'send'], ['equip', '비품', 'pkg']]; // 세금계산서(cashinv.js, 2026-12-11), 이체 요청(cashxfer.js, 2026-12-16), 비품(cashequip.js, 2026-12-20), 법인카드(cashcard.js, 2026-12-25)
-const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }), xf: () => ({ mail: { to: [], cc: [] }, acct: {}, mons: {} }), eq: () => ({ items: [] }), cd: () => ({ items: [], accts: [], cards: ['공용', '탁지원'], at: '' }) };
-const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices', xf: 'xfer', eq: 'equip', cd: 'cards' };
+const csNew = { acc: () => ({ items: [] }), tx: () => ({ cats: CS_CATS0.map((c) => ({ ...c })), items: [], imports: [], maps: {} }), plan: () => ({ items: [], wc: [], alloc: [], save: [] }), inv: () => ({ items: [], del: [], last: {} }), xf: () => ({ mail: { to: [], cc: [] }, acct: {}, mons: {} }), eq: () => ({ items: [] }), cd: () => ({ items: [], accts: [], cards: ['공용', '탁지원', '유선열'], lim: {}, at: '' }) };
+const CS_FILE = { acc: 'accounts', tx: 'tx', plan: 'plan', inv: 'invoices', xf: 'xfer', eq: 'equip' };
+const CS_CARD = '팀/_웍스/법인카드/법인카드.json'; // 유선열 대표도 본인 카드를 적음(12/27)
+const csRel = (k) => (k === 'cd' ? CS_CARD : `${CS_DIR}${CS_FILE[k]}.json`);
 const CS = {
   f: { acc: { d: null, v: null }, tx: { d: null, v: null }, plan: { d: null, v: null }, inv: { d: null, v: null }, xf: { d: null, v: null }, eq: { d: null, v: null }, cd: { d: null, v: null } },
   loaded: false, loading: null, err: '', busy: 0, q: Promise.resolve(),
@@ -118,7 +120,7 @@ function csPayStrip(d) {
 
 // ---------- 저장 ----------
 async function csRead(k) {
-  const r = await STORE.readText(`${CS_DIR}${CS_FILE[k]}.json`);
+  const r = await STORE.readText(csRel(k));
   let d = null; try { d = r.text ? JSON.parse(r.text) : null; } catch { d = null; }
   const base = csNew[k]();
   const out = d && typeof d === 'object' ? { ...base, ...d } : base;
@@ -133,13 +135,13 @@ function csLoad() {
 }
 // 화면에 먼저 적용하고 저장은 줄을 세운다. 다른 기기가 먼저 고쳤으면(409) 새로 읽어 fn을 다시 적용. fn은 다시 적용해도 같은 결과여야 한다
 function csAct(k, fn, redraw = true) {
-  if (csRO()) { toast('보기 전용입니다'); return; }
+  if (csRO() && !(k === 'cd' && ckOn() && ckAllowed())) { toast('보기 전용입니다'); return; }
   fn(CS.f[k].d); CS.busy++;
   if (redraw) csDraw();
   CS.q = CS.q.then(async () => {
     try {
       for (let i = 0; ; i++) {
-        try { CS.f[k].v = await STORE.writeText(`${CS_DIR}${CS_FILE[k]}.json`, JSON.stringify(CS.f[k].d), CS.f[k].v, 'application/json; charset=utf-8'); return; }
+        try { CS.f[k].v = await STORE.writeText(csRel(k), JSON.stringify(CS.f[k].d), CS.f[k].v, 'application/json; charset=utf-8'); return; }
         catch (e) {
           if (e.status !== 409 || i >= 3) throw e;
           CS.f[k] = await csRead(k); fn(CS.f[k].d);
@@ -148,7 +150,7 @@ function csAct(k, fn, redraw = true) {
     } catch (e) {
       toast(e.message || '저장하지 못했습니다');
       try { CS.f[k] = await csRead(k); } catch { /* 다음에 다시 읽는다 */ }
-      if (csOn() && !csTyping()) csDraw();
+      if ((csOn() || ckOn()) && !csTyping()) csDraw();
     } finally { CS.busy--; }
   });
 }
@@ -187,6 +189,7 @@ function renderCash(host) {
   if (!CS.busy) csLoad().then(() => { if (csOn() && !csTyping()) csDraw(); if (csOn() && typeof ciAuto === 'function') ciAuto(); if (csOn() && csTab() === 'xfer' && typeof xfSync === 'function') xfSync(); }); // 세금계산서 메일은 메뉴를 열 때 받음(탁지원만)
 }
 function csDraw() {
+  if (ckOn()) { ckDraw(); return; } // 개인업무 › 법인카드(cashcard.js)
   const b = $('#cs-body'); if (!b) return;
   if (!CS.loaded) { b.innerHTML = `<section class="card"><div class="empty">${esc(CS.err || '불러오는 중…')}</div></section>`; return; }
   const t = csTab(), y = $('.scroll')?.scrollTop;

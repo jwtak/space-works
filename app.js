@@ -252,6 +252,7 @@ function meChrome() {
   if (n) { b.removeAttribute('aria-label'); b.setAttribute('aria-haspopup', 'dialog'); } // 이름은 보이는 글자 그대로(전엔 '메뉴'가 덮음)
   if (!G.isOwner) CALS[0].sub = '팀 공유';
   document.querySelectorAll('.nav [data-r="cash"]').forEach((a) => { a.hidden = !(typeof csAllowed === 'function' && csAllowed()); }); // 자금 메뉴는 허락한 계정만
+  document.querySelectorAll('.nav [data-r="card"]').forEach((a) => { a.hidden = !(typeof ckAllowed === 'function' && ckAllowed()); }); // 법인카드는 탁지원, 유선열 계정만(12/27)
   document.querySelectorAll('.nav [data-r="seal"]').forEach((a) => { a.hidden = !(typeof slAllowed === 'function' && slAllowed()); }); // 전자서명도 세 분 계정만
   document.querySelectorAll('.nav [data-r="room"]').forEach((a) => { a.hidden = !(typeof roomAllowed === 'function' && roomAllowed()); }); // 회의실(room.js ROOM_OPEN)
   document.querySelectorAll('.nav [data-grp="dev"]').forEach((b) => { b.hidden = !G.isOwner; }); // 개발 묶음은 탁지원 계정만(12/14)
@@ -698,7 +699,7 @@ function infoOpen(k) {
 }
 const infoBtn = (k) => (TAB_INFO[k] ? `<button class="btn ghost info-btn" type="button" data-info="${esc(k)}" aria-label="화면 설명">${ico('info', 'sm')}<span class="info-txt">화면 설명</span></button>` : '');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) infoOpen(b.dataset.info); });
-const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', industry: '산업 리서치', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
+const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', industry: '산업 리서치', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', card: '법인카드', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   if (typeof spView !== 'undefined') spView = ''; // 스페이스테크 › 상장·딜의 우주 거르기는 그 화면에서만(space.js)
@@ -730,6 +731,7 @@ function render() {
   if (r.startsWith('market/')) r = 'market'; // 시장동향 > Pre-IPO·PE 동향
   if (r.startsWith('cash/')) r = 'cash'; // 자금 > 계좌·수입·지출·자금계획
   if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 탁지원과 대표님 두 분만(cash.js CS_USERS, 대표님은 보기 전용)
+  if (r === 'card' && !(typeof ckAllowed === 'function' && ckAllowed())) r = 'home'; // 개인업무 › 법인카드: 카드를 쓰는 탁지원, 유선열 계정만(cashcard.js)
   if (r.startsWith('seal/')) r = 'seal'; // 전자서명 > 결재함·날인 대장·내 도장, #seal/<요청 번호>는 그 요청을 연다(seal.js)
   if (r === 'seal' && !(typeof slAllowed === 'function' && slAllowed())) r = 'home'; // 세 분 계정만(seal.js SL_USERS)
   if (r === 'gp') { r = gpLast(); history.replaceState(null, '', `#${r}`); } // 사이드바 GP 등록 → 이 창에서 마지막으로 본 탭(처음은 법인 설립)
@@ -745,7 +747,7 @@ function render() {
   if (cur?.dirty && r !== (cur.name === TM_NAME ? 'todos' : 'notes')) flushNote(); // 업무일지·할 일 메모를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[navR];
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
-  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
+  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.in-ind')); // 산업 리서치 산업 단추(폰은 옆으로 밈)
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
@@ -947,6 +949,7 @@ function renderHomeMobile() {
     ...(typeof roomAllowed === 'function' && roomAllowed() ? [['#room', 'door', '회의실', '']] : []),
     ['#todos', 'check', '할 일', '<i class="mh-n" data-hb="todos" hidden></i>'],
     ['#notes', 'file', '업무일지·회의록', ''],
+    ...(typeof ckAllowed === 'function' && ckAllowed() ? [['#card', 'card', '법인카드', '']] : []),
     ['#deals/news', 'news', '딜 뉴스', ''],
     ['#market', 'chart', '시장동향', ''],
     ...DEAL_GROUPS.map(([g, t, i]) => [`#deals/${g}`, i, t, '']),
