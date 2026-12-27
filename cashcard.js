@@ -1,12 +1,12 @@
 /* 법인카드(2026-12-25 사용자 "웍스에 적으면 아마란스에 올라가게 만들자"): 카드 내역에 계정과목과 용도(전표적요)를 적음. 화면은 둘(2026-12-27): 개인업무 › 법인카드(#card, 내 카드와 남은 한도, 탁지원과 유선열 계정만), 자금 › 법인카드(모든 카드).
    자료는 팀 파일함 _웍스/법인카드/법인카드.json(CS_CARD). 유선열 대표도 본인 카드를 적어야 해서 읽기 공유인 cash 폴더에서 옮김(12/27).
-   매일 08:20 cash-bal\run.py가 아마란스 카드 내역을 이 파일로 가져오고, 여기서 적은 것(dirty)을 아마란스 카드 내역의 계정과 적요로 올린다. 전표발행은 회계법인이 함.
+   매일 08:20 cash-bal\run.py(또는 '새로고침'을 누르면 회사 PC의 watch.py)가 아마란스 카드 내역을 이 파일로 가져오고, 여기서 적은 것(dirty)을 아마란스 카드 내역의 계정과 적요로 올린다. 전표발행은 회계법인이 함.
    법인카드.json { items[{ id, key(아마란스 '승인일자_순번', 아직 내역이 없으면 ''), date, time, card, store, amt, acctCd, acctNm, use, dirty, up(올린 시각), docu(전표 처리됨), late(전표가 먼저 나가 못 올림),
                         rc[{ id(파일 항목), name, url }](영수증, 웍스에만) }],
                 accts[[코드, 이름]], cards[카드 별칭], lim{ 이름: [[시작 월, 월 한도]] }, at(마지막 확인) }. 내역이 들어오기 전에 직접 적은 건은 카드, 금액, 날짜(하루 차이까지)로 짝을 맞춤(cards.py).
    영수증 파일은 팀 파일함 '03. 자금 관리/01. 월별 지출 증빙/YYYY-MM'에 'YYMMDD_법인카드 영수증_상호(금액원)'으로 둠(slPut). 아마란스에는 올리지 않음 */
 const CK_TOP = ['복리후생비', '접대비', '여비교통비', '회의비', '소모품비', '사무용품비', '도서인쇄비', '통신비', '지급수수료'];
-const CK = { mon: '', card: '', err: '' };
+const CK = { mon: '', card: '', err: '', rf: false };
 const CK_RC = '03. 자금 관리/01. 월별 지출 증빙';
 const ckRcLink = (r, i, n) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${n > 1 ? `보기 ${i + 1}` : '보기'}</a>`;
 const ckD = () => CS.f.cd.d;
@@ -33,7 +33,7 @@ function ckTable(L, all, mine, ed) {
   }).join('');
   const pick = (k, now, opts, any, name) => (opts.length > 1 ? `<select class="select sm" ${k} aria-label="${name}"><option value="">${any}</option>${opts.map(([v, t]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : '');
   const sel = `${mine ? '' : pick('data-kcard', CK.card, ckSee().map((c) => [c, c]), '전체 카드', '카드')}${pick('data-kmon', CK.mon, mons.map((m) => [m, csYmTxt(m)]), '전체 기간', '월')}`;
-  return `<section class="card ck-card"><div class="card-head"><h2>사용 내역<span class="n">${L.length}</span></h2><div class="act">${d.at ? `<span class="cs-unit">아마란스 확인 ${yymd(d.at)} ${esc(d.at.slice(11, 16))}</span>` : ''}<span class="cs-unit">단위: 원</span>${sel}${ed ? `<button type="button" class="btn primary sm" data-kadd>${ico('plus', 'sm')}사용 내역 추가</button>` : ''}</div></div>
+  return `<section class="card ck-card"><div class="card-head"><h2>사용 내역<span class="n">${L.length}</span></h2><div class="act">${d.at ? `<span class="cs-unit">아마란스 확인 ${yymd(d.at)} ${esc(d.at.slice(11, 16))}</span>` : ''}<span class="cs-unit">단위: 원</span>${sel}${ckAllowed() ? `<button type="button" class="btn sm" data-kref${CK.rf ? ' disabled' : ''}>${ico('refresh', 'sm')}${CK.rf ? '받는 중…' : '새로고침'}</button>` : ''}${ed ? `<button type="button" class="btn primary sm" data-kadd>${ico('plus', 'sm')}사용 내역 추가</button>` : ''}</div></div>
     ${L.length ? `<table class="tbl cs-tbl ck-tbl"><thead><tr><th>사용일</th>${mine ? '' : '<th>카드</th>'}<th class="ck-w1">사용처</th><th>금액</th><th>계정과목</th><th class="ck-w2">용도</th><th>영수증</th><th class="chip-col">상태</th></tr></thead><tbody>${body}</tbody></table>` : '<div class="empty">카드 사용 내역 없음</div>'}</section>`;
 }
 const ckPick = (all) => {
@@ -70,6 +70,35 @@ function ckDraw() {
   const y = $('.scroll')?.scrollTop;
   b.innerHTML = ckD() ? ckMineHTML() : `<section class="card"><div class="empty">${esc(CK.err || '불러오는 중…')}</div></section>`;
   if (y != null) $('.scroll').scrollTop = y;
+}
+
+/* 새로고침(2026-12-27 사용자 "새로고침 누르면 아마란스 자료수집 직접 돌려"): 요청 파일을 남기면 회사 PC(cash-bal\watch.py)가 카드사 내역을 아마란스로 받아 이 화면 자료에 넣고 상태 파일에 결과를 적음. 1분쯤 걸림 */
+const CK_REQ = '팀/_웍스/법인카드/새로고침 요청.json', CK_RST = '팀/_웍스/법인카드/새로고침 상태.json';
+const ckRst = async () => { try { return JSON.parse((await STORE.readText(CK_RST)).text || '{}') || {}; } catch { return {}; } };
+async function ckRefresh() {
+  if (CK.rf) return;
+  const draw = () => { if ((csOn() || ckOn()) && !csTyping()) csDraw(); }, id = uid(), t0 = Date.now();
+  CK.rf = true; draw();
+  try {
+    const was = (await ckRst()).id;
+    for (let i = 0; ; i++) {
+      const r = await STORE.readText(CK_REQ);
+      try { await STORE.writeText(CK_REQ, JSON.stringify({ id, by: ckMe() }), r.version, 'application/json; charset=utf-8'); break; } catch (e) { if (e.status !== 409 || i >= 3) throw e; }
+    }
+    let s;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 3000));
+      s = await ckRst();
+      if (s.st !== 'run' && s.id && s.id !== was) break; // 다른 분이 같이 눌렀으면 그 결과를 씀
+      if (s.st !== 'run' && Date.now() - t0 > 45000) throw new Error('회사 PC가 응답하지 않습니다. PC가 켜지면 이어서 받습니다');
+      if (Date.now() - t0 > 300000) throw new Error('아마란스 응답이 늦습니다. 잠시 뒤 다시 확인해 주세요');
+    }
+    await CS.q;
+    const had = new Set(ckD().items.map((x) => x.key));
+    if (!CS.busy) CS.f.cd = await csRead('cd');
+    const n = ckD().items.filter((x) => x.key && !had.has(x.key) && (!ckOn() || x.card === ckMe())).length;
+    toast(s.st === 'err' ? `아마란스에서 받지 못했습니다. ${s.msg || ''}` : n ? `새 내역 ${n}건을 받았습니다` : '새 내역이 없습니다');
+  } catch (e) { toast(e.message || '새로고침하지 못했습니다'); } finally { CK.rf = false; draw(); }
 }
 
 async function ckRcPut(file, x) {
@@ -133,6 +162,7 @@ function ckEdit(id) {
   });
 }
 
+document.addEventListener('click', (e) => { if (e.target.closest('#ck-root [data-kref], #cs-root [data-kref]') && ckAllowed()) ckRefresh(); });
 document.addEventListener('click', (e) => {
   if (ckOn() ? !ckAllowed() || !e.target.closest('#ck-root') : !csOn() || csRO() || csTab() !== 'card' || !e.target.closest('#cs-root')) return;
   if (e.target.closest('a[href]')) return;
