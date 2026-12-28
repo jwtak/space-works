@@ -144,7 +144,7 @@ function tgNorm(k, raw) {
   items.forEach((x) => x.tags.forEach((c) => { if (!cats.includes(c)) cats.push(c); }));
   const inds = k === 'deep' ? tgInds(raw.inds, cats, items) : [];
   return {
-    inds, generated: tgStr(raw.generated), asof: tgDay(raw.asof), basis: tgStr(raw.basis), note: tgStr(tgObj(raw.rules).note), cats,
+    weekly: k === 'deep' ? tgWkNorm(raw.weekly) : null, inds, generated: tgStr(raw.generated), asof: tgDay(raw.asof), basis: tgStr(raw.basis), note: tgStr(tgObj(raw.rules).note), cats,
     progress: pg && tgNum(pg.universe) != null ? { universe: tgNum(pg.universe), done: tgNum(pg.done), pending: tgNum(pg.pending) } : null,
     sources: tgObj(raw.sources), items, byId: new Map(items.map((x) => [x.id, x])),
   };
@@ -541,6 +541,45 @@ function tgSummary(k) {
   return parts.join('') + bad.join('');
 }
 
+/* 주간 AI 추천(12/28 사용자 "위클리로 5개씩 AI 추천", "각 산업별 탑 5, 전체 탑 5"): 산업 줄 아래. '전체'면 전체 5곳, 산업을 고르면 그 산업 5곳.
+   자료는 deeptech.json weekly(딜레이더 deeptech_weekly.py, 월요일 수집 뒤 한 주에 한 번). 줄을 누르면 근거가 펼쳐지고, '목록에서 보기'는 아래 표에서 그 회사를 펼친다 */
+const TG_WK = { open: new Set() };
+function tgWkNorm(w) {
+  const o = tgObj(w), one = (p) => ({ id: tgStr(p.id), head: tgStr(p.head), why: tgList(p.why), check: tgStr(p.check), entry: tgStr(p.entry), src: tgArr(p.src).map((n) => ({ title: tgStr(n.title), url: tgHttp(n.url), date: tgDay(n.date) || tgYm(n.date) })).filter((n) => n.title && n.url) });
+  const l = (v) => tgArr(v).map(one).filter((p) => p.id), all = l(o.all); if (!all.length) return null;
+  const pv = o.prev ? tgObj(o.prev) : null;
+  return { asof: tgDay(o.asof), all, inds: Object.fromEntries(Object.entries(tgObj(o.inds)).map(([k, v]) => [k, l(v)])), prev: pv && { all: tgList(pv.all), inds: Object.fromEntries(Object.entries(tgObj(pv.inds)).map(([k, v]) => [k, tgList(v)])) } };
+}
+function tgWkHtml() {
+  const d = tgS.deep.data, w = d?.weekly, c = tgS.deep.v.cat; if (!w) return '';
+  const l = (c ? w.inds[c] || [] : w.all).map((p) => ({ p, x: d.byId.get(p.id) })).filter(({ x }) => x && !(typeof fvSkip === 'function' && fvSkip(x.id))), ind = d.inds.find((i) => i.key === c);
+  if (!l.length) return '';
+  const old = w.prev && (c ? w.prev.inds[c] : w.prev.all), fold = viewGet('tg.wkf', false) === true, nm = (x) => d.inds.filter((i) => x.inds.includes(i.key)).map((i) => i.name).join(', ');
+  const row = ({ p, x }, i) => {
+    const open = TG_WK.open.has(p.id), prep = x.ipo ? [x.ipo.stage || '상장 준비', tgYmd(x.ipo.target) || x.ipo.target].filter(Boolean).join(', ') : '';
+    const det = !open ? '' : `<div class="tg-wkd"><ul>${p.why.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <dl>${p.entry ? `<dt>투자 방법</dt><dd>${esc(p.entry)}</dd>` : ''}${p.check ? `<dt>확인할 것</dt><dd>${esc(p.check)}</dd>` : ''}${p.src.length ? `<dt>기사</dt><dd>${p.src.map((n) => `<a class="rd-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>${n.date ? ` <span>${esc(n.date)}</span>` : ''}`).join('<br>')}</dd>` : ''}</dl>
+      <button type="button" class="btn sm" data-tg-wkgo="${esc(p.id)}">목록에서 보기</button></div>`;
+    return `<div class="tg-wkr${open ? ' open' : ''}"><button type="button" class="tg-wkl" data-tg-wk="${esc(p.id)}" aria-expanded="${open}"><span class="tg-wkn">${i + 1}</span>
+      <span class="tg-wkc"><b>${tgNm(x.name)}</b>${old && !old.includes(p.id) ? '<i>신규</i>' : ''}<small>${esc(c ? x.tech : nm(x))}</small></span><span class="tg-wkh">${esc(p.head)}</span>
+      <span class="tg-wks">${esc(x.stage) || '–'}</span><span class="tg-wkp">${esc(prep) || '–'}</span>${ico('right', 'sm')}</button>${det}</div>`;
+  };
+  return `<section class="tg-wk" aria-label="주간 추천"><button type="button" class="tg-wkt" data-tg-wkf aria-expanded="${!fold}"><b>${ind ? `${esc(ind.name)} ` : ''}주간 추천 ${l.length}곳</b><span>AI 선정${w.asof ? `, ${+w.asof.slice(5, 7)}/${+w.asof.slice(8)}` : ''}</span>${ico('right', 'sm')}</button>
+    ${fold ? '' : `<div class="tg-wkhd" aria-hidden="true"><span></span><span>회사</span><span>추천 이유</span><span class="tg-wks">투자 단계</span><span class="tg-wkp">상장 준비</span></div>${l.map(row).join('')}`}</section>`;
+}
+function tgWkDraw() { const h = tgS.host?.querySelector('#tg-wk'); if (h) h.innerHTML = tgWkHtml(); }
+function tgWkClick(t) {
+  const back = (sel) => { tgWkDraw(); tgS.host?.querySelector(sel)?.focus({ preventScroll: true }); };
+  if (t.closest('[data-tg-wkf]')) { viewSet('tg.wkf', viewGet('tg.wkf', false) !== true); back('[data-tg-wkf]'); return true; }
+  const b = t.closest('[data-tg-wk]');
+  if (b) { const id = b.dataset.tgWk; if (!TG_WK.open.delete(id)) TG_WK.open.add(id); back(`[data-tg-wk="${CSS.escape(id)}"]`); return true; }
+  const g = t.closest('[data-tg-wkgo]'); if (!g) return false;
+  const id = g.dataset.tgWkgo, s = tgS.deep.v;
+  if (!tgRows('deep').some((x) => x.id === id)) CD['tg-deep'].reset(); // 걸어 둔 조건에 가려 있으면 조건을 푼다
+  s.open.add(id); tgS.focus = id; tgCondDraw(); tgDraw();
+  return true;
+}
+
 /* 맨 위 산업 줄(소비재는 분류 줄): 이름과 회사 수, 고른 것만 연한 파랑 칸. 회사가 없는 산업은 숨김. 기술성장기업은 산업을 고르면 오른쪽(좁으면 아랫줄)에 산업보고서와 주목 기업 링크 */
 const tgCatOf = (k, x) => (k === 'cons' ? x.tags : x.inds);
 // 지금 고른 산업의 회사(관심 없음 뺌). 요약 줄의 컨택 수에 쓴다
@@ -566,7 +605,7 @@ function tgIndHtml(k) {
 });
 function tgFilterHtml(k) {
   const ind = tgIndHtml(k); // 없어진 산업을 먼저 풀고 조건의 수를 센다
-  return ind + cdBar(`tg-${k}`, { id: 'tg-q', ph: k === 'cons' ? '회사, 브랜드, 주주' : '회사, 기술, 창업자', v: tgS[k].v.q });
+  return ind + (k === 'deep' ? `<div id="tg-wk">${tgWkHtml()}</div>` : '') + cdBar(`tg-${k}`, { id: 'tg-q', ph: k === 'cons' ? '회사, 브랜드, 주주' : '회사, 기술, 창업자', v: tgS[k].v.q });
 }
 const tgCondDraw = () => cdDraw(`tg-${tgS.k}`);
 
@@ -752,7 +791,8 @@ function tgBind(root) {
   const segOn = (sel, on) => root.querySelectorAll(sel).forEach((b) => { b.classList.toggle('on', b === on); b.setAttribute('aria-pressed', b === on); });
   root.addEventListener('click', (ev) => {
     const t = ev.target, k = tgS.k, s = tgS[k].v;
-    const cb = t.closest('[data-tg-cat]'); if (cb) { s.cat = cb.dataset.tgCat; segOn('[data-tg-cat]', cb); const l = root.querySelector('.tg-indl'); if (l) l.innerHTML = tgIndLinks(); tgCondDraw(); tgDraw(); return; }
+    const cb = t.closest('[data-tg-cat]'); if (cb) { s.cat = cb.dataset.tgCat; segOn('[data-tg-cat]', cb); const l = root.querySelector('.tg-indl'); if (l) l.innerHTML = tgIndLinks(); tgWkDraw(); tgCondDraw(); tgDraw(); return; }
+    if (tgWkClick(t)) return;
     const kb = t.closest('[data-tg-pick]'); if (kb) { location.hash = indFocus(kb.dataset.tgPick); return; }
     if (t.closest('#tg-xls')) { tgCsv(k); return; }
     if (t.closest('#tg-ref')) {
@@ -803,7 +843,7 @@ window.addEventListener('hashchange', () => tgFlush(true));
 // 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·기술성장기업 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
 window.addEventListener('fv-change', () => {
   const b = tgS.host?.isConnected && tgS[tgS.k]?.data && tgS.host.querySelector('#tg-body');
-  if (b) { tgCondDraw(); tgHold(b, null, tgDraw); }
+  if (b) { tgWkDraw(); tgCondDraw(); tgHold(b, null, tgDraw); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) tgFlush(false); });
 window.addEventListener('beforeunload', (e) => { tgFlush(false); if (tgS.dirty.size) { e.preventDefault(); e.returnValue = ''; } });
@@ -879,7 +919,7 @@ function tgInfo(k) {
       ]],
     ] : [
       ['무엇인가', [
-        '기술 기반의 젊은 창업자가 세운 비상장사를 팹리스, 로봇, 보안, AI, ESS, 디지털 헬스케어, 우주항공으로 나눠 모은 목록입니다.',
+        '기술 기반의 젊은 창업자가 세운 비상장사를 팹리스, 로봇, 보안, AI, ESS, 디지털 헬스케어, 우주항공, 반도체와 소재 등 산업별로 나눠 모은 목록입니다.',
         note,
       ]],
       ['왜 보나', [
@@ -887,6 +927,7 @@ function tgInfo(k) {
       ]],
       ['어떻게 보나', [
         '맨 위 줄에서 산업을 고르면 그 산업의 산업보고서와 주목 기업으로 바로 갈 수 있습니다.',
+        '표 위 주간 추천은 AI가 매주 월요일 오후에 고른 다섯 곳입니다. 전체에서는 모든 산업 가운데 다섯 곳, 산업을 고르면 그 산업의 다섯 곳이 나오고, 누르면 근거와 확인할 것, 투자 방법이 펼쳐집니다. 파이프라인에 있거나 이미 연락한 회사, 관심 없음으로 표시한 회사는 추천에서 뺍니다.',
         '처음에는 상장이 가까운 순입니다. 예심 청구, 기술성평가 통과, 기술성평가 신청, 주관사 선정, 상장 계획 발표 순이고, 단계가 같으면 목표 시기가 빠른 회사가 먼저 나옵니다. 예심을 철회한 회사는 같은 단계의 맨 뒤에 둡니다. 상장 준비 소식이 없는 회사는 투자 단계가 늦은 순으로 이어집니다.',
         '투자 단계, 창업자, 상장 준비로 좁혀 봅니다. 투자 단계는 고른 단계 이상을 모두 보여 주고, 브릿지 투자는 그 전 라운드를 기준으로 봅니다. 젊은 창업자는 지금 45세 이하인 창업자이고, 나이를 모르면 세지 않습니다. 나이 앞에 약이라고 적힌 것은 졸업 연도 등으로 추정한 값입니다. 기술 창업자는 이공계 전공이거나 연구, 개발 경력이 있는 창업자입니다.',
         '창업자 나이와 상장 준비, 투자 금액은 기사와 투자 정보 사이트에서 모은 값이라 펼친 행의 출처와 확인할 것을 같이 봐 주세요.',

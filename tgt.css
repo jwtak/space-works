@@ -94,3 +94,39 @@
 #tg-root .ipo-row:not(.open) { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 @media (min-width: 761px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 86px; } }
 @media (max-width: 760px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 218px; } #tg-root.tgt-deep .ipo-row:not(.open) { contain-intrinsic-size: auto 196px; } }
+
+/* 주간 AI 추천(12/28): 산업 줄 아래 연한 바탕 한 칸. 순위 | 회사 | 추천 이유 | 투자 단계 | 상장 준비 | 펼침 */
+#tg-wk:empty { display: none; }
+.tg-wk { margin: 12px 24px 0; padding: 4px 0; border-radius: var(--r-lg); background: var(--page); container-type: inline-size; }
+.tg-wkt { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tg-wkt b { font-size: var(--fs-lg); font-weight: 600; }
+.tg-wkt span { color: var(--text3); font-size: var(--fs-md); }
+.tg-wkt svg { margin-left: auto; color: var(--text3); }
+.tg-wkt[aria-expanded="true"] svg, .tg-wkl[aria-expanded="true"] svg { transform: rotate(90deg); }
+.tg-wkhd, .tg-wkl { display: grid; grid-template-columns: 20px minmax(0, 1.2fr) minmax(0, 2.2fr) minmax(0, .7fr) minmax(0, 1.2fr) 18px; column-gap: 16px; align-items: center; padding: 0 16px; }
+.tg-wkhd { height: 28px; color: var(--text3); font-size: var(--fs-th); }
+.tg-wkl { width: 100%; min-height: 56px; padding-top: 8px; padding-bottom: 8px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: var(--fs-td); text-align: left; cursor: pointer; }
+.tg-wkl:hover { background: var(--hover); }
+.tg-wkl svg { color: var(--text3); }
+.tg-wkn { color: var(--primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tg-wkc { min-width: 0; }
+.tg-wkc b { font-weight: 600; }
+.tg-wkc i { margin-left: 6px; color: var(--primary); font-size: var(--fs-md); font-style: normal; font-weight: 600; }
+.tg-wkc small { display: block; overflow: hidden; color: var(--text3); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.tg-wkd { padding: 4px 16px 16px 52px; font-size: var(--fs-base); line-height: var(--lh-base); }
+.tg-wkd ul { margin: 0 0 12px; padding-left: 18px; }
+.tg-wkd dl { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px 12px; margin: 0 0 12px; }
+.tg-wkd dt, .tg-wkd dd span { color: var(--text3); }
+.tg-wkd dd { margin: 0; overflow-wrap: anywhere; }
+@container (max-width: 760px) {
+  .tg-wkhd { display: none; }
+  .tg-wkl { grid-template-columns: 20px minmax(0, 1fr) 18px; row-gap: 2px; }
+  .tg-wkl .tg-wkh { grid-column: 2; grid-row: 2; }
+  .tg-wkl .tg-wks, .tg-wkl .tg-wkp { display: none; }
+  .tg-wkl svg { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 760px) {
+  .tg-wk { margin: 8px 16px 0; border: 1px solid var(--line); }
+  .tg-wkd { padding-left: 16px; }
+  .tg-wkd .btn { width: 100%; height: var(--h-lg); }
+}
