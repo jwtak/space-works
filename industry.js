@@ -24,7 +24,7 @@ function inLoadList(force) {
     try {
       const r = await STORE.readText('data/industry/index.json');
       const raw = r.text ? JSON.parse(r.text) : null;
-      const l = inArr(raw?.industries).map((x) => ({ key: inStr(x.key), name: inStr(x.name) || inStr(x.key), order: inNum(x.order), updated: inStr(x.updated) })).filter((x) => /^[\w-]+$/.test(x.key));
+      const l = inArr(raw?.industries).map((x) => ({ key: inStr(x.key), name: inStr(x.name) || inStr(x.key), order: inNum(x.order), updated: inStr(x.updated), sub: inStr(x.sub), cos: (Array.isArray(x.cos) ? x.cos : []).filter((c) => Array.isArray(c) && inStr(c[0])).map((c) => [inStr(c[0]), inStr(c[1]), +c[2] || 0]) })).filter((x) => /^[\w-]+$/.test(x.key));
       if (l.length) inS.list = l;
     } catch { /* 목록을 못 읽으면 기본 두 산업 */ }
     inS.listAt = Date.now();
@@ -33,28 +33,61 @@ function inLoadList(force) {
 }
 /* 산업 고르기(12/28 산업이 열에서 열다섯으로 늘어 한 줄에 다 놓을 수 없음): 지금 산업 이름의 단추 하나, 누르면 전체 산업이 묶음 제목 아래 하나씩 따로 펼쳐짐.
    12/22 묶음 단추는 산업이 묶음 이름 뒤에 숨어 사용자가 "여러 개 붙여놓지 말고 그냥 다 따로"라고 해서 12/23에 뺐음. 그래서 묶음은 제목으로만 쓰고 산업은 한 번에 다 보이게 함.
+   12/28 사용자 "검색창은 보여주고, 어느정도 저거 누르면 뭐뭐 있다고 보여줘야": 단추 옆에 검색창을 늘 두고, 산업 이름 아래에 주요 분야(index.json sub). 검색은 산업과 회사(index.json cos: 이름, 단계, 1 주목 2 밸류체인 3 관찰).
    app.js renderDeals가 부르고, 목록을 처음 읽어 산업이 늘었으면 다시 그림. 새 산업은 IN_GRP에 키를 더함(없으면 맨 끝 '그 밖') */
 const IN_GRP = [['우주와 방산', ['space', 'defense']], ['반도체와 AI', ['fabless', 'semi', 'ai_infra', 'ai', 'security', 'optics', 'quantum']], ['로봇과 헬스케어', ['robot', 'dhealth']], ['에너지와 조선', ['ess', 'power', 'nuclear', 'ship']], ['소재', ['battery', 'material']], ['소비재', ['kbeauty', 'kfood']]];
 const IN_ORD = IN_GRP.flatMap((g) => g[1]);
 function indSegHtml(cur) {
   const l = indList(), at = (k) => l.find((x) => x.key === k);
-  if (!inS.listAt) inLoadList().then(() => { if (route().startsWith('industry') && (indList().map((x) => x.key + x.name).join() !== l.map((x) => x.key + x.name).join() || !indOk(cur))) render(); });
+  if (!inS.listAt) inLoadList().then(() => { if (route().startsWith('industry') && (indList().map((x) => x.key + x.name + (x.sub || '')).join() !== l.map((x) => x.key + x.name + (x.sub || '')).join() || !indOk(cur))) render(); });
   const gs = [...IN_GRP.map(([t, ks]) => [t, ks.map(at).filter(Boolean)]), ['그 밖', l.filter((x) => !IN_ORD.includes(x.key))]].filter((g) => g[1].length);
-  const b = (x) => `<button type="button" data-dt="#industry/${esc(x.key)}" class="${x.key === cur ? 'on' : ''}"${x.key === cur ? ' aria-current="true"' : ''}>${esc(x.name)}</button>`;
+  const b = (x) => `<button type="button" data-dt="#industry/${esc(x.key)}" class="${x.key === cur ? 'on' : ''}"${x.key === cur ? ' aria-current="true"' : ''}><b>${esc(x.name)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</button>`;
   return `<div class="in-ind"><button type="button" class="in-cur" aria-expanded="false" aria-controls="in-pan" aria-label="산업 고르기, 지금 ${esc(at(cur)?.name || '')}"><b>${esc(at(cur)?.name || '산업')}</b>${ico('right', 'sm')}</button>
-    <div class="in-pan" id="in-pan" hidden>${gs.map(([t, xs]) => `<div role="group" aria-label="${esc(t)}"><h3>${esc(t)}</h3>${xs.map(b).join('')}</div>`).join('')}</div></div>`;
+    <div class="in-find"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="in-find" type="search" placeholder="산업, 회사 검색" autocomplete="off" aria-label="산업, 회사 검색" aria-controls="in-pan"></div>
+    <div class="in-pan" id="in-pan" hidden><div class="in-all">${gs.map(([t, xs]) => `<div role="group" aria-label="${esc(t)}"><h3>${esc(t)}</h3>${xs.map(b).join('')}</div>`).join('')}</div><div class="in-hits" hidden></div></div></div>`;
+}
+// 검색 결과: 산업(이름, 주요 분야) 먼저, 회사는 이름이 맞는 것, 분야가 맞는 것 순에 주목 기업 먼저 30곳까지
+function inHitsHtml(q) {
+  const n = (s) => String(s || '').toLowerCase().replace(/\s+/g, ''), k = n(q), l = indList();
+  const ind = l.filter((x) => n(x.name + x.sub).includes(k));
+  const cos = l.flatMap((x) => (x.cos || []).filter((c) => n(c[0]).includes(k) || n(c[1]).includes(k)).map((c) => ({ x, c, r: n(c[0]).startsWith(k) ? 0 : n(c[0]).includes(k) ? 1 : 2 }))).sort((a, b) => a.r - b.r || a.c[2] - b.c[2] || a.c[0].localeCompare(b.c[0], 'ko'));
+  if (!ind.length && !cos.length) return '<p class="in-none" role="status">검색 결과 없음</p>';
+  const row = (at, t, s) => `<button type="button" data-in-hit="${esc(at)}"><b>${esc(t)}</b><span>${esc(s)}</span></button>`;
+  return `${ind.length ? `<h3>산업</h3>${ind.map((x) => row(x.key, x.name, x.sub || '')).join('')}` : ''}${cos.length ? `<h3>회사 ${cos.length}곳</h3>${cos.slice(0, 30).map(({ x, c }) => row(`${x.key}|${c[0]}|${c[1]}|${c[2]}`, c[0], [x.name, c[2] === 1 ? '주목 기업' : c[2] === 3 ? '관찰 기업' : '', c[1]].filter(Boolean).join(', '))).join('')}` : ''}`;
+}
+// 검색 결과 누르기: 산업은 그 산업, 주목 기업은 그 회사를 펼친 주목 기업, 밸류체인 업체는 그 단계를 펼친 산업보고서, 관찰 기업은 주목 기업 화면
+async function inHitGo(v) {
+  const [key, name, stage, kind] = v.split('|'); let to = `#industry/${key}`;
+  if (kind === '1') to = indFocus(`ind:${key}:${name}`);
+  else if (kind === '3') to = `#industry/${key}/ipick`;
+  else if (kind) { await inLoad(key); const i = inS.d[key]?.data?.vc.findIndex((s) => s.stage === stage); if (i >= 0) inS.vc[key] = i; to = `#industry/${key}/ireport`; inS.toVc = i >= 0; }
+  if (location.hash === to) render(); else location.hash = to;
+}
+function inFind() {
+  const i = document.getElementById('in-find'), p = document.getElementById('in-pan'); if (!i || !p) return;
+  const q = i.value.trim(), [all, hit] = p.children;
+  all.hidden = !!q; hit.hidden = !q; hit.innerHTML = q ? inHitsHtml(q) : '';
 }
 // 산업 고르기 펼침과 접힘: 단추, 바깥 누르기, Esc, 지금 산업 다시 누르기. 다른 산업을 누르면 app.js가 주소를 옮기며 새로 그림
 function indPan(open) {
   const p = document.getElementById('in-pan'), c = p?.previousElementSibling; if (!p || p.hidden === !open) return;
   p.hidden = !open; c.setAttribute('aria-expanded', String(open));
-  if (open) p.querySelector('.on, button')?.focus({ preventScroll: true });
+  if (open && document.activeElement?.id !== 'in-find') p.querySelector('.on, button')?.focus({ preventScroll: true });
 }
 document.addEventListener('click', (ev) => {
   const p = document.getElementById('in-pan'); if (!p) return;
-  if (ev.target.closest('.in-cur')) indPan(p.hidden); else if (!p.hidden && (!p.contains(ev.target) || ev.target.closest('.on'))) indPan(false);
+  const h = ev.target.closest('[data-in-hit]'); if (h) { indPan(false); inHitGo(h.dataset.inHit); return; }
+  if (ev.target.closest('.in-find')) { document.getElementById('in-find').focus(); indPan(true); return; }
+  if (ev.target.closest('.in-cur')) { const i = document.getElementById('in-find'), q = i.value; i.value = ''; inFind(); indPan(!!q || p.hidden); } else if (!p.hidden && (!p.contains(ev.target) || ev.target.closest('.on'))) indPan(false);
 });
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.getElementById('in-pan')?.hidden === false) { indPan(false); document.querySelector('.in-cur')?.focus(); } });
+document.addEventListener('input', (ev) => { if (ev.target.id === 'in-find') { inFind(); indPan(true); } });
+document.addEventListener('keydown', (ev) => {
+  const p = document.getElementById('in-pan'); if (!p) return;
+  if (ev.key === 'Escape' && !p.hidden) { indPan(false); document.querySelector('.in-cur')?.focus(); return; }
+  if (ev.target.id !== 'in-find' || ev.isComposing) return;
+  const first = p.querySelector('.in-hits:not([hidden]) button');
+  if (ev.key === 'Enter' && first) { ev.preventDefault(); first.click(); } else if (ev.key === 'ArrowDown') { ev.preventDefault(); indPan(true); (first || p.querySelector('.in-all:not([hidden]) button'))?.focus(); }
+});
 // 주목 기업의 창업자(founder)와 상장 준비(ipo_prep) 칸을 '이유 보기' 한 줄 글로(형식은 CONTRACT_industry.md 「창업자와 상장 준비」). 값이 없으면 빈 글
 const inKnown = (v) => { const t = inNames(v).join(', ') || inStr(v); return /^(확인 ?불가|null)$/.test(t) ? '' : t; };
 function inFounder(f) {
@@ -234,6 +267,7 @@ async function renderIndReport(host, key) {
   const root = await inMount(host, key, 'in-rep-root', 'industry/report', inReportHtml);
   if (!root) return;
   if (root.querySelector('[data-ir]')) irBind(root);
+  if (inS.toVc) { inS.toVc = false; root.querySelector('#in-vcb')?.scrollIntoView({ block: 'center' }); }
   let hold = 0; // 목차를 눌러 내려가는 동안은 누른 장을 고른 채로
   const mark = (id) => root.querySelectorAll('[data-in-go]').forEach((b) => { const on = b.dataset.inGo === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); if (on) { const s = root.querySelector('.in-tocs'); if (s) s.value = id; } });
   const spy = () => {
