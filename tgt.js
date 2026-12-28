@@ -120,7 +120,7 @@ function tgNorm(k, raw) {
       rev: tgNum(x.rev) ?? last?.rev ?? null, op: tgNum(x.op) ?? last?.op ?? null, opm: tgNum(x.opm), cagr: tgNum(x.cagr),
       holders: tgArr(x.holders).map(tgHolder).filter((h) => h.name).slice(0, 5), top: tgStr(x.top?.name) ? tgHolder(x.top) : null,
       founder: tgStr(fd.name) || born != null || tgNum(fd.age) != null || tgNum(fd.found_age) != null || tgStr(fd.bg)
-        ? { name: tgStr(fd.name), born, age: tgNum(fd.age) ?? (born != null ? ay - born : null), foundAge: tgNum(fd.found_age), tech: typeof fd.tech === 'boolean' ? fd.tech : null, bg: tgStr(fd.bg), src: tgStr(fd.src) || tgStr(x.founder_src).replace(/[[\]]/g, '') } : null,
+        ? { name: tgStr(fd.name), born, age: tgNum(fd.age) ?? (born != null ? ay - born : null), foundAge: tgNum(fd.found_age), est: fd.born_est === true, tech: typeof fd.tech === 'boolean' ? fd.tech : null, bg: tgStr(fd.bg), src: tgStr(fd.src) || tgStr(x.founder_src).replace(/[[\]]/g, '') } : null,
       ipo: tgIpo(x.ipo), inds: [],
       stage: tgStr(x.stage), inv: tgNum(x.total_inv), investors: tgList(x.investors), valuation: tgStr(x.valuation), tech: tgStr(x.tech),
       round: tgYm(lr.date) || tgStr(lr.round) || tgStr(lr.amount) ? { date: tgYm(lr.date), round: tgStr(lr.round), amount: tgStr(lr.amount), investors: tgStr(lr.investors) } : null,
@@ -328,7 +328,7 @@ const tgMg = (cells) => `<dl class="pe-mg">${cells.map(([k, v]) => `<div><dt>${k
 // 상장사만 이름 옆에 시장 칩(비상장이 대부분이라 칩 없이)
 const tgListed = (x) => (x.listed && x.listed !== '비상장' ? `<span class="rd-fs-tag">${esc(x.listed)}</span>` : '');
 const tgStage = (x) => (x.stage ? `<span class="pe-ds${x.stageN != null && x.stageN >= TG_LATE ? ' on' : ''}">${esc(x.stage)}</span>` : TG_NA);
-const tgAge = (f) => (f ? [f.name ? tgNm(f.name) : '', f.age != null ? `${f.age}세` : ''].filter(Boolean).join(' ') : '');
+const tgAge = (f) => (f ? [f.name ? tgNm(f.name) : '', f.age != null ? `${f.est ? '약 ' : ''}${f.age}세` : ''].filter(Boolean).join(' ') : '');
 const tgRoundTxt = (r) => (r ? [tgYmd(r.date), r.round, r.amount].filter(Boolean).join(' ') : '');
 function tgTime(s) {
   const g = s ? new Date(s) : null;
@@ -471,7 +471,7 @@ function tgFinBox(x) {
 const tgSrcT = (t) => (tgHttp(t) ? tgA(t, t.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]) : `<div>${esc(t)}</div>`);
 function tgFounderBox(x) {
   const f = x.founder; if (!f) return tgBox('창업자', '<p class="ipo-p muted">확인 불가</p>');
-  return tgBox('창업자', `${tgKv('이름', f.name ? tgNm(f.name) : '')}${tgKv('나이', f.age != null ? `${f.age}세${f.born != null ? `, ${f.born}년생` : ''}` : '확인 불가')}${tgKv('창업 나이', f.foundAge != null ? `${f.foundAge}세` : '')}
+  return tgBox('창업자', `${tgKv('이름', f.name ? tgNm(f.name) : '')}${tgKv('나이', f.age != null ? `${f.est ? '약 ' : ''}${f.age}세${f.est ? ', 졸업 연도 등으로 추정' : f.born != null ? `, ${f.born}년생` : ''}` : '확인 불가')}${tgKv('창업 나이', f.foundAge != null ? `${f.est ? '약 ' : ''}${f.foundAge}세` : '')}
     ${tgKv('구분', tgFdKind(x) ? `<span class="tgt-yg">${tgFdKind(x)}</span>` : '')}${tgKv('약력', esc(f.bg))}${tgKv('출처', esc(f.src))}`);
 }
 function tgIpoBox(x) {
@@ -573,10 +573,10 @@ function tgCsv(k) {
   const mk = (x) => [tgSt(x.id), tgMark(x.id)?.note || ''], ox = (v) => (v === true ? 'O' : v === false ? 'X' : '');
   const head = k === 'cons'
     ? ['번호', '회사', '브랜드', '분류', '상장', '대표', '설립', '지역', '업종', '최근 연도', '매출(억)', '영업이익(억)', 'OPM(%)', '매출 CAGR(%)', '최대주주', '최대주주 지분(%)', '투자 이력', '누적 투자(억)', '홈페이지', '선정 이유', '컨택 상태', '메모']
-    : ['번호', '회사', '산업', '분야', '기술', '창업자', '창업자 나이', '창업 나이', '젊은 창업자', '기술 창업자', '창업자 약력', '단계', '최근 라운드 시기', '최근 라운드', '최근 라운드 금액', '최근 라운드 투자자', '누적 투자(억)', '투자사', '기업가치', '상장 준비', '상장 목표 시기', '주관사', '상장 방식', '예심 철회', '상장 준비 확인 시점', '상장 준비 출처', '최근 연도', '매출(억)', '영업이익(억)', '대표', '설립', '지역', '홈페이지', '선정 이유', '컨택 상태', '메모'];
+    : ['번호', '회사', '산업', '분야', '기술', '창업자', '창업자 나이', '나이 추정', '창업 나이', '젊은 창업자', '기술 창업자', '창업자 약력', '단계', '최근 라운드 시기', '최근 라운드', '최근 라운드 금액', '최근 라운드 투자자', '누적 투자(억)', '투자사', '기업가치', '상장 준비', '상장 목표 시기', '주관사', '상장 방식', '예심 철회', '상장 준비 확인 시점', '상장 준비 출처', '최근 연도', '매출(억)', '영업이익(억)', '대표', '설립', '지역', '홈페이지', '선정 이유', '컨택 상태', '메모'];
   const rows = tgRows(k).map((x, i) => (k === 'cons'
     ? [i + 1, x.name, x.brand, x.tags.join(', '), x.listed, x.ceo, x.est, x.region, x.induty, x.last?.y, x.rev, x.op, x.opm, x.cagr, x.top?.name, x.top?.pct, x.invSum, x.inv, x.home, x.why, ...mk(x)]
-    : [i + 1, x.name, d.inds.filter((t) => x.inds.includes(t.key)).map((t) => t.name).join(', '), x.cat, x.tech, x.founder?.name, x.founder?.age, x.founder?.foundAge, ox(x.young), ox(x.founder?.tech), x.founder?.bg,
+    : [i + 1, x.name, d.inds.filter((t) => x.inds.includes(t.key)).map((t) => t.name).join(', '), x.cat, x.tech, x.founder?.name, x.founder?.age, x.founder?.age != null && x.founder.est ? 'O' : '', x.founder?.foundAge, ox(x.young), ox(x.founder?.tech), x.founder?.bg,
       x.stage, x.round?.date, x.round?.round, x.round?.amount, x.round?.investors, x.inv, x.investors.join(', '), x.valuation,
       x.ipo?.stage, x.ipo?.target, x.ipo?.lead, x.ipo?.track, x.ipo?.wd, x.ipo?.at, x.ipo?.src.join(', '), x.last?.y, x.rev, x.op, x.ceo, x.est, x.region, x.home, x.why, ...mk(x)]));
   const csv = '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
@@ -884,7 +884,7 @@ function tgInfo(k) {
       ['어떻게 보나', [
         '맨 위 줄에서 산업을 고르면 그 산업의 산업보고서와 주목 기업으로 바로 갈 수 있습니다.',
         '처음에는 상장이 가까운 순입니다. 예심 청구, 기술성평가 통과, 기술성평가 신청, 주관사 선정, 상장 계획 발표 순이고, 단계가 같으면 목표 시기가 빠른 회사가 먼저 나옵니다. 예심을 철회한 회사는 같은 단계의 맨 뒤에 둡니다. 상장 준비 소식이 없는 회사는 투자 단계가 늦은 순으로 이어집니다.',
-        '투자 단계, 창업자, 상장 준비로 좁혀 봅니다. 투자 단계는 여러 개를 고를 수 있습니다. 젊은 창업자는 지금 45세 이하인 창업자이고, 나이를 모르면 세지 않습니다. 기술 창업자는 이공계 전공이거나 연구, 개발 경력이 있는 창업자입니다.',
+        '투자 단계, 창업자, 상장 준비로 좁혀 봅니다. 투자 단계는 여러 개를 고를 수 있습니다. 젊은 창업자는 지금 45세 이하인 창업자이고, 나이를 모르면 세지 않습니다. '약'이 붙은 나이는 졸업 연도 등으로 셈한 추정입니다. 기술 창업자는 이공계 전공이거나 연구, 개발 경력이 있는 창업자입니다.',
         '창업자 나이와 상장 준비, 투자 금액은 기사와 투자 정보 사이트에서 모은 값이라 펼친 행의 출처와 확인할 것을 같이 봐 주세요.',
         '행을 펼치면 창업자 약력, 상장 준비 근거, 투자 라운드, 주요 손익, 주주, 최근 기사가 나옵니다. 산업 리서치 주목 기업에도 있는 회사는 주목 이유가 함께 보입니다.',
         `기준일이 ${TG_CFG[k].stale}일 넘게 지나면 요약 줄에 빨간 글씨로 보입니다.`,
