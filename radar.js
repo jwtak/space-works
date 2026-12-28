@@ -83,6 +83,10 @@ const RD_SELL_PROF = [['', '전체'], ['turn', '흑자 전환']]; // 흑자(영�
 const RD_SELL_PRE = [['', '전체'], ['1', 'Pre-IPO 후보만']];
 const RD_SELL_IPO = [['', '전체'], ['1', '있음']];
 // 근거(2026-11-18 저녁, CONTRACT.md 만기 행 src·est): 감사보고서 근거만 = 기사 투자사로 이은 행·조합 추정 행 빼기
+// 만기까지 남은 기간(2026-12-28): 구주는 만기 6개월쯤 전에는 물어야 해 5개월(150일)에서 1년 남은 조합이 문의 시기
+const RD_SELL_ASK = [150, 365];
+const rdExpK = (dd) => (dd < 0 ? 'past' : dd < RD_SELL_ASK[0] ? 'soon' : dd <= RD_SELL_ASK[1] ? 'ask' : 'far');
+const RD_SELL_EXP = [['', '전체'], ['ask', '5개월에서 1년'], ['far', '1년 이상'], ['soon', '5개월 안'], ['past', '만기 지남']];
 const RD_SELL_AUDIT = [['', '전체'], ['1', '감사보고서 근거만']];
 const RD_STAGES = ['매각 추진', '주관사 선정', '예비입찰', '숏리스트', '본입찰', '우선협상', '계약', '무산', '공시 검토', '회생 M&A'];
 const RD_FITS = ['상', '중']; // 하는 bids.json에 넣지 않음
@@ -207,14 +211,15 @@ Object.assign(TAB_INFO, {
       '연락함, 미팅, 보류로 남긴 운용사는 90일이 지나면 \'다시 연락\' 표시와 함께 위로 올라옵니다.',
     ]],
     ['VC 앵글', [
-      '만기: 만기가 1년 안에 지났거나 6개월 안에 오는 투자조합과 그 조합이 가진 회사입니다. 매도 후보는 그 조합입니다.',
+      '만기: 만기가 1년 안에 지났거나 2년 안에 오는 투자조합과 그 조합이 가진 회사입니다. 매도 후보는 그 조합입니다.',
+      '구주는 만기 6개월쯤 전에는 문의해야 합니다. 그래서 만기가 5개월에서 1년 남은 회사가 맨 위에 나옵니다. 5개월 안으로 들어온 조합은 매각이 이미 진행됐을 수 있습니다.',
       '근거의 \'예심 주주\'는 예심을 청구한 회사의 주주, \'투자설명서 주주\'는 상장했거나 상장 직전인 회사의 주주, \'감사보고서\'는 비상장 외감 회사 감사보고서 주석에 적힌 주요 주주입니다.',
       '감사보고서에 주주 표가 없는 회사는 기사와 THE VC의 투자사로 조합을 잇고 \'출처: 기사\'로 표시합니다. 기사에 조합 이름이 없으면 운용사와 투자 시점으로 조합을 추정해 \'조합 추정\'으로 표시하니, 컨택 전에 실제 보유를 확인합니다.',
       '철회: 예심을 철회해 FI 회수가 늦어진 회사입니다. 매도 후보는 그 회사의 FI입니다.',
       '뉴스: 매각 기사 중 우선협상 전이고 우리가 낄 여지(입찰딜 적합도 상·중)가 있는 것만 남깁니다.',
-      '정렬은 만기 가까운 순 하나입니다. 다가오는 만기가 가까운 순으로 먼저, 이미 지난 만기는 지난 지 얼마 안 된 순으로 그다음, 만기가 없는 철회와 뉴스는 맨 뒤에 최근 날짜순으로 옵니다. Pre-IPO 후보(비상장, 최근 매출 100억 이상, 영업흑자, 매출 20% 이상 성장 또는 흑자 전환)는 회사 이름 옆에 표시하고 필터로도 고릅니다.',
+      '정렬은 문의 시기(만기 5개월에서 1년 전), 1년 이상 남은 조합, 5개월 안, 이미 지난 만기, 만기가 없는 철회와 뉴스 순이고 그 안에서는 만기가 가까운 순입니다. Pre-IPO 후보(비상장, 최근 매출 100억 이상, 영업흑자, 매출 20% 이상 성장 또는 흑자 전환)는 회사 이름 옆에 표시하고 필터로도 고릅니다.',
       '행마다 감사보고서 기준 최근 매출, 영업이익, 매출 성장률이 보이고, 흑자 전환과 상장 목표(상장 준비 목록에 있는 회사)도 표시합니다. 매출 3,000억 이상은 대형으로 표시만 하고 거르지 않습니다.',
-      '필터는 최근 매출, 영업이익(금액 또는 이익률), 매출 성장 슬라이더와 흑자 전환, Pre-IPO 후보, 상장 목표, 근거(감사보고서 근거만 고르면 기사로 이은 행과 조합 추정 행은 빠짐)입니다. 슬라이더 조건을 걸면 실적이 없는 회사는 빠지고, 값 없음의 \'확인 불가 회사도 보기\'를 켜면 남습니다.',
+      '필터는 만기까지 남은 기간, 최근 매출, 영업이익(금액 또는 이익률), 매출 성장 슬라이더와 흑자 전환, Pre-IPO 후보, 상장 목표, 근거(감사보고서 근거만 고르면 기사로 이은 행과 조합 추정 행은 빠짐)입니다. 슬라이더 조건을 걸면 실적이 없는 회사는 빠지고, 값 없음의 \'확인 불가 회사도 보기\'를 켜면 남습니다.',
       '신규는 이번 주에 처음 Pre-IPO 후보에 들어온 회사이고, 대시보드 홈 카드와 아침 딜 뉴스 메일 맨 위에도 나옵니다.',
       '펼치면 근거 한 줄, 매도 후보, 조합, 주요 손익, 상장 준비 진행, 원문 링크가 나옵니다.',
     ]],
@@ -238,8 +243,8 @@ Object.assign(TAB_INFO, {
     ['그래서 할 일', [
       '매도 후보(조합 운용사, 철회 회사의 FI)에 지분 매입 의사를 타진합니다.',
       'PE 앵글 회사는 그 PE나 매각 주관사에 매각 일정과 조건을 묻고, 공동 인수나 일부 지분 인수 여지를 봅니다.',
-      '공동 투자 회사는 들어가 있는 투자사에 다음 라운드 일정과 구주 매각 여지를 묻습니다. 조합 만기가 가까우면 그 운용사부터 연락합니다.',
-      '만기가 지난 조합은 연장 기간이라 팔 압박이 가장 큽니다. 먼저 연락합니다.',
+      '공동 투자 회사는 들어가 있는 투자사에 다음 라운드 일정과 구주 매각 여지를 묻습니다. 조합 만기가 1년 안이면 그 운용사부터 연락합니다.',
+      '만기가 5개월에서 1년 남은 조합의 운용사에 먼저 연락합니다. 만기가 지난 조합은 연장 기간이라 남은 지분이 있는지 확인합니다.',
       '예심을 청구한 회사의 구주를 사면 의무보유가 걸리는지 주관사에 먼저 확인합니다.',
       '연락하면 상태와 메모를 남기고, 진행할 딜은 파이프라인에 올립니다.',
     ]],
@@ -264,7 +269,7 @@ Object.assign(TAB_INFO, {
 });
 
 // 새로 고친 뒤에도 보던 검색어·필터·정렬·펼친 행을 이어 보게 창마다 기억한다(app.js viewGet·viewSet). 자료에 없는 id는 그리지 않을 뿐이다
-const RD_VIEW = { yesim: ['q', 'f', 'sort', 'rev', 'op', 'opMode', 'nn', 'br', 'sp'], sell: ['q', 'f', 'rev', 'op', 'opMode', 'gr', 'nn', 'prof', 'pre', 'ipo', 'audit', 'sp', 'ang', 'pf', 'yr', 'lst', 'cst', 'csame', 'cinv', 'cof', 'ek', 'eok', 'emul'], bids: ['q', 'view', 'fit', 'stage'] };
+const RD_VIEW = { yesim: ['q', 'f', 'sort', 'rev', 'op', 'opMode', 'nn', 'br', 'sp'], sell: ['q', 'f', 'rev', 'op', 'opMode', 'gr', 'nn', 'prof', 'pre', 'ipo', 'audit', 'exp', 'sp', 'ang', 'pf', 'yr', 'lst', 'cst', 'csame', 'cinv', 'cof', 'ek', 'eok', 'emul'], bids: ['q', 'view', 'fit', 'stage'] };
 const rdView = (tab, s) => {
   const v = viewGet(`rd:${tab}`, null) || {}; RD_VIEW[tab].forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; }); s.open = new Set(Array.isArray(v.open) ? v.open : []);
   if (tab === 'yesim' && !RD_YS_F.some(([k]) => k === s.f)) s.f = 'all'; // 없앤 '가린 회사'(hidden) 등 기억된 옛 필터
@@ -280,7 +285,7 @@ const rdS = {
   tab: null, host: null, field: null, // field = 쓰고 있는 메모 칸 {el, tab}
   marks: { items: [], version: null }, dirty: new Map(), saving: Promise.resolve(),
   yesim: rdView('yesim', { data: null, at: 0, loading: null, q: '', f: 'all', sort: 'filed', rev: '', op: '', opMode: 'a', nn: '', br: '', sp: '', open: new Set(), focus: null }),
-  sell: rdView('sell', { data: null, at: 0, loading: null, q: '', f: 'all', rev: '', op: '', opMode: 'a', gr: '', nn: '', prof: '', pre: '', ipo: '', audit: '', sp: '', ang: 'er', pf: 'all', yr: '', lst: '', cst: '', csame: '', cinv: '', cof: '', ek: '', eok: '', emul: '', open: new Set(), focus: null }),
+  sell: rdView('sell', { data: null, at: 0, loading: null, q: '', f: 'all', rev: '', op: '', opMode: 'a', gr: '', nn: '', prof: '', pre: '', ipo: '', audit: '', exp: '', sp: '', ang: 'er', pf: 'all', yr: '', lst: '', cst: '', csame: '', cinv: '', cof: '', ek: '', eok: '', emul: '', open: new Set(), focus: null }),
   bids: rdView('bids', { data: null, at: 0, loading: null, q: '', view: 'deal', fit: '', stage: '', open: new Set(), focus: null }),
 };
 
@@ -479,7 +484,7 @@ function rdNormSell(raw) {
     o.dd = o.date ? diffDays(o.date, td) : null;
     o.q = rdQ(o.name, o.code, o.seller, o.kind, o.detail, fund ? [fund.name, fund.gp] : [], o.ipo ? [o.ipo.broker, o.ipo.target, '상장 목표'] : [], o.pre ? 'Pre-IPO 후보' : '', o.art ? '출처 기사' : '', o.est ? '조합 추정' : '');
     return o;
-  }).filter((x) => !(x.kind === '만기' && x.dd != null && x.dd > RD_SELL_EXP_MAX)); // 다가오는 만기는 6개월 안만(2026-11-17 사용자)
+  }); // 다가오는 만기는 자료에 있는 2년까지 다 보인다(2026-12-28, 전에는 6개월 안만)
   // 조합 행에는 운용 단계(stage: 투자중·회수중·청산중 등)·출처 원문(url)·보유 회사(companies)가 함께 올 수 있다
   // 순서: 다가오는 만기를 가까운 순으로 먼저, 이미 지난 조합은 그 아래에 최근에 지난 순으로
   const funds = rdArr(raw.funds).filter((f) => rdStr(f.name)).map((f) => {
@@ -1088,6 +1093,7 @@ function rdSellOk(x, s) {
   if (s.pre && !x.pre) return false;
   if (s.ipo && !x.ipo) return false;
   if (s.audit && (x.art || x.est)) return false;
+  if (s.exp && !(x.kind === '만기' && x.dd != null && rdExpK(x.dd) === s.exp)) return false;
   if (s.cof && !coOfSell(x.id)) return false;
   return true;
 }
@@ -1096,11 +1102,12 @@ function rdSellList() {
   const q = s.q.trim().toLowerCase();
   let list = d.items.filter((x) => (!q || x.q.includes(q)) && rdSellOk(x, s));
   if (s.f !== 'all') list = list.filter((x) => x.kind === s.f);
-  // 만기 가까운 순 하나(2026-11-24 사용자 "구주 매물은 만기 가까운 순으로 정렬만 남겨놔. 나머지는 필터로").
-  // ① 다가오는 만기(오늘 0일부터 가까운 순) ② 지난 만기(지난 지 얼마 안 된 순, 연장 기간이라 팔 압박이 큼) ③ 만기가 없는 철회·뉴스(최근 날짜순).
-  // 묶음 머리 없이 한 목록, Pre-IPO 후보는 행 표시와 필터로
-  const rank = (x) => (x.kind === '만기' && x.dd != null ? (x.dd >= 0 ? 0 : 1) : 2);
-  const key = (x) => (rank(x) === 0 ? x.dd : rank(x) === 1 ? -x.dd : 0);
+  // 물어볼 때 순(2026-12-28, 구주는 만기 6개월쯤 전에는 물어야 함). 그 안에서는 만기 가까운 순.
+  // ① 문의 시기(5개월에서 1년 남음) ② 1년 이상 남음 ③ 5개월 안(이미 돌고 난 경우가 많음) ④ 지난 만기(최근에 지난 순) ⑤ 만기가 없는 철회·뉴스(최근 날짜순).
+  // 묶음 머리 없이 한 목록, 나머지 조건은 필터로
+  const RK = { ask: 0, far: 1, soon: 2, past: 3 };
+  const rank = (x) => (x.kind === '만기' && x.dd != null ? RK[rdExpK(x.dd)] : 4);
+  const key = (x) => (rank(x) < 3 ? x.dd : rank(x) === 3 ? -x.dd : 0);
   return list.sort((a, b) => rank(a) - rank(b) || key(a) - key(b) || String(b.date || '').localeCompare(String(a.date || '')) || a.name.localeCompare(b.name, 'ko'));
 }
 
@@ -1456,7 +1463,6 @@ function rdStageOpts() {
 
 /* ---------- 그리기 ---------- */
 const RD_LIST = { yesim: rdYsList, sell: () => (rdS.sell.ang === 'pe' ? rdPeList() : rdS.sell.ang === 'co' ? rdCoList() : rdS.sell.ang === 'er' ? rdErList() : rdS.sell.ang === 'gp' ? rdGpList() : rdSellList()), bids: rdBidsList };
-const RD_SELL_EXP_MAX = 183; // 다가오는 만기는 6개월(183일) 안만 보인다
 const RD_ROW = { yesim: (x) => (x.grp != null ? rdGrpRow(x) : x.mn ? rdMnRow(x) : rdYsRow(x)), sell: (x) => (x.isPe ? rdPeRow(x) : x.isCo ? rdCoRow(x) : x.isEr ? rdErRow(x) : x.isGp ? rdGpRow(x) : rdSellRow(x)), bids: (x) => (x.grp != null ? `<div class="rd-grp"><b>${esc(x.grp)}</b><span>${x.n}건</span></div>` : rdBidsRow(x, false)) };
 const RD_HEAD = { yesim: RD_YS_HEAD, sell: RD_SELL_HEAD, bids: RD_BIDS_HEAD };
 // 컨택한 곳(연락함·미팅·보류)은 맨 아래 '컨택한 곳' 묶음으로 내리고 흐리게(사용자 2026-11-10). 검토 완료는 제자리에 진한 회색으로 둔다(11-16).
@@ -1697,7 +1703,7 @@ function rdFilterHtml(tab) {
     + `<div class="rd-fing"><span class="rd-finl">인수 후</span>${seg('rd-yr', RD_PE_YR, rdS.sell.yr)}</div>`
     + `<div class="rd-fing"><span class="rd-finl">상장</span>${seg('rd-lst', RD_PE_LST, rdS.sell.lst)}</div>` + rg('nn', '값 없음');
   if (tab === 'sell') return search('회사·매도 후보·조합 검색') + seg('rd-f', [['all', '전체'], ...RD_KINDS.map((k) => [k, k])], s.f); // 정렬은 만기 가까운 순 하나라 고르는 칸 없음(11/24)
-  if (tab === 'sell-fin') return rg('sp', '테마') + rg('rev', '최근 매출') + rg('op', '영업이익') + rg('gr', '매출 성장')
+  if (tab === 'sell-fin') return `<div class="rd-fing"><span class="rd-finl">만기까지</span>${seg('rd-exp', RD_SELL_EXP, rdS.sell.exp)}</div>` + rg('sp', '테마') + rg('rev', '최근 매출') + rg('op', '영업이익') + rg('gr', '매출 성장')
     + `<div class="rd-fing"><span class="rd-finl">흑자 전환</span>${seg('rd-prof', RD_SELL_PROF, rdS.sell.prof)}</div>`
     + `<div class="rd-fing"><span class="rd-finl">Pre-IPO</span>${seg('rd-pre', RD_SELL_PRE, rdS.sell.pre)}</div>`
     + `<div class="rd-fing"><span class="rd-finl">상장 목표</span>${seg('rd-ipo', RD_SELL_IPO, rdS.sell.ipo)}</div>`
@@ -1718,8 +1724,8 @@ function rdBind(root, tab) {
     if (ab) { if (s.ang !== ab.dataset.rdAng) { s.ang = ab.dataset.rdAng; rdAngSwitch(root); } return; }
     const pf = t.closest('[data-rd-pf]');
     if (pf) { s.pf = pf.dataset.rdPf; segOn('[data-rd-pf]', pf); rdDraw(); return; }
-    const rb = t.closest('[data-rd-prof], [data-rd-pre], [data-rd-ipo], [data-rd-audit], [data-rd-yr], [data-rd-lst], [data-rd-cst], [data-rd-csame], [data-rd-cof], [data-rd-ek], [data-rd-eok], [data-rd-emul]');
-    if (rb) { const k = ['prof', 'pre', 'ipo', 'audit', 'yr', 'lst', 'cst', 'csame', 'cof', 'ek', 'eok', 'emul'].find((f) => `rd${f[0].toUpperCase()}${f.slice(1)}` in rb.dataset); s[k] = rb.dataset[`rd${k[0].toUpperCase()}${k.slice(1)}`]; segOn(`[data-rd-${k}]`, rb); rdDraw(); return; }
+    const rb = t.closest('[data-rd-prof], [data-rd-pre], [data-rd-ipo], [data-rd-audit], [data-rd-exp], [data-rd-yr], [data-rd-lst], [data-rd-cst], [data-rd-csame], [data-rd-cof], [data-rd-ek], [data-rd-eok], [data-rd-emul]');
+    if (rb) { const k = ['prof', 'pre', 'ipo', 'audit', 'exp', 'yr', 'lst', 'cst', 'csame', 'cof', 'ek', 'eok', 'emul'].find((f) => `rd${f[0].toUpperCase()}${f.slice(1)}` in rb.dataset); s[k] = rb.dataset[`rd${k[0].toUpperCase()}${k.slice(1)}`]; segOn(`[data-rd-${k}]`, rb); rdDraw(); return; }
     const rl = t.closest('[data-rd-rn]');
     if (rl) { ev.preventDefault(); location.hash = roundFocus(`round:${rl.dataset.rdRn}`) || '#deals/round'; return; }
     const vl = t.closest('[data-rd-tovc]');
@@ -1859,7 +1865,7 @@ function radarFocus(ref) {
   s.q = ''; // 검색·필터에 걸려 목록에서 빠져 있으면 펼칠 수 없으므로 풀어 둔다
   if (m[1] === 'bids') { s.view = 'deal'; s.fit = ''; s.stage = ''; } else s.f = m[1] === 'yesim' && rdIsMn(m[2]) ? 'mandate' : 'all';
   if (m[1] === 'yesim') { s.rev = ''; s.op = ''; s.sp = ''; }
-  if (m[1] === 'sell') { s.rev = ''; s.op = ''; s.gr = ''; s.prof = ''; s.pre = ''; s.ipo = ''; s.audit = ''; s.sp = ''; s.ang = rdIsPe(m[2]) ? 'pe' : rdIsCo(m[2]) ? 'co' : rdIsEr(m[2]) ? 'er' : rdIsGp(m[2]) ? 'gp' : 'vc'; s.pf = 'all'; s.yr = ''; s.lst = ''; s.cst = ''; s.csame = ''; s.cinv = ''; s.cof = ''; s.ek = ''; s.eok = ''; s.emul = ''; }
+  if (m[1] === 'sell') { s.rev = ''; s.op = ''; s.gr = ''; s.prof = ''; s.pre = ''; s.ipo = ''; s.audit = ''; s.exp = ''; s.sp = ''; s.ang = rdIsPe(m[2]) ? 'pe' : rdIsCo(m[2]) ? 'co' : rdIsEr(m[2]) ? 'er' : rdIsGp(m[2]) ? 'gp' : 'vc'; s.pf = 'all'; s.yr = ''; s.lst = ''; s.cst = ''; s.csame = ''; s.cinv = ''; s.cof = ''; s.ek = ''; s.eok = ''; s.emul = ''; }
   s.open.add(m[2]); s.focus = m[2];
   rdViewSave(m[1]);
   return `#deals/${m[1]}`;
