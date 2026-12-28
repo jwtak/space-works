@@ -75,7 +75,7 @@ function mcSumNorm(s) {
     at: mcStr(s.at), head: mcStr(s.headline), orgs: mcN(s.orgs),
     ahead: mcArr(s.ahead).map((a) => ({ when: mcStr(a.when), text: mcStr(a.text), who: mcWho(a.who), alt: a.alt && mcStr(a.alt.text) ? { text: mcStr(a.alt.text), who: mcWho(a.alt.who) } : null })).filter((a) => a.text),
     people: mcArr(s.people).map((p) => { const checks = mcArr(p.checks).map((c) => ({ id: mcStr(c.id), v: mcStr(c.verdict), text: mcStr(c.text) })).filter((c) => c.text || c.v), n = p.checked && typeof p.checked === 'object' ? p.checked : null;
-      return { who: mcStr(p.who), text: mcStr(p.text), checks, n: MC_VERDICTS.map(([k]) => [k, n ? mcN(n[k]) || 0 : checks.filter((c) => c.v === k).length]).filter((x) => x[1]) }; }).filter((p) => p.who && p.text),
+      return { who: mcStr(p.who), text: mcStr(p.text), past: p.past && mcN(p.past.n) ? { n: mcN(p.past.n), ok: mcN(p.past.ok), rate: mcN(p.past.rate) } : null, checks, n: MC_VERDICTS.map(([k]) => [k, n ? mcN(n[k]) || 0 : checks.filter((c) => c.v === k).length]).filter((x) => x[1]) }; }).filter((p) => p.who && p.text),
     agree: mcArr(s.agree).map((a) => ({ text: mcStr(a.text), who: mcWho(a.who) })).filter((a) => a.text),
     nums: mcArr(s.numbers).map((n) => ({ item: mcStr(n.item), basis: mcStr(n.basis), unit: mcStr(n.unit), ref: n.ref && mcN(n.ref.v) != null ? { label: mcStr(n.ref.label), v: mcN(n.ref.v), at: mcDay(n.ref.asof) } : null, mid: mcN(n.mid), low: mcN(n.low), high: mcN(n.high), n: mcN(n.n) })).filter((n) => n.item && n.mid != null),
   };
@@ -140,9 +140,10 @@ function mcOld(k) {
 /* ---------- 0. 요약 ---------- */
 // 사람마다 데이터로 확인한 결과. 셋까지 적고 나머지는 주장 검증에서 그 사람만
 function mcSumCheck(p) {
-  if (!p.n.length && !p.checks.length) return '<span class="mk-dim">검증한 주장 없음</span>';
+  const pa = p.past, past = pa && (pa.rate != null || pa.ok != null) ? `<p class="mc-pa">지난 전망 ${pa.n.toLocaleString('ko-KR')}건 ${pa.rate != null ? `적중률 ${mcNum(pa.rate)}%` : `중 맞음 ${pa.ok}`}</p>` : '';
+  if (!p.n.length && !p.checks.length) return `${past}<span class="mk-dim">검증한 주장 없음</span>`;
   const has = (id) => id && mcS.data.claims.some((c) => c.id === id), all = p.n.reduce((a, x) => a + x[1], 0), l = p.checks.slice(0, 3), rest = Math.max(all, p.checks.length) - l.length;
-  return `<div class="mc-cks">${p.n.map(([k, n]) => `<span class="mc-chip ${MC_VERDICTS.find((v) => v[0] === k)[1]}">${k} ${n}</span>`).join('')}</div>
+  return `${past}<div class="mc-cks">${p.n.map(([k, n]) => `<span class="mc-chip ${MC_VERDICTS.find((v) => v[0] === k)[1]}">${k} ${n}</span>`).join('')}</div>
     ${l.map((c) => { const t = `<b>${esc(c.v)}</b> ${esc(c.text)}`; return has(c.id) ? `<a class="mc-ck" href="#market/macro/claims/${esc(encodeURIComponent(c.id))}" data-mc-claim="${esc(c.id)}">${t}</a>` : `<span class="mc-ck">${t}</span>`; }).join('')}${rest > 0 && l.length ? `<a class="mc-ck more" href="#market/macro/claims" data-mc-cwho="${esc(p.who)}">나머지 ${rest}건</a>` : ''}`;
 }
 function mcSumHtml() {
@@ -340,7 +341,7 @@ function mcScoreHtml() {
   const rows = ppl.map((w) => { const l = calls.filter((c) => c.who === w), rec = views.find((v) => v.who === w)?.rec; return { w, n: Object.fromEntries(MC_STATUS.map(([k]) => [k, l.filter((c) => c.status === k).length])), all: l.length, rec: rec && (rec.n || rec.note) ? rec : null }; }).filter((r) => r.all || r.rec);
   if (!rows.length) return '';
   const hasRec = rows.some((r) => r.rec), n = (v) => (v ? v.toLocaleString('ko-KR') : MC_NA);
-  return `<h3 class="mc-h3">사람별 적중</h3><table class="mc-t mc-score"><thead><tr><th class="nm">사람</th><th class="v">맞음</th><th class="v">일부 맞음</th><th class="v">틀림</th><th class="v">열림</th>${hasRec ? '<th>지난 채점</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr class="mc-r"><td class="nm"><b>${esc(r.w)}</b></td>${['맞음', '일부 맞음', '틀림', '열림'].map((k) => `<td class="v" data-h="${k}">${n(r.n[k])}</td>`).join('')}${hasRec ? `<td class="tt${r.rec ? '' : ' none'}" data-h="지난 채점">${r.rec ? `${r.rec.n ? `<span>${r.rec.n.toLocaleString('ko-KR')}건${r.rec.rate != null ? ` 중 ${mcNum(r.rec.rate)}%` : ''}</span>` : ''}${r.rec.note ? `<small>${mcLink(r.rec.url, esc(r.rec.note))}</small>` : ''}` : MC_NA}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  return `<h3 class="mc-h3">사람별 적중</h3><table class="mc-t mc-score"><thead><tr><th class="nm">사람</th><th class="v">맞음</th><th class="v">일부 맞음</th><th class="v">틀림</th><th class="v">열림</th>${hasRec ? '<th>지난 채점</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr class="mc-r"><td class="nm"><b>${esc(r.w)}</b></td>${['맞음', '일부 맞음', '틀림', '열림'].map((k) => `<td class="v" data-h="${k}">${n(r.n[k])}</td>`).join('')}${hasRec ? `<td class="tt" data-h="지난 채점">${r.rec ? `${r.rec.n ? `<span>${r.rec.n.toLocaleString('ko-KR')}건${r.rec.rate != null ? ` 적중률 ${mcNum(r.rec.rate)}%` : ''}</span>` : ''}${r.rec.note ? `<small>${mcLink(r.rec.url, esc(r.rec.note))}</small>` : ''}` : '<span class="mk-dim">채점 기록 없음</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
 function mcCallsHtml() {
   const all = mcS.data.calls, score = mcScoreHtml(); if (!all.length) return score || mcWait;

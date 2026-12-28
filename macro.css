@@ -50,6 +50,7 @@ a.mc-a:hover { color: var(--primary); text-decoration: underline; }
 .mc-sa small span { margin-left: var(--sp-2); }
 .mc-t.mc-sp .nm { width: 108px; }
 .mc-sp th.nm + th { width: 40%; }
+.mc-pa { margin: 0 0 var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
 .mc-cks { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-1); }
 .mc-ck { display: block; padding: 2px 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); text-decoration: none; }
 .mc-ck b { font-weight: 600; }
