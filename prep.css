@@ -162,6 +162,10 @@
   .pr-tbl th.pr-kd { width: 68px; }
 }
 
+/* 남은 서류(12/28): 표 셋의 칸 너비를 맞춤 */
+.pr-lf .pr-lt { font-weight: 600; }
+.pr-lf tr.done td { color: var(--text3); }
+.pr-lf .pr-memo, .pr-lf .pr-medit { white-space: normal; }
 /* 엑셀 보기, 번호별 파일(12/28) */
 .pr-fv { margin-bottom: var(--sp-4); }
 .pr-xbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: var(--fs-md); color: var(--text3); }

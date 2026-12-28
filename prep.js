@@ -14,6 +14,7 @@
      날인 체크는 state['<항목 id>.seal']에 서류 준비와 같은 꼴로 담고, 둘 다 돼야 끝난 항목이다. sealNa[사람]은 날인이 필요 없는 사람(없으면 na를 따름)
    체크 → 엑셀(12/28 사용자 「여기 체크하면 엑셀에도 반영되게」): 항목의 xl[{ no, e?, m?, mp?, todo?, hold?, done? }]이 엑셀 첫 시트의 줄을 가리킨다(no 번호, e 준비 방법에 든 글자, todo·hold·done은 준비 전, 날인 전, 끝난 뒤 '완료 여부' 문구).
      체크하면 그 줄의 '완료 여부'를 다시 정하고, '남은 날인' 칸에서 m(날인)이나 mp(준비)가 든 줄, 사람 서류면 그 사람 이름이 든 줄을 ☐/☑로 바꾼다. 다른 칸은 건드리지 않는다
+   asks(12/28, 금감원 면담): 있으면 '남은 서류' 보기가 생기고 맨 먼저 열린다. 항목의 now, sealNow는 prLeftHtml 위 설명
    xlsx, fileDir(12/28, 금감원 면담): 엑셀 보기와 번호별 파일 보기가 읽을 엑셀 경로와 제출본 폴더
    서류 목록은 공개 저장소에 두지 않으려고 코드에 없다 — 목록을 바꿀 땐 그 파일을 고친다.
    저장은 할 일 맡기기(app.js ttSave)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용한다 */
@@ -259,8 +260,8 @@ const prViewSet = (key, v) => { try { localStorage.setItem(`prep.view.${key}`, v
 /* 엑셀 보기와 번호별 파일(2026-12-28 사용자 「그 엑셀도 볼 수 있게」, 「파일 넘버링 한 현황도」): 목록에 xlsx(엑셀 경로)나 fileDir(번호 붙인 제출본 폴더)이 있으면 위에 보기 단추가 생긴다.
    둘 다 팀 파일함 원본을 열 때마다 읽어 그리므로 따로 맞출 것이 없다. 엑셀은 첫 시트만, 'No.' 머리글이 있는 줄을 표의 시작으로 본다. 파일은 이름 앞 'no.6' 번호로 묶는다 */
 const PX = { at: 0, busy: null, err: '', secs: [], etc: [], nums: [], files: [], meta: null };
-const PR_FVIEWS = [['list', '체크리스트'], ['xl', '엑셀 보기'], ['file', '번호별 파일']];
-const prFv = (L) => { const v = viewGet('prep.fview', 'list'); return (v === 'xl' && L.xlsx) || (v === 'file' && L.fileDir) ? v : 'list'; };
+const PR_FVIEWS = [['left', '남은 서류'], ['list', '체크리스트'], ['xl', '엑셀 보기'], ['file', '번호별 파일']];
+const prFv = (L) => { const v = viewGet('prep.fview2', 'left'); return (v === 'left' && L.asks) || (v === 'xl' && L.xlsx) || (v === 'file' && L.fileDir) ? v : 'list'; };
 const prDrv = (p) => `/drives/${CFG.teamDrive}/root:/${p.split('/').map(encodeURIComponent).join('/')}:`;
 // 시트 → 묶음(제목, 줄)과 표 밖 메모. 열은 머리글이 있고 값이 하나라도 있는 것만
 function prXlParse(ws) {
@@ -324,20 +325,54 @@ function prFileHtml() {
       <tbody>${nums.map((x) => `<tr><td>${x.n}</td><td>${x.docs.map(esc).join('<br>') || '–'}</td><td><div class="pr-sts">${x.st.map(prStChip).join('')}</div></td><td>${(by.get(x.n) || []).map(btn).join('') || '<span class="pr-nof">파일 없음</span>'}</td></tr>`).join('')}
       ${rest.length ? `<tr><td>–</td><td>번호 없는 파일</td><td></td><td>${rest.map(btn).join('')}</td></tr>` : ''}</tbody></table></div></section>`;
 }
+// 남은 서류(12/28 사용자 「표로 정리해서 그 형식으로」): 없는 서류, 날인 남은 서류, 확인 필요를 표 셋으로. 체크리스트와 같은 자료라 체크하면 표에서 빠진다
+//   항목의 now { doc, seal }은 '지금 상태' 글(없으면 detail), sealNow는 서류가 다 안 모여도 먼저 받을 날인이 있다는 표시. L.asks[{ id, no, title, q, now }]는 답을 받을 질문
+const prNo = (it) => [...new Set((it.xl || []).map((x) => x.no))].join(', ') || '–';
+const prNow = (it, k) => it.now?.[k] || (it.detail || '').replace(/^\d+번(, \d+번)*\.\s*/, '');
+function prLeftRows(L) {
+  const miss = [], seal = [];
+  for (const sec of L.sections) for (const it of sec.items) {
+    if (prKind(sec) === 'people') for (const p of L.people) {
+      const no = prCell(it, p).s === 'todo';
+      if (no) miss.push({ it, who: p, now: prNow(it, 'doc'), btn: prPCell(it, p) });
+      if (prSCell(it, p).s === 'todo' && (!no || it.sealNow)) seal.push({ it, who: p, now: prNow(it, 'seal'), btn: prPCell(it, p, true) });
+    } else {
+      const c = prCo(it), no = c.s !== 'done', b = (a, l) => `<button type="button" class="pr-cell s-todo" ${a}="${esc(it.id)}" aria-label="${esc(`${it.title}: ${l}`)}" title="누르면 완료"></button>`;
+      if (no) miss.push({ it, who: c.owner, now: prNow(it, 'doc'), btn: b('data-co', '미준비') });
+      if (prSCo(it).s === 'todo' && (!no || it.sealNow)) seal.push({ it, who: '회사', now: prNow(it, 'seal'), btn: b('data-coseal', '날인 전') });
+    }
+  }
+  const n = (r) => Math.min(...(r.it.xl || []).map((x) => x.no), 99);
+  return { miss: miss.sort((a, b) => n(a) - n(b)), seal: seal.sort((a, b) => (a.who === '회사' ? 0 : 1) - (b.who === '회사' ? 0 : 1) || (a.who === '회사' ? n(a) - n(b) : L.people.indexOf(a.who) - L.people.indexOf(b.who) || n(a) - n(b))) };
+}
+function prLeftHtml(L) {
+  const { miss, seal } = prLeftRows(L), ad = (a) => PR.d.state[a.id]?.s === 'done', asks = [...(L.asks || [])].sort((a, b) => ad(a) - ad(b));
+  const card = (t, cnt, heads, rows, none) => `<section class="card pr-sec"><div class="card-head"><h2>${t}</h2><span class="pr-dn">${cnt}건</span></div>${rows.length ? `
+      <div class="pr-scroll"><table class="pr-x pr-xf pr-lf"><colgroup><col style="width:88px"><col style="width:30%"><col style="width:132px"><col><col style="width:92px"></colgroup>
+        <thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<div class="empty">${none}</div>`}</section>`;
+  const tr = (r) => `<tr><td>${prNo(r.it)}</td><td class="pr-lt">${esc(r.it.title)}</td><td>${esc(r.who || '미정')}</td><td>${esc(r.now)}</td><td>${r.btn}</td></tr>`;
+  return card('아직 없는 서류', miss.length, ['번호', '서류', '담당', '지금 상태', '준비'], miss.map(tr), '모두 준비됨')
+    + card('날인이 남은 서류', seal.length, ['번호', '서류', '대상', '남은 날인', '날인'], seal.map(tr), '모두 날인 완료')
+    + (asks.length ? card('에이펙스 확인 필요', asks.filter((a) => !ad(a)).length, ['번호', '서류', '문의', '확인할 내용', '답변'], asks.map((a) => {
+      const d = ad(a), st = PR.d.state[a.id];
+      return `<tr class="${d ? 'done' : ''}"><td>${esc(a.no)}</td><td class="pr-lt">${esc(a.title)}</td><td>${d ? '답변 받음' : esc(a.now || '')}</td><td>${esc(a.q)} ${prMemoBtn(a)}${prMemo(a)}</td>
+        <td><button type="button" class="pr-cell s-${d ? 'done' : 'todo'}" data-ask="${esc(a.id)}" aria-label="${esc(`${a.title}: ${d ? '답변 받음' : '답변 대기'}`)}" title="${esc(d && st?.by ? `답변 받음 (${personName(st.by)} ${prWhen(st.at)})` : '누르면 답변 받음')}">${d ? ico('done', 'sm') : ''}</button></td></tr>`;
+    }), '') : '');
+}
 function prFvBody(L, fv) {
   if (!PX.at) return `<section class="card pr-sec"><div class="empty">${esc(PX.err || '불러오는 중…')}</div></section>`;
   const m = PX.meta, bar = `<div class="pr-xbar"><span>${m ? `엑셀 수정 ${prWhen(m.lastModifiedDateTime)}${m.lastModifiedBy?.user?.displayName ? ` ${esc(m.lastModifiedBy.user.displayName.split('/')[0])}` : ''}` : ''}</span>
     ${m ? `<a class="btn sm" href="${esc(m.webUrl)}" target="_blank" rel="noopener noreferrer">${ico('ext', 'sm')}<span>엑셀 열기</span></a>` : ''}${L.fileDir ? `<a class="btn sm" href="${esc(prFolder(L.fileDir))}">${ico('folder', 'sm')}<span>제출본 폴더</span></a>` : ''}</div>`;
   return `${PX.err ? `<div class="pr-src">${esc(PX.err)}</div>` : ''}${bar}${fv === 'xl' ? prXlHtml() : prFileHtml()}`;
 }
-const prFvBar = (L, fv) => (L.xlsx || L.fileDir ? `<div class="deal-sub pr-fv" role="group" aria-label="보기">${PR_FVIEWS.filter(([k]) => k === 'list' || (k === 'xl' ? L.xlsx : L.fileDir)).map(([k, n]) => `<button type="button" data-fv="${k}" class="${k === fv ? 'on' : ''}" aria-pressed="${k === fv}">${n}</button>`).join('')}</div>` : '');
+const prFvBar = (L, fv) => (L.xlsx || L.fileDir ? `<div class="deal-sub pr-fv" role="group" aria-label="보기">${PR_FVIEWS.filter(([k]) => k === 'list' || (k === 'left' ? L.asks : k === 'xl' ? L.xlsx : L.fileDir)).map(([k, n]) => `<button type="button" data-fv="${k}" class="${k === fv ? 'on' : ''}" aria-pressed="${k === fv}">${n}</button>`).join('')}</div>` : '');
 // 보기 단추와 파일 단추. 엑셀, 파일 보기는 받은 지 30초가 지났으면 다시 읽어 그린다
 function prFvWire(root, L, fv) {
   root.querySelectorAll('[data-fv]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.fv === fv || (prDirty() && !confirm('쓰던 내용이 저장되지 않습니다. 이동할까요?'))) return;
-    PR.edit = null; PR.draft = ''; PR.dedit = null; viewSet('prep.fview', b.dataset.fv); prDraw(); $(`[data-fv="${b.dataset.fv}"]`, $('#pr-root'))?.focus({ preventScroll: true });
+    PR.edit = null; PR.draft = ''; PR.dedit = null; viewSet('prep.fview2', b.dataset.fv); prDraw(); $(`[data-fv="${b.dataset.fv}"]`, $('#pr-root'))?.focus({ preventScroll: true });
   }));
-  if (fv === 'list') return;
+  if (fv === 'list' || fv === 'left') return;
   root.querySelectorAll('[data-pf]').forEach((b) => b.addEventListener('click', () => { const f = PX.files[b.dataset.pf]; if (flKind(f)) flPreview(f); else window.open(f.webUrl, '_blank', 'noopener'); }));
   if (!PX.busy && Date.now() - PX.at > 30000 && !(PX.err && Date.now() - (PX.tryAt || 0) < 30000)) { PX.tryAt = Date.now(); prXlLoad(L).then(() => { if (prOn() && $('#pr-root')?.dataset.key === root.dataset.key) prDraw(); }); }
 }
@@ -392,7 +427,7 @@ function prDraw() {
   root.innerHTML = `<div class="page-head"><h1>${esc(L.title)}</h1>
       ${L.date ? `<span class="chip ${dd < 0 ? '' : dd <= 14 ? 'red' : 'blue'}">${esc(L.event || '')} ${prMD(L.date)}${dd > 0 ? ` D-${dd}` : dd === 0 ? ' 오늘' : ''}</span>` : ''}
       <div class="tools">${L.byDate ? `<div class="seg pr-view" role="group" aria-label="보기">${[['date', '날짜별'], ['doc', '서류별']].map(([k, l]) => `<button type="button" data-view="${k}" class="${(byDay ? 'date' : 'doc') === k ? 'on' : ''}" aria-pressed="${(byDay ? 'date' : 'doc') === k}">${l}</button>`).join('')}</div>` : ''}${fv === 'list' ? `<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>` : ''}${L.folder ? `<a class="btn sm" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
-    ${prFvBar(L, fv)}${fv === 'list' ? sum + secs : prFvBody(L, fv)}
+    ${prFvBar(L, fv)}${fv === 'list' ? sum + secs : fv === 'left' ? sum + prLeftHtml(L) : prFvBody(L, fv)}
     ${L.src && fv === 'list' ? `<div class="pr-src">목록 근거: ${esc(L.src)}</div>` : ''}`;
   prFvWire(root, L, fv);
 
@@ -426,6 +461,11 @@ function prDraw() {
     const st = { s: prSCo(it).s === 'done' ? 'todo' : 'done', ...prStamp() };
     prAct((d) => { d.state[prSk(it)] = st; }); prXlMark(key, it.id);
   }));
+  root.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.ask, st = { s: PR.d.state[id]?.s === 'done' ? 'todo' : 'done', ...prStamp() };
+    prAct((d) => { d.state[id] = st; });
+  }));
+  if (fv === 'left') root.querySelectorAll('[data-co], [data-coseal], [data-p]').forEach((b) => b.addEventListener('click', () => toast('완료로 바꿨습니다. 되돌리기는 체크리스트에서')));
   root.querySelectorAll('[data-own]').forEach((sel) => sel.addEventListener('change', () => {
     const id = sel.dataset.own, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
     const owner = sel.value;
