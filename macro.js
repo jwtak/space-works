@@ -288,7 +288,7 @@ function mcOutHtml() {
   };
   return `<div class="sub-row mc-sr">${mcTabs('mc-reg', rs.map(([k, l]) => [k, l]), r[0], '나라와 시장')}${r[2].length > 1 ? `<div class="seg" role="group" aria-label="항목">${r[2].map(([k, l]) => `<button type="button" data-mc-item="${esc(k)}" class="${k === mcS.f.item ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}</div>
     ${rg.length ? `<div class="mc-rgs${two ? ' two' : ''}">${rg.map((p) => (y26 && y27 ? p.map((h) => h || gap).join('') : p.join(''))).join('')}</div>` : ''}
-    <table class="mc-t mc-out"><thead><tr><th class="nm">기관</th>${a.length ? '<th class="v">2026년</th>' : ''}<th class="v">2027년</th><th class="v">직전 전망</th><th class="v">변화</th><th class="v">발표일</th><th>자료</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`;
+    <table class="mc-t mc-out" style="--c:${a.length ? 5 : 4}"><thead><tr><th class="nm">기관</th>${a.length ? '<th class="v">2026년</th>' : ''}<th class="v">2027년</th><th class="v">직전 전망</th><th class="v">변화</th><th class="v">발표일</th><th>자료</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`;
 }
 
 /* ---------- 5. 주장 검증 ---------- */

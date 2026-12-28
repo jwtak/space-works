@@ -204,9 +204,22 @@ a.mc-vc .go { text-decoration: underline; text-underline-offset: 3px; }
   .mc-views .nm { width: 200px; }
   .mc-out .nm { width: 160px; }
   .mc-out .v { width: 104px; }
-  .mc-score .nm { width: 220px; }
+  .mc-t.mc-score .nm { width: 168px; }
+  .mc-t.mc-score .v { width: 84px; }
   .mc-rgs { column-gap: var(--sp-8); }
   .mc-sum.two { grid-template-columns: minmax(0, 1fr); }
+}
+/* 요청사항 칸을 연 화면처럼 900보다 좁으면 기관 전망의 자료 칸을 줄 아래로 */
+@container (min-width: 760.1px) and (max-width: 900px) {
+  .mc-t.mc-out, .mc-out > thead, .mc-out > tbody { display: block; }
+  .mc-out tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--c), 104px); }
+  .mc-out th:last-child { display: none; }
+  .mc-out > tbody > tr { border-bottom: 1px solid var(--row); }
+  .mc-out > tbody > tr:last-child { border-bottom: 0; }
+  .mc-out .nm, .mc-out .v { width: auto; }
+  .mc-out > tbody td { border-bottom: 0; }
+  .mc-t.mc-out td:not(.tt) { padding-bottom: var(--sp-1); }
+  .mc-t.mc-out td.tt { grid-column: 1 / -1; padding-top: 0; padding-left: var(--pad-card); }
 }
 /* 760보다 좁으면(폰 포함) 줄마다 쌓음 */
 @container (max-width: 760px) {
