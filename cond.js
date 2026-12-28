@@ -63,8 +63,8 @@ function cdSetHtml(id) {
   return c.defs.map((d) => cdBtn(id, d, cdGet(d, s))).join('') + (cdOn(c) ? `<button type="button" class="cd-rst" data-cd-rst="${esc(id)}">초기화</button>` : '');
 }
 const cdSortHtml = (id) => { const d = CD[id].sort; return d ? cdBtn(id, d, cdGet(d, CD[id].v()), true) : ''; };
-// 조건 줄 전체. 검색 칸은 화면이 준 id로 그리고 입력 처리도 화면이 한다
-const cdBar = (id, q) => `<div class="cd-bar" data-cd-bar="${esc(id)}"><div class="cd-set" role="group" aria-label="조건">${cdSetHtml(id)}</div><div class="cd-end"><label class="cd-q">${ico('search', 'sm')}<input type="search" id="${q.id}" placeholder="${esc(q.ph)}" value="${esc(q.v)}" autocomplete="off" aria-label="검색"></label><span class="cd-srt">${cdSortHtml(id)}</span></div></div>`;
+// 조건 줄 전체. 검색 칸은 화면이 준 id로 그리고 입력 처리도 화면이 한다. end는 정렬 뒤에 붙일 것(행사 새로고침)
+const cdBar = (id, q, end = '') => `<div class="cd-bar" data-cd-bar="${esc(id)}"><div class="cd-set" role="group" aria-label="조건">${cdSetHtml(id)}</div><div class="cd-end"><label class="cd-q">${ico('search', 'sm')}<input type="search" id="${q.id}" placeholder="${esc(q.ph)}" value="${esc(q.v)}" autocomplete="off" aria-label="검색"></label><span class="cd-srt">${cdSortHtml(id)}</span>${end}</div></div>`;
 // 늘 보이는 분류 줄(CD[id].row): 이름과 그 분류를 골랐을 때의 결과 수. 첫 단추는 전체
 function cdRowIn(id) {
   const c = CD[id], d = c.row, l = cdVals(d, cdGet(d, c.v()));

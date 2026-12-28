@@ -289,7 +289,23 @@ function evMfHTML() { // 휴대폰: 기간·정렬 옆 '필터' 하나로 나머
   return `<button type="button" class="btn ev-mf${evState.mOpen ? ' on' : ''}" data-mf aria-expanded="${!!evState.mOpen}">필터${n ? ` <b>${n}</b>` : ''}</button>`;
 }
 
+/* 조건 줄(cond.js, 12/28): 딜소싱 행사만. 스페이스테크 우주 행사(evSpace)는 아래 전 필터 그대로. 머리글 메뉴와 같은 값을 쓴다 */
+CD.ev = {
+  v: () => evState.f, self: true, apply: () => { evSaveFilter(); evDrawMain(); }, sort: { f: 'sort', l: '정렬', o: [['date', '날짜순'], ['score', '점수순'], ['ind', '산업순']] },
+  cnt: () => (evState.data ? evVisible().filter((e) => !evSkip(e)).length : null),
+  defs: [{ f: 'period', l: '기간', z: 'all', d: '12m', o: EV_PERIODS.slice(0, -1) }, { f: 'type', l: '유형', o: EV_TYPES.map((t) => [t, t]) }, { f: 'region', l: '지역', o: EV_REGION_OPTS },
+    { f: 'min', l: '점수', d: '40', o: EV_MINS.slice(1).map(([n, l]) => [String(n), l]), get: (s) => (s.min ? String(s.min) : ''), set: (s, v) => { s.min = Number(v) || 0; } }, { f: 'show', l: '표시', o: EV_SHOWS.slice(1) }],
+  // 0건 산업은 숨기고 고른 것은 남긴다
+  get row() {
+    const f = evState.f, l = evState.data ? evState.data.items.filter((e) => evInPeriod(e) && evPass(e, true) && !evSkip(e)) : [];
+    return { f: 'inds', l: '산업', multi: true, o: EV_INDS.filter((k) => f.inds.includes(k) || l.some((e) => e.industry.includes(k))).map((k) => [k, k]), get: (s) => s.inds.join(','), set: (s, v) => { s.inds = v ? v.split(',') : []; } };
+  },
+  on: () => !!evState.q.trim() || CD.ev.defs.some((d) => cdGet(d, evState.f) !== (d.d || '')),
+  reset: () => { CD.ev.defs.forEach((d) => cdSet(d, evState.f, d.d || '')); evState.q = ''; viewSet(evQKey(), ''); const q = $('#ev-q'); if (q) q.value = ''; },
+};
+
 function evFilterHTML() {
+  if (!evSpace) return cdRow('ev') + cdBar('ev', { id: 'ev-q', ph: '행사, 장소, 회사', v: evState.q }, `<button class="iconbtn ev-ref" type="button" id="ev-ref" aria-label="새로고침">${ico('refresh', 'sm')}</button>`);
   const f = evState.f;
   const sel = (key, opts, label, allLabel, cls = '') => `<select class="select${cls}${key !== 'sort' && evChanged(key) ? ' on' : ''}" data-f="${key}" aria-label="${label}">${allLabel ? `<option value="">${allLabel}</option>` : ''}${opts.map((o) => {
     const [val, l] = Array.isArray(o) ? o : [o, o];
@@ -461,7 +477,7 @@ function evHmHTML(k) {
 function evHmApply() {
   evState.hmQuiet = Date.now() + 500; // 목록 길이가 바뀌며 생기는 스크롤로 메뉴가 닫히지 않게
   evSaveFilter();
-  const fl = $('#ev-filter'); if (fl) fl.innerHTML = evFilterHTML(); // 위 필터 줄도 같은 값으로
+  const fl = $('#ev-filter'); if (fl && evSpace) fl.innerHTML = evFilterHTML(); // 위 필터 줄도 같은 값으로(조건 줄은 evDrawMain이)
   evDrawMain(); evHmDraw();
 }
 function evHmDraw() { const m = evState.hm; if (m) m.box.innerHTML = evHmHTML(m.k); }
@@ -509,7 +525,7 @@ function evHeadHTML() {
   const f = evState.f, h = (k, c = '') => {
     const d = EV_HM[k], on = !!d.sort?.some(([v]) => v === f.sort); // 이 칸 순서로 정렬 중
     const flt = k === 'ind' ? (f.inds.length ? String(f.inds.filter((i) => EV_INDS.includes(i)).length) : '') : d.radio && evChanged(d.radio[0]); // 이 칸으로 걸러 보는 중(산업은 고른 개수)
-    return `<button type="button" class="ev-hbtn${c}${on ? ' on' : ''}" data-hm="${k}" aria-haspopup="menu" aria-expanded="${evState.hm?.k === k}">${d.label}${k === 'ind' && flt ? `<b>${flt}</b>` : flt ? '<i class="dot"></i>' : ''}${EV_ARROW}</button>`;
+    return `<button type="button" class="ev-hbtn${c}${on ? ' on' : ''}" data-hm="${k}" aria-haspopup="menu" aria-expanded="${evState.hm?.k === k}">${d.label}${k === 'title' && !evSpace ? cdCnt('ev', '건') : ''}${k === 'ind' && flt ? `<b>${flt}</b>` : flt ? '<i class="dot"></i>' : ''}${EV_ARROW}</button>`;
   };
   return `<div class="ev-head ev-cols"><span></span>${h('date')}${h('score')}${h('title')}${h('place', ' ev-c-place')}${h('ind', ' ev-c-ind')}</div>`;
 }
@@ -544,7 +560,8 @@ function evDrawMain() {
   if (!l || !evState.data) return;
   const [list, skip] = typeof fvSplit === 'function' ? fvSplit(evVisible(), evRef) : [evVisible(), []];
   evDrawCal();
-  l.innerHTML = evListHTML(list, skip);
+  l.innerHTML = (evSpace ? '' : `<div class="cd-cnt">행사${cdCnt('ev', '건')}</div>`) + evListHTML(list, skip);
+  if (!evSpace) cdDraw('ev');
   const ic = $('#ev-inds'); if (ic) ic.innerHTML = evIndsHTML();
   const c = $('#ev-cnt');
   if (c) c.innerHTML = `${evIsDefault() ? '' : '<button class="btn ghost sm" type="button" data-reset>초기화</button>'}<span class="ev-cnt"><b>${list.length}</b>건</span>`;
@@ -565,6 +582,7 @@ function evDraw() {
   if (!evState.data) { $('#ev-card').innerHTML = '<div class="ev-blank">아직 수집 전입니다</div>'; return; }
   evState.month ||= evFirst(new Date()); evState.day ||= today();
   $('#ev-filter').innerHTML = evFilterHTML();
+  if (typeof segFit === 'function') segFit($('#ev-filter .tg-indr'));
   const g = new Date(evState.data.generated);
   if (!isNaN(g)) $('#ev-ref').title = `${g.getMonth() + 1}/${g.getDate()} ${pad(g.getHours())}:${pad(g.getMinutes())} 수집`;
   let focus = null;
@@ -643,7 +661,7 @@ async function evRender(el, force) {
   evState.el = host; evPopClose();
   host.innerHTML = `<div class="ev-page" id="ev-root">${host === PAGE ? '<div class="page-head"><h1>행사·IR</h1></div>' : ''}
     <section class="card ev-card" id="ev-card">
-      <div class="ev-filter" id="ev-filter"></div>
+      <div${evSpace ? ' class="ev-filter"' : ''} id="ev-filter"></div>
       <div class="ev-cal" id="ev-cal"></div>
       <div class="ev-list" id="ev-list"><div class="empty">불러오는 중…</div></div>
     </section></div>`;

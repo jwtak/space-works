@@ -13,14 +13,11 @@
 const CV_FILE = 'data/cvc.json';
 const CV_TTL = 5 * 60000;
 const CV_REG = [['', '전체'], ['dom', '국내'], ['abr', '해외']];
-const CV_OURS = [['', '전체'], ['1', '겹침만']];
 const CV_OURS_L = { pipeline: '파이프라인', fav: '관심 기업', fs: '팩트시트', deep: '기술성장기업', space: '우주·방산 후보', si: 'SI 타깃', cons: '소비재', round: '투자 라운드' };
 const CV_OURS_AL = { deeptech: 'deep', factsheet: 'fs' }; // 딜소싱 담당 cvc.json 첫 판(12/17)이 쓰는 이름
 const CV_CTRY = { KR: '한국', US: '미국', DE: '독일', SA: '사우디', CH: '스위스', JP: '일본', TW: '대만', CN: '중국', GB: '영국', UK: '영국', FR: '프랑스', IL: '이스라엘', SG: '싱가포르', NL: '네덜란드', CA: '캐나다', IN: '인도' };
 const CV_PART_MAX = { 규모: 15, 투자: 20, 회수: 20, 기술: 15, 후속: 10, 국내: 10, 짝: 10 }; // criteria 점수 100점 배분
 const CV_PART_L = { 짝: 'Co-GP' };
-const CV_KR = [['', '전체'], ['1', '국내 회사만']];
-const CV_HP = [['x', '제외'], ['', '포함']]; // 홈페이지 목록에서 자동으로 더한 줄(auto '홈페이지', 해외 CVC는 라운드·시기 없음). 기본 제외
 const CV_KEYS = ['view', 'q', 'reg', 'sec', 'st', 'ours', 'kr', 'hp'];
 
 const cvS = (() => {
@@ -244,11 +241,11 @@ function cvBody() {
   const sig = CV_KEYS.map((k) => cvS[k]).join('|'), jump = cvS.jump;
   if (cvS.view === 'cvc') {
     const l = cvCvcList();
-    return l.length ? CV_CHEAD + moreList('cv-cvc', l, cvCvcRow, { sig, focus: jump ? (c) => c.id === jump : null }) : '<div class="empty">조건에 맞는 CVC가 없습니다.</div>';
+    return l.length ? cvHead(CV_CHEAD, 'CVC') + moreList('cv-cvc', l, cvCvcRow, { sig, focus: jump ? (c) => c.id === jump : null }) : '<div class="empty">조건에 맞는 CVC가 없습니다.</div>';
   }
   if (!d.items.length) return '<div class="empty">투자 기업 자료 준비 중</div>';
   const l = cvCoList();
-  return l.length ? CV_XHEAD + moreList('cv-co', l, cvCoRow, { sig, focus: jump ? (c) => c.id === jump : null }) : '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
+  return l.length ? cvHead(CV_XHEAD, '회사') + moreList('cv-co', l, cvCoRow, { sig, focus: jump ? (c) => c.id === jump : null }) : '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
 }
 function cvSummary() {
   const d = cvS.data; if (!d) return '';
@@ -263,17 +260,17 @@ function cvCritHtml() {
   const exh = ex.length ? `<div class="cv-crit-x">뺀 곳 ${ex.length}</div><ul>${ex.map(([n, w]) => `<li>${esc(n)}${w ? ` <span class="muted">${esc(w)}</span>` : ''}</li>`).join('')}</ul>` : '';
   return `<details class="cv-crit"><summary><span class="cv-crit-k">기준</span><span class="cv-crit-1">${esc(l[0])}</span></summary><ul>${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${exh}</details>`;
 }
-const cvSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
-function cvFilterHtml() {
-  const s = cvS, co = s.view === 'co', secs = cvSecOpts(), sts = co ? cvStOpts() : [];
-  return `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="cv-q" type="search" placeholder="${co ? '회사, CVC, 공동 투자자로 검색' : 'CVC, 모회사, 투자 기업, 공동 투자자로 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div></div>
-    <div class="ipo-filter rd-finf"><div class="rd-fing"><span class="rd-finl">지역</span>${cvSeg('cv-reg', CV_REG, s.reg)}</div>
-      ${secs.length ? `<div class="rd-fing"><span class="rd-finl">분야</span>${cvSeg('cv-sec', [['', '전체'], ...secs.map((x) => [x, x])], s.sec)}</div>` : ''}
-      ${sts.length ? `<div class="rd-fing"><span class="rd-finl">상태</span>${cvSeg('cv-st', [['', '전체'], ...sts.map((x) => [x, x])], s.st)}</div>` : ''}
-      <div class="rd-fing"><span class="rd-finl">우리와 겹침</span>${cvSeg('cv-ours', CV_OURS, s.ours)}</div>
-      <div class="rd-fing"><span class="rd-finl">투자 기업</span>${cvSeg('cv-kr', CV_KR, s.kr)}</div>
-      <div class="rd-fing"><span class="rd-finl">홈페이지 목록</span>${cvSeg('cv-hp', CV_HP, s.hp)}</div></div>`;
-}
+// 조건 줄(cond.js, 12/28). 분야와 상태 항목은 지금 보기의 자료에서. 고른 값이 항목에서 빠지면 풀 수 있게 남긴다
+const cvO = (l, v) => (v && !l.includes(v) ? [...l, v] : l).map((x) => [x, x]);
+const CV_DD = [{ f: 'reg', l: '지역', o: CV_REG.slice(1) }, { f: 'sec', l: '분야', get o() { return cvO(cvSecOpts(), cvS.sec); } }, { f: 'st', l: '상태', get o() { return cvO(cvStOpts(), cvS.st); } },
+  cdMore([['ours', '우리와 겹침'], ['kr', '국내 회사'], ['hp', '홈페이지 목록 제외', 'x']], 'hp')];
+CD.cv = {
+  v: () => cvS, self: true, apply: () => cvDraw(), cnt: () => (cvS.data ? (cvS.view === 'cvc' ? cvCvcList() : cvCoList()).length : null),
+  get defs() { return CV_DD.filter((d) => d.f === 'st' ? cvS.view === 'co' : true); },
+};
+const cvFilterHtml = () => cdBar('cv', { id: 'cv-q', ph: cvS.view === 'co' ? '회사, CVC, 공동 투자자' : 'CVC, 모회사, 투자 기업', v: cvS.q });
+// 표 머리의 수
+const cvHead = (head, l) => { const n = cdCnt('cv'); return `<div class="cd-cnt">${l}${n}</div>${head.replace(`<div>${l}</div>`, `<div>${l}${n}</div>`)}`; };
 // 보기 고르기 = 숫자 타일(우주 펀드와 같은 모양). 셋째 '우리와 겹침'은 투자 기업 보기 + 겹침만
 function cvViewHtml() {
   const d = cvS.data, ours = cvS.view === 'co' && cvS.ours === '1', cos = d ? cvAllCos() : [];
@@ -283,6 +280,7 @@ function cvViewHtml() {
 function cvDraw(full) {
   const h = cvS.host; if (!h || !h.isConnected) return;
   if (full) { h.querySelector('#cv-filter').innerHTML = cvFilterHtml(); h.querySelector('#cv-crit').innerHTML = cvCritHtml(); }
+  cdDraw('cv');
   h.querySelector('#cv-view').innerHTML = cvViewHtml();
   h.querySelector('#cv-sum').innerHTML = cvSummary();
   h.querySelector('#cv-body').innerHTML = cvBody();
@@ -312,13 +310,6 @@ function cvBind(root) {
       const v = vb.dataset.cvView, view = v === 'ours' ? 'co' : v, ours = v === 'ours' ? '1' : v === 'co' ? '' : cvS.ours;
       if (cvS.view !== view || cvS.ours !== ours) { cvSetView(view, ours); cvDraw(true); }
       return;
-    }
-    const fb = t.closest('[data-cv-reg], [data-cv-sec], [data-cv-st], [data-cv-ours], [data-cv-kr], [data-cv-hp]');
-    if (fb) {
-      const k = ['reg', 'sec', 'st', 'ours', 'kr', 'hp'].find((y) => `cv${y[0].toUpperCase()}${y.slice(1)}` in fb.dataset);
-      cvS[k] = fb.dataset[`cv${k[0].toUpperCase()}${k.slice(1)}`];
-      root.querySelectorAll(`[data-cv-${k}]`).forEach((b) => { b.classList.toggle('on', b === fb); b.setAttribute('aria-pressed', b === fb); });
-      cvDraw(); return;
     }
     const cb = t.closest('[data-cv-co]'); if (cb) { cvGo('co', cb.dataset.cvCo); return; }
     const vc = t.closest('[data-cv-cvc]'); if (vc) { cvGo('cvc', vc.dataset.cvCvc); return; }

@@ -339,7 +339,8 @@ function secDealBody() {
   if (!p || (!p.deals.length && !p.by.length)) return '<div class="empty">아직 수집된 PE 딜 자료가 없습니다.</div>';
   const list = secDealList();
   if (!list.length) return '<div class="empty">조건에 맞는 딜이 없습니다.</div>';
-  return SEC_DEAL_HEAD + list.map(secDealRow).join('');
+  const n = cdCnt('sec', '개');
+  return `<div class="cd-cnt">업종${n}</div>${SEC_DEAL_HEAD.replace('<div>업종</div>', `<div>업종${n}</div>`)}` + list.map(secDealRow).join('');
 }
 
 /* ---------- 요약 줄·보기 전환·필터 ---------- */
@@ -360,20 +361,21 @@ function secViewHtml() {
   return `<div class="seg" role="tablist">${SEC_VIEWS.map(([k, l]) => `<button type="button" role="tab" data-sec-v="${k}" class="${secS.view === k ? 'on' : ''}" aria-selected="${secS.view === k}">${l}${n[k] != null ? `<span class="pe-gn">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
 }
 
-const secSeg = (attr, opts, cur) => `<div class="seg">${[['', '전체'], ...opts.map((o) => [o, o])].map(([k, l]) => `<button type="button" data-${attr}="${esc(k)}" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}">${esc(l)}</button>`).join('')}</div>`;
+// 조건 줄(cond.js, 12/28): PE 딜 보기만. 섹터 지도는 검색뿐이라 전 모양 그대로
+CD.sec = {
+  v: () => secS.d, self: true, apply: () => secDraw(), cnt: () => (secS.pe ? secDealList().length : null),
+  defs: [{ f: 'type', l: '유형', o: SEC_TYPES.map((t) => [t, t]) }, { f: 'stage', l: '단계', o: SEC_STAGES.map((t) => [t, t]) }, cdMore([['rn', '라운드 참여 후보']])],
+};
 function secFilterHtml() {
-  const map = secS.view === 'map', s = map ? secS.m : secS.d;
-  const search = `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="sec-q" type="search" placeholder="${map ? '업종 검색' : '업종·회사 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div></div>`;
-  if (map) return search;
-  return `${search}<div class="ipo-filter rd-finf sec-finf"><div class="rd-fing"><span class="rd-finl">유형</span>${secSeg('sec-type', SEC_TYPES, s.type)}</div>
-    <div class="rd-fing"><span class="rd-finl">단계</span>${secSeg('sec-stage', SEC_STAGES, s.stage)}</div>
-    <div class="rd-fing"><span class="rd-finl">라운드 참여</span><div class="seg">${[['', '전체'], ['1', '후보만']].map(([k, l]) => `<button type="button" data-sec-rnf="${k}" class="${s.rn === k ? 'on' : ''}" aria-pressed="${s.rn === k}">${l}</button>`).join('')}</div></div></div>`;
+  if (secS.view !== 'map') return cdBar('sec', { id: 'sec-q', ph: '업종, 회사', v: secS.d.q });
+  return `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="sec-q" type="search" placeholder="업종 검색" value="${esc(secS.m.q)}" autocomplete="off" aria-label="검색"></div></div>`;
 }
 
 /* ---------- 그리기 ---------- */
 function secDraw() {
   const h = secS.host; if (!h || !h.isConnected) return;
   const b = h.querySelector('#sec-body'); if (b) b.innerHTML = secS.view === 'map' ? secMapBody() : secDealBody();
+  if (secS.view !== 'map') cdDraw('sec');
   const s = h.querySelector('#sec-sum'); if (s) s.innerHTML = secSummary();
   const v = h.querySelector('#sec-view'); if (v) v.innerHTML = secViewHtml();
   secViewSave();
@@ -400,13 +402,9 @@ function secRowRedraw(row) {
 }
 
 function secBind(root) {
-  const segOn = (sel, on) => root.querySelectorAll(sel).forEach((b) => { b.classList.toggle('on', b === on); b.setAttribute('aria-pressed', b === on); });
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     const vb = t.closest('[data-sec-v]'); if (vb) { secViewSet(vb.dataset.secV); return; }
-    const tb = t.closest('[data-sec-type]'); if (tb) { secS.d.type = tb.dataset.secType; segOn('[data-sec-type]', tb); secDraw(); return; }
-    const sb = t.closest('[data-sec-stage]'); if (sb) { secS.d.stage = sb.dataset.secStage; segOn('[data-sec-stage]', sb); secDraw(); return; }
-    const rf = t.closest('[data-sec-rnf]'); if (rf) { secS.d.rn = rf.dataset.secRnf; segOn('[data-sec-rnf]', rf); secDraw(); return; }
     const rl = t.closest('[data-sec-rn]'); if (rl) { ev.preventDefault(); secRnGo(rl.dataset.secRn); return; }
     const rp = t.closest('[data-sec-pp]'); if (rp) { secRnPipe(rp); return; }
     if (t.closest('#sec-ref')) {

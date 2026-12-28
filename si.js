@@ -283,19 +283,14 @@ function siSummary(si) {
     `<span>컨택 <b>${n((e) => siSt(e) !== TG_STATUS[0])}</b></span>`, ...bad].join('');
 }
 
-const siSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
-const siSel = (id, label, opts, cur) => `<select class="select" id="${id}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-function siFilterHtml(si) {
-  const s = siS, vis = si ? siVis(si.items) : [], bks = siCount(vis.map((e) => e.bucket)), froms = siCount(vis.flatMap((e) => e.from));
-  const bk = [['', '전체'], ...bks.map(([k, n]) => [k, `${k} ${n}`])];
-  if (s.bk && !bks.some(([k]) => k === s.bk)) bk.push([s.bk, s.bk]); // 자료에서 빠진 업종을 고른 채로 남아 있으면 풀 수 있게
-  const fr = [['', '출처 전체'], ...froms.map(([k, n]) => [k, `${k} ${n}`])];
-  if (s.from && !froms.some(([k]) => k === s.from)) fr.push([s.from, s.from]);
-  return `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="si-q" type="search" placeholder="회사, 주력, 최대주주로 검색" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>
-      ${siSeg('si-fit', SI_FIT, s.fit)}${siSel('si-from', '출처', fr, s.from)}${siSel('si-sort', '정렬', SI_SORT, s.sort)}</div>
-    <div class="ipo-filter rd-finf"><div class="rd-fing"><span class="rd-finl">업종</span>${siSeg('si-bk', bk, s.bk)}</div>
-      <div class="rd-fing"><span class="rd-finl">보기</span><div class="seg"><button type="button" data-si-top class="${s.top ? 'on' : ''}" aria-pressed="${s.top}">상위 10곳만</button></div></div></div>`;
-}
+// 조건 줄(cond.js, 12/28). 업종과 출처 항목은 지금 고른 SI의 목록에서 많은 순. 자료에서 빠진 값을 고른 채면 풀 수 있게 남긴다
+const siOpt = (f, of) => { const si = siCur(), l = si ? siCount(siVis(si.items).flatMap(of)).map(([k]) => k) : []; if (siS[f] && !l.includes(siS[f])) l.push(siS[f]); return l.map((k) => [k, k]); };
+CD.si = {
+  v: () => siS, self: true, apply: () => siDraw(), sort: { f: 'sort', l: '정렬', o: SI_SORT },
+  cnt: () => { const si = siCur(); if (!si) return null; const r = siRows(si); return r.pins.length + r.main.length + r.low.length; }, // 사내 딜은 조건과 관계없이 남는다
+  defs: [{ f: 'fit', l: '적합도', o: SI_FIT.slice(1) }, { f: 'bk', l: '업종', get o() { return siOpt('bk', (e) => [e.bucket]); } }, { f: 'from', l: '출처', get o() { return siOpt('from', (e) => e.from); } }, cdMore([['top', '상위 10곳', true, false]])],
+};
+const siFilterHtml = () => cdBar('si', { id: 'si-q', ph: '회사, 주력, 최대주주', v: siS.q });
 
 /* ---------- 엑셀(CSV): 지금 보이는 목록 그대로, 사내 대화 표시 회사는 뺀다(밖으로 나갈 수 있는 파일) ---------- */
 function siCsv(si) {
@@ -320,7 +315,8 @@ function siBody(si) {
   const { pins, main, low, skip } = siRows(si);
   if (!pins.length && !main.length && !low.length && !skip.length) return '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
   const row = (e) => siRow(e, si.fy);
-  return SI_HEAD
+  const n = cdCnt('si');
+  return `<div class="cd-cnt">회사${n}</div>${SI_HEAD.replace('<div>회사</div>', `<div>회사${n}</div>`)}`
     + (pins.length ? siGrp('사내 딜', pins.length) + pins.map(row).join('') : '')
     + (main.length ? (pins.length ? siGrp('후보', main.length) : '') + moreList('si', main, row, { sig: JSON.stringify([...SI_KEYS.map((k) => siS[k]), siS.top]), focus: siS.focus != null ? (e) => e.id === siS.focus : null }) : '') // 100건씩(app.js moreList)
     + (low.length ? siGrp('컨택한 곳', low.length, ' rd-low') + low.map(row).join('') : '')
@@ -338,7 +334,8 @@ function siDraw(full) {
   if (siNoteOn()) { siS.redraw = true; return; } // 메모를 쓰는 중이면 칸을 떠날 때 다시 그린다
   const si = siCur();
   if (si) siS.si = si.name;
-  if (full) { h.querySelector('#si-card').innerHTML = siCard(si); h.querySelector('#si-filter').innerHTML = siFilterHtml(si); }
+  if (full) { h.querySelector('#si-card').innerHTML = siCard(si); h.querySelector('#si-filter').innerHTML = siFilterHtml(); }
+  cdDraw('si');
   siSumDraw();
   h.querySelector('#si-body').innerHTML = siBody(si);
   siSave();
@@ -396,17 +393,11 @@ async function siPipeAdd(btn) {
 }
 
 function siBind(root) {
-  const segOn = (sel, on) => root.querySelectorAll(sel).forEach((b) => { b.classList.toggle('on', b === on); b.setAttribute('aria-pressed', b === on); });
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     const pk = t.closest('[data-si-pick]');
     if (pk) { if (siS.si !== pk.dataset.siPick) { siS.si = pk.dataset.siPick; siS.bk = ''; siS.from = ''; siDraw(true); } return; }
     if (t.closest('[data-si-rep]')) { const si = siCur(); if (si?.report) siReport(si.report); return; }
-    for (const [attr, f] of [['si-fit', 'fit'], ['si-bk', 'bk']]) {
-      const b = t.closest(`[data-${attr}]`);
-      if (b) { siS[f] = b.getAttribute(`data-${attr}`); segOn(`[data-${attr}]`, b); siDraw(); return; }
-    }
-    const tb = t.closest('[data-si-top]'); if (tb) { siS.top = !siS.top; tb.classList.toggle('on', siS.top); tb.setAttribute('aria-pressed', siS.top); siDraw(); return; }
     if (t.closest('#si-xls')) { siCsv(siCur()); return; }
     if (t.closest('#si-ref')) {
       siLoad(true).then(() => siDraw(true)).catch((e) => toast(e.message));
@@ -423,8 +414,6 @@ function siBind(root) {
   root.addEventListener('input', (ev) => { if (ev.target.id === 'si-q') { siS.q = ev.target.value; siDraw(); } });
   root.addEventListener('change', (ev) => {
     const t = ev.target;
-    if (t.id === 'si-from') { siS.from = t.value; siDraw(); }
-    if (t.id === 'si-sort') { siS.sort = t.value; siDraw(); }
     if (t.matches('[data-si-note]')) siSetNote(t.closest('.ipo-row').dataset.id, t.value);
   });
   root.addEventListener('focusin', (ev) => { if (ev.target.matches?.('[data-si-note]')) siS.field = ev.target; });
@@ -464,7 +453,7 @@ async function renderSi(host) {
       <button class="btn ghost" type="button" id="si-ref">${ico('refresh', 'sm')}<span>새로고침</span></button></div>
     <div id="si-card"></div>
     <section class="card ipo-card">
-      <div id="si-filter">${siFilterHtml(null)}</div>
+      <div id="si-filter">${siFilterHtml()}</div>
       <div class="ipo-body" id="si-body"><div class="empty">불러오는 중…</div></div>
     </section></div>`;
   siBind(host.querySelector('#si-root'));
