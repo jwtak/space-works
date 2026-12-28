@@ -12,6 +12,8 @@
      사람 서류 섹션 항목은 날짜 묶음 안에서도 사람마다 칸. 다 끝난 지난 날짜는 '지난 일정'으로 접고(펼침은 viewGet), 오늘 묶음은 파란 테두리, 오늘 뒤 첫 날짜는 '다음'.
    인감 날인(2026-12-28 사용자 「서류 준비랑 인감 날인이랑 구분」): 항목에 seal('법인인감' 같은 도장 이름)이 있으면 '서류 준비' 옆에 '인감 날인' 칸이 따로 생긴다.
      날인 체크는 state['<항목 id>.seal']에 서류 준비와 같은 꼴로 담고, 둘 다 돼야 끝난 항목이다. sealNa[사람]은 날인이 필요 없는 사람(없으면 na를 따름)
+   체크 → 엑셀(12/28 사용자 「여기 체크하면 엑셀에도 반영되게」): 항목의 xl[{ no, e?, m?, mp?, todo?, done? }]이 엑셀 첫 시트의 줄을 가리킨다(no 번호, e 준비 방법에 든 글자).
+     체크하면 그 줄의 '완료 여부'를 다시 정하고, '남은 날인' 칸에서 m(날인)이나 mp(준비)가 든 줄, 사람 서류면 그 사람 이름이 든 줄을 ☐/☑로 바꾼다. 다른 칸은 건드리지 않는다
    xlsx, fileDir(12/28, 금감원 면담): 엑셀 보기와 번호별 파일 보기가 읽을 엑셀 경로와 제출본 폴더
    서류 목록은 공개 저장소에 두지 않으려고 코드에 없다 — 목록을 바꿀 땐 그 파일을 고친다.
    저장은 할 일 맡기기(app.js ttSave)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용한다 */
@@ -59,6 +61,61 @@ function prAct(fn) {
     finally { PR.busy--; }
     if (redraw && prOn() && !prTyping()) prDraw();
   });
+}
+
+/* 체크 → 엑셀 반영. 잇달아 누르면 1.2초 모아 한 번에 쓴다. 못 쓰면(엑셀이 잠김, 연결 끊김) 항목 id를 이 기기에 남겨 두고 다음 체크나 화면을 열 때 다시 쓴다 */
+const PRX = { t: 0, q: Promise.resolve() };
+const prXlPend = () => { try { return JSON.parse(localStorage.getItem('prep.xlpend')) || []; } catch { return []; } };
+const prXlKeep = (a) => { try { localStorage.setItem('prep.xlpend', JSON.stringify(a)); } catch { /* 기억 못 하면 이번에만 */ } };
+function prXlMark(key, id) {
+  const it = (PR.d.lists[key]?.sections || []).flatMap((s) => s.items).find((x) => x.id === id);
+  if (!PR.d.lists[key]?.xlsx || !it?.xl?.length) return;
+  prXlKeep([...new Set([...prXlPend(), id])]);
+  clearTimeout(PRX.t); PRX.t = setTimeout(() => prXlFlush(key), 1200);
+}
+function prXlFlush(key) { return (PRX.q = PRX.q.then(() => PR.q).then(() => prXlSync(key))); }
+// 줄 하나에 걸린 항목들로 '완료 여부'와 '남은 날인'을 정한다
+function prXlRow(L, hits, cur) {
+  const each = (it, f) => (it.kind === 'people' ? L.people.every((p) => f(it.it, p).s !== 'todo') : null);
+  const prep = (h) => each(h, prCell) ?? prCo(h.it).s === 'done', seal = (h) => !h.it.seal || (each(h, prSCell) ?? prSCo(h.it).s !== 'todo');
+  const wait = hits.find((h) => !prep(h));
+  const st = wait ? wait.x.todo || '준비 필요' : !hits.every(seal) ? '날인 필요' : hits.find((h) => h.x.done)?.x.done || (hits.some((h) => h.it.seal) ? '날인 완료' : '완료');
+  const mark = (line, c) => { const t = line.replace(/^[☐☑]\s*/, '').replace(/\s*\(\d+\/\d+ 완료\)$/, ''), d = c.at ? new Date(c.at) : null; return c.s === 'done' ? `☑ ${t}${d ? ` (${d.getMonth() + 1}/${d.getDate()} 완료)` : ''}` : `☐ ${t}`; };
+  const memo = String(cur || '').split('\n').map((line) => {
+    if (!/^[☐☑]/.test(line)) return line;
+    for (const h of hits) {
+      if (h.x.mp && line.includes(h.x.mp)) return mark(line, prCo(h.it));
+      if (!h.it.seal || (h.x.m && !line.includes(h.x.m))) continue;
+      if (h.kind !== 'people') { if (h.x.m) return mark(line, prSCo(h.it)); continue; }
+      const p = L.people.find((x) => line.includes(x)); if (p && prSCell(h.it, p).s !== 'na') return mark(line, prSCell(h.it, p));
+    }
+    return line;
+  }).join('\n');
+  return { st, memo };
+}
+async function prXlSync(key) {
+  const L = PR.d?.lists?.[key], ids = prXlPend(); if (!L?.xlsx || !ids.length) return;
+  const all = L.sections.flatMap((s) => s.items.map((it) => ({ it, kind: prKind(s) }))).flatMap((o) => (o.it.xl || []).map((x) => ({ ...o, x })));
+  const hit = (h, r) => String(h.x.no) === r.no && (!h.x.e || r.e.includes(h.x.e));
+  try {
+    const f = await G.get(`${prDrv(L.xlsx)}?$select=id`), ws = (await G.get(`/drives/${CFG.teamDrive}/items/${f.id}/workbook/worksheets?$select=name,position`)).value.sort((a, b) => a.position - b.position)[0].name, u = slXlUrl(f, ws);
+    let n = 0;
+    await slXlSes(f, async (H) => {
+      const r = await G.get(`${u}/usedRange(valuesOnly=true)?$select=address,values`, H), at = r.address.split('!').pop().match(/([A-Z]+)(\d+)/), c0 = at[1].charCodeAt(0) - 65, r0 = Number(at[2]);
+      const v = r.values.map((x) => x.map((y) => String(y ?? ''))), hd = v.find((x) => x.some((y) => /^no\.?$/i.test(y.trim())) && x.includes('완료 여부')); if (!hd) throw new Error('엑셀에서 표를 찾지 못했습니다');
+      const c = { no: hd.findIndex((y) => /^no\.?$/i.test(y.trim())), e: hd.indexOf('준비 방법'), st: hd.indexOf('완료 여부'), m: hd.indexOf('남은 날인') };
+      const put = async (ci, ri, val) => { await G.patch(`${u}/range(address='${String.fromCharCode(65 + c0 + ci)}${r0 + ri}')`, { values: [[val]] }, H); n++; };
+      for (let i = 0; i < v.length; i++) {
+        const row = { no: v[i][c.no].trim(), e: c.e < 0 ? '' : v[i][c.e] }, hits = /^\d+$/.test(row.no) ? all.filter((h) => hit(h, row)) : [];
+        if (!hits.some((h) => ids.includes(h.it.id))) continue;
+        const w = prXlRow(L, hits, c.m < 0 ? '' : v[i][c.m]);
+        await put(c.st, i, w.st); // 방금 쓴 값이 몇 초 동안 옛 값으로 읽힐 때가 있어 비교하지 않고 늘 쓴다
+        if (c.m >= 0 && w.memo) await put(c.m, i, w.memo);
+      }
+    });
+    prXlKeep(prXlPend().filter((x) => !ids.includes(x)));
+    if (n) { PX.at = 0; toast('엑셀에 반영했습니다'); }
+  } catch (e) { toast(`엑셀에는 아직 반영하지 못했습니다. 엑셀을 닫고 이 화면을 다시 열면 반영됩니다${e.status ? ` (${e.status})` : ''}`); }
 }
 
 const prTyping = () => !!PR.edit || !!PR.dedit || !!document.activeElement?.matches('select');
@@ -288,7 +345,7 @@ function prFvWire(root, L, fv) {
 function renderPrep(host, key) {
   host.innerHTML = `<div id="pr-root" data-key="${key}"><div class="page-head"><h1>${esc(CRUMB[key])}</h1></div><section class="card"><div class="empty">불러오는 중…</div></section></div>`;
   if (PR.loaded) prDraw();
-  if (!PR.loaded || Date.now() - PR.at > 10000) prLoad().then((ok) => { if (ok && prOn()) prDraw(); }).catch((e) => { PR.err = e.message; if (prOn()) prDraw(); });
+  if (!PR.loaded || Date.now() - PR.at > 10000) prLoad().then((ok) => { if (ok && prOn()) prDraw(); if (ok && prXlPend().length) prXlFlush(key); }).catch((e) => { PR.err = e.message; if (prOn()) prDraw(); });
 }
 
 function prDraw() {
@@ -357,17 +414,17 @@ function prDraw() {
   root.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.id, p = b.dataset.p, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
     const sl = !!b.dataset.seal, k = sl ? prSk(it) : id, to = PR_NEXT[(sl ? prSCell : prCell)(it, p).s], st = { s: to, ...prStamp() };
-    prAct((d) => { (d.state[k] ||= {})[p] = st; });
+    prAct((d) => { (d.state[k] ||= {})[p] = st; }); prXlMark(key, id);
   }));
   root.querySelectorAll('[data-co]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.co, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
     const to = prCo(it).s === 'done' ? 'todo' : 'done', st = { s: to, ...prStamp() };
-    prAct((d) => { d.state[id] = { owner: it.owner || '', ...(d.state[id] || {}), ...st }; });
+    prAct((d) => { d.state[id] = { owner: it.owner || '', ...(d.state[id] || {}), ...st }; }); prXlMark(key, id);
   }));
   root.querySelectorAll('[data-coseal]').forEach((b) => b.addEventListener('click', () => {
     const it = L.sections.flatMap((s) => s.items).find((x) => x.id === b.dataset.coseal); if (!it) return;
     const st = { s: prSCo(it).s === 'done' ? 'todo' : 'done', ...prStamp() };
-    prAct((d) => { d.state[prSk(it)] = st; });
+    prAct((d) => { d.state[prSk(it)] = st; }); prXlMark(key, it.id);
   }));
   root.querySelectorAll('[data-own]').forEach((sel) => sel.addEventListener('change', () => {
     const id = sel.dataset.own, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
