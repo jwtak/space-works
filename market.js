@@ -1,6 +1,6 @@
 /* 투자업무 › 시장동향 — 시장 동향 화면과 공모주 통계.
    데이터: OneDrive data/market.json(00. 대시보드\market\collect_market.py, 평일 09:03), data/ipo_stats.json(같은 폴더 ipo_stats.py).
-   탭: #market = 시장 지표, #market/preipo = Pre-IPO(회수 시간 /time, 심사 현황 /review, 공모가 /price, 상장 후 주가 /after. 옛 주소 #market/ipo는 여기로 넘김), #market/pe = PE 동향(딜레이더 bids.json 집계 + 공표 통계), #market/ma = M&A 거래(ma.js), #market/exit = 회수 사례(exit.js, 인사이트 칸 #market/exit/insight), #market/vc = 벤처투자(vc.js), #market/lp = LP 동향(lp.js), #market/gov = 정부 발표(gov.js), #market/policy = 정책자금(policy.js). 차트는 인라인 SVG(라이브러리 없음).
+   탭: #market = 시장 지표, #market/preipo = Pre-IPO(회수 시간 /time, 심사 현황 /review, 공모가 /price, 상장 후 주가 /after. 옛 주소 #market/ipo는 여기로 넘김), #market/pe = PE 동향(딜레이더 bids.json 집계 + 공표 통계), #market/ma = M&A 거래(ma.js), #market/exit = 회수 사례(exit.js, 인사이트 칸 #market/exit/insight), #market/vc = 벤처투자(vc.js), #market/lp = LP 동향(lp.js), #market/gov = 정부 발표(gov.js), #market/policy = 정책자금(policy.js), #market/macro = 매크로(macro.js, 구역 주소 #market/macro/<구역>). 차트는 인라인 SVG(라이브러리 없음).
    국내 관행대로 상승은 빨강, 하락은 파랑. */
 const MK_TTL = 600000;
 const mkS = { market: null, ipo: null, yesim: null, bids: null, at: 0, loading: null, tab: 'market', dd: 10, rate: 3, stock: 'KOSPI', sector: 'us', more: false, ipoMk: 'ALL', ipoQ: '', ipoAll: false, ipoVal: null, valQ: '', valAll: false, preSub: 'time', mezz: null };
@@ -892,7 +892,7 @@ TAB_INFO['market/preipo'] = mkPreInfo();
 
 // ---------- 화면 ----------
 function mkDraw() {
-  const host = $('#mk-host'); if (!host || ['ma', 'exit', 'vc', 'lp', 'gov', 'policy'].includes(mkS.tab)) return; // M&A 거래·벤처투자 탭으로 옮긴 뒤 늦게 끝난 mkLoad가 덮어쓰지 않게
+  const host = $('#mk-host'); if (!host || ['ma', 'exit', 'vc', 'lp', 'gov', 'policy', 'macro'].includes(mkS.tab)) return; // M&A 거래·벤처투자 탭으로 옮긴 뒤 늦게 끝난 mkLoad가 덮어쓰지 않게
   viewSet('mk', Object.fromEntries(MK_VIEW.map((k) => [k, mkS[k]])));
   TAB_INFO['market/preipo'] = mkPreInfo();
   host.innerHTML = mkS.tab === 'preipo' ? mkPre()[2]() : mkS.tab === 'pe' ? mkPeHTML() : mkMarketHTML();
@@ -928,9 +928,10 @@ function mkTblW(root) {
     if ([...t.querySelectorAll('td:not(.st)')].some((c) => c.scrollWidth > c.clientWidth + 1)) t.style.maxWidth = ''; // 글자 칸(매각자, 투자자)이 잘리면 줄이지 않음
   });
 }
-// 위 줄 다섯 묶음, 아래 줄 그 묶음의 화면(12/24 사용자 "가로로 너무 많은 것도, 밑에 잘 안 보이는 것도"). 주소는 예전 그대로
+// 위 줄 여섯 묶음, 아래 줄 그 묶음의 화면(12/24 사용자 "가로로 너무 많은 것도, 밑에 잘 안 보이는 것도"). 주소는 예전 그대로
 const mkGroups = () => [
   ['idx', '시장 지표', 'chart', [['#market', '시장 지표']]],
+  ['macro', '매크로', 'globe', [typeof renderMacro === 'function' && ['#market/macro', '매크로']].filter(Boolean)],
   ['pre', 'Pre-IPO', 'spark', MK_PRE.map(([k, t]) => [`#market/preipo/${k}`, t])],
   ['pema', 'PE·M&A', 'link', [['#market/pe', 'PE 동향'], typeof renderMa === 'function' && ['#market/ma', 'M&A 거래'], ...(typeof renderExit === 'function' ? [['#market/exit', '회수 사례'], ['#market/exit/insight', '회수 인사이트']] : [])].filter(Boolean)],
   ['vclp', 'VC·LP', 'box', [typeof renderVc === 'function' && ['#market/vc', '벤처투자'], typeof renderLp === 'function' && ['#market/lp', 'LP 동향']].filter(Boolean)],
@@ -945,7 +946,7 @@ async function renderMarket() {
     if (r !== `market/preipo/${mkS.preSub}`) history.replaceState(history.state, '', `#market/preipo/${mkS.preSub}`);
     r = 'market/preipo'; TAB_INFO[r] = mkPreInfo();
   }
-  mkS.tab = r === 'market/preipo' ? 'preipo' : r === 'market/pe' ? 'pe' : r === 'market/ma' && typeof renderMa === 'function' ? 'ma' : /^market\/exit(\/|$)/.test(r) && typeof renderExit === 'function' ? 'exit' : r === 'market/vc' && typeof renderVc === 'function' ? 'vc' : r === 'market/lp' && typeof renderLp === 'function' ? 'lp' : r === 'market/gov' && typeof renderGov === 'function' ? 'gov' : r === 'market/policy' && typeof renderPolicy === 'function' ? 'policy' : 'market';
+  mkS.tab = r === 'market/preipo' ? 'preipo' : r === 'market/pe' ? 'pe' : r === 'market/ma' && typeof renderMa === 'function' ? 'ma' : /^market\/exit(\/|$)/.test(r) && typeof renderExit === 'function' ? 'exit' : r === 'market/vc' && typeof renderVc === 'function' ? 'vc' : r === 'market/lp' && typeof renderLp === 'function' ? 'lp' : r === 'market/gov' && typeof renderGov === 'function' ? 'gov' : r === 'market/policy' && typeof renderPolicy === 'function' ? 'policy' : /^market\/macro(\/|$)/.test(r) && typeof renderMacro === 'function' ? 'macro' : 'market';
   const groups = mkGroups(), at = `#${r === 'market/preipo' ? `market/preipo/${mkS.preSub}` : mkS.tab === 'exit' ? (exView() === 'insight' ? 'market/exit/insight' : 'market/exit') : mkS.tab === 'market' ? 'market' : `market/${mkS.tab}`}`, grp = groups.find((g) => g[3].some(([h]) => h === at)) || groups[0];
   viewSet(`market.${grp[0]}`, at); // 묶음을 다시 누르면 마지막으로 본 화면으로
   PAGE.innerHTML = `<div class="page-head"><h1>시장동향</h1><span class="mk-hr"><span class="mk-upd" id="mk-upd"></span>${['ma', 'exit', 'vc', 'lp', 'gov', 'policy'].includes(mkS.tab) ? '' : infoBtn(mkS.tab === 'market' ? 'market' : `market/${mkS.tab}`)}</span></div>
@@ -966,6 +967,7 @@ async function renderMarket() {
   if (mkS.tab === 'vc') { renderVc($('#mk-host')); return; } // 벤처투자는 vc.js가 자기 자료(vc_trend.json)만 읽는다
   if (mkS.tab === 'lp') { renderLp($('#mk-host')); return; } // LP 동향은 lp.js가 자기 자료(lp_deals.json)만 읽는다
   if (mkS.tab === 'gov') { renderGov($('#mk-host')); return; } // 정부 발표는 gov.js가 자기 자료(policy_news.json)만 읽는다
+  if (mkS.tab === 'macro') { renderMacro($('#mk-host')); return; } // 매크로는 macro.js가 자기 자료(macro.json)만 읽는다
   if (mkS.tab === 'policy') { renderPolicy($('#mk-host')); return; } // 정책자금은 policy.js가 자기 자료 세 개만 읽는다
   try { await mkLoad(); } catch (e) { toast(e.message); }
   const u = mkS.market?.updated_at || mkS.market?.meta?.updated_at, t = u ? new Date(u) : null;
