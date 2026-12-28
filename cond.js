@@ -1,6 +1,6 @@
 /* UNIVERSE WORKS — 조건 단추 줄(2026-12-28). 표 위에 늘 보이는 조건 단추, 초기화, 검색, 정렬과 누르면 열리는 판(폰은 아래에서 올라오는 시트).
    filt.js(접히는 필터)와 따로 둔다. 지금은 tgt.js(IPO 앵글, 소비재)만 쓰고, 다른 화면은 CD[id]를 걸고 cdBar(id, 검색 칸)를 그리면 된다.
-   CD[id] = { v: () => 상태 객체, defs: [조건], sort: 조건(없어도 됨), n: (조건, 값) => 회사 수, on: () => 초기화를 보일지, reset: () => 모두 풀기, apply: () => 저장하고 목록 다시 그리기 }
+   CD[id] = { v: () => 상태 객체, defs: [조건], sort: 조건(없어도 됨), n: (조건, 값) => 그 조건만 이 값으로 바꿨을 때의 결과 수, on: () => 초기화를 보일지, reset: () => 모두 풀기, apply: () => 저장하고 목록 다시 그리기 }
    조건 = { f: 상태 이름, l: 이름, o: [[값, 항목 이름, 짧은 이름]], ok: (값) => (x) => 맞는지, multi: 여러 개 고르기(값을 쉼표로 이음), num: { pre: 값 앞 글자, unit: 단위 } 숫자 직접 설정 }
    상태 값은 모두 글자이고 빈 글자가 '안 고름' */
 const CD = {};
@@ -70,13 +70,13 @@ function cdOpen(id, f) {
   if (CD_P.el) { const same = CD_P.id === id && CD_P.f === f; cdClose(same); if (same) return; }
   const d = cdDef(id, f); if (!d) return;
   const w = document.createElement('div'); w.className = 'cd-wrap';
-  w.innerHTML = `<div class="cd-pan" role="dialog" aria-label="${esc(d.l)}"${cdPhone() ? ' aria-modal="true"' : ''}><h3>${esc(d.l)}</h3><div class="cd-list" role="listbox" aria-label="${esc(d.l)}"${d.multi ? ' aria-multiselectable="true"' : ''}></div>
+  w.innerHTML = `<div class="cd-pan" role="dialog" tabindex="-1" aria-label="${esc(d.l)}"${cdPhone() ? ' aria-modal="true"' : ''}><h3>${esc(d.l)}</h3><div class="cd-list" role="listbox" aria-label="${esc(d.l)}"${d.multi ? ' aria-multiselectable="true"' : ''}></div>
     ${d.num ? `<label class="cd-num"><span>직접 설정</span><input type="text" inputmode="decimal" autocomplete="off" aria-label="${esc(d.l)} 직접 설정"><span>${esc(d.num.unit)}</span></label>` : ''}<div class="cd-foot"><button type="button" class="cd-clr">초기화</button></div></div>`;
   document.body.appendChild(w);
   Object.assign(CD_P, { id, f, el: w.firstElementChild, off: cdPhone() && typeof pushLayer === 'function' ? pushLayer(() => { CD_P.off = null; cdClose(); }, () => { CD_P.off = null; cdClose(false); }) : null });
   cdFill(); cdPlace(); if (!CD_P.el) return;
   cdAt(id, f).setAttribute('aria-expanded', 'true');
-  (CD_P.el.querySelector('.cd-o.on') || CD_P.el.querySelector('.cd-o:not([aria-disabled])'))?.focus({ preventScroll: true });
+  (CD_P.el.querySelector('.cd-o.on') || CD_P.el.querySelector('.cd-o:not([aria-disabled])') || CD_P.el).focus({ preventScroll: true });
 }
 // back: 단추로 포커스를 되돌릴지(다른 곳을 눌러 닫을 때는 누른 쪽을 따름)
 function cdClose(back = true) {

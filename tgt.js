@@ -343,8 +343,8 @@ function tgYear(items) {
 }
 
 /* ---------- 목록 ---------- */
-function tgRows(k) {
-  const st = tgS[k], d = st.data, s = st.v; if (!d) return [];
+function tgRows(k, s = tgS[k].v) {
+  const d = tgS[k].data; if (!d) return [];
   const q = s.q.trim().toLowerCase(), lo = (v) => (v == null ? -Infinity : v);
   const by = k === 'cons' ? {
     op: (a, b) => lo(b.op) - lo(a.op), rev: (a, b) => lo(b.rev) - lo(a.rev), opm: (a, b) => lo(b.opm) - lo(a.opm), cagr: (a, b) => lo(b.cagr) - lo(a.cagr),
@@ -539,7 +539,7 @@ function tgSummary(k) {
 
 /* 맨 위 산업 줄(소비재는 분류 줄): 이름과 회사 수, 고른 것만 연한 파랑 칸. 회사가 없는 산업은 숨김. IPO 앵글은 산업을 고르면 오른쪽(좁으면 아랫줄)에 산업보고서와 주목 기업 링크 */
 const tgCatOf = (k, x) => (k === 'cons' ? x.tags : x.inds);
-// 지금 고른 산업의 회사(관심 없음 뺌). 조건 판의 수는 이 목록으로 센다
+// 지금 고른 산업의 회사(관심 없음 뺌). 요약 줄의 컨택 수에 쓴다
 function tgCatItems(k) { const c = tgS[k].v.cat; return tgFv(tgS[k].data?.items || [])[0].filter((x) => !c || tgCatOf(k, x).includes(c)); }
 const tgCondOn = (k) => !!tgS[k].v.q.trim() || TG_DD[k].some((d) => tgS[k].v[d.f]);
 function tgIndLinks() {
@@ -552,11 +552,11 @@ function tgIndHtml(k) {
   if (s.v.cat && !l.some(([c]) => c === s.v.cat)) s.v.cat = ''; // 자료에서 빠진 산업, 분류
   return `<div class="tg-inds"><div class="tg-indr" role="group" aria-label="${k === 'deep' ? '산업' : '분류'}">${[['', '전체', it.length], ...l.filter(([c, , n]) => n || c === s.v.cat)].map(([c, t, n]) => `<button type="button" data-tg-cat="${esc(c)}" class="${s.v.cat === c ? 'on' : ''}" aria-pressed="${s.v.cat === c}">${esc(t)}<span>${n}</span></button>`).join('')}</div>${k === 'deep' ? `<div class="tg-indl">${tgIndLinks()}</div>` : ''}</div>`;
 }
-// 조건 줄(cond.js)에 거는 것: 상태, 조건, 항목마다 지금 산업의 회사 수, 모두 풀기, 목록 다시 그리기
+// 조건 줄(cond.js)에 거는 것: 상태, 조건, 그 항목을 골랐을 때의 회사 수(산업, 검색어, 다른 조건은 그대로), 모두 풀기, 목록 다시 그리기
 ['deep', 'cons'].forEach((k) => {
   CD[`tg-${k}`] = {
     v: () => tgS[k].v, defs: TG_DD[k], sort: { f: 'sort', l: '정렬', o: k === 'cons' ? TG_CSORT : TG_DSORT },
-    n: (d, v) => tgCatItems(k).filter(d.ok(v)).length, on: () => tgCondOn(k), apply: () => tgDraw(),
+    n: (d, v) => tgFv(tgRows(k, { ...tgS[k].v, [d.f]: v }))[0].length, on: () => tgCondOn(k), apply: () => tgDraw(),
     reset: () => { tgS[k].v.q = ''; TG_DD[k].forEach((d) => { tgS[k].v[d.f] = ''; }); const q = tgS.host?.querySelector('#tg-q'); if (q) q.value = ''; },
   };
 });
