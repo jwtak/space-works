@@ -136,6 +136,32 @@
 .pr-co li.open { align-items: flex-start; } /* 펼치면 체크와 담당이 항목 첫 줄에 붙어 있게 */
 .pr-co li.open > .pr-cell { margin-top: -2px; }
 
+/* 서류 준비와 인감 날인 나눠 체크(12/28) */
+.pr-two { display: grid; gap: 8px; margin-top: var(--sp-2); }
+.pr-two > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: baseline; font-size: var(--fs-md); color: var(--text3); }
+.pr-two b { font-size: var(--fs-base); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pr-two .pr-bar { grid-column: 1 / -1; }
+.pr-twh { display: flex; gap: 12px; padding: var(--sp-3) var(--pad-card) var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-th); line-height: var(--lh-md); font-weight: 600; color: var(--text3); }
+.pr-twh span { flex: none; width: 60px; white-space: nowrap; }
+.pr-twh span:nth-child(3) { flex: 1; width: auto; }
+.pr-twh span:nth-child(4) { width: 120px; }
+.pr-co li.pr-tw > .pr-cell { margin-right: 32px; }
+.pr-tbl th.pr-kd { width: 92px; }
+.pr-tbl td.pr-kd { font-size: var(--fs-md); color: var(--text2); white-space: nowrap; }
+.pr-tbl .pr-cell { vertical-align: middle; }
+.pr-tbl tr.pr-r1 td:not(.pr-doc) { border-bottom: 0; padding-bottom: 4px; }
+.pr-tbl tr.pr-r1 + tr td { padding-top: 4px; }
+.pr-tbl tr:nth-last-child(2).pr-r1 td.pr-doc { border-bottom: 0; }
+@media (max-width: 760px) {
+  .pr-twh { padding: var(--sp-3) 16px var(--sp-2); }
+  .pr-twh span:nth-child(4) { display: none; }
+  .pr-co li.pr-tw { align-items: flex-start; }
+  .pr-co li.pr-tw > .pr-cell { margin-right: 28px; }
+  .pr-co li.pr-tw .pr-doc { flex: 1 1 0; }
+  .pr-co li.pr-tw .pr-own { margin-left: 144px; }
+  .pr-tbl th.pr-kd { width: 68px; }
+}
+
 /* 엑셀 보기, 번호별 파일(12/28) */
 .pr-fv { margin-bottom: var(--sp-4); }
 .pr-xbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: var(--fs-md); color: var(--text3); }

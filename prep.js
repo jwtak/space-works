@@ -10,6 +10,8 @@
    날짜별 보기(2026-11-23, 법인 설립): L.byDate가 true면 '날짜별'과 '서류별'을 오간다(마지막 보기는 기기별 localStorage, 처음은 날짜별).
      자료는 그대로 섹션 하나이고, 날짜별은 항목의 due와 when('오전', '10시', '이후' 같은 때 표시)으로 묶어 그린다. due가 없으면 맨 끝 묶음.
      사람 서류 섹션 항목은 날짜 묶음 안에서도 사람마다 칸. 다 끝난 지난 날짜는 '지난 일정'으로 접고(펼침은 viewGet), 오늘 묶음은 파란 테두리, 오늘 뒤 첫 날짜는 '다음'.
+   인감 날인(2026-12-28 사용자 「서류 준비랑 인감 날인이랑 구분」): 항목에 seal('법인인감' 같은 도장 이름)이 있으면 '서류 준비' 옆에 '인감 날인' 칸이 따로 생긴다.
+     날인 체크는 state['<항목 id>.seal']에 서류 준비와 같은 꼴로 담고, 둘 다 돼야 끝난 항목이다. sealNa[사람]은 날인이 필요 없는 사람(없으면 na를 따름)
    xlsx, fileDir(12/28, 금감원 면담): 엑셀 보기와 번호별 파일 보기가 읽을 엑셀 경로와 제출본 폴더
    서류 목록은 공개 저장소에 두지 않으려고 코드에 없다 — 목록을 바꿀 땐 그 파일을 고친다.
    저장은 할 일 맡기기(app.js ttSave)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용한다 */
@@ -67,6 +69,12 @@ const prWhen = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/$
 const prFolder = (p) => `#files/${p.split('/').map(encodeURIComponent).join('/')}`;
 // 사람 서류 한 칸의 상태: 기록이 없으면 그 사람이 해당 없음(na) 목록에 있는지로 정한다
 const prCell = (it, p) => PR.d.state[it.id]?.[p] || { s: (it.na || []).includes(p) ? 'na' : 'todo' };
+// 인감 날인 칸: 사람 서류는 사람마다, 회사 서류는 하나
+const prSk = (it) => `${it.id}.seal`;
+const prSCell = (it, p) => (!it.seal ? { s: 'na' } : PR.d.state[prSk(it)]?.[p] || { s: (it.sealNa || it.na || []).includes(p) ? 'na' : 'todo' });
+const prSCo = (it) => (!it.seal ? { s: 'na' } : { s: 'todo', ...(PR.d.state[prSk(it)] || {}) });
+const prPDone = (it, p) => prCell(it, p).s !== 'todo' && prSCell(it, p).s !== 'todo';
+const prCoDone = (it) => prCo(it).s === 'done' && prSCo(it).s !== 'todo';
 const prCo = (it) => ({ owner: it.owner || '', s: 'todo', ...(PR.d.state[it.id] || {}) });
 function prMemo(it) {
   if (PR.edit === it.id) return `<div class="pr-medit"><textarea class="area" data-mtext rows="2" maxlength="500" aria-label="메모" placeholder="예: 11/12 하임에 원본 요청함, 다음 주 수령">${esc(PR.draft)}</textarea>
@@ -77,18 +85,22 @@ function prMemo(it) {
 const prMemoBtn = (it) => (PR.edit === it.id || PR.d.memos[it.id]?.t ? '' : `<button type="button" class="pr-madd" data-medit="${esc(it.id)}">${ico('plus', 'sm')}메모</button>`);
 const PR_NEXT = { todo: 'done', done: 'na', na: 'todo' };
 const PR_LABEL = { todo: '미준비', done: '준비됨', na: '해당 없음' };
+const PR_SLABEL = { todo: '날인 전', done: '날인 완료', na: '해당 없음' };
 
 const prKind = (sec) => sec.kind;
 // 한 항목이 끝났는지: 사람 칸은 모두 준비됨이나 해당 없음, 회사 일은 준비됨
-const prItemDone = (L, sec, it) => (prKind(sec) === 'people' ? L.people.every((p) => prCell(it, p).s !== 'todo') : prCo(it).s === 'done');
+const prItemDone = (L, sec, it) => (prKind(sec) === 'people' ? L.people.every((p) => prPDone(it, p)) : prCoDone(it));
 function prCount(L) {
-  const per = Object.fromEntries(L.people.map((p) => [p, { n: 0, done: 0 }])), co = { n: 0, done: 0, mine: 0 };
+  const per = Object.fromEntries(L.people.map((p) => [p, { n: 0, done: 0, sn: 0, sd: 0 }])), co = { n: 0, done: 0, mine: 0, sn: 0, sd: 0 };
   for (const sec of L.sections) for (const it of sec.items) {
-    if (prKind(sec) === 'people') for (const p of L.people) { const s = prCell(it, p).s; if (s !== 'na') { per[p].n++; if (s === 'done') per[p].done++; } }
-    else { const c = prCo(it); co.n++; if (c.s === 'done') co.done++; if (c.owner && c.owner === prMe() && c.s !== 'done') co.mine++; }
+    if (prKind(sec) === 'people') for (const p of L.people) { const s = prCell(it, p).s; if (s !== 'na') { per[p].n++; if (s === 'done') per[p].done++; } const k = prSCell(it, p).s; if (k !== 'na') { per[p].sn++; if (k === 'done') per[p].sd++; } }
+    else { const c = prCo(it); co.n++; if (c.s === 'done') co.done++; const k = prSCo(it).s; if (k !== 'na') { co.sn++; if (k === 'done') co.sd++; } if (c.owner && c.owner === prMe() && !prCoDone(it)) co.mine++; }
   }
   return { per, co };
 }
+// 위쪽 카드의 숫자: 날인이 있는 목록이면 '서류 준비'와 '인감 날인' 두 줄, 없으면 전처럼 큰 숫자 하나
+const prNums = (x, seal) => (seal ? `<div class="pr-two">${[['서류 준비', x.done, x.n], ['인감 날인', x.sd, x.sn]].map(([t, d, n]) => `<div><span>${t}</span><b>${n ? `${d}/${n}` : '–'}</b>${prBar(d, n)}</div>`).join('')}</div>`
+  : `<div class="pr-who-n"><b>${x.done}</b> / ${x.n}${x.n && x.done === x.n ? '<span class="chip green">완료</span>' : ''}</div>${prBar(x.done, x.n)}`);
 const prBar = (done, n) => `<span class="pr-bar"><i style="width:${n ? Math.round((done / n) * 100) : 0}%"></i></span>`;
 // 항목 날짜: 누르면 고치는 버튼. 날짜가 없거나 날짜별 보기(grp, 날짜는 묶음 제목에 있음)면 '날짜' 버튼(PC는 행에 올렸을 때만)
 function prDue(it, done, grp) {
@@ -108,10 +120,10 @@ function prDueEdit(it) {
 }
 
 // 사람 서류 칸 하나(표와 날짜 묶음이 같이 쓴다)
-function prPCell(it, p) {
-  const c = prCell(it, p);
-  return `<button type="button" class="pr-cell s-${c.s}" data-id="${esc(it.id)}" data-p="${esc(p)}" aria-label="${esc(`${p} ${it.title}: ${PR_LABEL[c.s]}`)}"
-    title="${esc(`${p}: ${PR_LABEL[c.s]}${c.by ? ` (${personName(c.by)} ${prWhen(c.at)})` : ''} · 누르면 ${PR_LABEL[PR_NEXT[c.s]]}`)}">${c.s === 'done' ? ico('done', 'sm') : c.s === 'na' ? '–' : ''}</button>`;
+function prPCell(it, p, seal) {
+  const c = seal ? prSCell(it, p) : prCell(it, p), LB = seal ? PR_SLABEL : PR_LABEL;
+  return `<button type="button" class="pr-cell s-${c.s}" data-id="${esc(it.id)}" ${seal ? 'data-seal="1" ' : ''}data-p="${esc(p)}" aria-label="${esc(`${p} ${it.title}${seal ? ' 인감 날인' : ''}: ${LB[c.s]}`)}"
+    title="${esc(`${p}: ${LB[c.s]}${c.by ? ` (${personName(c.by)} ${prWhen(c.at)})` : ''} · 누르면 ${LB[PR_NEXT[c.s]]}`)}">${c.s === 'done' ? ico('done', 'sm') : c.s === 'na' ? '–' : ''}</button>`;
 }
 // 회사 일 한 줄: 체크, 내용, 담당
 const prSubOpen = () => new Set(viewGet('prep.subopen', []));
@@ -129,19 +141,21 @@ function prSubs(it) {
   }).join('') || '<div class="pr-sub pr-snone">남은 서류 없음</div>'}</div>`;
   return { btn, list, open };
 }
-function prCoLi(L, it, me, noDue) {
-  const c = prCo(it), opts = [...new Set([...(L.owners || []), ...(c.owner ? [c.owner] : [])])], sb = prSubs(it);
-  return `<li class="${c.s === 'done' ? 'done' : ''}${sb.btn ? ' pr-has' : ''}${sb.open ? ' open' : ''}" data-pr-item="${esc(it.id)}">
+function prCoLi(L, it, me, noDue, two) {
+  const c = prCo(it), k = prSCo(it), fin = prCoDone(it), opts = [...new Set([...(L.owners || []), ...(c.owner ? [c.owner] : [])])], sb = prSubs(it);
+  return `<li class="${fin ? 'done' : ''}${two ? ' pr-tw' : ''}${sb.btn ? ' pr-has' : ''}${sb.open ? ' open' : ''}" data-pr-item="${esc(it.id)}">
     <button type="button" class="pr-cell s-${c.s === 'done' ? 'done' : 'todo'}" data-co="${esc(it.id)}" aria-label="${esc(`${it.title}: ${c.s === 'done' ? '준비됨' : '미준비'}`)}"
-      title="${esc(c.s === 'done' && c.by ? `준비됨 (${personName(c.by)} ${prWhen(c.at)})` : '누르면 준비됨')}">${c.s === 'done' ? ico('done', 'sm') : ''}</button>
-    <div class="pr-doc"><div class="pr-t">${esc(it.title)}${sb.btn}${prDue(it, c.s === 'done', noDue)}${prMemoBtn(it)}</div>${it.detail ? `<div class="pr-det">${esc(it.detail)}</div>` : ''}${prDueEdit(it)}${prMemo(it)}${sb.list}</div>
+      title="${esc(c.s === 'done' && c.by ? `준비됨 (${personName(c.by)} ${prWhen(c.at)})` : '누르면 준비됨')}">${c.s === 'done' ? ico('done', 'sm') : ''}</button>${!two ? '' : !it.seal ? '<span class="pr-cell s-na" title="날인 없음">–</span>' : `
+    <button type="button" class="pr-cell s-${k.s === 'done' ? 'done' : 'todo'}" data-coseal="${esc(it.id)}" aria-label="${esc(`${it.title} 인감 날인: ${PR_SLABEL[k.s]}`)}"
+      title="${esc(k.s === 'done' && k.by ? `날인 완료 (${personName(k.by)} ${prWhen(k.at)})` : `${it.seal}, 누르면 날인 완료`)}">${k.s === 'done' ? ico('done', 'sm') : ''}</button>`}
+    <div class="pr-doc"><div class="pr-t">${esc(it.title)}${sb.btn}${prDue(it, fin, noDue)}${prMemoBtn(it)}</div>${it.detail ? `<div class="pr-det">${esc(it.detail)}</div>` : ''}${prDueEdit(it)}${prMemo(it)}${sb.list}</div>
     <select class="select pr-own ${c.owner ? '' : 'none'} ${c.owner && c.owner === me ? 'me' : ''}" data-own="${esc(it.id)}" aria-label="담당">
       <option value="">담당 미정</option>${opts.map((o) => `<option ${o === c.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
   </li>`;
 }
 // 날짜 묶음 안의 사람별 항목: 사람 아이콘, 내용, 사람마다 칸
 function prPpLi(L, it, me) {
-  const done = L.people.every((p) => prCell(it, p).s !== 'todo');
+  const done = L.people.every((p) => prPDone(it, p));
   return `<li class="pr-pp ${done ? 'done' : ''}">
     <span class="pr-pi" title="사람별 체크">${ico('user', 'sm')}</span>
     <div class="pr-doc"><div class="pr-t">${esc(it.title)}${prDue(it, done, true)}${prMemoBtn(it)}</div>${it.detail ? `<div class="pr-det">${esc(it.detail)}</div>` : ''}${prDueEdit(it)}${prMemo(it)}</div>
@@ -284,35 +298,37 @@ function prDraw() {
     root.innerHTML = `<div class="page-head"><h1>${esc(CRUMB[key])}</h1></div><section class="card"><div class="empty">${esc(PR.err || (PR.loaded ? '준비서류 목록이 아직 없습니다. 탁지원 대리에게 알려 주세요.' : '불러오는 중…'))}</div></section>`;
     return;
   }
-  const me = prMe(), { per, co } = prCount(L), dd = L.date ? diffDays(L.date, today()) : null, byDay = !!L.byDate && prViewGet(key) === 'date';
+  const me = prMe(), { per, co } = prCount(L), dd = L.date ? diffDays(L.date, today()) : null, byDay = !!L.byDate && prViewGet(key) === 'date', seal = L.sections.some((x) => x.items.some((it) => it.seal));
   const sum = `<section class="pr-sum">
     ${L.people.map((p) => `<div class="pr-who ${p === me ? 'me' : ''}">
       <div class="pr-who-h"><b title="${esc(L.roles?.[p] || '')}">${esc(p)}</b><span class="pr-role">${esc(L.roles?.[p] || '')}</span>${L.personFolders?.[p] ? `<a class="pr-fd" href="${esc(prFolder(L.personFolders[p]))}" title="${esc(p)} 서류 폴더">${ico('folder', 'sm')}</a>` : ''}</div>
-      <div class="pr-who-n"><b>${per[p].done}</b> / ${per[p].n}${per[p].n && per[p].done === per[p].n ? '<span class="chip green">완료</span>' : ''}</div>${prBar(per[p].done, per[p].n)}</div>`).join('')}
+      ${prNums(per[p], seal)}</div>`).join('')}
     <div class="pr-who co"><div class="pr-who-h"><b>회사 서류</b>${co.mine ? `<span>내 담당 ${co.mine}건 남음</span>` : ''}</div>
-      <div class="pr-who-n"><b>${co.done}</b> / ${co.n}</div>${prBar(co.done, co.n)}</div>
+      ${prNums(co, seal)}</div>
   </section>`;
   const hide = prHideOn(key), fv = prFv(L); PR.hideNow = hide;
   let secs = byDay ? prDays(L, me, hide) : L.sections.map((sec, si) => {
     const items = hide ? sec.items.filter((it) => !prItemDone(L, sec, it)) : sec.items;
     if (hide && !items.length) return '';
+    const two = sec.items.some((it) => it.seal);
     if (sec.kind === 'people') {
-      const n = sec.items.length * L.people.length, done = sec.items.reduce((a, it) => a + L.people.filter((p) => prCell(it, p).s === 'done').length, 0);
+      const need = sec.items.reduce((a, it) => a + L.people.filter((p) => prCell(it, p).s !== 'na').length, 0), done = sec.items.reduce((a, it) => a + L.people.filter((p) => prCell(it, p).s === 'done').length, 0);
+      const kn = sec.items.reduce((a, it) => a + L.people.filter((p) => prSCell(it, p).s !== 'na').length, 0), kd = sec.items.reduce((a, it) => a + L.people.filter((p) => prSCell(it, p).s === 'done').length, 0);
       return `<section class="card pr-sec">
         <div class="card-head"><h2>${esc(sec.title)}</h2>${sec.note ? `<span class="meta">${esc(sec.note)}</span>` : ''}</div>
         <div class="pr-scroll"><table class="pr-tbl">
-          <thead><tr><th class="pr-doc">서류</th>${L.people.map((p) => `<th class="${p === me ? 'me' : ''}">${esc(p)}</th>`).join('')}</tr></thead>
-          <tbody>${items.map((it) => `<tr>
-            <td class="pr-doc"><div class="pr-t">${esc(it.title)}${prDue(it, L.people.every((p) => prCell(it, p).s !== 'todo'))}${prMemoBtn(it)}</div>${it.detail ? `<div class="pr-det">${esc(it.detail)}</div>` : ''}${prDueEdit(it)}${prMemo(it)}</td>
-            ${L.people.map((p) => `<td class="${p === me ? 'me' : ''}">${prPCell(it, p)}</td>`).join('')}
-          </tr>`).join('')}</tbody>
+          <thead><tr><th class="pr-doc">서류</th>${two ? '<th class="pr-kd">구분</th>' : ''}${L.people.map((p) => `<th class="${p === me ? 'me' : ''}">${esc(p)}</th>`).join('')}</tr></thead>
+          <tbody>${items.map((it) => `<tr class="${it.seal ? 'pr-r1' : ''}">
+            <td class="pr-doc"${it.seal ? ' rowspan="2"' : ''}><div class="pr-t">${esc(it.title)}${prDue(it, L.people.every((p) => prPDone(it, p)))}${prMemoBtn(it)}</div>${it.detail ? `<div class="pr-det">${esc(it.detail)}</div>` : ''}${prDueEdit(it)}${prMemo(it)}</td>
+            ${two ? '<td class="pr-kd">서류 준비</td>' : ''}${L.people.map((p) => `<td class="${p === me ? 'me' : ''}">${prPCell(it, p)}</td>`).join('')}
+          </tr>${it.seal ? `<tr><td class="pr-kd" title="${esc(it.seal)}">인감 날인</td>${L.people.map((p) => `<td class="${p === me ? 'me' : ''}">${prPCell(it, p, true)}</td>`).join('')}</tr>` : ''}`).join('')}</tbody>
         </table></div>
-        <div class="pr-foot">${done}/${n}칸 준비됨</div>
+        <div class="pr-foot">${two ? `서류 준비 ${done}/${need}, 인감 날인 ${kd}/${kn}` : `서류 준비 ${done}/${need}`}</div>
       </section>`;
     }
     return `<section class="card pr-sec">
       <div class="card-head"><h2>${esc(sec.title)}</h2>${sec.note ? `<span class="meta">${esc(sec.note)}</span>` : ''}${sec.folder ? `<a class="btn sm act" href="${esc(prFolder(sec.folder))}">${ico('folder', 'sm')}<span>${esc(sec.folderLabel || '회사 서류 폴더')}</span></a>` : ''}</div>
-      <ul class="pr-co">${items.map((it) => prCoLi(L, it, me)).join('')}</ul>
+      ${two ? '<div class="pr-twh"><span>서류 준비</span><span>인감 날인</span><span>서류</span><span>담당</span></div>' : ''}<ul class="pr-co">${items.map((it) => prCoLi(L, it, me, false, two)).join('')}</ul>
     </section>`;
   }).join('');
   if (hide && !/class="card pr-sec/.test(secs)) secs += '<section class="card pr-sec"><div class="empty">남은 서류 없음</div></section>';
@@ -340,13 +356,18 @@ function prDraw() {
   $('[data-fold]', root)?.addEventListener('click', () => { viewSet('prep.past', !viewGet('prep.past', false)); prDraw(); });
   root.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.id, p = b.dataset.p, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
-    const to = PR_NEXT[prCell(it, p).s], st = { s: to, ...prStamp() };
-    prAct((d) => { (d.state[id] ||= {})[p] = st; });
+    const sl = !!b.dataset.seal, k = sl ? prSk(it) : id, to = PR_NEXT[(sl ? prSCell : prCell)(it, p).s], st = { s: to, ...prStamp() };
+    prAct((d) => { (d.state[k] ||= {})[p] = st; });
   }));
   root.querySelectorAll('[data-co]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.co, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
     const to = prCo(it).s === 'done' ? 'todo' : 'done', st = { s: to, ...prStamp() };
     prAct((d) => { d.state[id] = { owner: it.owner || '', ...(d.state[id] || {}), ...st }; });
+  }));
+  root.querySelectorAll('[data-coseal]').forEach((b) => b.addEventListener('click', () => {
+    const it = L.sections.flatMap((s) => s.items).find((x) => x.id === b.dataset.coseal); if (!it) return;
+    const st = { s: prSCo(it).s === 'done' ? 'todo' : 'done', ...prStamp() };
+    prAct((d) => { d.state[prSk(it)] = st; });
   }));
   root.querySelectorAll('[data-own]').forEach((sel) => sel.addEventListener('change', () => {
     const id = sel.dataset.own, it = L.sections.flatMap((s) => s.items).find((x) => x.id === id); if (!it) return;
