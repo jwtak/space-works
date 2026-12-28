@@ -6,11 +6,40 @@
 .tgt-page .ipo-line .pe-ds { height: 22px; font-size: var(--fs-md); line-height: 22px; }
 /* 젊은 창업자, 기술 창업자 표시 */
 .tgt-yg { color: var(--primary); font-weight: 600; }
-/* IPO 앵글 맨 위 산업 줄: 단추(industry.css .in-gps)와 고른 산업의 산업보고서, 주목 기업 링크 */
-.tgt-inds { display: flex; align-items: center; gap: var(--sp-4); padding-right: 24px; border-bottom: 1px solid var(--line); }
-.tgt-inds > .in-gps { flex: 1 1 auto; min-width: 0; padding: 16px 0 16px 24px; border-bottom: 0; }
-.tgt-indl { display: flex; flex: none; gap: var(--sp-2); }
-.tgt-indl:empty { display: none; }
+/* 산업 줄(소비재는 분류): 테두리 없이 이름과 흐린 수, 고른 것만 연한 파랑 칸 */
+.tg-inds { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 12px 24px 0 12px; }
+.tg-indr { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.tg-indr button { flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: var(--r); background: none; color: var(--text2); font: inherit; font-size: var(--fs-base); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tg-indr button span { margin-left: 6px; color: var(--text3); font-size: var(--fs-md); font-weight: 400; font-variant-numeric: tabular-nums; }
+.tg-indr button:hover:not(.on) { background: var(--hover); }
+.tg-indr button.on, .tg-indr button.on span { background: var(--primary-soft); color: var(--primary); }
+.tg-indl { display: flex; flex: none; gap: var(--sp-2); }
+.tg-indl:empty { display: none; }
+/* 조건 줄: 검색 | 드롭다운 셋, 초기화 | 정렬. 높이, 모서리, 글자 크기를 모두 같게 */
+.tg-cond { display: flex; align-items: center; gap: 8px; padding: 12px 24px 16px; border-bottom: 1px solid var(--line); --tg-h: 40px; }
+.tg-cond > .ipo-search { flex: 1 1 200px; max-width: 280px; min-width: 0; }
+.tg-cond > .ipo-search .input { height: var(--tg-h); font-size: var(--fs-md); }
+.tg-dds { display: flex; flex: none; align-items: center; gap: 8px; }
+.tg-sort { flex: none; margin-left: auto; }
+.tg-dd { position: relative; display: flex; align-items: center; gap: 6px; height: var(--tg-h); padding: 0 10px 0 12px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); color: var(--text2); font-size: var(--fs-md); font-weight: 500; white-space: nowrap; }
+.tg-dd b { font-weight: 600; }
+.tg-dd b.m { display: none; }
+.tg-dd svg.i { flex: none; color: var(--text3); transform: rotate(90deg); }
+.tg-dd:hover { background: var(--hover); }
+.tg-dd.on { border-color: var(--primary-soft); background: var(--primary-soft); }
+.tg-dd.on b, .tg-dd.on svg.i { color: var(--primary); }
+.tg-dd select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; opacity: 0; font: inherit; font-weight: 400; cursor: pointer; }
+.tg-dd select option { color: var(--ink); background: var(--card); }
+.tg-dd:focus-within { border-color: var(--primary); }
+.tg-dd:has(select:focus-visible) { box-shadow: var(--focus-ring); }
+.tg-rst { height: var(--tg-h); padding: 0 8px; border: 0; border-radius: var(--r); background: none; color: var(--text2); font: inherit; font-size: var(--fs-md); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.tg-rst:hover { background: var(--hover); }
+/* 요약 줄: 조건을 건 수는 진하게, 누르면 조건이 걸리는 수는 링크처럼 */
+.ipo-sumrow .tg-cnt { color: var(--ink); font-weight: 600; }
+.ipo-sumrow .tg-cnt b { color: var(--primary); }
+.tg-qk { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tg-qk:hover { color: var(--primary); }
+.tg-qk[aria-pressed="true"], .tg-qk[aria-pressed="true"] b { color: var(--primary); font-weight: 600; }
 /* 칸 아래 보조 값: 값과 값 사이에서만 줄이 바뀜 */
 .ipo-sub.tgt-subs { display: flex; flex-wrap: wrap; gap: 0 8px; white-space: normal; overflow: visible; }
 .tgt-subs > span { min-width: 0; overflow-wrap: anywhere; }
@@ -31,12 +60,14 @@
   #tg-root.tgt-deep .ipo-cols { grid-template-columns: minmax(0, 1.9fr) repeat(5, minmax(0, 1fr)) 100px; }
   /* 1000보다 좁으면 최대주주(IPO 앵글은 누적 투자·최근 매출) 칸(rd-c2)을 접고 회사 칸 보조 줄로 */
   @container (max-width: 999px) {
-    /* 요청사항 칸이 열려 좁을 때도 산업 단추와 검색 줄이 각각 한 줄에 들어가게. 산업 링크는 단추 아래 줄로 */
-    #tg-root.tgt-deep .ipo-filter > .ipo-search { flex-basis: 180px; }
-    #tg-root .tgt-inds { flex-wrap: wrap; gap: 0; padding-right: 0; }
-    #tg-root .tgt-inds > .in-gps { gap: 4px; padding-right: 24px; }
-    #tg-root .tgt-inds > .in-gps button { padding: 0 8px; }
-    #tg-root .tgt-indl { padding: 0 24px 12px 16px; }
+    /* 요청사항 칸이 열려 좁으면 산업 링크는 아랫줄로, 조건 줄은 검색과 정렬 / 드롭다운 두 줄로 */
+    .tg-inds { flex-wrap: wrap; gap: 4px; padding-left: 16px; padding-right: 16px; }
+    .tg-indr { gap: 0; }
+    .tg-indr button { padding: 0 8px; }
+    .tg-indr button span { margin-left: 4px; }
+    .tg-cond { flex-wrap: wrap; }
+    .tg-cond > .ipo-search { max-width: none; }
+    .tg-dds { order: 3; flex: 1 1 100%; }
     .tgt-cons .ipo-cols { grid-template-columns: 80px repeat(3, minmax(0, 1fr)) 100px; }
     #tg-root.tgt-cons .ipo-cols { grid-template-columns: 88px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) 100px; }
     #tg-root.tgt-deep .ipo-cols { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 100px; }
@@ -63,11 +94,24 @@
   #tg-root.tgt-deep .ipo-c-name > .ipo-ttl { max-width: calc(100% - 112px); } /* 같은 줄 오른쪽 컨택 상태 자리 */
   #tg-root.tgt-deep .ipo-line .pe-mg .ipo-sub { margin-top: 0; font-size: var(--fs-md); font-weight: 400; }
   #tg-root.tgt-deep .ipo-line .pe-mg { gap: 12px 16px; margin-top: 12px; }
-  .tgt-inds { display: block; padding: 0; }
-  .tgt-inds > .in-gps { padding: 12px 16px; }
-  .tgt-inds > .in-gps.ovf { padding-right: 40px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
-  .tgt-indl { padding: 0 16px 12px; }
-  .tgt-indl .btn { flex: 1 1 0; height: var(--h-lg); justify-content: center; }
+  /* 산업 줄은 옆으로 밀고, 조건은 검색과 정렬 / 드롭다운 셋. 고른 드롭다운은 값만 보여 한 줄에 */
+  .tg-inds { display: block; padding: 8px 0 0; }
+  .tg-indr { flex-wrap: nowrap; gap: 0; padding: 0 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .tg-indr::-webkit-scrollbar { display: none; }
+  .tg-indr.ovf { padding-right: 40px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  .tg-indr button { height: var(--h-lg); }
+  .tg-indl { padding: 4px 16px 0; }
+  .tg-indl .btn { flex: 1 1 0; height: var(--h-lg); justify-content: center; }
+  .tg-cond { flex-wrap: wrap; padding: 8px 16px 12px; --tg-h: 44px; }
+  .tg-cond > .ipo-search { flex: 1 1 0; max-width: none; }
+  .tg-cond > .ipo-search .input { font-size: var(--fs-lg); }
+  .tg-dds { order: 3; flex: 1 1 100%; flex-wrap: wrap; }
+  .tg-dd { justify-content: center; }
+  .tg-dds .tg-dd { flex: 1 1 auto; }
+  .tg-dds .tg-dd.on > span, .tg-dds .tg-dd.on > b:not(.m), .tg-dds .tg-dd.on > svg { display: none; }
+  .tg-dds .tg-dd.on > b.m { display: inline; }
+  .tg-dd select { font-size: var(--fs-lg); }
+  .tg-qk { min-height: 32px; }
   /* 한 건 = 이름(+ 컨택 상태·펼침) / 분류·기술 한 줄 / 수치 칸(이름표 위·값 아래) */
   .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
   /* 12/18 360 폭: 수치 칸 값(최대주주 이름·지분, 최근 라운드 금액)은 말줄임 대신 줄바꿈 */
