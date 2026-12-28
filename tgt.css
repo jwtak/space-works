@@ -118,7 +118,7 @@
 .tg-wkd dl { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px 12px; margin: 0 0 12px; }
 .tg-wkd dt, .tg-wkd dd span { color: var(--text3); }
 .tg-wkd dd { margin: 0; overflow-wrap: anywhere; }
-@container (max-width: 760px) {
+@container (max-width: 640px) {
   .tg-wkhd { display: none; }
   .tg-wkl { grid-template-columns: 20px minmax(0, 1fr) 18px; row-gap: 2px; }
   .tg-wkl .tg-wkh { grid-column: 2; grid-row: 2; }
