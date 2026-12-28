@@ -720,7 +720,7 @@ function render() {
     r = 'deals/news'; history.replaceState(history.state, '', `#${r}`); hRoute = r;
   }
   const dq = /^deals\/(\w+)\?(.*)$/.exec(r); // #deals/<탭>?co=<키>&q=<이름> → 그 탭에서 그 회사를 펼침(dealDeepGo). 주소는 #deals/<탭>으로 되돌려 탭 전환과 뒤로 가기는 그대로
-  if (dq) { r = `deals/${dq[1]}`; history.replaceState(history.state, '', `#${r}`); hRoute = r; dealDeepGo(new URLSearchParams(dq[2])); }
+  if (dq) { r = `deals/${dq[1]}`; history.replaceState(history.state, '', `#${r}`); hRoute = r; const dp = new URLSearchParams(dq[2]); if (!(typeof tgLinkGo === 'function' && tgLinkGo(dq[1], dp))) dealDeepGo(dp); } // 산업, 조건이 든 타깃 링크는 tgLinkGo
   if (r === 'spacetech' || r === 'deals/spacetech') r = 'industry/space'; // 옛 사이드바 스페이스테크 주소(12/22 산업 리서치로 넓힘)
   const ind = /^industry(?:\/([\w-]+))?(?:\/(\w+))?$/.exec(r); // 산업 리서치: #industry/<산업>/<화면이나 묶음>. 산업만이면 그 산업에서 마지막으로 본 화면, 없으면 마지막으로 본 산업
   if (ind) {
@@ -1172,12 +1172,18 @@ function renderDeals() {
     if (side) segs = `<div class="deal-sub" role="tablist">${side.map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
   }
   // 딜소싱 → 스페이스테크 출자사업(분야 전체) 바로가기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시", 메뉴 구조는 그대로)
-  const jump = page === 'deals' ? `<div class="tools"><button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" data-fld="all" title="스페이스테크 출자사업, 분야 전체">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>` : '';
+  // 링크 복사(12/28 사용자 "바로 링크 공유할 수 있게"): 지금 탭 주소. 기술성장기업과 소비재는 고른 산업, 조건, 검색어까지(tgt.js tgLink)
+  const share = `<button type="button" class="btn ghost sm" id="deal-link" title="지금 보는 화면을 바로 여는 링크">${ico('link', 'sm')}링크 복사</button>`;
+  const jump = page !== 'deals' ? `<div class="tools tools-link">${share}</div>` : `<div class="tools">${share}<button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" data-fld="all" title="스페이스테크 출자사업, 분야 전체">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>`;
   PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1>${jump}</div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
   PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.fld && typeof fcS === 'object') { fcS.fld = b.dataset.fld; fcSave(); } // 출자사업 바로가기는 분야 전체로 엶
     if (!b.classList.contains('on')) location.hash = b.dataset.dt;
   })); // 주소에 남겨 뒤로 가기로 전환
+  $('#deal-link').addEventListener('click', async () => {
+    const to = (typeof tgLink === 'function' && tgLink(k)) || at(k);
+    try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}${to}`); toast('링크를 복사했습니다'); } catch { toast('링크를 복사하지 못했습니다', { error: true }); }
+  });
   const host = $('#deal-host'), fn = DEAL_SCREENS[k][2]();
   if (!fn) { host.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>'; return; }
   Promise.resolve(fn(host)).catch((e) => { host.innerHTML = `<div class="card"><div class="empty">${esc(errShow(e.message))}</div></div>`; });

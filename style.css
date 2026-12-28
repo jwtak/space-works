@@ -581,7 +581,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .page { padding: 12px 0 24px; }
   .page-head { flex-wrap: wrap; margin: 0 16px 12px; }
   .page-head h1 { display: none; }
-  .page-head:not(:has(.tools)) { display: none; }
+  .page-head:not(:has(.tools)), .page-head:has(> .tools-link) { display: none; }
   .page-head .tools { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; }
   .page-head .tools .btn, .page-head .tools .seg button { white-space: nowrap; }
 

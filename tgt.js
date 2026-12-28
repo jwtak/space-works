@@ -904,3 +904,23 @@ function tgInfo(k) {
 }
 TAB_INFO['deals/cons'] = tgInfo('cons');
 TAB_INFO['deals/deep'] = tgInfo('deep');
+
+/* 링크 공유(12/28): #deals/deep?cat=<산업>&stg=…&sort=…&q=… 고른 것만 주소에 담는다. 열면 그 조건 그대로 보이고(전에 보던 조건은 푼다) 주소는 #deals/<탭>으로 되돌린다(app.js render).
+   한 회사를 펼치는 co 링크와 이름만 든 q 링크는 app.js dealDeepGo 몫 */
+const TG_LK = (k) => ['cat', ...TG_DD[k].map((d) => d.f), 'q'];
+const tgSort0 = (k) => (k === 'cons' ? 'op' : 'ipo');
+function tgLink(k) {
+  if (k !== 'deep' && k !== 'cons') return '';
+  const s = tgS[k].v, p = new URLSearchParams(TG_LK(k).filter((f) => s[f]).map((f) => [f, s[f]]));
+  if ([...p].length || s.sort !== tgSort0(k)) p.set('sort', s.sort);
+  return `#deals/${k}${[...p].length ? `?${p}` : ''}`;
+}
+function tgLinkGo(k, p) {
+  if ((k !== 'deep' && k !== 'cons') || p.get('co') || !['sort', ...TG_LK(k)].some((f) => f !== 'q' && p.get(f))) return false;
+  const s = tgS[k].v, so = p.get('sort');
+  TG_LK(k).forEach((f) => { s[f] = p.get(f) || ''; });
+  TG_DD[k].forEach((d) => { s[d.f] = cdClean(d, s[d.f]); });
+  s.sort = (k === 'cons' ? TG_CSORT : TG_DSORT).some(([x]) => x === so) ? so : tgSort0(k);
+  tgViewSave(k);
+  return true;
+}
