@@ -91,10 +91,6 @@
   .fs-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
   .fs-page .ipo-sumrow { flex: 1 1 100%; }
   .fs-page .ipo-head { display: none; }
-  .fs-page .ipo-filter .seg { flex-wrap: wrap; background: var(--card); overflow: hidden; }
-  .fs-page .ipo-filter .seg button { flex: 1 1 auto; padding: 0 8px; }
-  /* 칸 사이 선은 버튼 위·왼쪽 테두리를 -1px 겹쳐 그린다(간격+배경색은 배율 125·150%에서 번져 안 보임 — 테두리는 항상 1 기기 픽셀) */
-  .fs-page .ipo-filter .seg button { margin: -1px 0 0 -1px; height: 35px; border-top: 1px solid var(--line2); border-left: 1px solid var(--line2); }
   .fs-cols { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-left: 16px; padding-right: 16px; }
   .fs-c-no { grid-column: 1 / -1; font-size: var(--fs-md); }
   .fs-c-no::before { content: 'No.'; }
@@ -116,7 +112,6 @@
   .fs-page .fs-c-chev { grid-column: 3; grid-row: 1; }
   .fs-page .fs-c-name > .ipo-sub { margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 12/18 폰: 한 줄 말줄임 → 두 줄까지 */
   .fs-ir { height: 22px; font-size: var(--fs-md); }
-  .fs-page .ipo-filter .seg button { height: var(--h-lg); font-size: var(--fs-base); }
 
   /* 펼친 칸 표(투자 라운드·제품·주주)는 한 건씩: 첫 칸 굵게, 나머지는 이름표 + 값 */
   :is(.fs-page, .fq-box) .fs-scroll { overflow: visible; }

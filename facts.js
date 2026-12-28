@@ -34,7 +34,7 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
     '기본은 최신 요청순입니다. 요청 칸에 요청한 사람과 날짜가 나오고, 엑스포 목록 회사는 목록 작성일(2026-11-06)로 뒤에 옵니다. 파이프라인에 올린 딜은 자동으로 요청되어 \'파이프라인 자동\'으로 나옵니다.',
     '테마는 직접 요청(사람이 요청한 회사), K-Beauty(엑스포 목록), 방산·항공우주, 보안입니다. 산업 리서치의 주목 기업은 요청자 \'산업 리서치 자동\'으로 팩트시트가 요청됩니다. 투자 라운드에서 방산·항공우주로 분류된 회사는 새로 걸릴 때마다 요청자 \'방산 테마 자동\'으로 팩트시트가 요청됩니다.',
     '줄 오른쪽 별은 관심 표시입니다. 별 옆 \'관심 없음\'을 누르면 내 화면에서만 목록 맨 아래 접힌 묶음으로 내려가고, 딜소싱 탭에서 같은 회사에 누른 표시도 그대로 보입니다.',
-    '필터는 테마, 최근 매출·영업이익(금액 또는 이익률)·매출 성장(최근 2년 연평균) 슬라이더, 투자 단계, 요청자이고 묶음끼리는 함께 걸립니다. 슬라이더 조건을 걸면 값이 없는 회사는 빠지고, 값 없음을 켜면 남습니다. 고른 필터는 위에 모여 한 번에 초기화합니다. 매출은 가장 최근 연간 실적이고, 2025년이 아니면 연도를 같이 적었습니다.',
+    '조건은 테마, 최근 매출, 영업이익(금액 또는 이익률), 매출 성장(최근 2년 연평균), 투자 단계, 요청자이고 함께 걸립니다. 매출이나 이익 조건을 걸면 값이 없는 회사는 빠지고, 추가 조건의 값 없는 회사 포함을 켜면 남습니다. 매출은 가장 최근 연간 실적이고, 2025년이 아니면 연도를 같이 적었습니다.',
     '회사를 누르면 그 회사 팩트시트가 브라우저 새 탭으로 열리고, 첫 칸에 이전 투자유치 히스토리(VC·PE·정책금융·메자닌)와 컨택 방법이 나옵니다. 이어서 개요·사업·브랜드·제품·재무·주주·투자 판단 칸이 있습니다.',
     '목록의 \'현재 투자 단계\'는 지금 지분·투자 상태이고, \'누적 투자\'는 외부 투자자가 신주·메자닌(RCPS·CB·BW)으로 넣은 돈의 합입니다. 창업자·가족 증자, 구주 거래, 경영권 인수 대금은 더하지 않고 단계에 적었습니다.',
     '요청한 회사는 매일 11:00·16:00에 처리되고, 처리 전에는 투자 단계 칸에 처리 시각이 나옵니다. 팩트시트를 열면 원래 화면으로 가는 링크와 다시 요청 단추가 있습니다.',
@@ -232,9 +232,12 @@ const fsFind = (k) => { const s = String(k); return fsAll().find((x) => x.key ==
 const fsWhoRank = (w) => (w === FS_EXPO ? 2 : /자동/.test(w) ? 1 : 0);
 const fsWhoList = (a) => { const m = new Map(); a.forEach((x) => { if (x.by) m.set(x.by, (m.get(x.by) || 0) + 1); }); return [...m].sort((p, q) => fsWhoRank(p[0]) - fsWhoRank(q[0]) || q[1] - p[1]); };
 
+// 조건 판이 항목마다 다시 셀 때 요청 자료를 매번 합치지 않게 한 번 그리는 동안만 들고 있는다
+let fsAllC = null;
+const fsAll1 = () => { if (!fsAllC) { fsAllC = fsAll(); setTimeout(() => { fsAllC = null; }); } return fsAllC; };
 function fsListItems() {
   const q = fsS.q.trim().toLowerCase();
-  let a = fsAll().filter((x) => !q || x._q.includes(q));
+  let a = fsAll1().filter((x) => !q || x._q.includes(q));
   FS_FG.forEach(([g, , opts]) => { const o = opts.find(([k]) => k && k === fsS.fl[g]); if (o) a = a.filter(o[2]); });
   if (typeof ffOk === 'function') a = a.filter((x) => ffOk(fsS.fl, { rev: x.r25, op: x.o25, gr: x.cagr == null ? null : x.cagr * 100 }));
   if (fsS.fl.who) a = a.filter((x) => x.by === fsS.fl.who);
@@ -508,46 +511,41 @@ function fsPaintImgs(root) {
 const FS_DIRECT = '직접 요청';
 const fsDirect = (x) => !!x.by && x.by !== FS_EXPO && !/자동/.test(x.by);
 const fsHasTheme = (x, t) => (t === FS_DIRECT ? fsDirect(x) : x.theme === t);
-const FS_THEME_ORDER = [FS_DIRECT, FS_KB_THEME, '방산·항공우주', '보안'];
 const fsThemes = (a) => {
   const m = new Map(); a.forEach((x) => { if (fsDirect(x)) m.set(FS_DIRECT, (m.get(FS_DIRECT) || 0) + 1); if (x.theme) m.set(x.theme, (m.get(x.theme) || 0) + 1); });
-  const rk = (t) => { const i = FS_THEME_ORDER.indexOf(t); return i < 0 ? 99 : i; };
-  return [...m].sort((p, q) => rk(p[0]) - rk(q[0]) || q[1] - p[1]);
+  return [...m].sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0], 'ko'));
 };
 function fsSummary() {
   const a = fsAll(); if (!a.length) return '';
-  const req = a.filter((x) => x.kind === 'req'), wait = req.filter((x) => x.st?.wait && !x.st.failed).length;
-  return `<span>${a.length}곳</span><span>요청 <b>${req.length}</b></span>${fsThemes(a).map(([t, n]) => `<span>${esc(t)} <b>${n}</b></span>`).join('')}${wait ? `<span>처리 대기 <b>${wait}</b></span>` : ''}`;
+  const wait = a.filter((x) => x.kind === 'req' && x.st?.wait && !x.st.failed).length;
+  return `<span><b>${a.length.toLocaleString('ko-KR')}</b>곳</span>${wait ? `<span>처리 대기 <b>${wait}</b></span>` : ''}`;
 }
-// 필터 칩 줄: 묶음 이름 + 칩. 요청자 묶음은 지금 자료에 있는 사람만
-// 묶음 줄만 그린다. 한 줄에 한 묶음·필터 더보기·고른 필터 칩·초기화는 공용 틀(filt.js FF_MAIN 'deals/facts')
-function fsFilterHtml() {
-  const seg = (g, opts) => `<div class="seg" role="group">${opts.map(([k, l]) => `<button type="button" data-fs-fl="${g}" data-v="${esc(k)}" class="${fsS.fl[g] === k ? 'on' : ''}" aria-pressed="${fsS.fl[g] === k}">${esc(l)}</button>`).join('')}</div>`;
-  const all = fsAll(), who = fsWhoList(all);
-  if (fsS.fl.who && !who.some(([w]) => w === fsS.fl.who)) who.push([fsS.fl.who, 0]);
-  const thm = fsThemes(all).map(([t]) => [t, t]);
-  if (fsS.fl.thm && !thm.some(([t]) => t === fsS.fl.thm)) thm.push([fsS.fl.thm, fsS.fl.thm]);
-  const fg = Object.fromEntries(FS_FG.map(([g, l, o]) => [g, [g, l, o]]));
-  if (typeof FF_RG === 'object') FF_RG.fs = { st: () => fsS.fl, apply: () => { viewSet('fs.fl', fsS.fl); fsDraw(true); } };
-  const rg = (k, l) => (typeof ffRangeHtml === 'function' ? ffRangeHtml('fs', k, l) : '');
-  const row = ([g, l, opts]) => `<div class="rd-fing"><span class="rd-finl">${esc(l)}</span>${seg(g, opts)}</div>`;
-  return row(['thm', '테마', [['', '전체'], ...thm]]) + rg('rev', '최근 매출') + rg('op', '영업이익') + rg('gr', '매출 성장')
-    + row(fg.stg) + row(['who', '요청자', [['', '전체'], ...who.map(([w]) => [w, w])]]) + rg('nn', '값 없음');
-}
+/* 조건 줄(cond.js, 12/28). 테마와 요청자 항목은 지금 자료에 있는 이름을 그대로 쓰고 많은 순. 고른 값이 자료에서 빠지면 풀 수 있게 남긴다 */
+const fsReady = () => !!fsS.at && !(typeof fqS === 'object' && !fqS.at);
+const fsSplit = () => { const l = fsListItems(); return typeof fvSplit === 'function' ? fvSplit(l, (x) => fsRefs(x).find((r) => fvSkip(r)) || fsRef(x)) : [l, []]; };
+const fsOpt = (k, l) => (fsS.fl[k] && !l.includes(fsS.fl[k]) ? [...l, fsS.fl[k]] : l).map((v) => [v, v]);
+CD.fs = {
+  v: () => fsS.fl, self: true, cnt: () => (fsReady() ? fsSplit()[0].length : null),
+  apply: () => { viewSet('fs.fl', fsS.fl); viewSet('fs.sort2', fsS.sort); viewSet('fs.q', fsS.q); fsDraw(); },
+  sort: { f: 'sort', l: '정렬', o: FS_SORTS, get: () => fsS.sort, set: (s, v) => { fsS.sort = v; } },
+  defs: [{ f: 'thm', l: '테마', get o() { return fsOpt('thm', fsThemes(fsAll1()).map(([t]) => t)); } }, cdRev('최근 매출'), cdOp(), cdGr(),
+    ...FS_FG.map(([f, l, o]) => ({ f, l, o: o.slice(1) })), { f: 'who', l: '요청자', get o() { return fsOpt('who', fsWhoList(fsAll1()).map(([w]) => w)); } }, cdMore([['nn', '값 없는 회사 포함']])],
+  on: () => !!fsS.q.trim() || CD.fs.defs.some((d) => cdGet(d, fsS.fl)),
+  reset: () => { CD.fs.defs.forEach((d) => cdSet(d, fsS.fl, '')); fsS.q = ''; const q = document.getElementById('fs-q'); if (q) q.value = ''; },
+};
 function fsBody() {
-  if (!fsS.at || (typeof fqS === 'object' && !fqS.at)) return '<div class="empty">불러오는 중…</div>'; // 두 자료를 다 읽고 한 번에
-  const all = fsListItems();
-  const [a, skip] = typeof fvSplit === 'function' ? fvSplit(all, (x) => fsRefs(x).find((r) => fvSkip(r)) || fsRef(x)) : [all, []];
+  if (!fsReady()) return '<div class="empty">불러오는 중…</div>'; // 두 자료를 다 읽고 한 번에
+  const [a, skip] = fsSplit(), n = cdCnt('fs');
   if (!a.length && !skip.length) return fsAll().length ? '<div class="empty">조건에 맞는 회사가 없습니다.</div>' : '<div class="empty">아직 올라간 팩트시트가 없습니다.</div>';
-  return `<div class="ipo-head fs-cols"><div>No.</div><div>회사</div><div class="fs-c-by">요청</div><div class="fs-c-rev">최근 매출</div><div class="fs-c-opm">OPM</div><div class="fs-c-grow">매출 성장</div><div class="fs-c-stage">현재 투자 단계</div><div class="fs-c-total">누적 투자</div><div></div></div>${moreList('facts', a, (x, i) => fsRow(x, i), { sig: JSON.stringify([fsS.q, fsS.fl, fsS.sort, fsS.tab]), focus: fsS.focus ? (x) => fsRef(x) === fsS.focus || x.key === fsS.focus : null })}${typeof fvSkipTail === 'function' ? fvSkipTail(skip, 'facts', (x, i) => fsRow(x, a.length + i)) : ''}`;
+  return `<div class="cd-cnt">회사${n}</div><div class="ipo-head fs-cols"><div>No.</div><div>회사${n}</div><div class="fs-c-by">요청</div><div class="fs-c-rev">최근 매출</div><div class="fs-c-opm">OPM</div><div class="fs-c-grow">매출 성장</div><div class="fs-c-stage">현재 투자 단계</div><div class="fs-c-total">누적 투자</div><div></div></div>${moreList('facts', a, (x, i) => fsRow(x, i), { sig: JSON.stringify([fsS.q, fsS.fl, fsS.sort, fsS.tab]), focus: fsS.focus ? (x) => fsRef(x) === fsS.focus || x.key === fsS.focus : null })}${typeof fvSkipTail === 'function' ? fvSkipTail(skip, 'facts', (x, i) => fsRow(x, a.length + i)) : ''}`;
 }
-// listOnly: 슬라이더를 끄는 동안은 목록·요약만(필터 줄을 다시 그리면 끌기가 끊긴다)
-function fsDraw(listOnly) {
+function fsDraw() {
   const b = fsS.host?.querySelector('#fs-body'); if (!b || !b.isConnected) return;
+  fsAllC = null; // 자료가 바뀐 뒤 부르기도 한다
   if (fsS.focus) { const x = fsFind(fsS.focus); if (x) fsS.focus = x.key; } // 엑스포 목록 번호로 왔으면 합친 줄로
   b.innerHTML = fsBody();
   const s = fsS.host.querySelector('#fs-sum'); if (s) s.innerHTML = fsSummary();
-  const f = !listOnly && fsS.host.querySelector('#fs-finf'); if (f) f.innerHTML = fsFilterHtml();
+  cdDraw('fs');
   fsPaintImgs(b);
   if (fsS.focus) {
     const r = b.querySelector(`.ipo-row[data-fs="${CSS.escape(fsS.focus)}"]`);
@@ -582,15 +580,12 @@ function fsBind(root) {
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     if (t.closest('[data-fv-tgl], [data-fv-skipgrp]')) return; // 관심 별·관심 없음 묶음은 fav.js가 document에서 받는다
-    const fb = t.closest('[data-fs-fl]');
-    if (fb) { fsS.fl[fb.dataset.fsFl] = fb.dataset.v; viewSet('fs.fl', fsS.fl); fsDraw(); return; }
     if (t.closest('#fs-ref')) { Promise.all([fsLoad(true), fqLoad(true)]).then(fsDraw).catch((e) => toast(e.message)); return; }
     const xb = t.closest('#fs-xlsx'); if (xb) { if (typeof fsxList === 'function') fsxList(xb); return; } // 엑셀: fsx.js(fs_xlsx.py와 같은 양식)
   });
   let qt = 0; const qGo = () => { clearTimeout(qt); qt = setTimeout(fsDraw, 150); }; // 검색: 150ms 모아서, 한글 조합 중엔 compositionend 때
   root.addEventListener('input', (ev) => { if (ev.target.id === 'fs-q') { fsS.q = ev.target.value; viewSet('fs.q', fsS.q); if (!ev.isComposing) qGo(); } });
   root.addEventListener('compositionend', (ev) => { if (ev.target.id === 'fs-q') qGo(); });
-  root.addEventListener('change', (ev) => { if (ev.target.id === 'fs-sort') { fsS.sort = ev.target.value; viewSet('fs.sort2', fsS.sort); fsDraw(); } });
 }
 
 async function renderFacts(host) {
@@ -601,11 +596,7 @@ async function renderFacts(host) {
       <button class="btn ghost" type="button" id="fs-xlsx">${ico('file', 'sm')}엑셀 다운로드</button>
       <button class="btn ghost" type="button" id="fs-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card">
-      <div class="ipo-filter">
-        <div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="fs-q" type="search" placeholder="회사·업종·대표·요청자 검색" value="${esc(fsS.q)}" autocomplete="off" aria-label="검색"></div>
-        <select class="select" id="fs-sort" aria-label="정렬">${FS_SORTS.map(([k, l]) => `<option value="${k}"${fsS.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      </div>
-      <div class="ipo-filter rd-finf fs-finf" id="fs-finf">${fsFilterHtml()}</div>
+      ${cdBar('fs', { id: 'fs-q', ph: '회사, 업종, 대표, 요청자', v: fsS.q })}
       <div class="ipo-body" id="fs-body"><div class="empty">불러오는 중…</div></div>
     </section></div>`;
   fsBind(host.querySelector('#fs-root'));

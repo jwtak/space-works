@@ -36,8 +36,8 @@ const cdMore = (items, d) => ({ f: 'more', l: '추가 조건', multi: true, and:
 // 매출, 영업이익, 매출 성장: 상태 값은 filt.js ffOk와 같다(rev '300', op 'a:10'이나 'm:5', gr '20')
 const cdWon = (n) => `${n.toLocaleString('ko-KR')}억 이상`;
 const cdRev = (l = '매출') => ({ f: 'rev', l, num: { pre: '', unit: '억 이상' }, o: [50, 100, 200, 300, 500, 1000, 3000].map((n) => [String(n), cdWon(n)]) });
-const cdOp = () => ({ f: 'op', l: '영업이익', num: [{ pre: 'a:', unit: '억 이상', l: '금액' }, { pre: 'm:', unit: '% 이상', l: '이익률' }], o: [...[0, 10, 20, 50, 100, 300].map((n) => [`a:${n}`, cdWon(n)]), ...[5, 10, 20].map((n) => [`m:${n}`, `이익률 ${n}% 이상`])] });
-const cdGr = () => ({ f: 'gr', l: '매출 성장', num: { pre: '', unit: '% 이상' }, o: [0, 10, 20, 30, 50, 100].map((n) => [String(n), `${n}% 이상`]) });
+const cdOp = () => ({ f: 'op', l: '영업이익', num: [{ pre: 'a:', unit: '억 이상', l: '금액', neg: true }, { pre: 'm:', unit: '% 이상', l: '이익률', neg: true }], o: [...[0, 10, 20, 50, 100, 300].map((n) => [`a:${n}`, cdWon(n)]), ...[5, 10, 20].map((n) => [`m:${n}`, `이익률 ${n}% 이상`])] });
+const cdGr = () => ({ f: 'gr', l: '매출 성장', num: { pre: '', unit: '% 이상', neg: true }, o: [0, 10, 20, 30, 50, 100].map((n) => [String(n), `${n}% 이상`]) });
 const cdVals = (d, v) => (!v ? [] : d.multi ? String(v).split(',') : [v]);
 const cdNums = (d) => (d.num ? [].concat(d.num) : []);
 const cdNumAt = (d, v) => cdNums(d).findIndex(({ pre }) => String(v).startsWith(pre) && String(v).length > pre.length && Number.isFinite(+String(v).slice(pre.length))); // 몇 번째 직접 설정 칸의 값인지
