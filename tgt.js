@@ -1,6 +1,6 @@
-/* UNIVERSE WORKS — 딜소싱 › 타깃 › 소비재(#deals/cons)·영 딥테크(#deals/deep, 옛 딥테크) 두 화면 (2026-11-16 사용자 요청)
-   소비재: 화장품·향수·탈취제·방향제 같은 소비재 회사(영업이익 20～30억 이상). 영 딥테크: 기술 기반의 젊은 창업자가 세운 비상장사(시리즈 B 이상)를 산업별로 보고 상장이 가까운 순으로 정렬.
-   영 딥테크(2026-12-28): 화면 이름만 바꾸고 화면 키 deep, 자료 파일, 파이프라인 출처와 팩트시트 라벨 '딥테크'(TG_CFG.title)는 그대로. 산업은 자료의 inds(없으면 cats), 창업자 나이와 기술 창업자는 founder, 상장 준비는 ipo.
+/* UNIVERSE WORKS — 딜소싱 › 타깃 › 소비재(#deals/cons)·기술성장기업(#deals/deep, 옛 딥테크) 두 화면 (2026-11-16 사용자 요청)
+   소비재: 화장품·향수·탈취제·방향제 같은 소비재 회사(영업이익 20～30억 이상). 기술성장기업: 기술 기반의 젊은 창업자가 세운 비상장사(시리즈 B 이상)를 산업별로 보고 상장이 가까운 순으로 정렬.
+   기술성장기업(2026-12-28): 화면 이름만 바꾸고 화면 키 deep, 자료 파일, 파이프라인 출처와 팩트시트 라벨 '딥테크'(TG_CFG.title)는 그대로. 산업은 자료의 inds(없으면 cats), 창업자 나이와 기술 창업자는 founder, 상장 준비는 ipo.
    딜레이더가 회사 OneDrive SPACE WORKS/data/consumer.json·deeptech.json 을 올린다(이 화면은 읽기만, 형식은 딜레이더 CONTRACT_tgt.md · 메인 세션 tgt_contract.md).
    컨택 상태·메모는 다른 딜소싱 화면과 같은 data/radar_marks.json(key = item.id 'cons:…'·'deep:…', tab = cons·deep). 저장·합치기는 pe.js 와 같은 방식.
    진입: renderCons(host)·renderDeep(host) — host 안에만 그린다. 다른 화면에서 한 회사를 펼쳐 열 때: tgtFocus(ref)가 돌려준 주소로 이동.
@@ -17,21 +17,23 @@ const tgDoneCls = (st) => (st === TG_DONE ? ' ct-done' : '');
 // 화면별 설정: 자료 파일, title = 파이프라인 출처·PP_TABS 이름, label = 화면에 보이는 이름, 기준일이 며칠 넘게 지나면 빨간 글씨인지
 const TG_CFG = {
   cons: { file: 'data/consumer.json', title: '소비재', label: '소비재', stale: 2 },
-  deep: { file: 'data/deeptech.json', title: '딥테크', label: '영 딥테크', stale: 8 },
+  deep: { file: 'data/deeptech.json', title: '딥테크', label: '기술성장기업', stale: 8 },
 };
 const TG_CSORT = [['op', '영업이익순'], ['rev', '매출순'], ['opm', 'OPM순'], ['cagr', '성장률순']];
 const TG_DSORT = [['ipo', '상장 가까운 순'], ['inv', '누적 투자순'], ['round', '최근 라운드순'], ['age', '창업자 나이순']];
 const TG_IPO = ['예심 청구', '기술성평가 통과', '기술성평가 신청', '주관사 선정', '상장 계획 발표']; // 상장이 가까운 순서(자료 ipo.stage)
-const TG_LATE = 3; // '시리즈C 이상' = 단계 순위 3 이상(tgStageN, 프리IPO 9 포함)
-const TG_STG = [['a', '시리즈A 이하', '시리즈A'], ['b', '시리즈B'], ['c', '시리즈C 이상', '시리즈C'], ['pre', '프리IPO']]; // 여러 개 고르므로 시리즈C 이상에 프리IPO를 넣지 않는다
-const tgStgOk = (n, v) => n != null && (v === 'a' ? n < 2 : v === 'b' ? n === 2 : v === 'c' ? n >= TG_LATE && n < 9 : n === 9);
+const TG_LATE = 3; // 단계 순위 3(시리즈C) 이상은 단계 글자를 진하게(tgStageN, 프리IPO 9 포함)
+// 투자 단계 조건은 '이상'으로 하나만 고른다(2026-12-28 사용자 "A이상, B이상, C이상"). 프리IPO 회사도 시리즈A～C 이상에 든다
+const TG_STG = [['a', '시리즈A 이상'], ['b', '시리즈B 이상'], ['c', '시리즈C 이상'], ['pre', '프리IPO']];
+const TG_STG_N = { a: 1, b: 2, c: 3, pre: 9 };
+const tgStgOk = (n, v) => n != null && n >= TG_STG_N[v];
 const TG_YOUNG = 45; // 젊은 창업자 = 지금 나이가 이 나이 이하. 자료의 young(39세 이하 창업 포함)은 쓰지 않고, 나이를 모르면 세지 않는다
 /* 조건(cond.js 조건 단추와 판). 형식은 cond.js 머리 주석 */
 const tgIpoOk = (v) => (x) => !!x.ipo && (v === 'on' || (v === 'tech' ? x.ipo.n === 1 || x.ipo.n === 2 : x.ipo.n === +v));
 const tgFdOk = (v) => (x) => (v === 't' || x.young === true) && (v === 'y' || x.founder?.tech === true);
 const TG_DD = {
   deep: [
-    { f: 'stg', l: '투자 단계', multi: true, o: TG_STG, ok: (v) => (x) => tgStgOk(x.stageN, v) },
+    { f: 'stg', l: '투자 단계', o: TG_STG, ok: (v) => (x) => tgStgOk(x.reachN, v) },
     { f: 'fd', l: '창업자', o: [['y', '젊은 창업자'], ['t', '기술 창업자'], ['yt', '젊은 기술 창업자']], ok: tgFdOk },
     { f: 'prep', l: '상장 준비', o: [['on', '준비 중'], ['0', '예심 청구'], ['tech', '기술성평가'], ['3', '주관사 선정'], ['4', '상장 계획']], ok: tgIpoOk },
   ],
@@ -131,6 +133,8 @@ function tgNorm(k, raw) {
     o.young = o.founder?.age != null ? o.founder.age <= TG_YOUNG : null;
     if (o.opm == null && o.op != null && o.rev) o.opm = Math.round((o.op / o.rev) * 1000) / 10;
     o.stageN = tgStageN(o.stage);
+    // 지금까지 간 가장 늦은 단계: 브릿지, 전략투자처럼 순위가 없는 라운드는 지난 라운드로 본다
+    { const l = [o.stageN, ...o.rounds.map((r) => tgStageN(r.round))].filter((n) => n != null); o.reachN = l.length ? Math.max(...l) : null; }
     o.q = [name, o.brand, ...o.tags, o.invSum, ...o.rounds.map((r) => r.investors), o.ceo, o.region, o.induty, o.tech, o.stage, o.top?.name, o.founder?.name, o.founder?.bg, o.ipo?.stage, o.ipo?.lead, o.round?.investors, o.why,
       ...o.holders.map((h) => h.name), ...o.investors].join(' ').toLowerCase();
     return o;
@@ -146,7 +150,7 @@ function tgNorm(k, raw) {
   };
 }
 
-// 영 딥테크 산업(자료 inds 순서 그대로, 없으면 분류를 하나씩). 회사마다 해당 산업 키를 x.inds에 적고, 어느 산업에도 안 드는 회사는 '그 밖'(etc)
+// 기술성장기업 산업(자료 inds 순서 그대로, 없으면 분류를 하나씩). 회사마다 해당 산업 키를 x.inds에 적고, 어느 산업에도 안 드는 회사는 '그 밖'(etc)
 function tgInds(raw, cats, items) {
   const l = tgArr(raw).map((d) => ({ key: tgStr(d.key), name: tgStr(d.name) || tgStr(d.key), cats: tgList(d.cats), report: tgStr(d.report) })).filter((d) => d.key);
   if (!l.length) { items.forEach((x) => { x.inds = x.tags; }); return cats.map((c) => ({ key: c, name: c, cats: [c], report: '' })); }
@@ -404,7 +408,7 @@ function tgConsRow(x, y) {
     </div>${open ? tgDetail('cons', x) : ''}</div>`;
 }
 
-/* 영 딥테크: 회사 | 창업자 | 투자 단계 | 누적 투자 | 상장 준비 | 최근 매출 | 컨택 상태(tgt.css .tgt-deep). 1000보다 좁으면 누적 투자와 최근 매출(rd-c2)을 회사 칸 보조 줄로, 700보다 좁거나 폰이면 수치 칸(pe-mg)으로 */
+/* 기술성장기업: 회사 | 창업자 | 투자 단계 | 누적 투자 | 상장 준비 | 최근 매출 | 컨택 상태(tgt.css .tgt-deep). 1000보다 좁으면 누적 투자와 최근 매출(rd-c2)을 회사 칸 보조 줄로, 700보다 좁거나 폰이면 수치 칸(pe-mg)으로 */
 const tgDeepHead = () => `<div class="ipo-head ipo-cols"><div>회사${tgCnt('deep')}</div><div>창업자</div><div>투자 단계</div><div class="rd-c2">누적 투자</div><div>상장 준비</div><div class="rd-c2">최근 매출</div><div class="rd-h-st">컨택 상태</div></div>`;
 const tgFdKind = (x) => { const y = x.young === true, t = x.founder?.tech === true; return y || t ? `${y ? '젊은 ' : ''}${t ? '기술 ' : ''}창업자` : ''; };
 // 칸 아래 보조 값들: 값 단위로만 줄이 바뀌게
@@ -537,7 +541,7 @@ function tgSummary(k) {
   return parts.join('') + bad.join('');
 }
 
-/* 맨 위 산업 줄(소비재는 분류 줄): 이름과 회사 수, 고른 것만 연한 파랑 칸. 회사가 없는 산업은 숨김. 영 딥테크는 산업을 고르면 오른쪽(좁으면 아랫줄)에 산업보고서와 주목 기업 링크 */
+/* 맨 위 산업 줄(소비재는 분류 줄): 이름과 회사 수, 고른 것만 연한 파랑 칸. 회사가 없는 산업은 숨김. 기술성장기업은 산업을 고르면 오른쪽(좁으면 아랫줄)에 산업보고서와 주목 기업 링크 */
 const tgCatOf = (k, x) => (k === 'cons' ? x.tags : x.inds);
 // 지금 고른 산업의 회사(관심 없음 뺌). 요약 줄의 컨택 수에 쓴다
 function tgCatItems(k) { const c = tgS[k].v.cat; return tgFv(tgS[k].data?.items || [])[0].filter((x) => !c || tgCatOf(k, x).includes(c)); }
@@ -796,7 +800,7 @@ function tgFlush(leave) {
   if (id != null) tgSetNote(id, el.value);
 }
 window.addEventListener('hashchange', () => tgFlush(true));
-// 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·영 딥테크 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
+// 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·기술성장기업 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
 window.addEventListener('fv-change', () => {
   const b = tgS.host?.isConnected && tgS[tgS.k]?.data && tgS.host.querySelector('#tg-body');
   if (b) { tgCondDraw(); tgHold(b, null, tgDraw); }
@@ -884,7 +888,7 @@ function tgInfo(k) {
       ['어떻게 보나', [
         '맨 위 줄에서 산업을 고르면 그 산업의 산업보고서와 주목 기업으로 바로 갈 수 있습니다.',
         '처음에는 상장이 가까운 순입니다. 예심 청구, 기술성평가 통과, 기술성평가 신청, 주관사 선정, 상장 계획 발표 순이고, 단계가 같으면 목표 시기가 빠른 회사가 먼저 나옵니다. 예심을 철회한 회사는 같은 단계의 맨 뒤에 둡니다. 상장 준비 소식이 없는 회사는 투자 단계가 늦은 순으로 이어집니다.',
-        '투자 단계, 창업자, 상장 준비로 좁혀 봅니다. 투자 단계는 여러 개를 고를 수 있습니다. 젊은 창업자는 지금 45세 이하인 창업자이고, 나이를 모르면 세지 않습니다. 나이 앞에 약이라고 적힌 것은 졸업 연도 등으로 추정한 값입니다. 기술 창업자는 이공계 전공이거나 연구, 개발 경력이 있는 창업자입니다.',
+        '투자 단계, 창업자, 상장 준비로 좁혀 봅니다. 투자 단계는 고른 단계 이상을 모두 보여 주고, 브릿지 투자는 그 전 라운드를 기준으로 봅니다. 젊은 창업자는 지금 45세 이하인 창업자이고, 나이를 모르면 세지 않습니다. 나이 앞에 약이라고 적힌 것은 졸업 연도 등으로 추정한 값입니다. 기술 창업자는 이공계 전공이거나 연구, 개발 경력이 있는 창업자입니다.',
         '창업자 나이와 상장 준비, 투자 금액은 기사와 투자 정보 사이트에서 모은 값이라 펼친 행의 출처와 확인할 것을 같이 봐 주세요.',
         '행을 펼치면 창업자 약력, 상장 준비 근거, 투자 라운드, 주요 손익, 주주, 최근 기사가 나옵니다. 산업 리서치 주목 기업에도 있는 회사는 주목 이유가 함께 보입니다.',
         `기준일이 ${TG_CFG[k].stale}일 넘게 지나면 요약 줄에 빨간 글씨로 보입니다.`,

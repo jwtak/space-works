@@ -1014,7 +1014,7 @@ matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && rou
 
 /* ---------- 딜소싱·뉴스·파이프라인 (2026-11-11 사용자 승인으로 11개 탭을 정리)
    뉴스(사이드바): 딜 뉴스 — 회사 목록이 아니라 매일 훑는 소식
-   딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 매물장터) / 세컨더리(펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글, 12/22 매물에서 옮김) | 세컨더리 펀드(12/22 사용자 "세컨더리 탭 추천대로", secondary.js)) / 타깃(영 딥테크(옛 딥테크) | 소비재 | 경영권(오너기업, 중복상장, 상폐 위험·CB) | 섹터 | SI·CVC(SI 타깃, CVC). 12/28 여덟 화면을 다섯 묶음으로, TGT_GROUPS)
+   딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 매물장터) / 세컨더리(펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글, 12/22 매물에서 옮김) | 세컨더리 펀드(12/22 사용자 "세컨더리 탭 추천대로", secondary.js)) / 타깃(기술성장기업(옛 딥테크) | 소비재 | 경영권(오너기업, 중복상장, 상폐 위험·CB) | 섹터 | SI·CVC(SI 타깃, CVC). 12/28 여덟 화면을 다섯 묶음으로, TGT_GROUPS)
    스페이스테크(사이드바, 12/06 사용자 "사이드바에 독립으로", 같은 날 "합칠 수 있는 건 합쳐서"): 딜소싱처럼 묶음 세 개(SPACE_GROUPS)
      동향(리포트 | 뉴스 | 행사) / 펀드·출자(우주 펀드 | 출자사업) / 기업(우주·방산 | 상장 | 딜). 출자사업은 딜소싱 출자사업 묶음에서 옮김(묶음은 없앰)
    뉴스·행사·상장·딜은 새 자료 없이 원래 화면을 우주 쪽만 걸러 다시 쓴다. 원래 메뉴(딜 뉴스, 딜소싱 행사·상장·매물·타깃)는 그대로
@@ -1041,7 +1041,7 @@ const DEAL_SCREENS = {
   facts: ['팩트시트', 'file', () => (typeof renderFacts === 'function' ? renderFacts : null)],
   sector: ['섹터', 'chart', () => (typeof renderSector === 'function' ? renderSector : null)],
   cons: ['소비재', 'box', () => (typeof renderCons === 'function' ? renderCons : null)],
-  deep: ['영 딥테크', 'spark', () => (typeof renderDeep === 'function' ? renderDeep : null)],
+  deep: ['기술성장기업', 'spark', () => (typeof renderDeep === 'function' ? renderDeep : null)],
   si: ['SI 타깃', 'link', () => (typeof renderSi === 'function' ? renderSi : null)], // si.js: SI별로 들고 갈 회사(2026-11-18)
   cvc: ['CVC', 'link', () => (typeof renderCvc === 'function' ? renderCvc : null)], // cvc.js: 기술 기반 CVC와 포트폴리오(2026-12-17)
   fund: ['출자사업', 'file', () => (typeof renderFund === 'function' ? renderFund : null)], // fund.js: 우주항공 펀드 출자 공고 트래커(2026-11-25)
@@ -1060,7 +1060,7 @@ const DEAL_SCREENS = {
 };
 const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'sector', 'si', 'cvc']]];
 // 타깃 안 묶음(12/28): 줄 왼쪽은 묶음 다섯, 묶음에 화면이 여럿이면 줄 오른쪽 끝에서 고름(산업 리서치 동향과 같은 모양). 화면 주소는 전과 같고, 묶음 주소 #deals/<묶음>은 그 묶음에서 마지막으로 본 화면
-const TGT_GROUPS = [['ipoa', '영 딥테크', ['deep']], ['consg', '소비재', ['cons']], ['ctrl', '경영권', ['heir', 'dup', 'delist']], ['secg', '섹터', ['sector']], ['sicvc', 'SI·CVC', ['si', 'cvc']]];
+const TGT_GROUPS = [['ipoa', '기술성장기업', ['deep']], ['consg', '소비재', ['cons']], ['ctrl', '경영권', ['heir', 'dup', 'delist']], ['secg', '섹터', ['sector']], ['sicvc', 'SI·CVC', ['si', 'cvc']]];
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
 // 사이드바 '스페이스테크'의 묶음(12/06). 하위 탭 이름은 묶음 안에서 짧게(SPACE_SHORT), 묶음 키는 화면 키와 겹치지 않게
 const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '펀드·출자', 'file', ['sfund', 'fund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];

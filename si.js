@@ -224,7 +224,7 @@ function siPipe(e) {
 function siHead(e) {
   const st = siSt(e), m = tgMark(e.id), ref = e.refs[0] || '';
   // 원래 탭으로: 출처마다 하나씩, 그 탭에서 남긴 컨택 상태가 있으면 옆에
-  const go = e.refs.map((r) => { const t = siTabOf(r); return t ? `<a class="ipo-a rd-pipe si-go" href="#deals" data-si-go="${esc(r)}">${esc(t === '딥테크' ? '영 딥테크' : t)}에서 보기${tgChip(tgSt(r))}${ico('right', 'sm')}</a>` : ''; }).join('');
+  const go = e.refs.map((r) => { const t = siTabOf(r); return t ? `<a class="ipo-a rd-pipe si-go" href="#deals" data-si-go="${esc(r)}">${esc(t === '딥테크' ? '기술성장기업' : t)}에서 보기${tgChip(tgSt(r))}${ico('right', 'sm')}</a>` : ''; }).join('');
   const sum = e.why || e.pos;
   return `<div class="ipo-dhead">${sum ? `<p class="ipo-sum1">${esc(sum)}</p>` : '<p></p>'}
       <div class="ipo-acts"><div class="seg ipo-seg">${TG_STATUS.map((s) => `<button type="button" class="${s === st ? 'on' : ''}" aria-pressed="${s === st}" data-si-st="${s}">${s}</button>`).join('')}</div>
