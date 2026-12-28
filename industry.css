@@ -1,16 +1,29 @@
 /* 산업 리서치(industry.js, 2026-12-22). 목록·펼친 행은 ipo.css, 표와 출처 링크는 sfund.css(.uf-tbl, .uf-src), 본문 마크다운은 spr.css(.sr-doc).
    표는 이름 칸만 넓게, 값 칸끼리 같은 폭, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격은 토큰(4의 배수) */
 
-/* 첫 줄 = 산업마다 떨어진 단추(12/23), 둘째 줄 = 화면 묶음과 그 안 화면(style.css .sub-row 그대로) */
-.in-ind { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
-.in-ind button { flex: none; height: var(--h-md); padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text2); font-size: var(--fs-base); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
-.in-ind button:hover:not(.on) { background: var(--hover); color: var(--ink); }
-.in-ind button.on { background: color-mix(in srgb, var(--primary) 12%, var(--card)); border-color: color-mix(in srgb, var(--primary) 40%, var(--card)); color: var(--primary); font-weight: 600; }
+/* 산업 고르기(12/28): 줄 맨 왼쪽 단추 하나, 누르면 전체 산업이 묶음 제목 아래 하나씩. 같은 줄 오른쪽에 화면 묶음(style.css .sub-row) */
+.in-ind { position: relative; flex: none; padding-right: var(--sp-4); border-right: 1px solid var(--line); }
+.in-cur { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); height: var(--h-md); padding: 0 12px 0 16px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-base); white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
+.in-cur b { font-weight: 600; }
+.in-cur svg.i { flex: none; color: var(--text3); transform: rotate(90deg); transition: transform .15s; }
+.in-cur:hover { background: var(--hover); }
+.in-cur[aria-expanded="true"] { border-color: var(--primary); }
+.in-cur[aria-expanded="true"] svg.i { transform: rotate(-90deg); }
+.in-pan { position: absolute; z-index: 30; top: calc(100% + var(--sp-2)); left: 0; display: flex; flex-wrap: wrap; gap: var(--sp-6); max-width: calc(100vw - 280px); width: max-content; padding: var(--sp-5) var(--sp-6); border: 1px solid var(--line-card); border-radius: var(--r-lg); background: var(--card); box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+.in-pan[hidden] { display: none; }
+.in-pan > div { display: flex; flex-direction: column; gap: var(--sp-1); }
+.in-pan h3 { margin: 0 0 var(--sp-1); padding: 0 12px; font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; color: var(--text3); white-space: nowrap; }
+.in-pan button { height: var(--h-md); min-width: 128px; padding: 0 12px; border: 0; border-radius: var(--r); background: none; color: var(--ink); font: inherit; font-size: var(--fs-base); font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.in-pan button:hover:not(.on) { background: var(--hover); }
+.in-pan button.on { background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); font-weight: 600; }
+.in-row > .deal-sub { margin-right: auto; }
 @media (max-width: 760px) {
-  .in-ind { flex-wrap: nowrap; margin: 0 0 12px; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .in-ind::-webkit-scrollbar { display: none; }
-  .in-ind button { height: var(--h-lg); }
-  .in-ind.ovf { padding-right: 40px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  .in-ind { margin: 0 16px 8px; padding: 0; border: 0; }
+  .in-cur { width: 100%; height: var(--h-lg); font-size: var(--fs-lg); }
+  .in-pan { right: 0; width: auto; max-width: none; flex-direction: column; flex-wrap: nowrap; gap: var(--sp-4); max-height: 70dvh; padding: var(--sp-4); overflow-y: auto; overscroll-behavior: contain; }
+  .in-pan > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .in-pan h3 { grid-column: 1 / -1; }
+  .in-pan button { min-width: 0; height: var(--h-lg); }
 }
 .in-page { container-type: inline-size; }
 .in-page > .card + .card { margin-top: var(--sp-4); }

@@ -1,5 +1,6 @@
-/* UNIVERSE WORKS — 딜소싱 › 타깃 › 소비재(#deals/cons)·딥테크(#deals/deep) 두 화면 (2026-11-16 사용자 요청)
-   소비재: 화장품·향수·탈취제·방향제 같은 소비재 회사(영업이익 20～30억 이상). 딥테크: 젊은 창업자가 세운 반도체·우주항공 등 딥테크 스타트업(시리즈 B 이상).
+/* UNIVERSE WORKS — 딜소싱 › 타깃 › 소비재(#deals/cons)·IPO 앵글(#deals/deep, 옛 딥테크) 두 화면 (2026-11-16 사용자 요청)
+   소비재: 화장품·향수·탈취제·방향제 같은 소비재 회사(영업이익 20～30억 이상). IPO 앵글: 기술 기반의 젊은 창업자가 세운 비상장사(시리즈 B 이상)를 산업별로 보고 상장이 가까운 순으로 정렬.
+   IPO 앵글(2026-12-28): 화면 이름만 바꾸고 화면 키 deep, 자료 파일, 파이프라인 출처와 팩트시트 라벨 '딥테크'(TG_CFG.title)는 그대로. 산업은 자료의 inds(없으면 cats), 창업자 나이와 기술 창업자는 founder, 상장 준비는 ipo.
    딜레이더가 회사 OneDrive SPACE WORKS/data/consumer.json·deeptech.json 을 올린다(이 화면은 읽기만, 형식은 딜레이더 CONTRACT_tgt.md · 메인 세션 tgt_contract.md).
    컨택 상태·메모는 다른 딜소싱 화면과 같은 data/radar_marks.json(key = item.id 'cons:…'·'deep:…', tab = cons·deep). 저장·합치기는 pe.js 와 같은 방식.
    진입: renderCons(host)·renderDeep(host) — host 안에만 그린다. 다른 화면에서 한 회사를 펼쳐 열 때: tgtFocus(ref)가 돌려준 주소로 이동.
@@ -13,25 +14,30 @@ const TG_STATUS = ['미접촉', '연락함', '미팅', '보류', '검토 완료'
 const TG_DONE = TG_STATUS[4];
 const tgLowSt = (st) => st !== TG_STATUS[0] && st !== TG_DONE;
 const tgDoneCls = (st) => (st === TG_DONE ? ' ct-done' : '');
-// 화면별 설정: 자료 파일, 화면 이름(= 파이프라인 출처·PP_TABS 이름), 기준일이 며칠 넘게 지나면 빨간 글씨인지
+// 화면별 설정: 자료 파일, title = 파이프라인 출처·PP_TABS 이름, label = 화면에 보이는 이름, 기준일이 며칠 넘게 지나면 빨간 글씨인지
 const TG_CFG = {
-  cons: { file: 'data/consumer.json', title: '소비재', stale: 2 },
-  deep: { file: 'data/deeptech.json', title: '딥테크', stale: 8 },
+  cons: { file: 'data/consumer.json', title: '소비재', label: '소비재', stale: 2 },
+  deep: { file: 'data/deeptech.json', title: '딥테크', label: 'IPO 앵글', stale: 8 },
 };
 const TG_LST = [['', '전체'], ['private', '비상장'], ['listed', '상장']];
 const TG_CSORT = [['op', '영업이익순'], ['rev', '매출순'], ['opm', 'OPM순'], ['cagr', '성장률순']];
-const TG_DSORT = [['inv', '누적 투자순'], ['round', '최근 라운드순'], ['age', '창업자 나이순']];
-const TG_LATE = 3; // '시리즈C 이상' = 단계 순위 3 이상(tgStageN)
+const TG_DSORT = [['ipo', '상장 가까운 순'], ['inv', '누적 투자순'], ['round', '최근 라운드순'], ['age', '창업자 나이순']];
+const TG_IPO = ['예심 청구', '기술성평가 통과', '기술성평가 신청', '주관사 선정', '상장 계획 발표']; // 상장이 가까운 순서(자료 ipo.stage)
+const TG_LATE = 3; // '시리즈C 이상' = 단계 순위 3 이상(tgStageN, 프리IPO 9 포함)
+const TG_STG = [['', '전체'], ['a', '시리즈A 이하'], ['b', '시리즈B'], ['c', '시리즈C 이상'], ['pre', '프리IPO']];
+const tgStgOk = (n, v) => !v || (n != null && (v === 'a' ? n < 2 : v === 'b' ? n === 2 : v === 'c' ? n >= TG_LATE : n === 9));
 
 // 새로 고친 뒤에도 보던 분류·검색어·필터·정렬·펼친 행을 이어 보게 창마다 기억한다(app.js viewGet·viewSet, 키 tg.cons·tg.deep)
 function tgView(k, s) {
   const v = viewGet(`tg.${k}`, null) || {};
-  ['q', 'cat', 'op', 'opMode', 'nn', 'lst', 'sort'].forEach((f) => { if (f in s && typeof v[f] === 'string') s[f] = v[f]; });
-  ['young', 'late', 'fi'].forEach((f) => { if (f in s && typeof v[f] === 'boolean') s[f] = v[f]; });
+  if (k === 'deep' && v.ver !== 2) { delete v.cat; delete v.sort; } // 12/28 전 창의 분류 이름과 정렬은 새 기본값으로
+  ['q', 'cat', 'op', 'opMode', 'nn', 'lst', 'stg', 'sort'].forEach((f) => { if (f in s && typeof v[f] === 'string') s[f] = v[f]; });
+  ['young', 'tech', 'ipo', 'fi'].forEach((f) => { if (f in s && typeof v[f] === 'boolean') s[f] = v[f]; });
   // 소비재 영업이익은 공용 슬라이더(filt.js, 2026-11-24): 'a:20'(20억 이상)·'m:10'(이익률 10% 이상). 옛 칩 값('20')은 금액으로
   if ('op' in s && s.op && !/^[am]:-?\d+(\.\d+)?$/.test(s.op)) s.op = Number.isFinite(+s.op) ? `a:${+s.op}` : '';
   if ('lst' in s && !TG_LST.some(([x]) => x === s.lst)) s.lst = '';
-  if (!(k === 'cons' ? TG_CSORT : TG_DSORT).some(([x]) => x === s.sort)) s.sort = k === 'cons' ? 'op' : 'inv';
+  if (!(k === 'cons' ? TG_CSORT : TG_DSORT).some(([x]) => x === s.sort)) s.sort = k === 'cons' ? 'op' : 'ipo';
+  if ('stg' in s && !TG_STG.some(([x]) => x === s.stg)) s.stg = '';
   s.open = new Set(Array.isArray(v.open) ? v.open : []);
   return s;
 }
@@ -39,7 +45,7 @@ const tgS = {
   k: 'cons', host: null, focus: null, field: null,
   marks: { items: [], version: null }, dirty: new Map(), saving: Promise.resolve(),
   cons: { data: null, err: '', at: 0, loading: null, v: tgView('cons', { q: '', cat: '', op: '', opMode: 'a', nn: '', lst: '', fi: false, sort: 'op', open: new Set() }) },
-  deep: { data: null, err: '', at: 0, loading: null, v: tgView('deep', { q: '', cat: '', young: false, late: false, sort: 'inv', open: new Set() }) },
+  deep: { data: null, err: '', at: 0, loading: null, v: tgView('deep', { ver: 2, q: '', cat: '', young: false, tech: false, ipo: false, stg: '', sort: 'ipo', open: new Set() }) },
 };
 function tgViewSave(k = tgS.k) {
   const s = tgS[k].v;
@@ -70,6 +76,20 @@ function tgStageN(s) {
   return null;
 }
 
+// 상장 목표 시기('2027 하반기', '2027-03', '2027 1분기', '2027') → 견줄 수 있는 달 수. 모르면 Infinity
+function tgIpoT(t) {
+  const y = /(20\d{2})/.exec(t); if (!y) return Infinity;
+  const r = t.slice(y.index + 4), q = /([1-4])\s*분기/.exec(r), m = /(1[0-2]|0?[1-9])\s*월/.exec(r) || /^[-.](\d{2})/.exec(r);
+  return +y[1] * 12 + (q ? q[1] * 3 : m ? +m[1] : /상반기/.test(r) ? 6 : /초/.test(r) ? 3 : 12);
+}
+// 상장 준비(자료 ipo). 단계, 목표 시기, 주관사가 모두 없으면 null. wd는 예심을 철회한 달, n은 상장이 가까운 순위(0이 가장 가까움)
+function tgIpo(v) {
+  const o = tgObj(v), na = (s) => (/^확인 ?불가$/.test(s) ? '' : s), stage = na(tgStr(o.stage)), target = na(tgStr(o.target)), lead = na(Array.isArray(o.lead) ? tgList(o.lead).join(', ') : tgStr(o.lead));
+  if (!stage && !target && !lead) return null;
+  const n = TG_IPO.indexOf(stage);
+  return { stage, target, lead, track: na(tgStr(o.track)), at: tgYm(o.at), wd: tgYm(o.withdrawn), src: Array.isArray(o.src) ? tgList(o.src) : [tgStr(o.src)].filter(Boolean), n: n < 0 ? TG_IPO.length : n, t: tgIpoT(target) };
+}
+
 function tgNorm(k, raw) {
   const pre = `${k}:`, seen = new Set(), pg = raw.progress && typeof raw.progress === 'object' ? tgObj(raw.progress) : null;
   const ay = +tgDay(raw.asof).slice(0, 4) || new Date().getFullYear();
@@ -88,7 +108,9 @@ function tgNorm(k, raw) {
       fin, last, fs: tgStr(x.fs), finSrc: tgStr(x.fin_src),
       rev: tgNum(x.rev) ?? last?.rev ?? null, op: tgNum(x.op) ?? last?.op ?? null, opm: tgNum(x.opm), cagr: tgNum(x.cagr),
       holders: tgArr(x.holders).map(tgHolder).filter((h) => h.name).slice(0, 5), top: tgStr(x.top?.name) ? tgHolder(x.top) : null,
-      founder: tgStr(fd.name) || born != null || tgNum(fd.age) != null || tgStr(fd.bg) ? { name: tgStr(fd.name), born, age: tgNum(fd.age) ?? (born != null ? ay - born : null), bg: tgStr(fd.bg) } : null,
+      founder: tgStr(fd.name) || born != null || tgNum(fd.age) != null || tgNum(fd.found_age) != null || tgStr(fd.bg)
+        ? { name: tgStr(fd.name), born, age: tgNum(fd.age) ?? (born != null ? ay - born : null), foundAge: tgNum(fd.found_age), tech: typeof fd.tech === 'boolean' ? fd.tech : null, bg: tgStr(fd.bg), src: tgStr(fd.src) || tgStr(x.founder_src).replace(/[[\]]/g, '') } : null,
+      ipo: tgIpo(x.ipo), inds: [],
       young: x.young === true ? true : x.young === false ? false : null,
       stage: tgStr(x.stage), inv: tgNum(x.total_inv), investors: tgList(x.investors), valuation: tgStr(x.valuation), tech: tgStr(x.tech),
       round: tgYm(lr.date) || tgStr(lr.round) || tgStr(lr.amount) ? { date: tgYm(lr.date), round: tgStr(lr.round), amount: tgStr(lr.amount), investors: tgStr(lr.investors) } : null,
@@ -98,18 +120,32 @@ function tgNorm(k, raw) {
     };
     if (o.opm == null && o.op != null && o.rev) o.opm = Math.round((o.op / o.rev) * 1000) / 10;
     o.stageN = tgStageN(o.stage);
-    o.q = [name, o.brand, ...o.tags, o.invSum, ...o.rounds.map((r) => r.investors), o.ceo, o.region, o.induty, o.tech, o.stage, o.top?.name, o.founder?.name, o.founder?.bg, o.round?.investors, o.why,
+    o.q = [name, o.brand, ...o.tags, o.invSum, ...o.rounds.map((r) => r.investors), o.ceo, o.region, o.induty, o.tech, o.stage, o.top?.name, o.founder?.name, o.founder?.bg, o.ipo?.stage, o.ipo?.lead, o.round?.investors, o.why,
       ...o.holders.map((h) => h.name), ...o.investors].join(' ').toLowerCase();
     return o;
   }).filter(Boolean);
   // 분류 순서는 파일의 cats, 거기 없는 분류는 뒤에
   const cats = tgList(raw.cats);
   items.forEach((x) => x.tags.forEach((c) => { if (!cats.includes(c)) cats.push(c); }));
+  const inds = k === 'deep' ? tgInds(raw.inds, cats, items) : [];
   return {
-    generated: tgStr(raw.generated), asof: tgDay(raw.asof), basis: tgStr(raw.basis), note: tgStr(tgObj(raw.rules).note), cats,
+    inds, generated: tgStr(raw.generated), asof: tgDay(raw.asof), basis: tgStr(raw.basis), note: tgStr(tgObj(raw.rules).note), cats,
     progress: pg && tgNum(pg.universe) != null ? { universe: tgNum(pg.universe), done: tgNum(pg.done), pending: tgNum(pg.pending) } : null,
     sources: tgObj(raw.sources), items, byId: new Map(items.map((x) => [x.id, x])),
   };
+}
+
+// IPO 앵글 산업(자료 inds 순서 그대로, 없으면 분류를 하나씩). 회사마다 해당 산업 키를 x.inds에 적고, 어느 산업에도 안 드는 회사는 '그 밖'(etc)
+function tgInds(raw, cats, items) {
+  const l = tgArr(raw).map((d) => ({ key: tgStr(d.key), name: tgStr(d.name) || tgStr(d.key), cats: tgList(d.cats), report: tgStr(d.report) })).filter((d) => d.key);
+  if (!l.length) { items.forEach((x) => { x.inds = x.tags; }); return cats.map((c) => ({ key: c, name: c, cats: [c], report: '' })); }
+  const etc = l.find((d) => d.key === 'etc') || { key: 'etc', name: '그 밖', cats: [], report: '' };
+  let rest = false;
+  items.forEach((x) => {
+    x.inds = l.filter((d) => d !== etc && d.cats.some((c) => x.tags.includes(c))).map((d) => d.key);
+    if (!x.inds.length) { x.inds = ['etc']; rest = true; }
+  });
+  return rest && !l.includes(etc) ? [...l, etc] : l;
 }
 
 // 파일이 아직 없으면(딜레이더 첫 실행 전) 오류가 아니라 '준비 중'
@@ -119,7 +155,7 @@ async function tgRead(k) {
   catch (e) { if (e.status === 404) return { data: null, err: '' }; throw e; }
   if (!d.text) return { data: null, err: '' };
   let raw;
-  try { raw = JSON.parse(d.text); } catch { return { data: null, err: `${TG_CFG[k].title} 자료 형식이 올바르지 않습니다` }; }
+  try { raw = JSON.parse(d.text); } catch { return { data: null, err: `${TG_CFG[k].label} 자료 형식이 올바르지 않습니다` }; }
   return { data: raw && typeof raw === 'object' && !Array.isArray(raw) ? tgNorm(k, raw) : null, err: '' };
 }
 
@@ -302,14 +338,16 @@ function tgRows(k) {
   const by = k === 'cons' ? {
     op: (a, b) => lo(b.op) - lo(a.op), rev: (a, b) => lo(b.rev) - lo(a.rev), opm: (a, b) => lo(b.opm) - lo(a.opm), cagr: (a, b) => lo(b.cagr) - lo(a.cagr),
   }[s.sort] : {
+    // 상장 준비 단계 → 목표 시기, 준비 소식이 없으면 투자 단계가 늦은 순 → 누적 투자
+    ipo: (a, b) => (a.ipo?.n ?? 99) - (b.ipo?.n ?? 99) || !!a.ipo?.wd - !!b.ipo?.wd || (a.ipo && b.ipo && a.ipo.t !== b.ipo.t ? (a.ipo.t < b.ipo.t ? -1 : 1) : 0) || (b.stageN ?? -1) - (a.stageN ?? -1) || (b.inv ?? -1) - (a.inv ?? -1),
     inv: (a, b) => lo(b.inv) - lo(a.inv),
     round: (a, b) => (b.round?.date || '').localeCompare(a.round?.date || ''),
     age: (a, b) => (a.founder?.age ?? Infinity) - (b.founder?.age ?? Infinity),
   }[s.sort];
   const ok = k === 'cons'
     ? (x) => (typeof ffOk !== 'function' || ffOk(s, { rev: x.rev, op: x.op })) && (!s.fi || tgHasInv(x)) && (!s.lst || (s.lst === 'private' ? x.listed === '비상장' : !!x.listed && x.listed !== '비상장'))
-    : (x) => (!s.young || x.young === true) && (!s.late || (x.stageN != null && x.stageN >= TG_LATE));
-  return d.items.filter((x) => (!s.cat || x.tags.includes(s.cat)) && ok(x) && (!q || x.q.includes(q))).sort((a, b) => (by ? by(a, b) : 0) || a.idx - b.idx);
+    : (x) => (!s.young || x.young === true) && (!s.tech || x.founder?.tech === true) && (!s.ipo || !!x.ipo) && tgStgOk(x.stageN, s.stg);
+  return d.items.filter((x) => (!s.cat || (k === 'cons' ? x.tags : x.inds).includes(s.cat)) && ok(x) && (!q || x.q.includes(q))).sort((a, b) => (by && by(a, b)) || a.idx - b.idx);
 }
 
 // 투자 이력 있음 = 라운드가 하나라도 있거나 누적 외부 투자가 0보다 큼
@@ -355,22 +393,28 @@ function tgConsRow(x, y) {
     </div>${open ? tgDetail('cons', x) : ''}</div>`;
 }
 
-/* 딥테크: 누적 투자 | 회사 | 분야 | 단계 | 창업자 | 최근 라운드 | 컨택 상태 — radar.css 일곱 칸 그대로. 1000보다 좁으면 분야·최근 라운드(rd-c2)를 회사 칸 보조 줄로 */
-const TG_DEEP_HEAD = '<div class="ipo-head ipo-cols"><div>누적 투자</div><div>회사</div><div class="rd-c2">분야</div><div class="pe-h-chip">단계</div><div>창업자</div><div class="rd-c2">최근 라운드</div><div class="rd-h-st">컨택 상태</div></div>';
+/* IPO 앵글: 회사 | 창업자 | 투자 단계 | 누적 투자 | 상장 준비 | 최근 매출 | 컨택 상태(tgt.css .tgt-deep). 1000보다 좁으면 누적 투자와 최근 매출(rd-c2)을 회사 칸 보조 줄로, 700보다 좁거나 폰이면 수치 칸(pe-mg)으로 */
+const TG_DEEP_HEAD = '<div class="ipo-head ipo-cols"><div>회사</div><div>창업자</div><div>투자 단계</div><div class="rd-c2">누적 투자</div><div>상장 준비</div><div class="rd-c2">최근 매출</div><div class="rd-h-st">컨택 상태</div></div>';
+const tgFdKind = (x) => { const y = x.young === true, t = x.founder?.tech === true; return y || t ? `${y ? '젊은 ' : ''}${t ? '기술 ' : ''}창업자` : ''; };
+// 칸 아래 보조 값들: 값 단위로만 줄이 바뀌게
+const tgSubs = (l) => { const a = l.filter(Boolean); return a.length ? `<div class="ipo-sub tgt-subs">${a.map((t) => `<span>${t}</span>`).join('')}</div>` : ''; };
 
 function tgDeepRow(x) {
-  const s = tgS.deep.v, open = s.open.has(x.id), f = x.founder, r = x.round;
-  const fsub = f ? (x.young === true ? '<span class="tgt-yg">젊은 창업자</span>' : esc(f.bg)) : '';
-  const alt = [s.cat ? '' : x.cat, r ? `최근 ${tgRoundTxt(r)}` : ''].filter(Boolean).join(', ');
-  const mg = tgMg([['누적 투자', tgEok(x.inv)], ['단계', x.stage ? esc(x.stage) : TG_NA], ['창업자', f && tgAge(f) ? (x.young === true ? `<span class="tgt-yg">${tgAge(f)}</span>` : tgAge(f)) : TG_NA], ['최근 라운드', r ? esc(tgRoundTxt(r)) : TG_NA]]);
+  const s = tgS.deep.v, open = s.open.has(x.id), f = x.founder, r = x.round, p = x.ipo;
+  const kind = tgFdKind(x), who = f ? tgAge(f) : '', fsub = tgSubs([kind ? `<span class="tgt-yg">${kind}</span>` : '', f?.foundAge != null ? `${f.foundAge}세 창업` : '']);
+  const stg = x.stage || r?.round || '', ssub = tgSubs([r?.date ? `최근 ${tgYmd(r.date) || esc(r.date)}` : '']);
+  const prep = p ? esc(p.stage || '상장 준비') : '', psub = p ? tgSubs([p.wd ? `예심 철회 ${tgYmd(p.wd)}` : '', esc(tgYmd(p.target) || p.target), esc(p.lead)]) : '';
+  const rev = x.rev != null ? tgEok(x.rev) : '', ry = x.rev != null && x.last ? `${esc(x.last.y)}년` : '';
+  const alt = [x.inv != null ? `누적 투자 ${tgEok(x.inv)}` : '', rev ? `매출 ${rev}` : ''].filter(Boolean).join(', ');
+  const mg = tgMg([['창업자', who ? `${who}${fsub}` : TG_NA], ['상장 준비', prep ? `${prep}${psub}` : TG_NA], ['투자 단계', stg ? `${esc(stg)}${ssub}` : TG_NA], ['누적 투자', `${x.inv != null ? tgEok(x.inv) : TG_NA}${tgSubs([rev ? `매출 ${rev}` : ''])}`]]);
   return `<div class="ipo-row${open ? ' open' : ''}${tgDoneCls(tgSt(x.id))}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
-      <div class="rd-mh">${x.inv != null ? tgEok(x.inv) : TG_NA}<div class="ipo-sub">${x.investors.length ? `투자사 ${x.investors.length}곳` : ''}</div></div>
       <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${tgNm(x.name)}</button>${tgListed(x)}${x.tech ? `<div class="ipo-sub tgt-s">${esc(x.tech)}</div>` : ''}${alt ? `<div class="ipo-sub rd-alt">${esc(alt)}</div>` : ''}${mg}</div>
-      <div class="rd-mh rd-c2">${x.cat ? esc(x.cat) : TG_NA}</div>
-      <div class="rd-mh">${tgStage(x)}</div>
-      <div class="rd-mh">${f && tgAge(f) ? tgAge(f) : TG_NA}<div class="ipo-sub">${fsub}</div></div>
-      <div class="rd-mh rd-c2">${r?.amount || r?.round ? esc(r.amount || r.round) : TG_NA}<div class="ipo-sub">${r ? esc([tgYmd(r.date), r.amount ? r.round : ''].filter(Boolean).join(' ')) : ''}</div></div>
+      <div class="rd-mh">${who || TG_NA}${fsub}</div>
+      <div class="rd-mh">${stg ? esc(stg) : TG_NA}${ssub}</div>
+      <div class="rd-mh rd-c2">${x.inv != null ? tgEok(x.inv) : TG_NA}${tgSubs([x.investors.length ? `투자사 ${x.investors.length}곳` : ''])}</div>
+      <div class="rd-mh">${prep || TG_NA}${psub}</div>
+      <div class="rd-mh rd-c2">${rev || TG_NA}${tgSubs([ry])}</div>
       <div class="ipo-c-st">${typeof ctSel === 'function' ? ctSel('tg', x.id, tgSt(x.id), x.id) : tgChip(tgSt(x.id))}${tgChev()}</div>
     </div>${open ? tgDetail('deep', x) : ''}</div>`;
 }
@@ -412,8 +456,34 @@ function tgFinBox(x) {
   return tgBox('주요 손익', tbl + list + cagr + (x.finSrc ? `<p class="pe-finsrc">${esc(x.finSrc)}</p>` : ''), sub);
 }
 
+// 출처 글 속 웹 주소는 링크로
+const tgSrcT = (t) => (tgHttp(t) ? tgA(t, t.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]) : `<div>${esc(t)}</div>`);
+function tgFounderBox(x) {
+  const f = x.founder; if (!f) return tgBox('창업자', '<p class="ipo-p muted">확인 불가</p>');
+  return tgBox('창업자', `${tgKv('이름', f.name ? tgNm(f.name) : '')}${tgKv('나이', f.age != null ? `${f.age}세${f.born != null ? `, ${f.born}년생` : ''}` : '확인 불가')}${tgKv('창업 나이', f.foundAge != null ? `${f.foundAge}세` : '')}
+    ${tgKv('구분', tgFdKind(x) ? `<span class="tgt-yg">${tgFdKind(x)}</span>` : '')}${tgKv('약력', esc(f.bg))}${tgKv('출처', esc(f.src))}`);
+}
+function tgIpoBox(x) {
+  const p = x.ipo; if (!p) return tgBox('상장 준비', '<p class="ipo-p muted">확인 불가</p>');
+  return tgBox('상장 준비', `${tgKv('단계', esc(p.stage))}${tgKv('목표 시기', esc(tgYmd(p.target) || p.target))}${tgKv('주관사', esc(p.lead))}${tgKv('상장 방식', esc(p.track))}${tgKv('예심 철회', p.wd ? tgYmd(p.wd) : '')}${tgKv('확인 시점', p.at ? tgYmd(p.at) : '')}${tgKv('출처', p.src.map(tgSrcT).join(''))}`);
+}
+// 산업보고서가 웍스에 올라와 있는 산업인지(industry.js 산업 목록). 없으면 링크를 숨김
+const tgHasRep = (key) => !!key && typeof indList === 'function' && indList().some((d) => d.key === key);
+/* 산업 리서치 주목 기업에 같은 회사가 있으면 투자 방식, 주목 이유와 링크. 펼칠 때 그 산업 자료를 읽고(industry.js inLoad, 5분 기억) 다 읽으면 이 칸만 채움 */
+function tgIrHtml(x) {
+  if (typeof inLoad !== 'function') return '';
+  const l = (tgS.deep.data?.inds || []).filter((d) => x.inds.includes(d.key) && tgHasRep(d.report)), wait = l.filter((d) => !inS.d[d.report]?.at);
+  if (wait.length) Promise.all(wait.map((d) => inLoad(d.report))).then(() => {
+    const b = tgS.host?.isConnected && tgRowEl(tgS.host, x.id)?.querySelector('[data-tg-ir]'); if (b) b.innerHTML = tgIrHtml(x);
+  }).catch(() => {});
+  return l.map((d) => {
+    const p = inS.d[d.report]?.data?.picks.find((y) => inKey(y.name) === inKey(x.name)); if (!p) return '';
+    return tgBox('산업 리서치', `${tgKv('투자 방식', esc(p.angle))}${tgKv('주목 이유', esc(p.why))}<div class="ipo-links"><button type="button" class="ipo-a tgt-irb" data-tg-pick="${esc(inRef(d.report, p))}">${esc(d.name)} 주목 기업에서 보기${ico('right', 'sm')}</button></div>`);
+  }).join('');
+}
+
 function tgDetail(k, x) {
-  const deep = k === 'deep', f = x.founder, r = x.round;
+  const deep = k === 'deep', r = x.round;
   const est = x.est ? `${esc(x.est)}${x.years != null ? `, 업력 ${x.years}년` : ''}` : x.years != null ? `업력 ${x.years}년` : '';
   const links = [x.home ? tgA(x.home, '홈페이지') : '', tgA(`https://dart.fss.or.kr/dsab007/main.do?option=corp&textCrpNm=${encodeURIComponent(x.name)}`, 'DART 검색')].join('');
   const co = `${tgKv('대표', x.ceo ? tgNm(x.ceo) : '')}${tgKv('설립', est)}${tgKv('지역', esc(x.region))}${tgKv('업종', esc(x.induty))}${tgKv('분류', esc(x.tags.join(', ')))}
@@ -421,8 +491,7 @@ function tgDetail(k, x) {
   const holders = x.holders.length ? `<table class="ipo-tbl rd-tbl-h"><thead><tr><th>주주</th><th>지분율</th><th>구분</th></tr></thead><tbody>${x.holders.map((h) => `<tr><td>${tgNm(h.name)}</td><td>${h.pct != null ? tgPct(h.pct) : '–'}</td><td>${esc(h.kind) || '–'}</td></tr>`).join('')}</tbody></table>`
     : x.top ? tgKv('최대주주', `${tgNm(x.top.name)}${x.top.pct != null ? ` ${tgPct(x.top.pct)}` : ''}${x.top.kind ? ` (${esc(x.top.kind)})` : ''}`) : TG_NONE;
   const inv = deep ? tgBox('투자', `${tgKv('단계', x.stage ? tgStage(x) : '')}${tgKv('누적 투자', x.inv != null ? tgEok(x.inv) : '')}${tgKv('최근 라운드', r ? esc(tgRoundTxt(r)) : '')}${tgKv('라운드 투자자', esc(r?.investors))}
-    ${tgKv('투자사', x.investors.length ? x.investors.map(tgNm).join(', ') : '')}${tgKv('기업가치', esc(x.valuation))}
-    ${tgKv('창업자', f ? `${tgAge(f)}${f.born != null ? ` (${f.born}년생)` : ''}${x.young === true ? ' <span class="tgt-yg">젊은 창업자</span>' : ''}` : '')}${tgKv('창업자 경력', esc(f?.bg))}`
+    ${tgKv('투자사', x.investors.length ? x.investors.map(tgNm).join(', ') : '')}${tgKv('기업가치', esc(x.valuation))}`
     || TG_NONE) : '';
   const news = x.news.length ? `<table class="ipo-tbl rd-tbl-n"><thead><tr><th>날짜</th><th>기사</th><th>매체</th></tr></thead><tbody>${x.news.map((n) => `<tr>
     <td>${esc(n.date) || '–'}</td><td>${n.url ? `<a class="rd-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>` : esc(n.title)}</td><td>${esc(n.src)}</td></tr>`).join('')}</tbody></table>` : TG_NONE;
@@ -430,9 +499,10 @@ function tgDetail(k, x) {
   return `<div class="ipo-detail">${tgDhead(x)}
     <div class="ipo-pane"><div class="ipo-stack">${typeof fqBox === 'function' ? fqBox(x.id, x, TG_CFG[k].title) : ''}
       <div class="ipo-two-col">
-        <div class="ipo-stack">${inv}${tgFinBox(x)}</div>
-        <div class="ipo-stack">${tgBox('회사 정보', co)}${tgBox('주주', holders)}</div>
+        <div class="ipo-stack">${deep ? tgFounderBox(x) : ''}${inv}${tgFinBox(x)}</div>
+        <div class="ipo-stack">${deep ? tgIpoBox(x) : ''}${tgBox('회사 정보', co)}${tgBox('주주', holders)}</div>
       </div>
+      ${deep ? `<div class="tgt-ir" data-tg-ir>${tgIrHtml(x)}</div>` : ''}
       ${tgRoundsBox(x)}
       ${tgBox('최근 기사', news, x.news.length ? `${x.news.length}건` : '')}
       ${tgBox('출처', src)}
@@ -443,14 +513,14 @@ function tgDetail(k, x) {
 /* ---------- 요약 줄·필터 ---------- */
 function tgSummary(k) {
   const d = tgS[k].data; if (!d) return '';
-  const it = tgFv(d.items)[0], n = (f) => it.filter(f).length, t = tgTime(d.generated);
+  const cat = k === 'deep' ? tgS.deep.v.cat : '', it = tgFv(d.items)[0].filter((x) => !cat || x.inds.includes(cat)), n = (f) => it.filter(f).length, t = tgTime(d.generated);
   const old = d.asof && (Date.parse(today()) - Date.parse(d.asof)) / 86400000 > TG_CFG[k].stale;
   const pg = d.progress;
   const parts = [
     d.asof ? `<span class="${old ? 'ipo-stale' : ''}"${t ? ` title="${esc(t)} 수집"` : ''}>기준일 ${esc(yymd(d.asof))}</span>` : t ? `<span>${t} 수집</span>` : '',
     `<span><b>${it.length}</b>곳</span>`,
-    pg ? `<span>수집 <b>${tgFmt(pg.done ?? 0, 0)}</b>/${tgFmt(pg.universe, 0)}곳${pg.pending ? `, 남은 곳 ${tgFmt(pg.pending, 0)}` : ''}</span>` : '',
-    k === 'deep' ? `<span>젊은 창업자 <b>${n((x) => x.young === true)}</b></span>` : '',
+    pg && k === 'cons' ? `<span>수집 <b>${tgFmt(pg.done ?? 0, 0)}</b>/${tgFmt(pg.universe, 0)}곳${pg.pending ? `, 남은 곳 ${tgFmt(pg.pending, 0)}` : ''}</span>` : '',
+    k === 'deep' ? `<span>젊은 창업자 <b>${n((x) => x.young === true)}</b></span><span>상장 준비 중 <b>${n((x) => !!x.ipo)}</b></span>` : '',
     `<span>컨택 <b>${n((x) => tgSt(x.id) !== '미접촉')}</b></span>`,
   ];
   // ok로 시작하지 않는 출처만 이름으로(값은 마우스를 올리면)
@@ -459,35 +529,46 @@ function tgSummary(k) {
 }
 
 const tgSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
+/* IPO 앵글 맨 위 줄: 산업 단추(회사 수), 산업을 고르면 오른쪽(폰은 아랫줄)에 그 산업의 산업보고서와 주목 기업 링크. 모양은 산업 리서치 주목 기업의 구분 줄(industry.css .in-gps) */
+function tgIndLinks() {
+  const s = tgS.deep, d = s.data?.inds.find((x) => x.key === s.v.cat);
+  return d && tgHasRep(d.report) ? `<a class="btn ghost sm" href="#industry/${esc(d.report)}/ireport">${ico('file', 'sm')}산업보고서</a><a class="btn ghost sm" href="#industry/${esc(d.report)}/ipick">${ico('check', 'sm')}주목 기업</a>` : '';
+}
+function tgIndHtml() {
+  const s = tgS.deep, d = s.data; if (!d) return '';
+  const it = tgFv(d.items)[0], n = (k) => it.filter((x) => x.inds.includes(k)).length;
+  return `<div class="tgt-inds"><div class="in-gps" role="group" aria-label="산업">${[['', '전체', it.length], ...d.inds.map((x) => [x.key, x.name, n(x.key)])].map(([k, l, c]) => `<button type="button" data-tg-cat="${esc(k)}" class="${s.v.cat === k ? 'on' : ''}" aria-pressed="${s.v.cat === k}">${esc(l)} <span>${c}</span></button>`).join('')}</div><div class="tgt-indl">${tgIndLinks()}</div></div>`;
+}
 function tgFilterHtml(k) {
   const s = tgS[k].v, d = tgS[k].data, cats = [['', '전체'], ...(d?.cats || []).map((c) => [c, c])];
-  if (s.cat && !cats.some(([c]) => c === s.cat)) cats.push([s.cat, s.cat]); // 자료에서 빠진 분류를 고른 채로 남아 있으면 풀 수 있게
-  const search = `<div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="tg-q" type="search" placeholder="${k === 'cons' ? '회사, 브랜드, 대표, 주주로 검색' : '회사, 기술, 창업자, 투자사로 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>`;
+  if (k === 'deep') { if (d && s.cat && !d.inds.some((x) => x.key === s.cat)) s.cat = ''; } else if (s.cat && !cats.some(([c]) => c === s.cat)) cats.push([s.cat, s.cat]); // 자료에서 빠진 분류를 고른 채로 남아 있으면 풀 수 있게
+  const search = `<div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="tg-q" type="search" placeholder="${k === 'cons' ? '회사, 브랜드, 대표, 주주로 검색' : '회사, 기술, 창업자, 주관사로 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>`;
   const sel = `<select class="select" id="tg-sort" aria-label="정렬">${(k === 'cons' ? TG_CSORT : TG_DSORT).map(([v, l]) => `<option value="${v}"${s.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   const tg = (f, l) => `<button type="button" data-tg-tg="${f}" class="${s[f] ? 'on' : ''}" aria-pressed="${!!s[f]}">${l}</button>`;
   if (k === 'cons' && typeof FF_RG === 'object') FF_RG['tg-cons'] = { st: () => tgS.cons.v, apply: () => { tgViewSave('cons'); tgDraw(); } };
   const second = k === 'cons'
     ? `${typeof ffRangeHtml === 'function' ? ffRangeHtml('tg-cons', 'op', '영업이익') : ''}<div class="rd-fing"><span class="rd-finl">상장</span>${tgSeg('tg-lst', TG_LST, s.lst)}</div><div class="rd-fing"><span class="rd-finl">투자</span><div class="seg">${tg('fi', '투자 이력 있음')}</div></div>${typeof ffRangeHtml === 'function' ? ffRangeHtml('tg-cons', 'nn', '값 없음') : ''}`
-    : `<div class="rd-fing"><span class="rd-finl">조건</span><div class="seg">${tg('young', '젊은 창업자만')}${tg('late', '시리즈C 이상')}</div></div>`;
-  return `<div class="ipo-filter">${search}${tgSeg('tg-cat', cats, s.cat)}${sel}</div><div class="ipo-filter rd-finf">${second}</div>`;
+    : `<div class="rd-fing"><span class="rd-finl">투자 단계</span>${tgSeg('tg-stg', TG_STG, s.stg)}</div>`;
+  return `${k === 'deep' ? tgIndHtml() : ''}<div class="ipo-filter">${search}${k === 'deep' ? `<div class="seg" role="group" aria-label="조건">${tg('young', '젊은 창업자')}${tg('tech', '기술 창업자')}${tg('ipo', '상장 준비 중')}</div>` : tgSeg('tg-cat', cats, s.cat)}${sel}</div><div class="ipo-filter rd-finf">${second}</div>`;
 }
 
 /* ---------- 엑셀(CSV, 지금 보이는 목록·정렬 그대로 — delist.js dlCsv와 같은 방식) ---------- */
 function tgCsv(k) {
   const d = tgS[k].data; if (!d) return;
   const cell = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const mk = (x) => [tgSt(x.id), tgMark(x.id)?.note || ''];
+  const mk = (x) => [tgSt(x.id), tgMark(x.id)?.note || ''], ox = (v) => (v === true ? 'O' : v === false ? 'X' : '');
   const head = k === 'cons'
     ? ['번호', '회사', '브랜드', '분류', '상장', '대표', '설립', '지역', '업종', '최근 연도', '매출(억)', '영업이익(억)', 'OPM(%)', '매출 CAGR(%)', '최대주주', '최대주주 지분(%)', '투자 이력', '누적 투자(억)', '홈페이지', '선정 이유', '컨택 상태', '메모']
-    : ['번호', '회사', '분야', '기술', '단계', '누적 투자(억)', '최근 라운드 시기', '최근 라운드', '최근 라운드 금액', '최근 라운드 투자자', '투자사', '기업가치', '창업자', '창업자 나이', '젊은 창업자', '창업자 경력', '대표', '설립', '지역', '홈페이지', '선정 이유', '컨택 상태', '메모'];
+    : ['번호', '회사', '산업', '분야', '기술', '창업자', '창업자 나이', '창업 나이', '젊은 창업자', '기술 창업자', '창업자 약력', '단계', '최근 라운드 시기', '최근 라운드', '최근 라운드 금액', '최근 라운드 투자자', '누적 투자(억)', '투자사', '기업가치', '상장 준비', '상장 목표 시기', '주관사', '상장 방식', '예심 철회', '상장 준비 확인 시점', '상장 준비 출처', '최근 연도', '매출(억)', '영업이익(억)', '대표', '설립', '지역', '홈페이지', '선정 이유', '컨택 상태', '메모'];
   const rows = tgRows(k).map((x, i) => (k === 'cons'
     ? [i + 1, x.name, x.brand, x.tags.join(', '), x.listed, x.ceo, x.est, x.region, x.induty, x.last?.y, x.rev, x.op, x.opm, x.cagr, x.top?.name, x.top?.pct, x.invSum, x.inv, x.home, x.why, ...mk(x)]
-    : [i + 1, x.name, x.cat, x.tech, x.stage, x.inv, x.round?.date, x.round?.round, x.round?.amount, x.round?.investors, x.investors.join(', '), x.valuation,
-      x.founder?.name, x.founder?.age, x.young === true ? 'O' : x.young === false ? 'X' : '', x.founder?.bg, x.ceo, x.est, x.region, x.home, x.why, ...mk(x)]));
+    : [i + 1, x.name, d.inds.filter((t) => x.inds.includes(t.key)).map((t) => t.name).join(', '), x.cat, x.tech, x.founder?.name, x.founder?.age, x.founder?.foundAge, ox(x.young), ox(x.founder?.tech), x.founder?.bg,
+      x.stage, x.round?.date, x.round?.round, x.round?.amount, x.round?.investors, x.inv, x.investors.join(', '), x.valuation,
+      x.ipo?.stage, x.ipo?.target, x.ipo?.lead, x.ipo?.track, x.ipo?.wd, x.ipo?.at, x.ipo?.src.join(', '), x.last?.y, x.rev, x.op, x.ceo, x.est, x.region, x.home, x.why, ...mk(x)]));
   const csv = '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `${TG_CFG[k].title}_${(d.asof || today()).replace(/-/g, '').slice(2)}.csv`;
+  a.download = `${TG_CFG[k].label}_${(d.asof || today()).replace(/-/g, '').slice(2)}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -496,7 +577,7 @@ function tgCsv(k) {
 function tgBody(k) {
   const st = tgS[k];
   if (st.err) return `<div class="empty">${esc(st.err)}</div>`;
-  if (!st.data) return `<div class="empty">${TG_CFG[k].title} 목록을 준비하고 있습니다. 자료가 올라오면 여기에 보입니다.</div>`;
+  if (!st.data) return `<div class="empty">${TG_CFG[k].label} 목록을 준비하고 있습니다. 자료가 올라오면 여기에 보입니다.</div>`;
   if (!st.data.items.length) return '<div class="empty">아직 목록에 든 회사가 없습니다.</div>';
   const [keep, skip] = tgFv(tgRows(k)), list = tgSink(keep);
   if (!list.length && !skip.length) return '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
@@ -653,7 +734,9 @@ function tgBind(root) {
   const segOn = (sel, on) => root.querySelectorAll(sel).forEach((b) => { b.classList.toggle('on', b === on); b.setAttribute('aria-pressed', b === on); });
   root.addEventListener('click', (ev) => {
     const t = ev.target, k = tgS.k, s = tgS[k].v;
-    const cb = t.closest('[data-tg-cat]'); if (cb) { s.cat = cb.dataset.tgCat; segOn('[data-tg-cat]', cb); tgDraw(); return; }
+    const cb = t.closest('[data-tg-cat]'); if (cb) { s.cat = cb.dataset.tgCat; segOn('[data-tg-cat]', cb); const l = root.querySelector('.tgt-indl'); if (l) l.innerHTML = tgIndLinks(); tgDraw(); return; }
+    const gb = t.closest('[data-tg-stg]'); if (gb) { s.stg = gb.dataset.tgStg; segOn('[data-tg-stg]', gb); tgDraw(); return; }
+    const kb = t.closest('[data-tg-pick]'); if (kb) { location.hash = indFocus(kb.dataset.tgPick); return; }
     const lb = t.closest('[data-tg-lst]'); if (lb) { s.lst = lb.dataset.tgLst; segOn('[data-tg-lst]', lb); tgDraw(); return; }
     const tb = t.closest('[data-tg-tg]');
     if (tb) { const f = tb.dataset.tgTg; s[f] = !s[f]; tb.classList.toggle('on', s[f]); tb.setAttribute('aria-pressed', s[f]); tgDraw(); return; }
@@ -704,7 +787,7 @@ function tgFlush(leave) {
   if (id != null) tgSetNote(id, el.value);
 }
 window.addEventListener('hashchange', () => tgFlush(true));
-// 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·딥테크 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
+// 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·IPO 앵글 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
 window.addEventListener('fv-change', () => {
   const b = tgS.host?.isConnected && tgS[tgS.k]?.data && tgS.host.querySelector('#tg-body');
   if (b) tgHold(b, null, tgDraw);
@@ -725,14 +808,15 @@ async function tgRender(k, host) {
       <div class="ipo-body" id="tg-body"><div class="empty">불러오는 중…</div></div>
     </section></div>`;
   tgBind(host.querySelector('#tg-root'));
-  try { await tgLoad(k); }
+  try { await Promise.all([tgLoad(k), k === 'deep' && typeof inLoadList === 'function' ? inLoadList() : null]); } // 산업 목록: 산업보고서가 있는 산업에만 링크
   catch (e) {
     const b = tgS.host === host && host.querySelector('#tg-body');
     if (b) b.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
     return;
   }
   if (tgS.host !== host || !host.isConnected) return;
-  host.querySelector('#tg-filter').innerHTML = tgFilterHtml(k); // 분류 묶음은 자료(cats)를 읽은 뒤에 정해진다
+  host.querySelector('#tg-filter').innerHTML = tgFilterHtml(k); // 분류 묶음은 자료(cats, inds)를 읽은 뒤에 정해진다
+  if (typeof segFit === 'function') segFit(host.querySelector('.tgt-inds .in-gps')); // 폰에서 옆으로 미는 산업 줄: 고른 산업을 가운데로
   tgDraw();
   // '파이프라인에 있음' 표시가 처음부터 맞게 미리 읽고, 다 읽으면 펼친 행의 버튼만 다시 그림
   if (typeof pipeLoad === 'function') pipeLoad().then(() => { if (tgS.host === host) tgPipeDraw(); }).catch(() => {});
@@ -745,7 +829,7 @@ function tgtFocus(ref) {
   const m = /^(cons|deep):(.+)$/.exec(String(ref || ''));
   if (!m) return '';
   const k = m[1], s = tgS[k].v, id = `${k}:${m[2]}`;
-  Object.assign(s, { q: '', cat: '' }, k === 'cons' ? { op: '', lst: '', fi: false } : { young: false, late: false });
+  Object.assign(s, { q: '', cat: '' }, k === 'cons' ? { op: '', lst: '', fi: false } : { young: false, tech: false, ipo: false, stg: '' });
   s.open.add(id); tgS.focus = id;
   if (typeof fvSkip === 'function' && fvSkip(id)) viewSet(`fv.sk.${k}`, true); // 관심 없음 회사면 맨 아래 묶음을 펼쳐 둔다
   tgViewSave(k);
@@ -758,7 +842,7 @@ function tgInfo(k) {
   const asof = [d?.asof ? `기준일 ${d.asof}` : '기준일 –', d?.basis || ''].filter(Boolean).join(', ');
   const note = d?.note || (cons ? '영업이익 20억 원 이상인 회사를 담았습니다.' : '젊은 창업자가 세운 회사 중 시리즈 B 이상 투자를 받은 곳을 담았습니다.');
   return {
-    title: TG_CFG[k].title,
+    title: TG_CFG[k].label,
     asof,
     rows: cons ? [
       ['무엇인가', [
@@ -782,22 +866,24 @@ function tgInfo(k) {
       ]],
     ] : [
       ['무엇인가', [
-        '반도체 팹리스, 우주항공 같은 딥테크 스타트업 중 젊은 창업자가 세운 회사 목록입니다.',
+        '기술 기반의 젊은 창업자가 세운 비상장사를 팹리스, 로봇, 보안, AI, ESS, 디지털 헬스케어, 우주항공으로 나눠 모은 목록입니다.',
         note,
       ]],
       ['왜 보나', [
-        '시리즈 B 이상으로 기술과 시장을 어느 정도 검증받은 딥테크 회사에 투자 기회를 찾기 위한 목록입니다. 우주항공 회사는 따로 분류해 둡니다.',
+        '상장을 준비하거나 상장이 가까운 회사에 상장 전 라운드로 들어갈 기회를 찾기 위한 목록입니다.',
       ]],
       ['어떻게 보나', [
-        '맨 위 묶음으로 분야를 고르고, 젊은 창업자만, 시리즈C 이상으로 좁혀 봅니다. 정렬은 누적 투자, 최근 라운드, 창업자 나이 순입니다.',
-        '창업자 나이와 투자 금액은 기사와 투자 정보 사이트에서 모은 값이라 펼친 행의 출처와 확인할 것을 같이 봐 주세요.',
-        '행을 펼치면 선정 이유, 투자 이력, 창업자, 주요 손익, 주주, 회사 정보, 최근 기사가 나옵니다.',
+        '맨 위 줄에서 산업을 고르면 그 산업의 산업보고서와 주목 기업으로 바로 갈 수 있습니다.',
+        '처음에는 상장이 가까운 순입니다. 예심 청구, 기술성평가 통과, 기술성평가 신청, 주관사 선정, 상장 계획 발표 순이고, 단계가 같으면 목표 시기가 빠른 회사가 먼저 나옵니다. 예심을 철회한 회사는 같은 단계의 맨 뒤에 둡니다. 상장 준비 소식이 없는 회사는 투자 단계가 늦은 순으로 이어집니다.',
+        '젊은 창업자, 기술 창업자, 상장 준비 중, 투자 단계로 좁혀 봅니다. 기술 창업자는 이공계 전공이거나 연구, 개발 경력이 있는 창업자입니다.',
+        '창업자 나이와 상장 준비, 투자 금액은 기사와 투자 정보 사이트에서 모은 값이라 펼친 행의 출처와 확인할 것을 같이 봐 주세요.',
+        '행을 펼치면 창업자 약력, 상장 준비 근거, 투자 라운드, 주요 손익, 주주, 최근 기사가 나옵니다. 산업 리서치 주목 기업에도 있는 회사는 주목 이유가 함께 보입니다.',
         `기준일이 ${TG_CFG[k].stale}일 넘게 지나면 요약 줄에 빨간 글씨로 보입니다.`,
         '엑셀 다운로드는 지금 보이는 목록을 정렬 그대로 CSV로 받습니다.',
         '연락함, 미팅, 보류로 바꾼 회사는 행을 접으면 목록 맨 아래 컨택한 곳으로 내려갑니다. 검토 완료는 제자리에서 진한 회색으로 보이고, 한 번 더 누르면 풀립니다.',
       ]],
       ['그래서 할 일', [
-        '펼쳐서 투자 이력과 창업자를 보고, 볼 곳은 팩트시트를 요청한 뒤 다음 라운드 참여나 구주 인수 가능성을 문의합니다.',
+        '펼쳐서 창업자와 상장 준비를 보고, 볼 곳은 팩트시트를 요청한 뒤 다음 라운드 참여나 구주 인수 가능성을 문의합니다.',
         '연락하면 상태와 메모를 남기고, 진행할 딜은 파이프라인에 올립니다.',
       ]],
     ],

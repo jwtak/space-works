@@ -929,12 +929,9 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .deal-sub > button:focus-visible { outline-offset: -2px; }
 .deal-sub > .sp-subs { flex: none; max-width: none; margin: 0 0 0 auto; overflow: visible; }
 .deal-sub > .sp-subs button { height: calc(var(--h-sm) - 2px); }
-/* 왼쪽 단추 줄 + 오른쪽 끝에 그 묶음의 화면(산업 리서치 동향, 펀드·출자, 기업) */
+/* 왼쪽 단추 줄 + 오른쪽 끝에 그 묶음의 화면(산업 리서치 동향, 펀드·출자, 기업, 딜소싱 타깃 경영권, SI·CVC) */
 .sub-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin: 0 0 var(--sp-6); }
 .sub-row > .deal-sub { flex: 0 1 auto; min-width: 0; margin: 0; }
-/* 산업 리서치는 바로 위 산업 단추가 테두리 모양이라 둘째 줄은 바탕 없이 둔다 */
-.sub-row > .deal-sub > button:not(.on) { background: none; box-shadow: none; }
-.sub-row > .deal-sub > button:not(.on):hover { background: var(--hover); }
 .sub-row > .seg { flex: none; }
 .sub-row > .seg button { height: calc(var(--h-md) - 2px); }
 @media (min-width: 761px) {

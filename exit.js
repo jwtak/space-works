@@ -351,6 +351,7 @@ const XI_MK = { 시장지표: '#market', 'Pre-IPO': '#market/preipo', PE동향: 
 function xiTabHref(name) {
   const n = name.replace(/\s+/g, '');
   if (XI_MK[n]) return XI_MK[n];
+  if (n === '딥테크') return '#deals/deep'; // 12/28 화면 이름은 IPO 앵글, 자료의 옛 이름도 그대로 연결
   if (typeof DEAL_SCREENS === 'object') { const k = Object.keys(DEAL_SCREENS).find((d) => DEAL_SCREENS[d][0].replace(/\s+/g, '') === n); if (k) return `#deals/${k}`; }
   const c = Object.keys(CRUMB).find((k) => CRUMB[k].replace(/\s+/g, '') === n);
   return c ? `#${c}` : '';

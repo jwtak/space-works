@@ -236,7 +236,7 @@ function rnPipe(e) {
 function rnHead(e) {
   const st = rnSt(e), m = typeof tgMark === 'function' ? tgMark(rnMk(e)) : null, tg = rnTgOf(e);
   const sum = [e.line, e.valTxt].filter(Boolean).join(', ') || e.tg?.why || '';
-  const go = tg ? `<a class="ipo-a rd-pipe rn-go" href="#deals/${tg.id.split(':')[0]}" data-rn-go="${esc(tg.id)}">${esc(TG_CFG[tg.id.split(':')[0]].title)}에서 보기${ico('right', 'sm')}</a>` : '';
+  const go = tg ? `<a class="ipo-a rd-pipe rn-go" href="#deals/${tg.id.split(':')[0]}" data-rn-go="${esc(tg.id)}">${esc(TG_CFG[tg.id.split(':')[0]].label)}에서 보기${ico('right', 'sm')}</a>` : '';
   return `<div class="ipo-dhead">${sum ? `<p class="ipo-sum1">${esc(sum)}</p>` : '<p></p>'}
       <div class="ipo-acts"><div class="seg ipo-seg">${TG_STATUS.map((s) => `<button type="button" class="${s === st ? 'on' : ''}" aria-pressed="${s === st}" data-rn-cst="${s}">${s}</button>`).join('')}</div>
         <input class="input ipo-note" data-rn-note placeholder="메모" maxlength="300" value="${esc(m?.note || '')}" aria-label="메모">

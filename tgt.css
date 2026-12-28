@@ -1,13 +1,21 @@
-/* 딜소싱 › 타깃 › 소비재·딥테크 (tgt.js) — 목록·펼친 행·상자는 ipo.css, 좁은 폭 배치·필터 줄·컨택한 곳은 radar.css(.rd-page),
+/* 딜소싱 › 타깃 › 소비재·IPO 앵글 (tgt.js) — 목록·펼친 행·상자는 ipo.css, 좁은 폭 배치·필터 줄·컨택한 곳은 radar.css(.rd-page),
    수치 칸·손익표·칩·증감 색은 pe.css(.pe-mg·.pe-fin·.pe-finm·.pe-ds·.pe-up·.pe-dn)를 그대로 쓰고 여기엔 새로 필요한 것만. pe.css 뒤에 읽어야 한다.
    표는 왼쪽 정렬·머리글과 값 시작선 일치. 새로 정한 글자는 14 이상, 폰 터치 높이 44. */
 
-/* 단계 칩 머리글 = 칩 안 글자 시작선(칩 좌우 8) */
-.tgt-page .ipo-head > .pe-h-chip { padding-left: 8px; }
 /* 단계 칩은 pe.css 13px을 이 화면에서만 14로(12/08 가독성) */
 .tgt-page .ipo-line .pe-ds { height: 22px; font-size: var(--fs-md); line-height: 22px; }
-/* 젊은 창업자 표시 */
+/* 젊은 창업자, 기술 창업자 표시 */
 .tgt-yg { color: var(--primary); font-weight: 600; }
+/* IPO 앵글 맨 위 산업 줄: 단추(industry.css .in-gps)와 고른 산업의 산업보고서, 주목 기업 링크 */
+.tgt-inds { display: flex; align-items: center; gap: var(--sp-4); padding-right: 24px; border-bottom: 1px solid var(--line); }
+.tgt-inds > .in-gps { flex: 1 1 auto; min-width: 0; padding: 16px 0 16px 24px; border-bottom: 0; }
+.tgt-indl { display: flex; flex: none; gap: var(--sp-2); }
+.tgt-indl:empty { display: none; }
+/* 칸 아래 보조 값: 값과 값 사이에서만 줄이 바뀜 */
+.ipo-sub.tgt-subs { display: flex; flex-wrap: wrap; gap: 0 8px; white-space: normal; overflow: visible; }
+.tgt-subs > span { min-width: 0; overflow-wrap: anywhere; }
+.tgt-ir:empty { display: none; }
+.tgt-irb { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 /* 좁은 폭 수치 칸 안 보조 값(영업이익 아래 OPM). 옆에 두면 폰에서 'OPM …'으로 잘려 아랫줄로 */
 .tgt-mgs { display: block; font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 400; color: var(--text3); }
 /* 출처 상자 '확인할 것' 칩 */
@@ -15,22 +23,24 @@
 .tgt-flags .pe-ds { height: auto; min-height: 24px; padding: 2px 10px; font-size: var(--fs-md); line-height: var(--lh-md); white-space: normal; }
 
 @media (min-width: 761px) {
-  /* 소비재 여섯 칸(영업이익 | 회사 | 매출 | 매출 성장 | 최대주주 | 컨택 상태). 딥테크는 radar.css 일곱 칸 그대로 */
+  /* 소비재 여섯 칸(영업이익 | 회사 | 매출 | 매출 성장 | 최대주주 | 컨택 상태) */
   .tgt-cons .ipo-cols { grid-template-columns: 80px repeat(4, minmax(0, 1fr)) 100px; }
   /* 12/08 가독성: 같은 폭으로 나누면 회사 칸 설명이 잘리고 짧은 숫자·분야 칸만 넓었음. 회사 칸 넓게, 숫자·단계 칸 좁게 */
   #tg-root.tgt-cons .ipo-cols { grid-template-columns: 88px minmax(0, 1.8fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.3fr) 100px; }
-  #tg-root.tgt-deep .ipo-cols { grid-template-columns: 80px minmax(0, 1.8fr) minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 100px; }
-  /* 1000보다 좁으면 최대주주(딥테크는 분야·최근 라운드) 칸(rd-c2)을 접고 회사 칸 보조 줄로 */
+  /* IPO 앵글 일곱 칸: 회사 칸 넓게, 값 다섯 칸은 같은 폭 */
+  #tg-root.tgt-deep .ipo-cols { grid-template-columns: minmax(0, 1.9fr) repeat(5, minmax(0, 1fr)) 100px; }
+  /* 1000보다 좁으면 최대주주(IPO 앵글은 누적 투자·최근 매출) 칸(rd-c2)을 접고 회사 칸 보조 줄로 */
   @container (max-width: 999px) {
     .tgt-cons .ipo-cols { grid-template-columns: 80px repeat(3, minmax(0, 1fr)) 100px; }
     #tg-root.tgt-cons .ipo-cols { grid-template-columns: 88px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) 100px; }
-    #tg-root.tgt-deep .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, .7fr) minmax(0, 1.2fr) 100px; }
+    #tg-root.tgt-deep .ipo-cols { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 100px; }
   }
   /* 700보다 좁으면 한 회사를 여러 줄로(이름·컨택 상태 / 분류·기술 한 줄 / 수치 칸) — radar.css와 같은 배치 */
   @container (max-width: 699px) {
     .tgt-cons .ipo-cols, #tg-root#tg-root .ipo-cols { grid-template-columns: minmax(0, 1fr) auto; }
     .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
     .tgt-page.rd-page .ipo-row .ipo-c-name > .ipo-sub.tgt-s { display: block; }
+    #tg-root.tgt-deep .ipo-line > .ipo-c-name { display: block; grid-column: 1; grid-row: 1; font-size: var(--fs-td); color: inherit; white-space: normal; }
   }
   /* 300보다 좁으면 한 회사를 한 줄 폭으로 쌓고(컨택 상태는 맨 아래), 손익은 연도별 한 줄 목록으로 */
   @container (max-width: 299px) {
@@ -42,6 +52,16 @@
 }
 
 @media (max-width: 760px) {
+  /* IPO 앵글은 첫 칸이 회사라 다른 화면의 날짜 줄 모양을 풀고 컨택 상태와 한 줄에 */
+  #tg-root.tgt-deep .ipo-line > .ipo-c-name { display: block; grid-column: 1 / -1; grid-row: 1; font-size: var(--fs-td); color: inherit; }
+  #tg-root.tgt-deep .ipo-c-name > .ipo-ttl { max-width: calc(100% - 112px); } /* 같은 줄 오른쪽 컨택 상태 자리 */
+  #tg-root.tgt-deep .ipo-line .pe-mg .ipo-sub { margin-top: 0; font-size: var(--fs-md); font-weight: 400; }
+  #tg-root.tgt-deep .ipo-line .pe-mg { gap: 12px 16px; margin-top: 12px; }
+  .tgt-inds { display: block; padding: 0; }
+  .tgt-inds > .in-gps { padding: 12px 16px; }
+  .tgt-inds > .in-gps.ovf { padding-right: 40px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  .tgt-indl { padding: 0 16px 12px; }
+  .tgt-indl .btn { flex: 1 1 0; height: var(--h-lg); justify-content: center; }
   /* 한 건 = 이름(+ 컨택 상태·펼침) / 분류·기술 한 줄 / 수치 칸(이름표 위·값 아래) */
   .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
   /* 12/18 360 폭: 수치 칸 값(최대주주 이름·지분, 최근 라운드 금액)은 말줄임 대신 줄바꿈 */
@@ -57,7 +77,7 @@
   .tgt-page .ipo-dhead > p:empty { display: none; }
 }
 
-/* 소비재·딥테크 목록(수백 행): 접힌 행은 화면 근처에 올 때만 그린다(radar.css #rd-root와 같다). 안 그린 행 자리 높이는 보통 행 높이 */
+/* 소비재·IPO 앵글 목록(수백 행): 접힌 행은 화면 근처에 올 때만 그린다(radar.css #rd-root와 같다). 안 그린 행 자리 높이는 보통 행 높이 */
 #tg-root .ipo-row:not(.open) { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 @media (min-width: 761px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 86px; } }
 @media (max-width: 760px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 218px; } #tg-root.tgt-deep .ipo-row:not(.open) { contain-intrinsic-size: auto 196px; } }
