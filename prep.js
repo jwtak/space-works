@@ -10,6 +10,7 @@
    날짜별 보기(2026-11-23, 법인 설립): L.byDate가 true면 '날짜별'과 '서류별'을 오간다(마지막 보기는 기기별 localStorage, 처음은 날짜별).
      자료는 그대로 섹션 하나이고, 날짜별은 항목의 due와 when('오전', '10시', '이후' 같은 때 표시)으로 묶어 그린다. due가 없으면 맨 끝 묶음.
      사람 서류 섹션 항목은 날짜 묶음 안에서도 사람마다 칸. 다 끝난 지난 날짜는 '지난 일정'으로 접고(펼침은 viewGet), 오늘 묶음은 파란 테두리, 오늘 뒤 첫 날짜는 '다음'.
+   xlsx, fileDir(12/28, 금감원 면담): 엑셀 보기와 번호별 파일 보기가 읽을 엑셀 경로와 제출본 폴더
    서류 목록은 공개 저장소에 두지 않으려고 코드에 없다 — 목록을 바꿀 땐 그 파일을 고친다.
    저장은 할 일 맡기기(app.js ttSave)처럼 eTag로 충돌을 막고, 겹치면 다시 읽어 다시 적용한다 */
 const PR_PATH = '_웍스/준비서류.json';
@@ -184,6 +185,92 @@ const prHideOn = (key) => viewGet(`prep.hide.${key}`, false) === true;
 const prViewGet = (key) => { try { return localStorage.getItem(`prep.view.${key}`) || 'date'; } catch { return 'date'; } };
 const prViewSet = (key, v) => { try { localStorage.setItem(`prep.view.${key}`, v); } catch { /* 기억 못 해도 된다 */ } };
 
+/* 엑셀 보기와 번호별 파일(2026-12-28 사용자 「그 엑셀도 볼 수 있게」, 「파일 넘버링 한 현황도」): 목록에 xlsx(엑셀 경로)나 fileDir(번호 붙인 제출본 폴더)이 있으면 위에 보기 단추가 생긴다.
+   둘 다 팀 파일함 원본을 열 때마다 읽어 그리므로 따로 맞출 것이 없다. 엑셀은 첫 시트만, 'No.' 머리글이 있는 줄을 표의 시작으로 본다. 파일은 이름 앞 'no.6' 번호로 묶는다 */
+const PX = { at: 0, busy: null, err: '', secs: [], etc: [], nums: [], files: [], meta: null };
+const PR_FVIEWS = [['list', '체크리스트'], ['xl', '엑셀 보기'], ['file', '번호별 파일']];
+const prFv = (L) => { const v = viewGet('prep.fview', 'list'); return (v === 'xl' && L.xlsx) || (v === 'file' && L.fileDir) ? v : 'list'; };
+const prDrv = (p) => `/drives/${CFG.teamDrive}/root:/${p.split('/').map(encodeURIComponent).join('/')}:`;
+// 시트 → 묶음(제목, 줄)과 표 밖 메모. 열은 머리글이 있고 값이 하나라도 있는 것만
+function prXlParse(ws) {
+  const R = XLSX.utils.decode_range(ws['!ref']), A = XLSX.utils.encode_cell, secs = [], etc = [], cols = new Map();
+  const v = (r, c) => { const x = ws[A({ r, c })]; return x && x.v != null && !(x.v === 0 && x.w == null) ? String(x.w ?? x.v).trim() : ''; }; // 계산 전 수식(0)은 빈칸
+  const row = (r) => { const o = {}; for (let c = R.s.c; c <= R.e.c; c++) { const t = v(r, c); if (t) o[c] = t; } return o; };
+  const hide = (c) => !!ws['!cols']?.[c]?.hidden;
+  let title = '', cur = null, base = -1;
+  for (let r = R.s.r; r <= R.e.r; r++) {
+    const o = row(r), ks = Object.keys(o).map(Number); if (!ks.length) continue;
+    const h = ks.find((c) => /^no\.?$/i.test(o[c]));
+    if (h != null) { base = h; ks.forEach((c) => { if (!hide(c) && !cols.has(c)) cols.set(c, o[c]); }); cur = { title, rows: [] }; secs.push(cur); continue; }
+    if (ks.length === 1 && (base < 0 || ks[0] === base) && !/^\d+$/.test(o[ks[0]])) { title = o[ks[0]]; continue; }
+    if (cur && /^\d+$/.test(o[base] || '')) cur.rows.push(o); else etc.push(ks.filter((c) => !hide(c)).map((c) => o[c]));
+  }
+  const all = secs.flatMap((s) => s.rows), use = [...cols].filter(([c]) => all.some((o) => o[c])).sort((a, b) => a[0] - b[0]).map(([c, n]) => ({ c, n }));
+  const col = (re) => use.find((x) => re.test(x.n))?.c, cd = col(/제출 ?서류/), cs = col(/완료/), nums = new Map();
+  for (const o of all) { const n = Number(o[base]); if (!nums.has(n)) nums.set(n, { n, docs: [], st: [] }); const q = nums.get(n); if (o[cd] && !q.docs.includes(o[cd])) q.docs.push(o[cd]); if (o[cs] && !q.st.includes(o[cs])) q.st.push(o[cs]); }
+  return { cols: use, secs, etc, nums: [...nums.values()].sort((a, b) => a.n - b.n), cs };
+}
+function prXlLoad(L) {
+  return (PX.busy ||= (async () => {
+    const xl = async () => {
+      if (!L.xlsx) return;
+      const [meta, blob] = await Promise.all([G.get(`${prDrv(L.xlsx)}?$select=name,webUrl,lastModifiedDateTime,lastModifiedBy`), G.get(`${prDrv(L.xlsx)}/content`, { type: 'blob' }), csLoadXlsx()]);
+      const wb = XLSX.read(new Uint8Array(await blob.arrayBuffer()), { type: 'array', cellStyles: true });
+      Object.assign(PX, prXlParse(wb.Sheets[wb.SheetNames[0]]), { meta });
+    };
+    const fl = async () => {
+      if (!L.fileDir) return;
+      const out = []; let url = `${prDrv(L.fileDir)}/children?$select=id,name,size,folder,file,webUrl,lastModifiedDateTime,parentReference&$top=200`;
+      while (url) { const j = await G.get(url); out.push(...j.value); url = j['@odata.nextLink'] || null; }
+      PX.files = out.filter((x) => !x.folder).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+    };
+    try { await Promise.all([xl(), fl()]); PX.at = Date.now(); PX.err = ''; } catch (e) { PX.err = e.message; } finally { PX.busy = null; }
+  })());
+}
+const prStChip = (s) => (s ? `<span class="chip ${/요청|진행|대기/.test(s) ? 'line' : /완료|보유/.test(s) ? 'green' : /필요/.test(s) ? 'amber' : 'line'}">${esc(s)}</span>` : '');
+function prXlHtml() {
+  const W = [[/^no/i, 72], [/담당/, 92], [/제출 ?서류/, 210], [/준비 ?방법/, 230], [/비고/, 170], [/필요사항/, 300], [/완료/, 118], [/날인/, 200]];
+  // 보는 순서: 상태를 먼저(번호, 제출 서류, 완료 여부, 남은 날인, 필요사항), 나머지는 엑셀 순서대로 뒤에
+  const O = [/^no/i, /제출 ?서류/, /완료/, /날인/, /필요사항/], rk = (n) => { const i = O.findIndex((re) => re.test(n)); return i < 0 ? 9 : i; };
+  const cols = [...PX.cols].sort((a, b) => rk(a.n) - rk(b.n) || a.c - b.c);
+  const w = (n) => (W.find(([re]) => re.test(n)) || [, 140])[1], sum = cols.reduce((a, x) => a + w(x.n), 0);
+  const cell = (x, o) => (x.c === PX.cs ? prStChip(o[x.c]) : esc(o[x.c] || ''));
+  return PX.secs.map((s) => `<section class="card pr-sec"><div class="card-head"><h2>${esc(s.title)}</h2><span class="pr-dn">${s.rows.length}건</span></div>
+      <div class="pr-scroll"><table class="pr-x" style="min-width:${sum}px"><colgroup>${cols.map((x) => `<col style="width:${w(x.n)}px">`).join('')}</colgroup>
+        <thead><tr>${cols.map((x) => `<th>${esc(x.n)}</th>`).join('')}</tr></thead>
+        <tbody>${s.rows.map((o) => `<tr>${cols.map((x) => `<td>${cell(x, o)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('')
+    + (PX.etc.length ? `<section class="card pr-sec"><div class="card-head"><h2>표 아래 메모</h2></div><ul class="pr-xe">${PX.etc.map((a) => `<li>${a.map((t) => `<span>${esc(t)}</span>`).join('')}</li>`).join('')}</ul></section>` : '');
+}
+function prFileHtml() {
+  const by = new Map(), rest = [];
+  PX.files.forEach((f, i) => { const m = /^no\.?\s*(\d+)\s*/i.exec(f.name); if (!m) { rest.push(i); return; } const n = Number(m[1]); by.set(n, [...(by.get(n) || []), i]); });
+  const btn = (i) => `<button type="button" class="pr-f" data-pf="${i}">${ico('file', 'sm')}<span>${esc(PX.files[i].name.replace(/^no\.?\s*\d+\s*/i, ''))}</span></button>`;
+  const nums = [...PX.nums, ...[...by.keys()].filter((n) => !PX.nums.some((x) => x.n === n)).map((n) => ({ n, docs: [], st: [] }))].sort((a, b) => a.n - b.n);
+  const have = nums.filter((x) => by.has(x.n)).length;
+  return `<section class="card pr-sec"><div class="card-head"><h2>번호별 파일</h2><span class="pr-dn">파일 있는 번호 ${have}/${nums.length}, 파일 ${PX.files.length}개</span></div>
+    <div class="pr-scroll"><table class="pr-x pr-xf"><colgroup><col style="width:72px"><col style="width:30%"><col style="width:140px"><col></colgroup>
+      <thead><tr><th>번호</th><th>제출 서류</th><th>완료 여부</th><th>제출본 파일</th></tr></thead>
+      <tbody>${nums.map((x) => `<tr><td>${x.n}</td><td>${x.docs.map(esc).join('<br>') || '–'}</td><td><div class="pr-sts">${x.st.map(prStChip).join('')}</div></td><td>${(by.get(x.n) || []).map(btn).join('') || '<span class="pr-nof">파일 없음</span>'}</td></tr>`).join('')}
+      ${rest.length ? `<tr><td>–</td><td>번호 없는 파일</td><td></td><td>${rest.map(btn).join('')}</td></tr>` : ''}</tbody></table></div></section>`;
+}
+function prFvBody(L, fv) {
+  if (!PX.at) return `<section class="card pr-sec"><div class="empty">${esc(PX.err || '불러오는 중…')}</div></section>`;
+  const m = PX.meta, bar = `<div class="pr-xbar"><span>${m ? `엑셀 수정 ${prWhen(m.lastModifiedDateTime)}${m.lastModifiedBy?.user?.displayName ? ` ${esc(m.lastModifiedBy.user.displayName.split('/')[0])}` : ''}` : ''}</span>
+    ${m ? `<a class="btn sm" href="${esc(m.webUrl)}" target="_blank" rel="noopener noreferrer">${ico('ext', 'sm')}<span>엑셀 열기</span></a>` : ''}${L.fileDir ? `<a class="btn sm" href="${esc(prFolder(L.fileDir))}">${ico('folder', 'sm')}<span>제출본 폴더</span></a>` : ''}</div>`;
+  return `${PX.err ? `<div class="pr-src">${esc(PX.err)}</div>` : ''}${bar}${fv === 'xl' ? prXlHtml() : prFileHtml()}`;
+}
+const prFvBar = (L, fv) => (L.xlsx || L.fileDir ? `<div class="deal-sub pr-fv" role="group" aria-label="보기">${PR_FVIEWS.filter(([k]) => k === 'list' || (k === 'xl' ? L.xlsx : L.fileDir)).map(([k, n]) => `<button type="button" data-fv="${k}" class="${k === fv ? 'on' : ''}" aria-pressed="${k === fv}">${n}</button>`).join('')}</div>` : '');
+// 보기 단추와 파일 단추. 엑셀, 파일 보기는 받은 지 30초가 지났으면 다시 읽어 그린다
+function prFvWire(root, L, fv) {
+  root.querySelectorAll('[data-fv]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.fv === fv || (prDirty() && !confirm('쓰던 내용이 저장되지 않습니다. 이동할까요?'))) return;
+    PR.edit = null; PR.draft = ''; PR.dedit = null; viewSet('prep.fview', b.dataset.fv); prDraw(); $(`[data-fv="${b.dataset.fv}"]`, $('#pr-root'))?.focus({ preventScroll: true });
+  }));
+  if (fv === 'list') return;
+  root.querySelectorAll('[data-pf]').forEach((b) => b.addEventListener('click', () => { const f = PX.files[b.dataset.pf]; if (flKind(f)) flPreview(f); else window.open(f.webUrl, '_blank', 'noopener'); }));
+  if (!PX.busy && Date.now() - PX.at > 30000 && !(PX.err && Date.now() - (PX.tryAt || 0) < 30000)) { PX.tryAt = Date.now(); prXlLoad(L).then(() => { if (prOn() && $('#pr-root')?.dataset.key === root.dataset.key) prDraw(); }); }
+}
+
 function renderPrep(host, key) {
   host.innerHTML = `<div id="pr-root" data-key="${key}"><div class="page-head"><h1>${esc(CRUMB[key])}</h1></div><section class="card"><div class="empty">불러오는 중…</div></section></div>`;
   if (PR.loaded) prDraw();
@@ -205,7 +292,7 @@ function prDraw() {
     <div class="pr-who co"><div class="pr-who-h"><b>회사 서류</b>${co.mine ? `<span>내 담당 ${co.mine}건 남음</span>` : ''}</div>
       <div class="pr-who-n"><b>${co.done}</b> / ${co.n}</div>${prBar(co.done, co.n)}</div>
   </section>`;
-  const hide = prHideOn(key); PR.hideNow = hide;
+  const hide = prHideOn(key), fv = prFv(L); PR.hideNow = hide;
   let secs = byDay ? prDays(L, me, hide) : L.sections.map((sec, si) => {
     const items = hide ? sec.items.filter((it) => !prItemDone(L, sec, it)) : sec.items;
     if (hide && !items.length) return '';
@@ -231,9 +318,10 @@ function prDraw() {
   if (hide && !/class="card pr-sec/.test(secs)) secs += '<section class="card pr-sec"><div class="empty">남은 서류 없음</div></section>';
   root.innerHTML = `<div class="page-head"><h1>${esc(L.title)}</h1>
       ${L.date ? `<span class="chip ${dd < 0 ? '' : dd <= 14 ? 'red' : 'blue'}">${esc(L.event || '')} ${prMD(L.date)}${dd > 0 ? ` D-${dd}` : dd === 0 ? ' 오늘' : ''}</span>` : ''}
-      <div class="tools">${L.byDate ? `<div class="seg pr-view" role="group" aria-label="보기">${[['date', '날짜별'], ['doc', '서류별']].map(([k, l]) => `<button type="button" data-view="${k}" class="${(byDay ? 'date' : 'doc') === k ? 'on' : ''}" aria-pressed="${(byDay ? 'date' : 'doc') === k}">${l}</button>`).join('')}</div>` : ''}<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>${L.folder ? `<a class="btn sm" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
-    ${sum}${secs}
-    ${L.src ? `<div class="pr-src">목록 근거: ${esc(L.src)}</div>` : ''}`;
+      <div class="tools">${L.byDate ? `<div class="seg pr-view" role="group" aria-label="보기">${[['date', '날짜별'], ['doc', '서류별']].map(([k, l]) => `<button type="button" data-view="${k}" class="${(byDay ? 'date' : 'doc') === k ? 'on' : ''}" aria-pressed="${(byDay ? 'date' : 'doc') === k}">${l}</button>`).join('')}</div>` : ''}${fv === 'list' ? `<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>` : ''}${L.folder ? `<a class="btn sm" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
+    ${prFvBar(L, fv)}${fv === 'list' ? sum + secs : prFvBody(L, fv)}
+    ${L.src && fv === 'list' ? `<div class="pr-src">목록 근거: ${esc(L.src)}</div>` : ''}`;
+  prFvWire(root, L, fv);
 
   root.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { prViewSet(key, b.dataset.view); prDraw(); }));
   $('[data-hide]', root)?.addEventListener('click', () => { viewSet(`prep.hide.${key}`, !hide); prDraw(); $('[data-hide]', root)?.focus({ preventScroll: true }); });
