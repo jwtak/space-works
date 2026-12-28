@@ -1,6 +1,6 @@
-/* UNIVERSE WORKS — 딜소싱 › 타깃 › 소비재(#deals/cons)·IPO 앵글(#deals/deep, 옛 딥테크) 두 화면 (2026-11-16 사용자 요청)
-   소비재: 화장품·향수·탈취제·방향제 같은 소비재 회사(영업이익 20～30억 이상). IPO 앵글: 기술 기반의 젊은 창업자가 세운 비상장사(시리즈 B 이상)를 산업별로 보고 상장이 가까운 순으로 정렬.
-   IPO 앵글(2026-12-28): 화면 이름만 바꾸고 화면 키 deep, 자료 파일, 파이프라인 출처와 팩트시트 라벨 '딥테크'(TG_CFG.title)는 그대로. 산업은 자료의 inds(없으면 cats), 창업자 나이와 기술 창업자는 founder, 상장 준비는 ipo.
+/* UNIVERSE WORKS — 딜소싱 › 타깃 › 소비재(#deals/cons)·영 딥테크(#deals/deep, 옛 딥테크) 두 화면 (2026-11-16 사용자 요청)
+   소비재: 화장품·향수·탈취제·방향제 같은 소비재 회사(영업이익 20～30억 이상). 영 딥테크: 기술 기반의 젊은 창업자가 세운 비상장사(시리즈 B 이상)를 산업별로 보고 상장이 가까운 순으로 정렬.
+   영 딥테크(2026-12-28): 화면 이름만 바꾸고 화면 키 deep, 자료 파일, 파이프라인 출처와 팩트시트 라벨 '딥테크'(TG_CFG.title)는 그대로. 산업은 자료의 inds(없으면 cats), 창업자 나이와 기술 창업자는 founder, 상장 준비는 ipo.
    딜레이더가 회사 OneDrive SPACE WORKS/data/consumer.json·deeptech.json 을 올린다(이 화면은 읽기만, 형식은 딜레이더 CONTRACT_tgt.md · 메인 세션 tgt_contract.md).
    컨택 상태·메모는 다른 딜소싱 화면과 같은 data/radar_marks.json(key = item.id 'cons:…'·'deep:…', tab = cons·deep). 저장·합치기는 pe.js 와 같은 방식.
    진입: renderCons(host)·renderDeep(host) — host 안에만 그린다. 다른 화면에서 한 회사를 펼쳐 열 때: tgtFocus(ref)가 돌려준 주소로 이동.
@@ -17,7 +17,7 @@ const tgDoneCls = (st) => (st === TG_DONE ? ' ct-done' : '');
 // 화면별 설정: 자료 파일, title = 파이프라인 출처·PP_TABS 이름, label = 화면에 보이는 이름, 기준일이 며칠 넘게 지나면 빨간 글씨인지
 const TG_CFG = {
   cons: { file: 'data/consumer.json', title: '소비재', label: '소비재', stale: 2 },
-  deep: { file: 'data/deeptech.json', title: '딥테크', label: 'IPO 앵글', stale: 8 },
+  deep: { file: 'data/deeptech.json', title: '딥테크', label: '영 딥테크', stale: 8 },
 };
 const TG_CSORT = [['op', '영업이익순'], ['rev', '매출순'], ['opm', 'OPM순'], ['cagr', '성장률순']];
 const TG_DSORT = [['ipo', '상장 가까운 순'], ['inv', '누적 투자순'], ['round', '최근 라운드순'], ['age', '창업자 나이순']];
@@ -146,7 +146,7 @@ function tgNorm(k, raw) {
   };
 }
 
-// IPO 앵글 산업(자료 inds 순서 그대로, 없으면 분류를 하나씩). 회사마다 해당 산업 키를 x.inds에 적고, 어느 산업에도 안 드는 회사는 '그 밖'(etc)
+// 영 딥테크 산업(자료 inds 순서 그대로, 없으면 분류를 하나씩). 회사마다 해당 산업 키를 x.inds에 적고, 어느 산업에도 안 드는 회사는 '그 밖'(etc)
 function tgInds(raw, cats, items) {
   const l = tgArr(raw).map((d) => ({ key: tgStr(d.key), name: tgStr(d.name) || tgStr(d.key), cats: tgList(d.cats), report: tgStr(d.report) })).filter((d) => d.key);
   if (!l.length) { items.forEach((x) => { x.inds = x.tags; }); return cats.map((c) => ({ key: c, name: c, cats: [c], report: '' })); }
@@ -404,7 +404,7 @@ function tgConsRow(x, y) {
     </div>${open ? tgDetail('cons', x) : ''}</div>`;
 }
 
-/* IPO 앵글: 회사 | 창업자 | 투자 단계 | 누적 투자 | 상장 준비 | 최근 매출 | 컨택 상태(tgt.css .tgt-deep). 1000보다 좁으면 누적 투자와 최근 매출(rd-c2)을 회사 칸 보조 줄로, 700보다 좁거나 폰이면 수치 칸(pe-mg)으로 */
+/* 영 딥테크: 회사 | 창업자 | 투자 단계 | 누적 투자 | 상장 준비 | 최근 매출 | 컨택 상태(tgt.css .tgt-deep). 1000보다 좁으면 누적 투자와 최근 매출(rd-c2)을 회사 칸 보조 줄로, 700보다 좁거나 폰이면 수치 칸(pe-mg)으로 */
 const tgDeepHead = () => `<div class="ipo-head ipo-cols"><div>회사${tgCnt('deep')}</div><div>창업자</div><div>투자 단계</div><div class="rd-c2">누적 투자</div><div>상장 준비</div><div class="rd-c2">최근 매출</div><div class="rd-h-st">컨택 상태</div></div>`;
 const tgFdKind = (x) => { const y = x.young === true, t = x.founder?.tech === true; return y || t ? `${y ? '젊은 ' : ''}${t ? '기술 ' : ''}창업자` : ''; };
 // 칸 아래 보조 값들: 값 단위로만 줄이 바뀌게
@@ -537,7 +537,7 @@ function tgSummary(k) {
   return parts.join('') + bad.join('');
 }
 
-/* 맨 위 산업 줄(소비재는 분류 줄): 이름과 회사 수, 고른 것만 연한 파랑 칸. 회사가 없는 산업은 숨김. IPO 앵글은 산업을 고르면 오른쪽(좁으면 아랫줄)에 산업보고서와 주목 기업 링크 */
+/* 맨 위 산업 줄(소비재는 분류 줄): 이름과 회사 수, 고른 것만 연한 파랑 칸. 회사가 없는 산업은 숨김. 영 딥테크는 산업을 고르면 오른쪽(좁으면 아랫줄)에 산업보고서와 주목 기업 링크 */
 const tgCatOf = (k, x) => (k === 'cons' ? x.tags : x.inds);
 // 지금 고른 산업의 회사(관심 없음 뺌). 요약 줄의 컨택 수에 쓴다
 function tgCatItems(k) { const c = tgS[k].v.cat; return tgFv(tgS[k].data?.items || [])[0].filter((x) => !c || tgCatOf(k, x).includes(c)); }
@@ -796,7 +796,7 @@ function tgFlush(leave) {
   if (id != null) tgSetNote(id, el.value);
 }
 window.addEventListener('hashchange', () => tgFlush(true));
-// 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·IPO 앵글 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
+// 관심 없음을 켜고 끄거나 처음 읽었을 때: 소비재·영 딥테크 화면이 열려 있으면 보던 자리를 지킨 채 목록을 다시 그린다
 window.addEventListener('fv-change', () => {
   const b = tgS.host?.isConnected && tgS[tgS.k]?.data && tgS.host.querySelector('#tg-body');
   if (b) { tgCondDraw(); tgHold(b, null, tgDraw); }
