@@ -31,6 +31,12 @@
   #tg-root.tgt-deep .ipo-cols { grid-template-columns: minmax(0, 1.9fr) repeat(5, minmax(0, 1fr)) 100px; }
   /* 1000보다 좁으면 최대주주(IPO 앵글은 누적 투자·최근 매출) 칸(rd-c2)을 접고 회사 칸 보조 줄로 */
   @container (max-width: 999px) {
+    /* 요청사항 칸이 열려 좁을 때도 산업 단추와 검색 줄이 각각 한 줄에 들어가게. 산업 링크는 단추 아래 줄로 */
+    #tg-root.tgt-deep .ipo-filter > .ipo-search { flex-basis: 180px; }
+    #tg-root .tgt-inds { flex-wrap: wrap; gap: 0; padding-right: 0; }
+    #tg-root .tgt-inds > .in-gps { gap: 4px; padding-right: 24px; }
+    #tg-root .tgt-inds > .in-gps button { padding: 0 8px; }
+    #tg-root .tgt-indl { padding: 0 24px 12px 16px; }
     .tgt-cons .ipo-cols { grid-template-columns: 80px repeat(3, minmax(0, 1fr)) 100px; }
     #tg-root.tgt-cons .ipo-cols { grid-template-columns: 88px minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) 100px; }
     #tg-root.tgt-deep .ipo-cols { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) 100px; }

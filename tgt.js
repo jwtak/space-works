@@ -542,7 +542,7 @@ function tgIndHtml() {
 function tgFilterHtml(k) {
   const s = tgS[k].v, d = tgS[k].data, cats = [['', '전체'], ...(d?.cats || []).map((c) => [c, c])];
   if (k === 'deep') { if (d && s.cat && !d.inds.some((x) => x.key === s.cat)) s.cat = ''; } else if (s.cat && !cats.some(([c]) => c === s.cat)) cats.push([s.cat, s.cat]); // 자료에서 빠진 분류를 고른 채로 남아 있으면 풀 수 있게
-  const search = `<div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="tg-q" type="search" placeholder="${k === 'cons' ? '회사, 브랜드, 대표, 주주로 검색' : '회사, 기술, 창업자, 주관사로 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>`;
+  const search = `<div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="tg-q" type="search" placeholder="${k === 'cons' ? '회사, 브랜드, 대표, 주주로 검색' : '회사, 기술, 창업자로 검색'}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>`;
   const sel = `<select class="select" id="tg-sort" aria-label="정렬">${(k === 'cons' ? TG_CSORT : TG_DSORT).map(([v, l]) => `<option value="${v}"${s.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   const tg = (f, l) => `<button type="button" data-tg-tg="${f}" class="${s[f] ? 'on' : ''}" aria-pressed="${!!s[f]}">${l}</button>`;
   if (k === 'cons' && typeof FF_RG === 'object') FF_RG['tg-cons'] = { st: () => tgS.cons.v, apply: () => { tgViewSave('cons'); tgDraw(); } };
