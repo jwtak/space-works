@@ -61,7 +61,7 @@ function mcNorm(r) {
       latest: mcArr(v.latest).map((l) => ({ date: mcDay(l.date), title: mcStr(l.title), url: mcHttp(l.url) })).filter((l) => l.title),
       rec: v.record && typeof v.record === 'object' ? { n: mcN(v.record.n), rate: mcN(v.record.rate), note: mcStr(v.record.note), url: mcHttp(v.record.url) } : null })).filter((v) => v.who),
     outs: mcArr(r.outlooks).map((o) => ({ org: mcStr(o.org), kind: mcStr(o.kind), item: mcStr(o.item), basis: mcStr(o.basis), y26: mcN(o.y2026), y27: mcN(o.y2027), low: mcN(o.low), high: mcN(o.high), unit: mcStr(o.unit), prev: mcN(o.prev), prevAt: mcMon(o.prev_date), date: mcMon(o.date), title: mcStr(o.title), url: mcHttp(o.url), note: mcStr(o.note) })).filter((o) => o.org && o.item),
-    claims: mcArr(r.claims).map((c, i) => ({ id: mcStr(c.id) || `c${i}`, who: mcStr(c.who), date: mcDay(c.date), claim: mcStr(c.claim), url: mcAt(c.url, c.t), t: mcStr(c.t), verdict: mcStr(c.verdict) || '확인 불가', result: mcStr(c.result), method: mcStr(c.method), caveat: mcStr(c.caveat),
+    claims: mcArr(r.claims).map((c, i) => ({ id: mcStr(c.id) || `c${i}`, who: mcStr(c.who), date: mcDay(c.date), claim: mcStr(c.claim), title: mcStr(c.title), url: mcAt(c.url, c.t), t: mcStr(c.t), verdict: mcStr(c.verdict) || '확인 불가', result: mcStr(c.result), method: mcStr(c.method), caveat: mcStr(c.caveat),
       table: c.table && Array.isArray(c.table.head) && Array.isArray(c.table.rows) && c.table.rows.length ? c.table : null, chart: c.chart && Array.isArray(c.chart.x) && c.chart.x.length && mcArr(c.chart.series).length ? c.chart : null,
       src: mcArr(c.src).map((s) => ({ title: mcStr(s.title), url: mcHttp(s.url) })).filter((s) => s.title || s.url) })).filter((c) => c.claim),
     calls: mcArr(r.calls).map((c) => ({ who: mcStr(c.who), date: mcDay(c.date), text: mcStr(c.text), by: mcDay(c.check_by), how: mcStr(c.how), status: mcStr(c.status) || '열림', note: mcStr(c.note), url: mcHttp(c.url) })).filter((c) => c.text),
@@ -73,8 +73,8 @@ function mcSumNorm(s) {
   if (!s || typeof s !== 'object') return null;
   const o = {
     at: mcStr(s.at), head: mcStr(s.headline), orgs: mcN(s.orgs),
-    ahead: mcArr(s.ahead).map((a) => ({ when: mcStr(a.when), text: mcStr(a.text), who: mcWho(a.who), alt: a.alt && mcStr(a.alt.text) ? { text: mcStr(a.alt.text), who: mcWho(a.alt.who) } : null })).filter((a) => a.text),
-    people: mcArr(s.people).map((p) => { const checks = mcArr(p.checks).map((c) => ({ id: mcStr(c.id), v: mcStr(c.verdict), text: mcStr(c.text) })).filter((c) => c.text || c.v), n = p.checked && typeof p.checked === 'object' ? p.checked : null;
+    ahead: mcArr(s.ahead).map((a) => ({ when: mcStr(a.when), short: mcStr(a.short), dirs: mcArr(a.dirs).map((d) => ({ what: mcStr(d.what), dir: mcStr(d.dir) })).filter((d) => d.what && MC_ARROW[d.dir]), claims: (Array.isArray(a.claims) ? a.claims : []).map(mcStr).filter(Boolean), text: mcStr(a.text), who: mcWho(a.who), alt: a.alt && mcStr(a.alt.text) ? { text: mcStr(a.alt.text), who: mcWho(a.alt.who) } : null })).filter((a) => a.text),
+    people: mcArr(s.people).map((p) => { const checks = mcArr(p.checks).map((c) => ({ id: mcStr(c.id), v: mcStr(c.verdict), title: mcStr(c.title), text: mcStr(c.text) })).filter((c) => c.text || c.v), n = p.checked && typeof p.checked === 'object' ? p.checked : null;
       return { who: mcStr(p.who), text: mcStr(p.text), past: p.past && mcN(p.past.n) ? { n: mcN(p.past.n), ok: mcN(p.past.ok), rate: mcN(p.past.rate) } : null, checks, n: MC_VERDICTS.map(([k]) => [k, n ? mcN(n[k]) || 0 : checks.filter((c) => c.v === k).length]).filter((x) => x[1]) }; }).filter((p) => p.who && p.text),
     agree: mcArr(s.agree).map((a) => ({ text: mcStr(a.text), who: mcWho(a.who) })).filter((a) => a.text),
     nums: mcArr(s.numbers).map((n) => ({ item: mcStr(n.item), basis: mcStr(n.basis), unit: mcStr(n.unit), ref: n.ref && mcN(n.ref.v) != null ? { label: mcStr(n.ref.label), v: mcN(n.ref.v), at: mcDay(n.ref.asof) } : null, mid: mcN(n.mid), low: mcN(n.low), high: mcN(n.high), n: mcN(n.n) })).filter((n) => n.item && n.mid != null),
@@ -138,29 +138,41 @@ function mcOld(k) {
 }
 
 /* ---------- 0. 요약 ---------- */
-// 사람마다 데이터로 확인한 결과. 셋까지 적고 나머지는 주장 검증에서 그 사람만
-function mcSumCheck(p) {
-  const pa = p.past, past = pa && (pa.rate != null || pa.ok != null) ? `<p class="mc-pa">지난 전망 ${pa.n.toLocaleString('ko-KR')}건 ${pa.rate != null ? `적중률 ${mcNum(pa.rate)}%` : `중 맞음 ${pa.ok}`}</p>` : '';
-  if (!p.n.length && !p.checks.length) return `${past}<span class="mk-dim">검증한 주장 없음</span>`;
-  const has = (id) => id && mcS.data.claims.some((c) => c.id === id), all = p.n.reduce((a, x) => a + x[1], 0), l = p.checks.slice(0, 3), rest = Math.max(all, p.checks.length) - l.length;
-  return `${past}<div class="mc-cks">${p.n.map(([k, n]) => `<span class="mc-chip ${MC_VERDICTS.find((v) => v[0] === k)[1]}">${k} ${n}</span>`).join('')}</div>
-    ${l.map((c) => { const t = `<b>${esc(c.v)}</b> ${esc(c.text)}`; return has(c.id) ? `<a class="mc-ck" href="#market/macro/claims/${esc(encodeURIComponent(c.id))}" data-mc-claim="${esc(c.id)}">${t}</a>` : `<span class="mc-ck">${t}</span>`; }).join('')}${rest > 0 && l.length ? `<a class="mc-ck more" href="#market/macro/claims" data-mc-cwho="${esc(p.who)}">나머지 ${rest}건</a>` : ''}`;
+// 누르면 펼쳐지는 한 줄(12/29 사용자 "주장을 먼저 써놓고, 그 주장을 누르면 그게 맞는지 틀리는지가 나와야"). 줄에는 주장만, 판정과 근거는 펼친 칸에
+const MC_DIRW = { '연준 금리': { 상승: '인상', 하락: '인하', 보합: '동결' }, 유동성: { 상승: '증가', 하락: '감소', 보합: '유지' } };
+const mcDir = (d) => { const a = MC_ARROW[d.dir]; return `<span class="mc-st ${a[0]}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${a[1]}"/></svg>${esc(d.what)} ${esc(MC_DIRW[d.what]?.[d.dir] || d.dir)}</span>`; };
+function mcAc(id, head, body) {
+  const open = mcS.open.has(id);
+  return `<div class="mc-ac${open ? ' open' : ''}"><button type="button" class="mc-ac-h" data-mc-ac="${esc(id)}" aria-expanded="${open}"><span class="tx">${head}</span>${ico('right', 'sm')}</button><div class="mc-ac-b"${open ? '' : ' hidden'}>${body}</div></div>`;
 }
+// 주장 하나의 확인 결과 한 줄(요약 checks의 짧은 글, 없으면 주장 검증의 결과)
+const mcCheckOf = (id) => { const c = mcS.data.claims.find((x) => x.id === id); if (!c) return null; const k = (mcS.data.sum?.people || []).flatMap((p) => p.checks).find((x) => x.id === id); return { ...c, short: k?.text || c.result }; };
+const mcFull = (c) => `<a class="mc-full" href="#market/macro/claims/${esc(encodeURIComponent(c.id))}" data-mc-claim="${esc(c.id)}">그림과 계산 방법</a>`;
+function mcAheadRow(a) {
+  const ck = a.claims.map(mcCheckOf).filter(Boolean), who = (l) => l.map(esc).join(', ');
+  return mcAc(`a:${a.when}`, `<small>${esc(a.when)}</small><b>${esc(a.short || a.text)}</b>${a.dirs.length ? `<span class="mc-dirs">${a.dirs.map(mcDir).join('')}</span>` : ''}`,
+    `${a.short ? `<p>${esc(a.text)}</p>` : ''}${a.who.length ? `<p class="by">${who(a.who)}</p>` : ''}
+      ${ck.length ? `<h4>근거를 과거 데이터로 확인한 결과</h4>${ck.map((c) => `<div class="mc-ev">${mcChip(MC_VERDICTS, c.verdict)}<div><b>${esc(c.title || c.claim)}</b><p>${esc(c.short)}</p>${mcFull(c)}</div></div>`).join('')}` : ''}
+      ${a.alt ? `<h4>다른 견해</h4><p>${esc(a.alt.text)}</p>${a.alt.who.length ? `<p class="by">${who(a.alt.who)}</p>` : ''}` : ''}`);
+}
+const mcClaimRow = (id) => { const c = mcCheckOf(id); return c ? mcAc(`q:${id}`, `<b>${esc(c.title || c.claim)}</b><small>${esc(c.who)}</small>`, `<div class="mc-ev">${mcChip(MC_VERDICTS, c.verdict)}<div><p>${esc(c.short)}</p>${mcFull(c)}</div></div>`) : ''; };
 function mcSumHtml() {
   const s = mcS.data.sum; if (!s) return mcWait;
   const ppl = s.people.length || mcS.data.views.length, by = [ppl ? `해설자 ${ppl}명` : '', s.orgs ? `기관 ${s.orgs}곳` : ''].filter(Boolean).join('과 ');
   const t = mcToday(), next = mcS.data.cal.filter((c) => c.date >= t).slice(0, 3), who = (l) => l.map(esc).join(', ');
   const has = (i) => mcS.data.outs.some((o) => o.item === i), ref = mcUniq(s.nums.map((n) => n.ref?.label)), rl = ref.includes('지금') || ref.length !== 1 ? '지금' : ref[0];
   const val = (v, u) => (/^%/.test(u) || Math.abs(v) < 100 ? mcVal(v, u) : `${mcNum(v, 0, 0)}${u}`), at = mcUniq(s.nums.map((n) => n.ref?.at)).sort(); // 지수와 환율은 정수로
-  const left = `${s.ahead.length ? `<h3 class="mc-h3">앞으로의 전망</h3><table class="mc-t mc-sa"><thead><tr><th class="v">시기</th><th>전망</th><th class="w">누가</th></tr></thead><tbody>${s.ahead.map((a) => `<tr class="mc-r"><td class="v">${esc(a.when) || MC_NA}</td><td class="cl">${esc(a.text)}${a.alt ? `<small><b>다른 견해</b> ${esc(a.alt.text)}${a.alt.who.length ? `<span>${who(a.alt.who)}</span>` : ''}</small>` : ''}</td><td class="w">${who(a.who) || MC_NA}</td></tr>`).join('')}</tbody></table>` : ''}
-      ${s.people.length ? `<h3 class="mc-h3">주장 요약</h3><table class="mc-t mc-sp"><thead><tr><th class="nm">사람</th><th>핵심 주장</th><th>데이터로 확인</th></tr></thead><tbody>${s.people.map((p) => `<tr class="mc-r"><td class="nm"><b>${esc(p.who)}</b></td><td class="cl">${esc(p.text)}</td><td class="ck">${mcSumCheck(p)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  // 과거 주장은 전망의 근거로 이미 나온 것을 뺀 나머지에서 다섯, 전체는 주장 검증 구역에
+  const used = new Set(s.ahead.flatMap((a) => a.claims)), cl = mcS.data.claims, five = [...cl.filter((c) => !used.has(c.id)), ...cl.filter((c) => used.has(c.id))].slice(0, 5);
+  const left = `${s.ahead.length ? `<h3 class="mc-h3">앞으로의 전망</h3><div class="mc-acs">${s.ahead.map(mcAheadRow).join('')}</div>` : ''}
+      ${five.length ? `<h3 class="mc-h3">과거 데이터로 확인한 주장</h3><div class="mc-acs">${five.map((c) => mcClaimRow(c.id)).join('')}</div>${cl.length > five.length ? `<a class="btn ghost sm mc-all" href="${mcHash('claims')}" data-mc-go="claims">주장 ${cl.length}개 전체${ico('right', 'sm')}</a>` : ''}` : ''}`;
   const right = `${s.nums.length ? `<h3 class="mc-h3">2027년 숫자</h3><table class="mc-t mc-st2 mc-sn"><thead><tr><th class="nm">항목</th><th>${esc(rl)}</th><th>중간값</th><th class="rg">범위</th></tr></thead><tbody>${s.nums.map((n) => {
     const sm = [n.basis, n.n ? `${n.n}곳` : ''].filter(Boolean).join(', '), nm = `<b>${esc(n.item)}</b>${sm ? `<small>${esc(sm)}</small>` : ''}`;
     return `<tr${has(n.item) ? ` class="can" data-mc-num="${esc(n.item)}"` : ''}><td class="nm">${has(n.item) ? `<a class="mc-a" href="${mcHash('outlooks')}">${nm}</a>` : nm}</td><td>${n.ref ? `${esc(val(n.ref.v, n.unit))}${n.ref.label && n.ref.label !== rl ? `<small>${esc(n.ref.label)}</small>` : ''}` : MC_NA}</td><td><strong>${esc(val(n.mid, n.unit))}</strong></td><td class="rg">${n.low != null && n.high != null ? esc(mcBand(n.low, n.high, /^%/.test(n.unit) ? n.unit : '')) : MC_NA}</td></tr>`;
   }).join('')}</tbody></table>${at.length ? `<p class="mc-foot">지금 값은 ${mcUniq([at[0], at[at.length - 1]]).map(mcDt).join('에서 ')} 기준</p>` : ''}` : ''}
       ${s.agree.length ? `<h3 class="mc-h3">같이 보는 것</h3><ul class="mc-ul">${s.agree.map((a) => `<li>${esc(a.text)}${a.who.length ? `<span class="mc-src">${who(a.who)}</span>` : ''}</li>`).join('')}</ul>` : ''}
       ${next.length ? `<h3 class="mc-h3">다음 일정</h3><ul class="mc-nx">${next.map((c) => `<li><span>${mcDt(c.date)} ${mcWd(c.date)}</span>${esc(c.text)}</li>`).join('')}</ul>` : ''}`;
-  const L = s.ahead.length || s.people.length, R = s.nums.length || s.agree.length || next.length;
+  const L = s.ahead.length || five.length, R = s.nums.length || s.agree.length || next.length;
   return `${s.head ? `<p class="mc-lead">${esc(s.head)}</p>` : ''}${by ? `<p class="mc-by">${by}의 전망을 묶음</p>` : ''}
     <div class="mc-sum${L && R ? ' two' : ''}">${L ? `<div>${left}</div>` : ''}${R ? `<div>${right}</div>` : ''}</div>`;
 }
@@ -315,7 +327,8 @@ function mcClaimMore(c) {
   const cell = (v) => (typeof v === 'number' ? mcNum(v) : esc(mcStr(v)) || '-'), n = c.table ? c.table.head.length : 0;
   const tbl = c.table ? `<div class="mk-scroll"><table class="mc-t mc-st2" style="min-width:${120 + (n - 1) * 88}px"><thead><tr>${c.table.head.map((h) => `<th>${esc(mcStr(h))}</th>`).join('')}</tr></thead><tbody>${c.table.rows.filter(Array.isArray).map((r) => `<tr>${Array.from({ length: n }, (_, i) => `<td>${cell(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const ch = c.chart ? mcChart(c.chart) : '', line = (h, t) => (t ? `<dt>${h}</dt><dd>${t}</dd>` : '');
-  return `<tr class="mc-x"><td colspan="5"><div class="mc-xb">
+  return `<tr class="mc-x"><td colspan="3"><div class="mc-xb">
+      <div class="mc-vd">${mcChip(MC_VERDICTS, c.verdict)}<p>${esc(c.result)}</p></div>${c.title ? `<p class="mc-ct">원래 주장: ${esc(c.claim)}</p>` : ''}
       ${tbl || ch ? `<div class="mc-two${tbl && ch && n < 6 ? ' two' : ''}">${ch}${tbl}</div>` : ''}
       <dl class="mc-dl">${line('방법', esc(c.method))}${line('한계', esc(c.caveat))}${line('출처', c.src.map((s) => mcLink(s.url, esc(s.title || s.url))).join(''))}${line('발언', c.url ? mcLink(c.url, mcSay(c)) : '')}</dl>
       <button type="button" class="btn sm" data-mc-copy="claims/${esc(encodeURIComponent(c.id))}">${ico('link', 'sm')}이 주장 링크 복사</button></div></td></tr>`;
@@ -328,10 +341,10 @@ function mcClaimsHtml() {
   const list = base.filter((c) => !mcS.f.verdict || c.verdict === mcS.f.verdict);
   const row = (c) => {
     const open = mcS.open.has(`c:${c.id}`);
-    return `<tr class="mc-r can${open ? ' open' : ''}" data-mc-row="c:${esc(c.id)}"><td class="ch">${mcChip(MC_VERDICTS, c.verdict)}</td><td class="cl"><b>${esc(c.claim)}</b></td><td class="rs">${esc(c.result) || MC_NA}</td><td class="w">${esc(c.who)}<small>${mcDt(c.date)}</small></td><td class="x">${mcTog(open, '확인 내용')}</td></tr>${open ? mcClaimMore(c) : ''}`;
+    return `<tr class="mc-r can${open ? ' open' : ''}" data-mc-row="c:${esc(c.id)}"><td class="cl"><b>${esc(c.title || c.claim)}</b></td><td class="w">${esc(c.who)}<small>${mcDt(c.date)}</small></td><td class="x">${mcTog(open, '확인 내용')}</td></tr>${open ? mcClaimMore(c) : ''}`;
   };
   return `<div class="sub-row mc-sr">${mcTabs('mc-ver', [['', '전체', base.length], ...vs], mcS.f.verdict, '판정')}${mcSel('mc-cwho', ppl, mcS.f.cwho, '주장한 사람')}</div>
-    <table class="mc-t mc-claims"><thead><tr><th class="ch">판정</th><th>주장</th><th>확인 결과</th><th class="w">누가</th><th class="x"></th></tr></thead><tbody>${moreList('mc-claims', list, row, { n: 20, tr: 5, sig: `${mcS.f.verdict}|${mcS.f.cwho}`, focus: mcS.want ? (c) => c.id === mcS.want : undefined })}</tbody></table>`;
+    <table class="mc-t mc-claims"><thead><tr><th>주장</th><th class="w">누가</th><th class="x"></th></tr></thead><tbody>${moreList('mc-claims', list, row, { n: 20, tr: 3, sig: `${mcS.f.verdict}|${mcS.f.cwho}`, focus: mcS.want ? (c) => c.id === mcS.want : undefined })}</tbody></table>`;
 }
 
 /* ---------- 6. 전망 장부 ---------- */
@@ -425,6 +438,11 @@ function mcBind(root) {
   root.addEventListener('click', (e) => {
     const go = e.target.closest('[data-mc-go]');
     if (go) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); mcGo(go.dataset.mcGo); return; }
+    const ac = e.target.closest('[data-mc-ac]');
+    if (ac) {
+      const id = ac.dataset.mcAc, open = !mcS.open.has(id); if (open) mcS.open.add(id); else mcS.open.delete(id);
+      ac.setAttribute('aria-expanded', String(open)); ac.parentElement.classList.toggle('open', open); ac.nextElementSibling.hidden = !open; mcSave(); return;
+    }
     const jump = e.target.closest('[data-mc-claim], [data-mc-cwho], [data-mc-num]');
     if (jump) {
       if (e.ctrlKey || e.metaKey || e.shiftKey || String(getSelection())) return; e.preventDefault();
@@ -487,11 +505,11 @@ TAB_INFO['market/macro'] = {
       '공개 통계와 시장 해설, 기관 전망을 한 화면에 모은 자료입니다. 숫자마다 기준일과 출처가 있습니다.',
       '견해와 전망은 말한 사람과 기관의 것입니다. 회사 의견이나 투자 권유가 아닙니다.',
     ]],
-    ['요약', ['해설자와 기관이 말한 것을 묶은 자료입니다. 2027년 숫자는 기관 전망 구역의 중간값과 같습니다.', '데이터로 확인은 주장 검증 구역의 판정입니다.']],
+    ['요약', ['해설자와 기관이 말한 것을 묶은 자료입니다. 2027년 숫자는 기관 전망 구역의 중간값과 같습니다.', '전망이나 주장을 누르면 그 근거가 과거 데이터에서도 맞았는지 나옵니다. 전망 자체가 맞았는지는 날짜가 지난 뒤 전망 장부에서 채점합니다.']],
     ['지표', '변화는 직전 값과의 차이입니다. 비율과 금리는 %p, 지수와 가격은 %로 적습니다. 오르면 빨강, 내리면 파랑입니다.'],
     ['견해 비교', '상승, 중립, 하락, 혼조는 그 주제가 움직이는 방향입니다. 금리는 오르면 상승, 유동성은 늘어나면 상승입니다.'],
     ['기관 전망', ['기관마다 가장 최근 전망 하나만 셉니다.', '연평균과 연말, PCE와 CPI처럼 기준이 다르면 중간값을 따로 냅니다.', '범위로만 낸 곳은 가운데 값으로 중간값에 넣었습니다.', '직전 전망은 같은 기관이 바로 앞에 낸 값입니다.']],
-    ['주장 검증', '공개된 시계열로 다시 계산해 맞음, 일부 맞음, 다름으로 나눴습니다. 자료를 구하지 못하면 확인 불가입니다.'],
+    ['주장 검증', '주장을 누르면 판정과 근거가 나옵니다. 공개된 시계열로 다시 계산해 맞음, 일부 맞음, 다름으로 나눴습니다. 자료를 구하지 못하면 확인 불가입니다.'],
     ['전망 장부', '확인 날짜가 지나면 결과를 맞춰 보고 맞음, 일부 맞음, 틀림으로 바꿉니다. 지난 채점은 예전 발언을 따로 채점한 기록입니다.'],
   ],
 };
