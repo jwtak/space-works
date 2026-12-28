@@ -57,7 +57,7 @@ function cdFace(d, v) {
   const o = d.o.find(([x]) => x === l[0]); return `${o[2] || o[1]} 외 ${l.length - 1}`;
 }
 const cdBtn = (id, d, v, sort) => { const t = cdFace(d, v), open = CD_P.id === id && CD_P.f === d.f;
-  return `<button type="button" class="cd-b${sort ? ' cd-sort' : t ? ' on' : ''}" data-cd="${esc(id)}:${d.f}" aria-haspopup="dialog" aria-expanded="${open}"${sort ? ` aria-label="정렬 ${esc(t)}"` : ''}>${sort ? esc(t) : `${esc(d.l)}${t ? ` <b>${esc(t)}</b>` : ''}`}${ico('right', 'sm')}</button>`; };
+  return `<button type="button" class="cd-b${sort ? ' cd-sort' : t ? ' on' : ''}" data-cd="${esc(id)}:${d.f}" aria-haspopup="dialog" aria-expanded="${open}"${sort ? ` aria-label="정렬 ${esc(t)}"` : ''}>${sort ? esc(t || d.l) : `${esc(d.l)}${t ? ` <b>${esc(t)}</b>` : ''}`}${ico('right', 'sm')}</button>`; };
 function cdSetHtml(id) {
   const c = CD[id], s = c.v();
   return c.defs.map((d) => cdBtn(id, d, cdGet(d, s))).join('') + (cdOn(c) ? `<button type="button" class="cd-rst" data-cd-rst="${esc(id)}">초기화</button>` : '');

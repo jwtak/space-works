@@ -192,16 +192,12 @@ function lbSummary() {
   return `${d.asof ? `<span>기준일 ${yymd(d.asof)}</span>` : ''}<span>전 종목 <b>${n(c.universe)}</b></span><span>PBR 1 미만 <b>${n(c.low)}</b></span><span>우량 <b>${n(c.pass)}</b></span>`
     + `<span>거래소 명단 <b>${c.passKrx != null ? `${n(c.passKrx)}/` : ''}${n(c.krx ?? d.krx.n)}</b></span>${c.tender ? `<span>공개매수 진행 <b>${n(c.tender)}</b></span>` : ''}`;
 }
-function lbControls() {
-  const ck = (id, on, label) => `<label class="dl-ck"><input type="checkbox" class="check" id="${id}"${on ? ' checked' : ''}>${label}</label>`;
-  const sel = (id, label, opts, cur) => `<select class="select" id="${id}" aria-label="${label}">${opts.map(([k, l]) => `<option value="${esc(k)}"${cur === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<div class="ipo-search dl-q"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="lb-q" type="search" placeholder="기업명 검색" value="${esc(lbS.q)}" autocomplete="off" aria-label="기업명 검색"></div>
-    ${ck('lb-good', lbS.good, '우량만')}${ck('lb-krx', lbS.krx, '거래소 공표 명단만')}
-    ${sel('lb-way', '투자 방식', [['', '전체 투자 방식'], ...LB_WAYS.map((w) => [w, w])], lbS.way)}
-    ${sel('lb-mkt', '시장', [['', '전체 시장'], ['코스피', '코스피'], ['코스닥', '코스닥']], lbS.mkt)}
-    <select class="select dl-msort" id="lb-sort" aria-label="정렬">${LB_MSORT.map(([k, l]) => `<option value="${k}"${`${lbS.sk}|${+lbS.asc}` === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-    <button class="btn ghost" type="button" id="lb-xls">${ico('file', 'sm')}엑셀 다운로드</button><span class="dl-count" id="lb-count"></span>`;
-}
+// 조건 줄(cond.js, 12/28)
+CD.lb = {
+  v: () => lbS, self: true, apply: () => lbDraw(), cnt: () => (lbData() ? dlFv(lbList(), lbRef)[0].length : null), sort: dlSortD(LB_MSORT),
+  defs: [{ f: 'way', l: '투자 방식', o: LB_WAYS.map((w) => [w, w]) }, DL_MKT_D, cdMore([DL_ONOFF('good', '우량'), DL_ONOFF('krx', '거래소 공표 명단')], 'good')],
+};
+const lbControls = () => `${cdBar('lb', { id: 'lb-q', ph: '기업명', v: lbS.q })}<div class="dl-ctl2"><button class="btn ghost" type="button" id="lb-xls">${ico('file', 'sm')}엑셀 다운로드</button><span class="dl-count" id="lb-count"></span></div>`;
 
 // 엑셀(CSV, 지금 보이는 목록과 정렬 그대로)
 function lbCsv() {
@@ -237,6 +233,7 @@ function lbDraw() {
   b.innerHTML = lbBody();
   b.scrollLeft = sl;
   b.style.setProperty('--dl-bw', `${b.clientWidth}px`);
+  cdDraw('lb');
   lbViewSave();
   if (lbS.focus != null) {
     const r = [...b.querySelectorAll('tr.dl-tr[data-id]')].find((e) => e.dataset.id === lbS.focus);
@@ -281,11 +278,6 @@ function lbBind(root) {
   const qSoon = (el) => { clearTimeout(qT); qT = setTimeout(() => { if (!el.isConnected) return; lbS.q = el.value; lbDraw(); }, 150); };
   root.addEventListener('input', (ev) => { if (ev.target.id === 'lb-q' && !ev.isComposing) qSoon(ev.target); });
   root.addEventListener('compositionend', (ev) => { if (ev.target.id === 'lb-q') qSoon(ev.target); });
-  root.addEventListener('change', (ev) => {
-    const t = ev.target, k = { 'lb-good': 'good', 'lb-krx': 'krx', 'lb-way': 'way', 'lb-mkt': 'mkt' }[t.id];
-    if (k) { lbS[k] = t.type === 'checkbox' ? t.checked : t.value; lbDraw(); }
-    if (t.id === 'lb-sort') { const [sk, asc] = t.value.split('|'); lbS.sk = sk; lbS.asc = asc === '1'; lbDraw(); }
-  });
 }
 // delist.js renderDelist가 자료를 읽은 뒤 부른다(host = 묶음 단추 아래 칸)
 function lbRender(host) {
@@ -361,7 +353,7 @@ function lbInfo(d) {
         ...tbl(good),
         '우량 가운데 아래 기준에 맞는 회사에 투자 방식 배지가 붙습니다.',
         ...(wayRows.length ? [{ table: [['투자 방식', '기준'], ...wayRows] }] : []),
-        '조건 줄: 기업명 검색, 우량만(공개매수 진행 중인 회사는 함께 보임), 거래소 공표 명단만, 투자 방식, 시장. 머리글을 누르면 그 칸으로 정렬되고 다시 누르면 방향이 바뀝니다. 기본은 점수순입니다. 금액은 억 원, 손실은 빨간 괄호로 표시합니다.',
+        '조건 줄: 기업명 검색, 투자 방식, 시장, 추가 조건의 우량(공개매수 진행 중인 회사는 함께 보임)과 거래소 공표 명단. 머리글을 누르면 그 칸으로 정렬되고 다시 누르면 방향이 바뀝니다. 기본은 점수순입니다. 금액은 억 원, 손실은 빨간 괄호로 표시합니다.',
         '행을 펼치면 판단 한 줄, 판정과 투자 방식, PBR과 그 기준 보고서, 순현금, 영업현금흐름, 부채비율, 최대주주와 오너(나이, 2세), 3년 재무, 공개매수 정보, 최근 기사 3건, 파이프라인 올리기와 팩트시트 요청이 나옵니다.',
         '자료는 매일 아침 상폐 위험 목록과 함께 새로 받습니다. 관련 기사는 딜 뉴스의 저PBR·상폐위기 탭에 날짜별로 쌓입니다.',
       ]],

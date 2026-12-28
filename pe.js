@@ -479,8 +479,23 @@ function peGrpHtml() {
   return `<div class="seg" role="tablist">${PE_GRPS.map(([k, l]) => `<button type="button" role="tab" data-pe-g="${k}" class="${peS.grp === k ? 'on' : ''}" aria-selected="${peS.grp === k}">${l}${d ? `<span class="pe-gn">${peVis(peSpIn(k === 'heir' ? d.heir.items : peDupBase())).length}</span>` : ''}</button>`).join('')}</div>`;
 }
 
+/* 조건 줄(cond.js, 12/28). 값과 거르는 식은 전과 같고, 중복상장은 늘 보이던 딜 상태 묶음을 위 분류 줄로. 스페이스테크 화면은 아래 전 필터 그대로 */
+const peCdCnt = (g) => (peS.data ? peVis(g === 'heir' ? peHeirList() : peDupList()).length : null);
+CD['pe-heir'] = {
+  v: () => peS.heir, self: true, apply: () => peDraw(), cnt: () => peCdCnt('heir'), sort: { f: 'sort', l: '정렬', o: PE_HSORT },
+  defs: [{ f: 'f', l: '기준', z: 'all', d: 'pass', o: PE_HF.slice(0, 2) }, { f: 'rev', l: '최근 매출', o: PE_REV.slice(1) }, { f: 'opm', l: '영업이익률', o: [['5', '5% 이상'], ['10', '10% 이상'], ['20', '20% 이상']] },
+    cdMore([['old', `업력 ${PE_OLD}년 이상`, true, false], ['team', '팀 리스트', true, false], ['sp', '우주·방산']])],
+};
+CD['pe-dup'] = {
+  v: () => peS.dup, self: true, apply: () => peDraw(), cnt: () => peCdCnt('dup'), sort: { f: 'sort', l: '정렬', o: PE_DSORT },
+  row: { f: 'f', l: '딜 상태', z: 'all', d: 'live', o: PE_DF.slice(0, -1) }, defs: [cdMore([['team', '팀 리스트', true, false], ['big', '대기업집단 포함', true, false]])],
+};
+// 표 머리의 회사 수
+const peCdHead = (g, head) => { const n = cdUse() ? cdCnt(`pe-${g}`) : '', l = g === 'heir' ? '회사' : '자회사'; return n ? `<div class="cd-cnt">${l}${n}</div>${head.replace(`<div>${l}</div>`, `<div>${l}${n}</div>`)}` : head; };
+
 function peFilterHtml() {
   const g = peS.grp, s = peS[g];
+  if (cdUse()) return (CD[`pe-${g}`].row ? cdRow(`pe-${g}`) : '') + cdBar(`pe-${g}`, { id: 'pe-q', ph: g === 'heir' ? '회사, 업종, 대표, 주주' : '회사, 모회사, 사업, FI', v: s.q });
   const search = (ph) => `<div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="pe-q" type="search" placeholder="${ph}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>`;
   const sel = (opts) => `<select class="select" id="pe-sort" aria-label="정렬">${opts.map(([k, l]) => `<option value="${k}"${s.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   const tg = (k, l) => `<button type="button" data-pe-tg="${k}" class="${s[k] ? 'on' : ''}" aria-pressed="${!!s[k]}">${l}</button>`;
@@ -507,7 +522,7 @@ function peBody() {
   const { heir, row, list, main, low, skip } = peLists();
   if (!list.length && !skip.length) return '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
   // 위 목록은 100건씩(더 보기 누를 때마다 100건을 아래에 붙임, 다시 그리지 않음). 컨택한 곳·관심 없음 묶음은 그대로 아래에. 보기 링크로 온 회사가 뒤쪽이면 그 회사까지
-  return (heir ? PE_HEIR_HEAD : PE_DUP_HEAD) + moreList(`pe-${peS.grp}`, main, row, { sig: peSig(), focus: peS.focus != null ? (x) => x.id === peS.focus : null })
+  return peCdHead(peS.grp, heir ? PE_HEIR_HEAD : PE_DUP_HEAD) + moreList(`pe-${peS.grp}`, main, row, { sig: peSig(), focus: peS.focus != null ? (x) => x.id === peS.focus : null })
     + low.map((x) => (x.low ? peLowRow(x) : row(x))).join('') + (skip.length ? fvSkipTail(skip, `pe-${peS.grp}`, row) : '');
 }
 // 더 보기(app.js moreList)의 조건(그룹·검색어·필터·정렬). 조건이 바뀌면 다시 100건부터
@@ -583,6 +598,7 @@ function peDraw() {
   try { b.innerHTML = peBody(); } finally { peDrawing = false; }
   const sg = host.querySelector('.ff-rg[data-ff-k="sp"]'); // 테마 단추 옆 수: 자료를 읽은 뒤, 통과·근접을 바꾼 뒤
   if (sg && peS.grp === 'heir' && typeof ffRangeHtml === 'function') { const h = ffRangeHtml('pe-heir', 'sp', '테마'); if (sg.outerHTML !== h) sg.outerHTML = h; }
+  if (cdUse()) cdDraw(`pe-${peS.grp}`);
   peSumDraw();
   peKeepBack(keep);
   peViewSave();
@@ -668,6 +684,7 @@ function peGrpSet(g) {
   const root = peS.host.querySelector('#pe-root');
   root.classList.toggle('pe-heir', g === 'heir'); root.classList.toggle('pe-dup', g === 'dup');
   root.querySelector('#pe-filter').innerHTML = peFilterHtml();
+  if (typeof segFit === 'function') segFit(root.querySelector('.tg-indr'));
   peDraw();
 }
 
@@ -751,6 +768,7 @@ async function renderPe(host) {
       <div class="ipo-body" id="pe-body"><div class="empty">불러오는 중…</div></div>
     </section></div>`;
   peBind(host.querySelector('#pe-root'));
+  if (typeof segFit === 'function') segFit(host.querySelector('.tg-indr'));
   try { await peLoad(); }
   catch (e) {
     const b = peS.host === host && host.querySelector('#pe-body');
@@ -795,9 +813,9 @@ function peInfo(d) {
       ]],
       ['어떻게 보나', [
         `오너기업 감사보고서는 하루 ${v(pd, '곳', '1,500곳')}씩 나눠 읽습니다. 요약 줄의 '감사보고서 n/n곳 확인'이 진행도입니다.`,
-        `오너기업 필터는 통과·근접·전체, 최근 매출, 영업이익률, 업력 ${PE_OLD}년 이상, 팀 리스트만입니다. 최근 매출은 바이아웃(200~700억)과 소수지분 성장투자(300~3,000억) 규모로 나눠 봅니다. 업종과 이익률로 미리 빼 둔 회사는 없습니다.`,
+        `오너기업 조건은 기준(통과, 근접), 최근 매출, 영업이익률이고, 업력 ${PE_OLD}년 이상, 팀 리스트, 우주·방산은 추가 조건에 있습니다. 기준을 풀면 전체가 보입니다. 최근 매출은 바이아웃(200~700억)과 소수지분 성장투자(300~3,000억) 규모로 나눠 봅니다. 업종과 이익률로 미리 빼 둔 회사는 없습니다.`,
         '오너기업 점수는 100점 만점입니다. 매출 성장 25, 영업이익률 25, 매출 규모 15, 무차입·순현금 15, 업력 10, 승계 신호 10입니다. 승계 신호는 최대주주와 성이 같은 개인 주주가 2명 이상이거나, 대표 중에 최대주주는 없고 성이 같은 사람이 있는 경우(2세 경영 추정)입니다. 정렬은 점수·매출·영업이익률·업력입니다.',
-        '중복상장 필터는 딜 상태(기본은 해소·매각 완료를 뺀 살아 있는 딜), 팀 리스트만, 대기업집단 포함입니다. 공시대상기업집단 소속 자회사는 팀 기준상 제외 대상이라 대기업집단 포함을 켜야 보입니다. 정렬은 최근 신호·모회사 시총·매출입니다.',
+        '중복상장은 위 줄에서 딜 상태(기본은 해소·매각 완료를 뺀 살아 있는 딜)를 고르고, 팀 리스트와 대기업집단 포함은 추가 조건에 있습니다. 공시대상기업집단 소속 자회사는 팀 기준상 제외 대상이라 대기업집단 포함을 켜야 보입니다. 정렬은 최근 신호·모회사 시총·매출입니다.',
         '중복상장 모회사가 상폐 위험·CB 목록에 있으면 펼친 행에 그 탭으로 가는 링크가 붙습니다.',
         '연락함, 미팅, 보류로 바꾼 회사는 행을 접으면 목록 맨 아래 컨택한 곳으로 내려갑니다. 검토 완료는 제자리에서 진한 회색으로 보이고, 한 번 더 누르면 풀립니다.',
         '자료는 매일 10:00에 새로 받습니다.',

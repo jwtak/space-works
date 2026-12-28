@@ -347,16 +347,17 @@ function dlSummary() {
     + (d.errors.length ? `<span class="ipo-stale" title="${esc(d.errors.join('\n'))}">수집 오류 ${d.errors.length}</span>` : '');
 }
 
-function dlControls() {
-  const ck = (id, on, label) => `<label class="dl-ck"><input type="checkbox" class="check" id="${id}"${on ? ' checked' : ''}>${label}</label>`;
-  const sel = (id, label, opts, cur) => `<select class="select" id="${id}" aria-label="${label}">${opts.map(([k, l]) => `<option value="${esc(k)}"${cur === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<div class="ipo-search dl-q"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="dl-q" type="search" placeholder="기업명 검색" value="${esc(dlS.q)}" autocomplete="off" aria-label="기업명 검색"></div>
-    ${ck('dl-good', dlS.good, '좋은 기업만')}${ck('dl-cb', dlS.cb, 'CB 가능')}${ck('dl-bo', dlS.bo, '바이아웃 가능')}
-    ${sel('dl-stage', '단계', [['', '전체 단계'], ...[1, 2, 3].map((n) => [String(n), `${n}단계 ${dlStageName(n)}`])], dlS.stage)}
-    ${sel('dl-mkt', '시장', [['', '전체 시장'], ['코스피', '코스피'], ['코스닥', '코스닥']], dlS.mkt)}
-    <select class="select dl-msort" id="dl-sort" aria-label="정렬">${DL_MSORT.map(([k, l]) => `<option value="${k}"${`${dlS.sk}|${+dlS.asc}` === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-    <button class="btn ghost" type="button" id="dl-xls">${ico('file', 'sm')}엑셀 다운로드</button><span class="dl-count" id="dl-count"></span>`;
-}
+/* 조건 줄(cond.js, 12/28). 정렬은 PC에서 표 머리글, 폰에서는 정렬 단추 */
+const DL_ONOFF = (k, l) => [k, l, true, false];
+const DL_MKT_D = { f: 'mkt', l: '시장', o: [['코스피', '코스피'], ['코스닥', '코스닥']] };
+// 정렬 값 '항목|오름'을 상태 둘(sk, asc)로 읽고 쓴다. 저PBR(lowpbr.js)도 씀
+const dlSortD = (o) => ({ f: 'sort', l: '정렬', o, get: (s) => `${s.sk}|${+s.asc}`, set: (s, v) => { const [k, a] = v.split('|'); s.sk = k; s.asc = a === '1'; } });
+CD.dl = {
+  v: () => dlS, self: true, apply: () => dlDraw(), cnt: () => (dlS.data ? dlFv(dlList())[0].length : null), sort: dlSortD(DL_MSORT),
+  defs: [{ f: 'stage', l: '단계', get o() { return [1, 2, 3].map((n) => [String(n), `${n}단계 ${dlStageName(n)}`]); } }, DL_MKT_D,
+    cdMore([DL_ONOFF('good', '좋은 기업'), DL_ONOFF('cb', 'CB 가능'), DL_ONOFF('bo', '바이아웃 가능')], 'good')],
+};
+const dlControls = () => `${cdBar('dl', { id: 'dl-q', ph: '기업명', v: dlS.q })}<div class="dl-ctl2"><button class="btn ghost" type="button" id="dl-xls">${ico('file', 'sm')}엑셀 다운로드</button><span class="dl-count" id="dl-count"></span></div>`;
 
 /* ---------- 엑셀(CSV, 지금 보이는 목록·정렬 그대로) ---------- */
 function dlCsv() {
@@ -421,6 +422,7 @@ function dlDraw() {
   b.innerHTML = dlBody();
   b.scrollLeft = sl;
   dlFitX();
+  cdDraw('dl');
   dlViewSave();
   if (dlS.focus != null) {
     const r = dlRowEl(b, dlS.focus);
@@ -462,14 +464,8 @@ async function dlPipeAdd(btn) {
   dlPipeDraw(x.code);
 }
 
-// 조건 줄 값을 상태와 맞춘다(AI 추천 카드로 조건을 풀었을 때)
-function dlCtlSync() {
-  const h = dlS.host; if (!h) return;
-  [['dl-q', 'q'], ['dl-good', 'good'], ['dl-cb', 'cb'], ['dl-bo', 'bo'], ['dl-stage', 'stage'], ['dl-mkt', 'mkt']].forEach(([id, k]) => {
-    const el = h.querySelector(`#${id}`); if (el) el[el.type === 'checkbox' ? 'checked' : 'value'] = dlS[k];
-  });
-  const so = h.querySelector('#dl-sort'); if (so) so.value = `${dlS.sk}|${+dlS.asc}`;
-}
+// 검색 칸을 상태와 맞춘다(AI 추천 카드로 조건을 풀었을 때). 조건 단추는 dlDraw가 다시 그린다
+function dlCtlSync() { const el = dlS.host?.querySelector('#dl-q'); if (el) el.value = dlS.q; }
 
 // AI 추천 카드 → 표에서 그 회사를 펼쳐 보여 준다(조건에 걸려 빠져 있으면 그 조건만 푼다)
 function dlGo(code) {
@@ -519,16 +515,11 @@ function dlBind(root) {
   const qSoon = (el) => { clearTimeout(qT); qT = setTimeout(() => { if (!el.isConnected) return; dlS.q = el.value; dlDraw(); }, 150); };
   root.addEventListener('input', (ev) => { if (ev.target.id === 'dl-q' && !ev.isComposing) qSoon(ev.target); });
   root.addEventListener('compositionend', (ev) => { if (ev.target.id === 'dl-q') qSoon(ev.target); });
-  root.addEventListener('change', (ev) => {
-    const t = ev.target, k = { 'dl-good': 'good', 'dl-cb': 'cb', 'dl-bo': 'bo', 'dl-stage': 'stage', 'dl-mkt': 'mkt' }[t.id];
-    if (k) { dlS[k] = t.type === 'checkbox' ? t.checked : t.value; dlDraw(); }
-    if (t.id === 'dl-sort') { const [sk, asc] = t.value.split('|'); dlS.sk = sk; dlS.asc = asc === '1'; dlDraw(); }
-  });
   root.addEventListener('toggle', (ev) => { if (ev.target.id === 'dl-hist') { dlS.hist = ev.target.open; dlViewSave(); } }, true);
 }
 
 let dlRO = null;
-DL_MQ.addEventListener('change', () => { if (dlS.host?.isConnected) { dlDraw(); dlCtlSync(); } }); // PC 표 ↔ 폰 카드
+DL_MQ.addEventListener('change', () => { if (dlS.host?.isConnected) dlDraw(); }); // PC 표 ↔ 폰 카드
 // 관심 없음을 켜고 끄거나 처음 읽었을 때: 이 화면이 열려 있으면 AI 추천 카드와 표를 다시 그린다(보던 세로 자리 유지)
 window.addEventListener('fv-change', () => {
   const h = dlS.host;
@@ -673,7 +664,7 @@ function dlInfo(d) {
         ...tbl(bo),
         `부족분은 ${xf} 기준 − 현재 시총입니다. 지금 기준을 맞춰도 ${xf}에 다시 걸리므로 모든 단계를 ${xf} 기준으로 잽니다. 1단계는 펼친 행에 ${nf} 기준 부족분도 함께 나옵니다.`,
         'AI 추천은 좋은 기업 중 점수 상위 10곳을 Claude가 다시 읽고 5~6곳을 고른 것입니다. 카드에 앵글 배지, 투자 포인트, 핵심 지표(📊), 제안 구조, 가장 큰 위험(⚠)이 붙습니다. 선정이 실패한 날은 직전 결과를 두고 날짜를 빨간색으로 표시합니다. 카드를 누르면 표에서 그 회사가 펼쳐지고, 지난 회차는 지난 추천 이력을 펼치면 날짜별로 나옵니다.',
-        `조건 줄: 기업명 검색, 좋은 기업만·CB 가능·바이아웃 가능 체크(여러 개면 모두 만족하는 곳), 단계, 시장. 머리글을 누르면 그 칸으로 정렬되고 다시 누르면 방향이 바뀝니다. 기본은 점수순입니다. 금액은 억 원, 손실은 빨간 괄호로 표시합니다. 부족분은 ${xf} 기준입니다.`,
+        `조건 줄: 기업명 검색, 단계, 시장, 추가 조건의 좋은 기업, CB 가능, 바이아웃 가능(여러 개면 모두 만족하는 곳). 머리글을 누르면 그 칸으로 정렬되고 다시 누르면 방향이 바뀝니다. 기본은 점수순입니다. 금액은 억 원, 손실은 빨간 괄호로 표시합니다. 부족분은 ${xf} 기준입니다.`,
         '행을 펼치면 최대주주 지분, 시총·적용 기준·부족분, 순현금·유형자산·EV·EV/영업이익·영업이익률·매출 성장, 좋은 기업·앵글별 판정, 메자닌·유증 이력(전환가·리픽싱 하한·투자자), DART·네이버 금융 링크, 파이프라인 올리기가 나옵니다. 엑셀 다운로드는 지금 보이는 목록을 정렬 그대로 CSV로 받습니다.',
         '자료는 매일 09:30에 새로 받습니다. 순현금·유형자산·앵글은 좋은 기업만 채웁니다.',
       ]],
