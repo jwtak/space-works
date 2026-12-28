@@ -255,8 +255,11 @@ function meChrome() {
   document.querySelectorAll('.nav [data-r="card"]').forEach((a) => { a.hidden = !(typeof ckAllowed === 'function' && ckAllowed()); }); // 법인카드는 탁지원, 유선열 계정만(12/27)
   document.querySelectorAll('.nav [data-r="seal"]').forEach((a) => { a.hidden = !(typeof slAllowed === 'function' && slAllowed()); }); // 전자서명도 세 분 계정만
   document.querySelectorAll('.nav [data-r="room"]').forEach((a) => { a.hidden = !(typeof roomAllowed === 'function' && roomAllowed()); }); // 회의실(room.js ROOM_OPEN)
-  document.querySelectorAll('.nav [data-grp="dev"]').forEach((b) => { b.hidden = !G.isOwner; }); // 개발 묶음은 탁지원 계정만(12/14)
-  if (!G.isOwner && $('#nav-dev')) $('#nav-dev').hidden = true;
+  // 개발 묶음: 프로그램과 홈페이지는 탁지원 계정만(12/14), 로고는 대표님 두 분도(12/28). 보일 메뉴가 없는 계정은 묶음째 숨김
+  const lg = typeof lgAllowed === 'function' && lgAllowed();
+  document.querySelectorAll('.nav [data-grp="dev"]').forEach((x) => { x.hidden = !G.isOwner && !lg; });
+  document.querySelectorAll('.nav [data-r="programs"], .nav [data-r="homepage"]').forEach((a) => { a.hidden = !G.isOwner; });
+  document.querySelectorAll('.nav [data-r="logo"]').forEach((a) => { a.hidden = !lg; });
 }
 
 /* 저장은 파일마다 한 줄로: 앞 저장이 끝나기 전에 또 바꾸면 끝난 뒤 최신 내용으로 한 번 더 저장한다
@@ -738,6 +741,7 @@ function render() {
   if (r.startsWith('room/')) r = 'room'; // #room/g-ok: Google 연결에서 돌아옴(room.js)
   if (r === 'room' && !(typeof roomAllowed === 'function' && roomAllowed())) r = 'home';
   for (const k of ['files', 'weekly']) if (r === k || r.startsWith(`${k}/`)) { try { ui.filesPath = decodeURIComponent(r.slice(k.length + 1)); } catch { ui.filesPath = ''; } r = k; } // #files/00. 전체 공유/01. 명함 → 공용 폴더의 그 폴더
+  if (r === 'logo' && !(typeof lgAllowed === 'function' && lgAllowed())) r = 'home';
   r = CRUMB[r] ? r : 'home';
   const navR = GP_TABS.some(([k]) => k === r) ? 'gp' : r; // 법인 설립, 금감원 면담, 컴플 및 법률은 사이드바 'GP 등록' 하나로(12/14)
   document.querySelectorAll('[data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === navR));
@@ -767,11 +771,12 @@ function renderGp(k) {
   if (k !== 'comp') renderPrep(host, k);
   else if (typeof renderComp === 'function') renderComp(host);
 }
-/* 사이드바 '개발' 묶음(프로그램, 홈페이지, 로고): 탁지원 계정에만, 제목을 눌러 접고 펴며 기본은 접힘. 펼침은 이 기기에 기억(localStorage works.nav.dev).
+/* 사이드바 '개발' 묶음(프로그램, 홈페이지, 로고): 탁지원 계정에만, 로고는 대표님 두 분도. 제목을 눌러 접고 펴며 기본은 접힘(탁지원 계정). 펼침은 이 기기에 기억(localStorage works.nav.dev).
    그 화면에 있을 때는 기억과 상관없이 펼쳐 고른 메뉴가 보이게 */
 function navDev(force) {
   const b = document.querySelector('.nav [data-grp="dev"]'), body = $('#nav-dev'); if (!b || !body) return;
-  let open = false; try { open = localStorage.getItem('works.nav.dev') === '1'; } catch { /* 기억 못 해도 된다 */ }
+  let v = null; try { v = localStorage.getItem('works.nav.dev'); } catch { /* 기억 못 해도 된다 */ }
+  let open = v === '1' || (v === null && !G.isOwner); // 대표님 계정은 로고 하나뿐이라 처음에 펼쳐 둔다. 메뉴가 안 보이는 계정은 안의 메뉴가 모두 숨겨져 있다
   open = open || !!force;
   b.setAttribute('aria-expanded', String(open)); body.hidden = !open;
 }
@@ -961,6 +966,7 @@ function renderHomeMobile() {
     ...(typeof slAllowed === 'function' && slAllowed() ? [['#seal', 'pen', '전자서명', '<i class="mh-n" data-hb="seal" hidden></i>']] : []),
     ...(typeof csAllowed === 'function' && csAllowed() ? [['#cash', 'wallet', '자금', '<i class="mh-n" data-hb="cash" hidden></i>']] : []),
     ...(G.isOwner ? [['#programs', 'box', '프로그램', prog ? `<i class="mh-n grey">${prog}</i>` : '']] : []),
+    ...(typeof lgAllowed === 'function' && lgAllowed() ? [['#logo', 'spark', '로고', '']] : []),
     ['', 'spark', 'AI 브리핑', ''],
   ].filter(([h]) => h || S.briefing.text || G.isOwner);
   // 2026-12-20 홈 개편: 위 격자는 바로가기 7개(home.js HM_QUICK, 처리할 숫자)와 '전체', 나머지 메뉴는 '전체' 시트로. home.js가 없으면 예전 전체 격자

@@ -1,6 +1,7 @@
-/* 개발 › 로고(#logo): 로고 후보와 뜻. 개발 묶음이라 owner 계정만 본다.
-   그림(SVG 글자)과 글은 모두 owner OneDrive data/logo.json(만드는 곳: 09. 어드민\로고\make_works.py)에서 읽는다. 이 저장소는 공개라 확정 전 로고를 코드에 두지 않는다. */
+/* 개발 › 로고(#logo): 로고 후보와 뜻. 탁지원과 대표님 두 분만 본다(자금 메뉴와 같은 세 계정, cash.js CS_USERS).
+   그림(SVG 글자)과 글은 모두 owner OneDrive data/logo.json(대표님 두 분 읽기 공유, graph.js CFG.shared. 만드는 곳: 09. 어드민\로고\make_works.py)에서 읽는다. 이 저장소는 공개라 확정 전 로고를 코드에 두지 않는다. */
 const lgS = { data: null, loading: null, err: '', v: '' };
+const lgAllowed = () => typeof csAllowed === 'function' && csAllowed();
 const LG_V = [['color', '컬러'], ['mono', '흑백']];
 const lgSrc = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(String(svg || ''))}`; // <img>로만 넣어 SVG 안 스크립트는 돌지 않는다
 function lgLoad() {
