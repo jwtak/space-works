@@ -24,6 +24,9 @@
 .cd-n.on { color: var(--primary); }
 .cd-cnt { display: none; padding: 12px 24px 0; color: var(--text3); font-size: var(--fs-md); font-weight: 600; }
 
+@container (max-width: 699px) { .cd-cnt { display: block; } } /* 머리글이 없는 폭 */
+.rd-cd.rd-yesim .ipo-sumrow .rd-sc { display: none; } /* 상장 준비: 위 분류 줄에 같은 수가 있다 */
+
 .cd-pan { position: fixed; z-index: 60; width: 300px; outline: none; overflow-y: auto; overscroll-behavior: contain; padding: 20px; border-radius: var(--r-xl); background: var(--card); box-shadow: 0 0 0 1px rgba(17, 24, 39, .05), 0 12px 40px rgba(17, 24, 39, .16); }
 .cd-pan h3 { margin: 0 0 8px; color: var(--ink); font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 600; }
 .cd-list { margin: 0 -8px; }

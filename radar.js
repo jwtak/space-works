@@ -219,7 +219,7 @@ Object.assign(TAB_INFO, {
       '뉴스: 매각 기사 중 우선협상 전이고 우리가 낄 여지(입찰딜 적합도 상·중)가 있는 것만 남깁니다.',
       '정렬은 문의 시기(만기 5개월에서 1년 전), 1년 이상 남은 조합, 5개월 안, 이미 지난 만기, 만기가 없는 철회와 뉴스 순이고 그 안에서는 만기가 가까운 순입니다. Pre-IPO 후보(비상장, 최근 매출 100억 이상, 영업흑자, 매출 20% 이상 성장 또는 흑자 전환)는 회사 이름 옆에 표시하고 필터로도 고릅니다.',
       '행마다 감사보고서 기준 최근 매출, 영업이익, 매출 성장률이 보이고, 흑자 전환과 상장 목표(상장 준비 목록에 있는 회사)도 표시합니다. 매출 3,000억 이상은 대형으로 표시만 하고 거르지 않습니다.',
-      '필터는 만기까지 남은 기간, 최근 매출, 영업이익(금액 또는 이익률), 매출 성장 슬라이더와 흑자 전환, Pre-IPO 후보, 상장 목표, 근거(감사보고서 근거만 고르면 기사로 이은 행과 조합 추정 행은 빠짐)입니다. 슬라이더 조건을 걸면 실적이 없는 회사는 빠지고, 값 없음의 \'확인 불가 회사도 보기\'를 켜면 남습니다.',
+      '필터는 만기까지 남은 기간, 최근 매출, 영업이익(금액 또는 이익률), 매출 성장과 추가 조건의 흑자 전환, Pre-IPO 후보, 상장 목표, 근거(감사보고서 근거만 고르면 기사로 이은 행과 조합 추정 행은 빠짐)입니다. 매출이나 이익 조건을 걸면 실적이 없는 회사는 빠지고, 값 없는 회사 포함을 켜면 남습니다.',
       '신규는 이번 주에 처음 Pre-IPO 후보에 들어온 회사이고, 대시보드 홈 카드와 아침 딜 뉴스 메일 맨 위에도 나옵니다.',
       '펼치면 근거 한 줄, 매도 후보, 조합, 주요 손익, 상장 준비 진행, 원문 링크가 나옵니다.',
     ]],
@@ -1518,11 +1518,14 @@ function rdSumDraw() {
   if (rdS.tab === 'yesim') { rdFcDraw(); const b = rdS.host.querySelector('#rd-br'), h = rdBrOpts(); if (b && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; } }
 }
 // 주관사 선택 상자: 관심 없음을 뺀 회사(주관사 선정 + 예심) 기준으로 맡은 곳이 많은 순, 고른 값은 자료에 없어도 남긴다
-function rdBrOpts() {
+function rdBrList() {
   const s = rdS.yesim, d = s.data, n = new Map();
   if (d) [...d.mandates.filter((x) => x.pre), ...d.items].filter((x) => !rdIsSkip('yesim', x.id) && (typeof spClsOk !== 'function' || spClsOk(x)) && !(typeof spOnly === 'function' && spOnly() && !rdSp('yesim', x).sp)).forEach((x) => new Set(rdBrs(x)).forEach((b) => n.set(b, (n.get(b) || 0) + 1)));
   if (s.br && !n.has(s.br)) n.set(s.br, 0);
-  const list = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+}
+function rdBrOpts() {
+  const s = rdS.yesim, list = rdBrList();
   return `<option value="">주관사 전체</option>${list.map(([b, c]) => `<option value="${esc(b)}"${b === s.br ? ' selected' : ''}>${esc(b)} ${c}</option>`).join('')}`;
 }
 /* 상장 준비 칩 옆 개수(폰): 지금 검색어·재무 필터를 그대로 따르고, 칩을 눌렀을 때 나올 회사 수(rdYsList와 같은 기준, 맨 아래 접힌 관심 없음은 뺀다) */
@@ -1555,7 +1558,7 @@ function rdBody(tab) {
   const head = pe ? RD_PE_HEAD : co ? RD_CO_HEAD : er ? RD_ER_HEAD : gp ? RD_GP_HEAD : tab !== 'yesim' ? RD_HEAD[tab] : s.f === 'mandate' ? RD_MN_HEAD : s.f === 'all' ? RD_YS_HEAD.replace('청구일', '날짜') : RD_HEAD[tab];
   // 위 목록은 100건씩(펀드 만기 VC 앵글이 1,400곳 넘어 한 번에 그리면 화면을 열 때마다 0.2초 넘게 멈춤). 더 보기는 다시 그리지 않고 아래에 붙임. 보기 링크로 온 회사가 뒤쪽이면 그 회사까지
   const li = list.findIndex((x) => x.grp === '__low'), main = li < 0 ? list : list.slice(0, li), low = li < 0 ? [] : list.slice(li), row = (x) => (x.grp === '__low' ? rdLowRow(x) : RD_ROW[tab](x));
-  return head + moreList(`rd-${tab}`, main, row, { sig: JSON.stringify(RD_VIEW[tab].map((k) => s[k])), isRow: (x) => x.grp == null, focus: s.focus != null ? (x) => x.grp == null && String(x.id) === String(s.focus) : null })
+  return (rdCdOn(tab) ? rdCdHead(tab, head) : head) + moreList(`rd-${tab}`, main, row, { sig: JSON.stringify(RD_VIEW[tab].map((k) => s[k])), isRow: (x) => x.grp == null, focus: s.focus != null ? (x) => x.grp == null && String(x.id) === String(s.focus) : null })
     + low.map(row).join('') + tail;
 }
 
@@ -1641,6 +1644,7 @@ function rdDraw() {
     if (ex) ex.innerHTML = tab === 'yesim' ? rdSignals() : tab === 'sell' && s.ang === 'vc' ? rdFunds() : '';
   } finally { rdDrawing = false; }
   rdSumDraw();
+  if (rdCdOn(tab)) cdDraw(`rd-${tab}`);
   rdKeepBack(tab, keep);
   rdViewSave(tab);
   if (s.focus != null) {
@@ -1677,6 +1681,36 @@ function rdFocusBack(box, k) {
   const all = k.self ? [box] : box.querySelectorAll(k.sel), el = all[k.self ? 0 : k.n] || all[0];
   if (el && document.activeElement !== el) el.focus({ preventScroll: true });
 }
+
+/* 조건 줄(cond.js, 12/28): 상장 준비와 펀드 만기. 늘 보이던 진행, 신호, 상태, 단계 묶음은 위 분류 줄(row), 나머지는 조건 단추.
+   펀드 만기는 보기(앵글)마다 조건이 다르고 정렬은 보기마다 하나뿐이라 고르는 칸이 없다. 입찰딜은 조건이 둘뿐이라 전 모양 그대로 */
+const rdCdOn = (tab) => tab !== 'bids' && cdUse();
+const RD_NN = ['nn', '값 없는 회사 포함'];
+const RD_DD = {
+  er: { row: { f: 'ek', l: '신호', o: RD_ER_K.slice(1) }, defs: [cdRev('최근 매출'), cdOp(), cdGr(), cdMore([['eok', '매출 100억 이상 흑자'], ['emul', '신호 2개 이상'], RD_NN])] },
+  vc: { row: { f: 'f', l: '구분', z: 'all', o: RD_KINDS.map((k) => [k, k]) }, defs: [{ f: 'exp', l: '만기까지', o: RD_SELL_EXP.slice(1) }, cdRev('최근 매출'), cdOp(), cdGr(),
+    cdMore([['prof', '흑자 전환', 'turn'], ['pre', 'Pre-IPO 후보'], ['ipo', '상장 목표 있음'], ['audit', RD_SELL_AUDIT[1][1]], ['cof', '주요 투자사 2곳 이상'], ['sp', '우주·방산'], RD_NN])] },
+  pe: { row: { f: 'pf', l: '상태', z: 'all', o: RD_PE_F.slice(1) }, defs: [cdRev('최근 매출'), cdOp(), cdGr(), { f: 'lst', l: '상장 여부', o: RD_PE_LST.slice(1) }, cdMore([['yr', '인수 후 5년 이상', '5'], RD_NN])] },
+  co: { row: { f: 'cst', l: '단계', o: RD_CO_STG.slice(1) }, defs: [
+    { f: 'cinv', l: '투자사', get o() { const m = new Map(rdS.sell.data?.co?.cnt || []); if (rdS.sell.cinv && !m.has(rdS.sell.cinv)) m.set(rdS.sell.cinv, 0); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).map(([k]) => [k, k]); } },
+    cdRev('최근 매출'), cdOp(), cdGr(), cdMore([['csame', '같은 라운드에 투자'], RD_NN])] },
+};
+RD_DD.gp = RD_DD.er;
+// 지금 목록의 수(관심 없음을 뺀 행). 운용사별은 세는 동안 바뀌는 묶음(d.gp)을 되돌린다
+function rdCdCnt(tab) {
+  const s = rdS[tab], er = tab === 'sell' ? s.data?.er : null, g = er?.gp;
+  if (!s.data || (tab === 'sell' && s.ang !== 'vc' && !s.data[s.ang === 'gp' ? 'er' : s.ang])) return null;
+  try { return rdSplitSkip(tab, RD_LIST[tab]())[0].filter((x) => x.grp == null).length; } finally { if (er) er.gp = g; }
+}
+CD['rd-yesim'] = {
+  v: () => rdS.yesim, self: true, apply: () => rdDraw(), cnt: () => rdCdCnt('yesim'), sort: { f: 'sort', l: '정렬', o: RD_YS_SORT },
+  get row() { const d = rdS.yesim.data; return { f: 'f', l: '진행', z: 'all', o: RD_YS_F.slice(1).filter(([k]) => k !== 'mandate' || !d || d.hasMn) }; },
+  defs: [{ f: 'br', l: '주관사', get o() { return rdBrList().map(([k]) => [k, k]); } }, cdRev('최근 매출'), cdOp(), cdMore([['sp', '우주·방산'], RD_NN])],
+};
+CD['rd-sell'] = { v: () => rdS.sell, self: true, apply: () => rdDraw(), cnt: () => rdCdCnt('sell'), get row() { return RD_DD[rdS.sell.ang].row; }, get defs() { return RD_DD[rdS.sell.ang].defs; } };
+const RD_PH = { er: '회사, 운용사, 조합', gp: '운용사, 회사', vc: '회사, 매도 후보, 조합', pe: '회사, PE, 최대주주', co: '회사, 투자사, 조합' };
+const rdCdHtml = (tab) => cdRow(`rd-${tab}`) + cdBar(`rd-${tab}`, { id: 'rd-q', ph: tab === 'yesim' ? '회사, 업종, 주관사, 주주' : RD_PH[rdS.sell.ang], v: rdS[tab].q });
+const rdCdHead = (tab, head) => { const n = cdCnt(`rd-${tab}`), l = tab === 'sell' && rdS.sell.ang === 'gp' ? '운용사' : '회사'; return n ? `<div class="cd-cnt">${l}${n}</div>${head.replace(`<div>${l}</div>`, `<div>${l}${n}</div>`)}` : head; };
 
 function rdFilterHtml(tab) {
   const s = rdS[tab] || {};
@@ -1807,19 +1841,20 @@ window.addEventListener('fv-change', () => { if (rdS.tab && rdS[rdS.tab].data) r
 async function rdRender(tab, host) {
   rdS.host = host; rdS.tab = tab;
   rdIme.el = null; rdIme.todo.clear(); // 화면을 새로 그리므로 미뤄 둔 다시 그리기는 버린다
-  host.innerHTML = `<div class="ipo-page rd-page rd-${tab}" id="rd-root">
+  host.innerHTML = `<div class="ipo-page rd-page rd-${tab}${rdCdOn(tab) ? ' rd-cd' : ''}" id="rd-root">
     ${tab === 'sell' ? `<div class="pe-grp" id="rd-ang">${rdAngHtml()}</div>` : ''}
     <div class="ipo-top"><div class="ipo-sumrow" id="rd-sum"></div>
       ${infoBtn(`deals/${tab}`)}
       ${typeof ipoDownload === 'function' ? `<button class="btn ghost" type="button" id="rd-xlsx">${ico('file', 'sm')}엑셀 다운로드</button>` : ''}
       <button class="btn ghost" type="button" id="rd-ref">${ico('refresh', 'sm')}새로고침</button></div>
     <section class="card ipo-card">
-      <div class="ipo-filter" id="rd-filter">${rdFilterHtml(tab)}</div>
-      ${tab === 'yesim' || tab === 'sell' ? `<div class="ipo-filter rd-finf" id="rd-finf">${rdFilterHtml(`${tab}-fin`)}</div>` : ''}
+      ${rdCdOn(tab) ? `<div id="rd-filter">${rdCdHtml(tab)}</div>` : `<div class="ipo-filter" id="rd-filter">${rdFilterHtml(tab)}</div>`}
+      ${(tab === 'yesim' || tab === 'sell') && !rdCdOn(tab) ? `<div class="ipo-filter rd-finf" id="rd-finf">${rdFilterHtml(`${tab}-fin`)}</div>` : ''}
       <div class="ipo-body" id="rd-body"><div class="empty">불러오는 중…</div></div>
     </section>
     <div id="rd-extra"></div></div>`;
   rdBind(host.querySelector('#rd-root'), tab);
+  if (typeof segFit === 'function') segFit(host.querySelector('.tg-indr'));
   try { await rdLoad(tab); }
   catch (e) {
     const b = rdS.host === host && rdS.tab === tab && host.querySelector('#rd-body');
@@ -1846,6 +1881,7 @@ function rdAngHtml() {
 function rdAngSwitch(root) {
   const s = rdS.sell;
   root.querySelector('#rd-ang').innerHTML = rdAngHtml();
+  if (rdCdOn('sell')) { root.querySelector('#rd-filter').innerHTML = rdCdHtml('sell'); if (typeof segFit === 'function') segFit(root.querySelector('.tg-indr')); rdDraw(); return; }
   root.querySelector('#rd-filter').innerHTML = rdFilterHtml('sell');
   root.querySelector('#rd-finf').innerHTML = rdFilterHtml('sell-fin');
   const g = root.querySelector('.ff-rg[data-ff-k="sp"]');

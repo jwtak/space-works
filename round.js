@@ -337,7 +337,24 @@ function rnQuickHtml(all) {
 }
 const rnSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 const rnSel = (id, label, opts, cur) => `<select class="select" id="${id}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+// 조건 줄(cond.js, 12/28). 기간 경과 보기는 모두 마친 라운드라 상태 조건이 없고 정렬 항목이 다르다
+const RN_DD = [
+  { f: 'st', l: '상태', o: RN_ST.slice(1) },
+  { f: 'sec', l: '업종', get o() { const m = new Map(); rnS.vis.forEach((e) => { if (e.sector) m.set(e.sector, (m.get(e.sector) || 0) + 1); }); if (rnS.sec && !m.has(rnS.sec)) m.set(rnS.sec, 0); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).map(([k]) => [k, k]); } },
+  { f: 'stg', l: '라운드', o: [['a', '시리즈A 이하'], ['b', '시리즈B'], ['c', '시리즈C'], ['d', '시리즈D 이상'], ['pre', '프리IPO']] },
+  { f: 'amt', l: '금액', o: [['100', '100억 이상'], ['300', '300억 이상'], ['1000', '1,000억 이상']] },
+  cdRev(), cdOp(), cdGr(), cdMore([['prof', '흑자 전환', 'turn'], ['ipo', '상장 목표 있음'], ['sp', '우주·방산'], ['nn', '값 없는 회사 포함']]),
+];
+CD.rn = {
+  v: () => rnS, self: true, apply: () => rnDraw(),
+  cnt: () => (rnS.data || tgS.deep.data || tgS.cons.data ? rnFv(rnRows(rnS.k === 'gap' ? rnPool() : rnAll()))[0].length : null),
+  get defs() { return rnS.k === 'gap' ? RN_DD.slice(1) : RN_DD; },
+  get sort() { return { f: 'sort', l: '정렬', o: rnS.k === 'gap' ? RN_GSORT : RN_SORT }; },
+  get row() { return { f: 'k', l: '빠른 보기', z: 'all', o: RN_QUICK.filter(([k]) => k !== 'all' && (k !== 'gap' || rnS.k === 'gap' || rnS.vis.some((e) => e.gap))),
+    set: (s, v) => { const g = s.k === 'gap'; s.k = v || 'all'; if (g !== (s.k === 'gap')) s.sort = 'dt'; } }; }, // 기간 경과를 드나들면 정렬 항목이 바뀐다
+};
 function rnFilterHtml(all) {
+  if (cdUse()) return cdRow('rn') + cdBar('rn', { id: 'rn-q', ph: '회사, 업종, 투자사', v: rnS.q });
   const s = rnS, secs = new Map();
   if (typeof FF_RG === 'object') FF_RG.rn = { st: () => rnS, apply: () => rnDraw(), spN: () => all.filter((e) => rnSp(e).sp).length }; // 슬라이더: 끌 때는 목록만(필터 줄은 그대로)
   const rg = (k, l) => (typeof ffRangeHtml === 'function' ? ffRangeHtml('rn', k, l) : '');
@@ -360,7 +377,8 @@ function rnBody(all) {
   const [list, skip] = rnFv(rnRows(all));
   if (!list.length && !skip.length) return '<div class="empty">조건에 맞는 회사가 없습니다.</div>';
   const gap = rnS.k === 'gap', f = rnS.focus; // 100건씩(app.js moreList). 검색, 필터, 정렬이 바뀌면 처음부터
-  return (gap ? RN_GHEAD : RN_HEAD) + moreList('round', gap ? rnGapGroups(list) : list, (e) => rnRow(e), { isRow: (e) => !e.grp, sig: JSON.stringify(RN_KEYS.map((k) => rnS[k])), focus: f ? (e) => e.id === f : null }) + (skip.length ? fvSkipTail(skip, 'round', (e) => rnRow(e)) : '');
+  const hd = gap ? RN_GHEAD : RN_HEAD, cnt = cdUse() ? cdCnt('rn') : '';
+  return (cnt ? `<div class="cd-cnt">회사${cnt}</div>${hd.replace('<div>회사</div>', `<div>회사${cnt}</div>`)}` : hd) + moreList('round', gap ? rnGapGroups(list) : list, (e) => rnRow(e), { isRow: (e) => !e.grp, sig: JSON.stringify(RN_KEYS.map((k) => rnS[k])), focus: f ? (e) => e.id === f : null }) + (skip.length ? fvSkipTail(skip, 'round', (e) => rnRow(e)) : '');
 }
 
 function rnDraw(full) {
@@ -369,8 +387,11 @@ function rnDraw(full) {
   if (ae && ae.matches?.('[data-rn-note]') && h.contains(ae)) { rnS.redraw = true; return; } // 메모를 쓰는 중이면 칸을 떠날 때 다시 그린다
   const only = (l) => (typeof spOnly === 'function' && spOnly() ? l.filter((e) => rnSp(e).sp) : l);
   const all = only(rnS.k === 'gap' ? rnPool() : rnAll()), vis = rnFv(only(rnAll()))[0]; rnS.vis = rnFv(only(rnPool()))[0]; // 요약 숫자·빠른 보기·업종 숫자는 관심 없음을 뺀 목록으로(스페이스테크 › 기업 › 딜은 우주·방산만)
-  if (full) h.querySelector('#rn-filter').innerHTML = rnFilterHtml(vis);
-  h.querySelector('#rn-quick').innerHTML = rnQuickHtml(vis);
+  if (cdUse()) cdDraw('rn');
+  else {
+    if (full) h.querySelector('#rn-filter').innerHTML = rnFilterHtml(vis);
+    h.querySelector('#rn-quick').innerHTML = rnQuickHtml(vis);
+  }
   h.querySelector('#rn-sum').innerHTML = rnSummary(vis);
   h.querySelector('#rn-body').innerHTML = rnBody(all);
   rnSave();
@@ -477,11 +498,12 @@ async function renderRound(host) {
       ${infoBtn('deals/round')}
       <button class="btn ghost" type="button" id="rn-ref">${ico('refresh', 'sm')}<span>새로고침</span></button></div>
     <section class="card ipo-card">
-      <div class="rd-quick" id="rn-quick"></div>
+      ${cdUse() ? '' : '<div class="rd-quick" id="rn-quick"></div>'}
       <div id="rn-filter">${rnFilterHtml([])}</div>
       <div class="ipo-body" id="rn-body"><div class="empty">불러오는 중…</div></div>
     </section></div>`;
   rnBind(host.querySelector('#rn-root'));
+  if (typeof segFit === 'function') segFit(host.querySelector('.tg-indr'));
   if (typeof pipeLoad === 'function') pipeLoad().catch(() => {});
   await rnLoad(false);
 }
