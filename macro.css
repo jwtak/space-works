@@ -32,6 +32,38 @@ a.mc-a:hover { color: var(--primary); text-decoration: underline; }
 .mc-foot { margin: var(--sp-3) 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .mc-foot a { text-decoration: underline; text-underline-offset: 3px; }
 
+/* 0. 요약: 넓으면 전망과 주장은 왼쪽, 숫자와 일정은 오른쪽 */
+#mc-sum .mc-lead { margin-bottom: var(--sp-1); }
+.mc-by { margin: 0 var(--pad-card); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.mc-sum { display: grid; gap: 0 var(--sp-10); padding: 0 var(--pad-card) var(--sp-4); }
+.mc-sum.two { grid-template-columns: minmax(0, 1fr) 400px; }
+.mc-sum > div { min-width: 0; }
+.mc-sum .mc-h3 { margin: var(--sp-6) 0 var(--sp-1); }
+.mc-sum .mc-t th:first-child, .mc-sum .mc-t td:first-child { padding-left: 0; }
+.mc-sum .mc-t th:last-child, .mc-sum .mc-t td:last-child { padding-right: 0; }
+.mc-sum .mc-t td { padding-top: 10px; padding-bottom: 10px; }
+.mc-t.mc-sa .v { width: 112px; }
+.mc-t.mc-sa td.v { white-space: normal; }
+.mc-t.mc-sa .w { width: 128px; }
+.mc-sa small { margin-top: 2px; }
+.mc-sa small b { font-weight: 600; color: var(--text2); }
+.mc-sa small span { margin-left: var(--sp-2); }
+.mc-t.mc-sp .nm { width: 108px; }
+.mc-sp th.nm + th { width: 40%; }
+.mc-cks { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-1); }
+.mc-ck { display: block; padding: 2px 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); text-decoration: none; }
+.mc-ck b { font-weight: 600; }
+.mc-ck.more { color: var(--text3); }
+a.mc-ck:hover { color: var(--primary); text-decoration: underline; }
+.mc-sn .nm { width: 116px; }
+.mc-sn .rg { width: 124px; }
+.mc-t.mc-sn td:not(.nm) { white-space: nowrap; }
+.mc-sn tr.can { cursor: pointer; }
+.mc-sn tr.can:hover > td { background: var(--hover); }
+.mc-nx { margin: 0; padding: 0; list-style: none; }
+.mc-nx li { display: grid; grid-template-columns: 88px minmax(0, 1fr); padding: var(--sp-1) 0; line-height: var(--lh-base); color: var(--ink); word-break: keep-all; }
+.mc-nx span { color: var(--text3); font-variant-numeric: tabular-nums; }
+
 /* 1. 시장 흐름 */
 .mc-lead { margin: 0 var(--pad-card) var(--sp-5); font-size: var(--fs-3xl); line-height: 32px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); word-break: keep-all; }
 .mc-flow { display: grid; gap: var(--sp-6) var(--sp-10); padding: 0 var(--pad-card) var(--sp-4); }
@@ -173,6 +205,7 @@ a.mc-vc .go { text-decoration: underline; text-underline-offset: 3px; }
   .mc-out .v { width: 104px; }
   .mc-score .nm { width: 220px; }
   .mc-rgs { column-gap: var(--sp-8); }
+  .mc-sum.two { grid-template-columns: minmax(0, 1fr); }
 }
 /* 760보다 좁으면(폰 포함) 줄마다 쌓음 */
 @container (max-width: 760px) {
@@ -189,6 +222,19 @@ a.mc-vc .go { text-decoration: underline; text-underline-offset: 3px; }
   .mc-r.open > td { background: none; }
   .mc-t td.v[data-h]::before, .mc-score td[data-h]::before { content: attr(data-h); display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
   .mc-tog { margin: -5px 0 0 auto; }
+
+  .mc-sum .mc-t:not(.mc-st2) > tbody > tr.mc-r { padding: var(--sp-3) 0; }
+  .mc-sum .mc-t:not(.mc-st2) > tbody > tr > td { padding: 0; }
+  .mc-sum .mc-t:not(.mc-st2) { border-top: 1px solid var(--line2); }
+  .mc-t.mc-sa > tbody > tr.mc-r { grid-template-columns: auto minmax(0, 1fr); }
+  .mc-sa td.v { font-weight: 600; }
+  .mc-sa td.w { grid-column: 2; grid-row: 1; color: var(--text3) !important; }
+  .mc-sa td.cl { grid-column: 1 / -1; }
+  .mc-t.mc-sa .v, .mc-t.mc-sa .w, .mc-t.mc-sp .nm { width: auto; }
+  .mc-sn .nm { width: 27%; }
+  .mc-sn .rg { width: 34%; }
+  .mc-t.mc-sn td, .mc-t.mc-sn th { padding-left: 8px; padding-right: 0; }
+  .mc-ck { padding: 6px 0; }
 
   .mc-t.mc-dash > tbody > tr.mc-r { grid-template-columns: repeat(3, minmax(0, 1fr)) 32px; }
   .mc-dash td.nm { grid-column: 1 / 4; }

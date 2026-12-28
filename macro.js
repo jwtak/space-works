@@ -1,6 +1,6 @@
 /* UNIVERSE WORKS — 시장동향 › 매크로 (#market/macro, 2026-12-28)
    자료: 회사 OneDrive SPACE WORKS/data/macro.json(읽기만). 수집기가 조각(지표, 견해, 기관 전망, 주장 검증, 전망 장부)을 합쳐 같은 경로로 덮어쓴다.
-     {asof, updated, updated_parts, flow, dash[], views[], outlooks[], claims[], calls[], calendar[]} — 칸 뜻은 자료 폴더의 CONTRACT_macro.md
+     {asof, updated, updated_parts, summary, flow, dash[], views[], outlooks[], claims[], calls[], calendar[]} — 칸 뜻은 자료 폴더의 CONTRACT_macro.md
    사람 이름, 채널 이름, 글은 모두 자료에서만 읽는다(저장소가 공개라 코드에 적지 않음).
    구역 주소: #market/macro(시장 흐름), /dash, /views, /outlooks, /claims, /calls, /calendar. 주장 하나는 /claims/<id>.
    진입: renderMacro(host) — market.js 묶음 줄 아래 #mk-host 안에만 그린다. 큰 그림은 market.js mkChart. */
@@ -8,6 +8,9 @@
 const MC_FILE = 'data/macro.json';
 const MC_TTL = 5 * 60000;
 const MC_SECS = [['flow', '시장 흐름', '흐름'], ['dash', '지표', '지표'], ['views', '견해 비교', '견해'], ['outlooks', '기관 전망', '기관 전망'], ['claims', '주장 검증', '주장 검증'], ['calls', '전망 장부', '전망 장부'], ['calendar', '앞으로 볼 날짜', '일정']];
+// 요약(summary)은 자료에 있을 때만 맨 앞. #market/macro는 늘 맨 앞 구역, 나머지는 뒤에 이름이 붙는다
+const mcSecs = () => (mcS.data?.sum ? [['sum', '요약', '요약'], ...MC_SECS] : MC_SECS);
+const mcFirst = () => mcSecs()[0][0];
 const MC_GROUPS = ['성장과 물가', '금리', '유동성', '시장'];
 const MC_TOPICS = [['eq', '증시', ['한국 증시', '코스닥', '미국 증시']], ['rate', '금리와 유동성', ['금리와 연준', '유동성', '물가']], ['fx', '환율과 산업', ['환율과 달러', 'AI와 반도체', '원자재']]];
 const MC_ITEMS = [['kr', '한국', [['한국 성장률', '성장률'], ['한국 물가', '물가'], ['한국 기준금리', '기준금리']]], ['us', '미국', [['미국 성장률', '성장률'], ['미국 물가', '물가'], ['미국 기준금리', '기준금리']]], ['mkt', '시장', [['코스피', '코스피'], ['S&P500', 'S&P500'], ['원달러 환율', '원달러 환율']]]];
@@ -19,7 +22,7 @@ const MC_COLORS = ['#2563EB', '#D97706', '#0D9488', '#7C3AED']; // 여러 선일
 const mcS = (() => {
   const v = viewGet('macro', null) || {}, s = (k, d) => (typeof v[k] === 'string' ? v[k] : d);
   return {
-    data: null, err: '', at: 0, loading: null, host: null, sec: 'flow',
+    data: null, err: '', at: 0, loading: null, host: null, sec: '',
     f: { grp: s('grp', MC_GROUPS[0]), topic: s('topic', 'eq'), item: s('item', ''), verdict: s('verdict', ''), cwho: s('cwho', ''), status: s('status', '열림'), lwho: s('lwho', '') },
     open: new Set(Array.isArray(v.open) ? v.open : []), rng: {},
   };
@@ -50,6 +53,7 @@ function mcNorm(r) {
     asof: mcDay(r.asof), upd: mcStr(r.updated), parts: r.updated_parts && typeof r.updated_parts === 'object' ? r.updated_parts : {},
     flow: { head: mcStr(fl.headline), points: (Array.isArray(fl.points) ? fl.points : []).map(pt).filter((p) => p.text), change: (Array.isArray(fl.change) ? fl.change : mcStr(fl.change).split('\n')).map(mcStr).filter(Boolean),
       split: mcArr(fl.split).map((s) => ({ topic: mcStr(s.topic), a: side(s.a), b: side(s.b) })).filter((s) => s.topic && (s.a.text || s.b.text)) },
+    sum: mcSumNorm(r.summary),
     dash: mcArr(r.dash).map((d) => ({ key: mcStr(d.key), group: mcStr(d.group) || '그 밖', name: mcStr(d.name), v: mcN(d.value), unit: mcStr(d.unit), prev: mcN(d.prev), prevAt: mcDay(d.prev_asof), asof: mcDay(d.asof), src: mcStr(d.src), url: mcHttp(d.url), read: mcStr(d.read),
       s: (Array.isArray(d.series) ? d.series : []).filter((p) => Array.isArray(p) && mcDay(p[0]) && mcN(p[1]) != null).map((p) => ({ t: Date.parse(`${mcDay(p[0])}T00:00:00Z`), v: +p[1] })).sort((a, b) => a.t - b.t) })).filter((d) => d.key && d.name),
     views: mcArr(r.views).map((v) => ({ who: mcStr(v.who), where: mcStr(v.where), url: mcHttp(v.url), asof: mcDay(v.asof), head: mcStr(v.headline),
@@ -63,6 +67,19 @@ function mcNorm(r) {
     calls: mcArr(r.calls).map((c) => ({ who: mcStr(c.who), date: mcDay(c.date), text: mcStr(c.text), by: mcDay(c.check_by), how: mcStr(c.how), status: mcStr(c.status) || '열림', note: mcStr(c.note), url: mcHttp(c.url) })).filter((c) => c.text),
     cal: mcArr(r.calendar).map((c) => ({ date: mcDay(c.date), text: mcStr(c.text), who: mcWho(c.who), url: mcHttp(c.url) })).filter((c) => c.date && c.text).sort((a, b) => a.date.localeCompare(b.date)),
   };
+}
+// 요약 칸 고르기. 쓸 내용이 하나도 없으면 null(구역을 숨김)
+function mcSumNorm(s) {
+  if (!s || typeof s !== 'object') return null;
+  const o = {
+    at: mcStr(s.at), head: mcStr(s.headline), orgs: mcN(s.orgs),
+    ahead: mcArr(s.ahead).map((a) => ({ when: mcStr(a.when), text: mcStr(a.text), who: mcWho(a.who), alt: a.alt && mcStr(a.alt.text) ? { text: mcStr(a.alt.text), who: mcWho(a.alt.who) } : null })).filter((a) => a.text),
+    people: mcArr(s.people).map((p) => { const checks = mcArr(p.checks).map((c) => ({ id: mcStr(c.id), v: mcStr(c.verdict), text: mcStr(c.text) })).filter((c) => c.text || c.v), n = p.checked && typeof p.checked === 'object' ? p.checked : null;
+      return { who: mcStr(p.who), text: mcStr(p.text), checks, n: MC_VERDICTS.map(([k]) => [k, n ? mcN(n[k]) || 0 : checks.filter((c) => c.v === k).length]).filter((x) => x[1]) }; }).filter((p) => p.who && p.text),
+    agree: mcArr(s.agree).map((a) => ({ text: mcStr(a.text), who: mcWho(a.who) })).filter((a) => a.text),
+    nums: mcArr(s.numbers).map((n) => ({ item: mcStr(n.item), basis: mcStr(n.basis), unit: mcStr(n.unit), ref: n.ref && mcN(n.ref.v) != null ? { label: mcStr(n.ref.label), v: mcN(n.ref.v), at: mcDay(n.ref.asof) } : null, mid: mcN(n.mid), low: mcN(n.low), high: mcN(n.high), n: mcN(n.n) })).filter((n) => n.item && n.mid != null),
+  };
+  return o.head || o.ahead.length || o.people.length || o.nums.length ? o : null;
 }
 // macro.json 읽기. 파일이 아직 없으면 오류가 아니라 '준비 중'
 function mcLoad(force) {
@@ -90,6 +107,7 @@ function mcVal(v, unit) {
   if (/^억/.test(unit) && Math.abs(v) >= 10000) return `${mcNum(v / 10000)}조${unit.slice(1)}`;
   return /^%/.test(unit) ? `${mcNum(v, 1, 3)}${unit}` : `${mcNum(v)}${unit}`; // 기준금리 4.125%처럼 셋째 자리까지
 }
+const mcBand = (lo, hi, unit) => (/^%/.test(unit) ? `${mcNum(lo, 1, 3)}～${mcNum(hi, 1, 3)}${unit}` : `${mcVal(lo, '')}～${mcVal(hi, unit)}`); // 범위는 단위를 끝에 한 번
 // 직전 값과의 차이 [글자, 'up'|'dn'|'']. 금리와 비율, 금액은 차이로, 지수와 가격은 비율로
 function mcDiff(v, prev, unit, abs) {
   if (v == null || prev == null) return ['', ''];
@@ -117,6 +135,33 @@ const mcUniq = (l) => [...new Set(l.filter(Boolean))];
 function mcOld(k) {
   const p = mcDay(mcS.data?.parts?.[k]), u = mcDay(mcS.data?.upd) || mcS.data?.asof; if (!p || !u) return '';
   return Date.parse(u) - Date.parse(p) >= 2 * 86400000 ? `<span class="meta">${mcDt(p)} 자료</span>` : '';
+}
+
+/* ---------- 0. 요약 ---------- */
+// 사람마다 데이터로 확인한 결과. 셋까지 적고 나머지는 주장 검증에서 그 사람만
+function mcSumCheck(p) {
+  if (!p.n.length && !p.checks.length) return '<span class="mk-dim">검증한 주장 없음</span>';
+  const has = (id) => id && mcS.data.claims.some((c) => c.id === id), all = p.n.reduce((a, x) => a + x[1], 0), l = p.checks.slice(0, 3), rest = Math.max(all, p.checks.length) - l.length;
+  return `<div class="mc-cks">${p.n.map(([k, n]) => `<span class="mc-chip ${MC_VERDICTS.find((v) => v[0] === k)[1]}">${k} ${n}</span>`).join('')}</div>
+    ${l.map((c) => { const t = `<b>${esc(c.v)}</b> ${esc(c.text)}`; return has(c.id) ? `<a class="mc-ck" href="#market/macro/claims/${esc(encodeURIComponent(c.id))}" data-mc-claim="${esc(c.id)}">${t}</a>` : `<span class="mc-ck">${t}</span>`; }).join('')}${rest > 0 && l.length ? `<a class="mc-ck more" href="#market/macro/claims" data-mc-cwho="${esc(p.who)}">나머지 ${rest}건</a>` : ''}`;
+}
+function mcSumHtml() {
+  const s = mcS.data.sum; if (!s) return mcWait;
+  const ppl = s.people.length || mcS.data.views.length, by = [ppl ? `해설자 ${ppl}명` : '', s.orgs ? `기관 ${s.orgs}곳` : ''].filter(Boolean).join('과 ');
+  const t = mcToday(), next = mcS.data.cal.filter((c) => c.date >= t).slice(0, 3), who = (l) => l.map(esc).join(', ');
+  const has = (i) => mcS.data.outs.some((o) => o.item === i), ref = mcUniq(s.nums.map((n) => n.ref?.label)), rl = ref.includes('지금') || ref.length !== 1 ? '지금' : ref[0];
+  const val = (v, u) => (/^%/.test(u) || Math.abs(v) < 100 ? mcVal(v, u) : `${mcNum(v, 0, 0)}${u}`), at = mcUniq(s.nums.map((n) => n.ref?.at)).sort(); // 지수와 환율은 정수로
+  const left = `${s.ahead.length ? `<h3 class="mc-h3">앞으로의 전망</h3><table class="mc-t mc-sa"><thead><tr><th class="v">시기</th><th>전망</th><th class="w">누가</th></tr></thead><tbody>${s.ahead.map((a) => `<tr class="mc-r"><td class="v">${esc(a.when) || MC_NA}</td><td class="cl">${esc(a.text)}${a.alt ? `<small><b>다른 견해</b> ${esc(a.alt.text)}${a.alt.who.length ? `<span>${who(a.alt.who)}</span>` : ''}</small>` : ''}</td><td class="w">${who(a.who) || MC_NA}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${s.people.length ? `<h3 class="mc-h3">주장 요약</h3><table class="mc-t mc-sp"><thead><tr><th class="nm">사람</th><th>핵심 주장</th><th>데이터로 확인</th></tr></thead><tbody>${s.people.map((p) => `<tr class="mc-r"><td class="nm"><b>${esc(p.who)}</b></td><td class="cl">${esc(p.text)}</td><td class="ck">${mcSumCheck(p)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  const right = `${s.nums.length ? `<h3 class="mc-h3">2027년 숫자</h3><table class="mc-t mc-st2 mc-sn"><thead><tr><th class="nm">항목</th><th>${esc(rl)}</th><th>중간값</th><th class="rg">범위</th></tr></thead><tbody>${s.nums.map((n) => {
+    const sm = [n.basis, n.n ? `${n.n}곳` : ''].filter(Boolean).join(', '), nm = `<b>${esc(n.item)}</b>${sm ? `<small>${esc(sm)}</small>` : ''}`;
+    return `<tr${has(n.item) ? ` class="can" data-mc-num="${esc(n.item)}"` : ''}><td class="nm">${has(n.item) ? `<a class="mc-a" href="${mcHash('outlooks')}">${nm}</a>` : nm}</td><td>${n.ref ? `${esc(val(n.ref.v, n.unit))}${n.ref.label && n.ref.label !== rl ? `<small>${esc(n.ref.label)}</small>` : ''}` : MC_NA}</td><td><strong>${esc(val(n.mid, n.unit))}</strong></td><td class="rg">${n.low != null && n.high != null ? esc(mcBand(n.low, n.high, /^%/.test(n.unit) ? n.unit : '')) : MC_NA}</td></tr>`;
+  }).join('')}</tbody></table>${at.length ? `<p class="mc-foot">지금 값은 ${mcUniq([at[0], at[at.length - 1]]).map(mcDt).join('에서 ')} 기준</p>` : ''}` : ''}
+      ${s.agree.length ? `<h3 class="mc-h3">같이 보는 것</h3><ul class="mc-ul">${s.agree.map((a) => `<li>${esc(a.text)}${a.who.length ? `<span class="mc-src">${who(a.who)}</span>` : ''}</li>`).join('')}</ul>` : ''}
+      ${next.length ? `<h3 class="mc-h3">다음 일정</h3><ul class="mc-nx">${next.map((c) => `<li><span>${mcDt(c.date)} ${mcWd(c.date)}</span>${esc(c.text)}</li>`).join('')}</ul>` : ''}`;
+  const L = s.ahead.length || s.people.length, R = s.nums.length || s.agree.length || next.length;
+  return `${s.head ? `<p class="mc-lead">${esc(s.head)}</p>` : ''}${by ? `<p class="mc-by">${by}의 전망을 묶음</p>` : ''}
+    <div class="mc-sum${L && R ? ' two' : ''}">${L ? `<div>${left}</div>` : ''}${R ? `<div>${right}</div>` : ''}</div>`;
 }
 
 /* ---------- 1. 시장 흐름 ---------- */
@@ -212,7 +257,7 @@ function mcRange(label, pts, dom, unit) {
     <div class="mc-rg3"><div><small>가장 낮은 곳</small><strong>${esc(mcVal(lo.lo, unit))}</strong><span>${tie('lo', lo)}</span></div><div><small>중간값</small><strong>${esc(mcVal(+mid.toFixed(3), unit))}</strong></div><div><small>가장 높은 곳</small><strong>${esc(mcVal(hi.hi, unit))}</strong><span>${tie('hi', hi)}</span></div></div>
     <div class="mc-strip" style="height:${32 + top * 12}px" role="img" aria-label="${esc(`${label} 전망 ${pts.length}곳, ${mcVal(lo.lo, unit)}에서 ${mcVal(hi.hi, unit)}, 중간값 ${mcVal(+mid.toFixed(3), unit)}`)}">
       <i class="ax"></i><i class="sp" style="left:${x(lo.lo).toFixed(1)}%;width:${(x(hi.hi) - x(lo.lo)).toFixed(1)}%"></i><i class="md" style="left:${x(mid).toFixed(1)}%"></i>
-      ${dots.map(({ p, px, lv }) => `<b style="left:${px.toFixed(1)}%;bottom:${8 + Math.min(lv, 6) * 12}px" data-tip="${esc(`${p.org} ${p.band ? `${mcVal(p.lo, '')}～${mcVal(p.hi, unit)}` : mcVal(p.v, unit)}`)}"></b>`).join('')}<em class="tip" hidden></em></div></div>`;
+      ${dots.map(({ p, px, lv }) => `<b style="left:${px.toFixed(1)}%;bottom:${8 + Math.min(lv, 6) * 12}px" data-tip="${esc(`${p.org} ${p.band ? mcBand(p.lo, p.hi, unit) : mcVal(p.v, unit)}`)}"></b>`).join('')}<em class="tip" hidden></em></div></div>`;
 }
 function mcOutHtml() {
   const all = mcS.data.outs; if (!all.length) return mcWait;
@@ -231,7 +276,7 @@ function mcOutHtml() {
   const rg = bases.map((s) => { const l = list.filter((o) => o.basis === s), n = many && s ? ` ${esc(s)}` : ''; return [mcRange(`2026년${n}`, mcYear(l, 'y26'), dom, unit), mcRange(`2027년${n}`, mcYear(l, 'y27'), dom, unit)]; }).filter((p) => p[0] || p[1]);
   const y26 = rg.some((p) => p[0]), y27 = rg.some((p) => p[1]), two = (y26 && y27) || rg.length > 1, gap = '<div class="mc-rg gap"></div>';
   const row = (o) => {
-    const now = o.y27 ?? o.y26, [t, c] = mcDiff(now, o.prev, o.unit, true), band = o.low != null && o.high != null ? `${mcVal(o.low, '')}～${mcVal(o.high, o.unit)}` : '';
+    const now = o.y27 ?? o.y26, [t, c] = mcDiff(now, o.prev, o.unit, true), band = o.low != null && o.high != null ? mcBand(o.low, o.high, o.unit) : '';
     return `<tr class="mc-r"><td class="nm"><b>${esc(o.org)}</b>${o.basis ? `<i>${esc(o.basis)}</i>` : ''}${o.kind ? `<small>${esc(o.kind)}</small>` : ''}</td>
       ${a.length ? `<td class="v" data-h="2026년">${o.y26 != null ? esc(mcVal(o.y26, o.unit)) : MC_NA}</td>` : ''}
       <td class="v" data-h="2027년">${o.y27 != null ? `<strong>${esc(mcVal(o.y27, o.unit))}</strong>${band ? `<small>${esc(band)}</small>` : ''}` : band ? `<strong>${esc(band)}</strong>` : MC_NA}</td>
@@ -316,7 +361,7 @@ function mcCalHtml() {
 }
 
 /* ---------- 그리기와 이동 ---------- */
-const MC_DRAW = { flow: mcFlowHtml, dash: mcDashHtml, views: mcViewsHtml, outlooks: mcOutHtml, claims: mcClaimsHtml, calls: mcCallsHtml, calendar: mcCalHtml };
+const MC_DRAW = { sum: mcSumHtml, flow: mcFlowHtml, dash: mcDashHtml, views: mcViewsHtml, outlooks: mcOutHtml, claims: mcClaimsHtml, calls: mcCallsHtml, calendar: mcCalHtml };
 // 구역 하나를 다시 그린다. 자료가 뜻밖의 꼴이라 그리다 멈춰도 그 구역만 '준비 중'
 function mcPaint(k) {
   const el = mcS.host?.querySelector(`#mc-${k} .mc-b0`); if (!el) return;
@@ -326,7 +371,7 @@ function mcPaint(k) {
   if (fk) focBack(el, fk);
   mcSave();
 }
-const mcHash = (k) => `#market/macro${k === 'flow' ? '' : `/${k}`}`;
+const mcHash = (k) => `#market/macro${k === mcFirst() ? '' : `/${k}`}`;
 // 보고 있는 구역을 단추 줄과 주소에 남긴다(새로 고쳐도, 링크를 보내도 그 구역)
 function mcMark(k, rest) {
   const h = mcS.host; if (!h || !h.isConnected) return;
@@ -342,7 +387,7 @@ function mcGo(k, rest) {
   const el = mcS.host?.querySelector(`#mc-${k}`), sc = el?.closest('.scroll'); if (!el || !sc) return;
   const row = rest ? [...el.querySelectorAll('[data-mc-row]')].find((r) => r.dataset.mcRow === `c:${rest}`) : null, bar = mcS.host.querySelector('.mc-bar').offsetHeight;
   mcS.hold = Date.now() + 200; // 옮기는 동안의 스크롤 알림은 넘긴다
-  if (k === 'flow') sc.scrollTop = 0; else sc.scrollTop += (row || el).getBoundingClientRect().top - sc.getBoundingClientRect().top - bar - 8;
+  if (k === mcFirst()) sc.scrollTop = 0; else sc.scrollTop += (row || el).getBoundingClientRect().top - sc.getBoundingClientRect().top - bar - 8;
   mcMark(k, row ? encodeURIComponent(rest) : '');
 }
 // 스크롤 위치로 지금 구역을 정한다. 맨 아래에 닿으면 마지막 구역
@@ -352,9 +397,9 @@ function mcSpy(sc) {
     if (q) return;
     q = requestAnimationFrame(() => {
       q = 0; const h = mcS.host; if (!h || !h.isConnected || !h.querySelector('.mc-nav') || Date.now() < mcS.hold) return;
-      const line = sc.getBoundingClientRect().top + h.querySelector('.mc-bar').offsetHeight + 80; let cur = 'flow';
-      MC_SECS.forEach(([k]) => { const e = h.querySelector(`#mc-${k}`); if (e && e.getBoundingClientRect().top <= line) cur = k; });
-      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2 && sc.scrollTop > 0) cur = MC_SECS[MC_SECS.length - 1][0];
+      const line = sc.getBoundingClientRect().top + h.querySelector('.mc-bar').offsetHeight + 80; const secs = mcSecs(); let cur = secs[0][0];
+      secs.forEach(([k]) => { const e = h.querySelector(`#mc-${k}`); if (e && e.getBoundingClientRect().top <= line) cur = k; });
+      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2 && sc.scrollTop > 0) cur = secs[secs.length - 1][0];
       if (cur !== mcS.sec) mcMark(cur);
     });
   }, { passive: true });
@@ -379,6 +424,14 @@ function mcBind(root) {
   root.addEventListener('click', (e) => {
     const go = e.target.closest('[data-mc-go]');
     if (go) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); mcGo(go.dataset.mcGo); return; }
+    const jump = e.target.closest('[data-mc-claim], [data-mc-cwho], [data-mc-num]');
+    if (jump) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || String(getSelection())) return; e.preventDefault();
+      const d = jump.dataset;
+      if (d.mcNum) { mcS.f.item = d.mcNum; mcPaint('outlooks'); mcGo('outlooks'); return; }
+      mcS.f.verdict = ''; mcS.f.cwho = d.mcCwho || ''; if (d.mcClaim) { mcS.want = d.mcClaim; mcS.open.add(`c:${d.mcClaim}`); }
+      mcPaint('claims'); mcS.want = ''; mcGo('claims', d.mcClaim || ''); return;
+    }
     const cp = e.target.closest('[data-mc-copy]'); if (cp) { mcCopy(cp.dataset.mcCopy ? `#market/macro/${cp.dataset.mcCopy}` : mcHash(mcS.sec)); return; }
     const b = e.target.closest('button');
     if (b) {
@@ -408,20 +461,21 @@ function mcBind(root) {
 // 시장동향 › 매크로 진입(market.js renderMarket). 주소에 구역이 있으면 그 구역으로
 async function renderMacro(host) {
   mcS.host = host; mcS.sec = ''; mcS.want = '';
-  const m = /^market\/macro(?:\/(\w+))?(?:\/(.+))?$/.exec(route()) || [], sec = MC_SECS.some(([k]) => k === m[1]) ? m[1] : 'flow';
-  let id = ''; try { id = sec === 'claims' && m[2] ? decodeURIComponent(m[2]) : ''; } catch { /* 깨진 주소는 구역까지만 */ }
+  const m = /^market\/macro(?:\/(\w+))?(?:\/(.+))?$/.exec(route()) || [];
+  let id = ''; try { id = m[1] === 'claims' && m[2] ? decodeURIComponent(m[2]) : ''; } catch { /* 깨진 주소는 구역까지만 */ }
   try { await mcLoad(); } catch (e) { mcS.err = e.message || '자료를 읽지 못했습니다'; }
   if (mcS.host !== host || !host.isConnected || !/^market\/macro(\/|$)/.test(route())) return;
   if (mcS.err || !mcS.data) { host.innerHTML = `<section class="card"><div class="empty">${mcS.err ? esc(mcS.err) : '자료 준비 중입니다.'}</div></section>`; return; }
+  const secs = mcSecs(), sec = secs.some(([k]) => k === m[1]) ? m[1] : mcFirst();
   if (id && mcS.data.claims.some((c) => c.id === id)) { mcS.want = id; mcS.f.verdict = ''; mcS.f.cwho = ''; mcS.open.add(`c:${id}`); } else id = '';
   const t = new Date(mcS.data.upd), u = $('#mk-upd'); if (u && mcS.data.upd && !isNaN(t)) u.textContent = `${t.getMonth() + 1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())} 업데이트`;
-  host.innerHTML = `<div class="mc" id="mc-root"><div class="mc-bar"><nav class="mc-nav" aria-label="매크로 구역">${MC_SECS.map(([k, , s]) => `<a href="${mcHash(k)}" data-mc-go="${k}">${s}</a>`).join('')}</nav><button type="button" class="btn ghost sm mc-copy" data-mc-copy="" title="지금 보는 구역을 바로 여는 링크">${ico('link', 'sm')}<span>링크 복사</span></button></div>
-    ${MC_SECS.map(([k, l]) => `<section class="card mc-sec" id="mc-${k}" aria-label="${l}"><div class="card-head"><h2>${l}</h2>${mcOld(k)}</div><div class="mc-b0"></div></section>`).join('')}</div>`;
+  host.innerHTML = `<div class="mc" id="mc-root"><div class="mc-bar"><nav class="mc-nav" aria-label="매크로 구역">${secs.map(([k, , s]) => `<a href="${mcHash(k)}" data-mc-go="${k}">${s}</a>`).join('')}</nav><button type="button" class="btn ghost sm mc-copy" data-mc-copy="" title="지금 보는 구역을 바로 여는 링크">${ico('link', 'sm')}<span>링크 복사</span></button></div>
+    ${secs.map(([k, l]) => `<section class="card mc-sec" id="mc-${k}" aria-label="${l}"><div class="card-head"><h2>${l}</h2>${mcOld(k)}</div><div class="mc-b0"></div></section>`).join('')}</div>`;
   mcBind(host.querySelector('#mc-root'));
-  MC_SECS.forEach(([k]) => mcPaint(k));
+  secs.forEach(([k]) => mcPaint(k));
   mcS.want = '';
   const sc = host.closest('.scroll'); if (sc && !sc.dataset.mcSpy) { sc.dataset.mcSpy = '1'; mcSpy(sc); }
-  if (sec === 'flow') mcMark('flow'); else mcGo(sec, id);
+  if (sec === mcFirst()) mcMark(sec); else mcGo(sec, id);
 }
 
 /* ---------- 화면 설명(ⓘ) ---------- */
@@ -432,6 +486,7 @@ TAB_INFO['market/macro'] = {
       '공개 통계와 시장 해설, 기관 전망을 한 화면에 모은 자료입니다. 숫자마다 기준일과 출처가 있습니다.',
       '견해와 전망은 말한 사람과 기관의 것입니다. 회사 의견이나 투자 권유가 아닙니다.',
     ]],
+    ['요약', ['해설자와 기관이 말한 것을 묶은 자료입니다. 2027년 숫자는 기관 전망 구역의 중간값과 같습니다.', '데이터로 확인은 주장 검증 구역의 판정입니다.']],
     ['지표', '변화는 직전 값과의 차이입니다. 비율과 금리는 %p, 지수와 가격은 %로 적습니다. 오르면 빨강, 내리면 파랑입니다.'],
     ['견해 비교', '상승, 중립, 하락, 혼조는 그 주제가 움직이는 방향입니다. 금리는 오르면 상승, 유동성은 늘어나면 상승입니다.'],
     ['기관 전망', ['기관마다 가장 최근 전망 하나만 셉니다.', '연평균과 연말, PCE와 CPI처럼 기준이 다르면 중간값을 따로 냅니다.', '범위로만 낸 곳은 가운데 값으로 중간값에 넣었습니다.', '직전 전망은 같은 기관이 바로 앞에 낸 값입니다.']],
