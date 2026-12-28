@@ -12,7 +12,7 @@
      사람 서류 섹션 항목은 날짜 묶음 안에서도 사람마다 칸. 다 끝난 지난 날짜는 '지난 일정'으로 접고(펼침은 viewGet), 오늘 묶음은 파란 테두리, 오늘 뒤 첫 날짜는 '다음'.
    인감 날인(2026-12-28 사용자 「서류 준비랑 인감 날인이랑 구분」): 항목에 seal('법인인감' 같은 도장 이름)이 있으면 '서류 준비' 옆에 '인감 날인' 칸이 따로 생긴다.
      날인 체크는 state['<항목 id>.seal']에 서류 준비와 같은 꼴로 담고, 둘 다 돼야 끝난 항목이다. sealNa[사람]은 날인이 필요 없는 사람(없으면 na를 따름)
-   체크 → 엑셀(12/28 사용자 「여기 체크하면 엑셀에도 반영되게」): 항목의 xl[{ no, e?, m?, mp?, todo?, done? }]이 엑셀 첫 시트의 줄을 가리킨다(no 번호, e 준비 방법에 든 글자).
+   체크 → 엑셀(12/28 사용자 「여기 체크하면 엑셀에도 반영되게」): 항목의 xl[{ no, e?, m?, mp?, todo?, hold?, done? }]이 엑셀 첫 시트의 줄을 가리킨다(no 번호, e 준비 방법에 든 글자, todo·hold·done은 준비 전, 날인 전, 끝난 뒤 '완료 여부' 문구).
      체크하면 그 줄의 '완료 여부'를 다시 정하고, '남은 날인' 칸에서 m(날인)이나 mp(준비)가 든 줄, 사람 서류면 그 사람 이름이 든 줄을 ☐/☑로 바꾼다. 다른 칸은 건드리지 않는다
    xlsx, fileDir(12/28, 금감원 면담): 엑셀 보기와 번호별 파일 보기가 읽을 엑셀 경로와 제출본 폴더
    서류 목록은 공개 저장소에 두지 않으려고 코드에 없다 — 목록을 바꿀 땐 그 파일을 고친다.
@@ -79,7 +79,7 @@ function prXlRow(L, hits, cur) {
   const each = (it, f) => (it.kind === 'people' ? L.people.every((p) => f(it.it, p).s !== 'todo') : null);
   const prep = (h) => each(h, prCell) ?? prCo(h.it).s === 'done', seal = (h) => !h.it.seal || (each(h, prSCell) ?? prSCo(h.it).s !== 'todo');
   const wait = hits.find((h) => !prep(h));
-  const st = wait ? wait.x.todo || '준비 필요' : !hits.every(seal) ? '날인 필요' : hits.find((h) => h.x.done)?.x.done || (hits.some((h) => h.it.seal) ? '날인 완료' : '완료');
+  const st = wait ? wait.x.todo || '준비 필요' : !hits.every(seal) ? hits.find((h) => !seal(h)).x.hold || '날인 필요' : hits.find((h) => h.x.done)?.x.done || (hits.some((h) => h.it.seal) ? '날인 완료' : '완료');
   const mark = (line, c) => { const t = line.replace(/^[☐☑]\s*/, '').replace(/\s*\(\d+\/\d+ 완료\)$/, ''), d = c.at ? new Date(c.at) : null; return c.s === 'done' ? `☑ ${t}${d ? ` (${d.getMonth() + 1}/${d.getDate()} 완료)` : ''}` : `☐ ${t}`; };
   const memo = String(cur || '').split('\n').map((line) => {
     if (!/^[☐☑]/.test(line)) return line;
