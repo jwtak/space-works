@@ -13,13 +13,11 @@
 .pol-srcs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: var(--fs-md); }
 .pol-srcs > span { color: var(--text3); }
 
-/* 팩트체크: 요약 + 주장마다 판정 배지 */
+/* 팩트체크: 종합 한 줄과 주장(style.css .ac-r), 누르면 판정 배지와 근거 */
 .pol-sum { margin: 0 0 16px; font-size: var(--fs-lg); line-height: 26px; font-weight: 600; color: var(--ink); }
-.pol-cls { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.pol-cl { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--row); }
-.pol-cl:first-child { border-top: 0; padding-top: 0; }
-.pol-cb b { display: block; font-size: var(--fs-base); line-height: 22px; font-weight: 600; color: var(--ink); }
-.pol-cb p { margin: 4px 0 0; font-size: var(--fs-md); line-height: 22px; color: var(--text2); }
+.pol-jh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 8px; }
+.pol-jh b { font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); word-break: keep-all; }
+.pol-jh .j-na { background: var(--card); }
 .pol-j { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 8px; border-radius: var(--r-xs); font-size: var(--fs-md); font-weight: 600; white-space: nowrap; justify-self: start; }
 .pol-j.j-ok { background: var(--t-green); color: var(--t-green-c); }
 .pol-j.j-part { background: var(--t-amber); color: var(--t-amber-c); }
@@ -121,7 +119,6 @@
 @media (min-width: 761px) { .pol-dl th.st { width: 260px !important; } } /* 이름과 사업이 함께 들어가는 칸: mkTblW가 줄바꿈된 글자로 재면 좁게 잡혀서 고정 */
 
 @media (max-width: 760px) {
-  .pol-cl { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .pol-sc { min-width: calc(104px + var(--n) * 56px); }
   .pol-sr { grid-template-columns: 104px repeat(var(--n), minmax(56px, 1fr)); }
   .pol-sn { line-height: var(--lh-sm); font-size: var(--fs-md); }

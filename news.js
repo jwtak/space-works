@@ -277,7 +277,7 @@ const nwLpList = (q, kind = nwS.lpKind) => { const from = nwLpFrom(); const seen
 // 회사 칩: 명단 이름(저PBR 명단, 상폐 위험 등)과 진행 상태. 누르면 상폐 위험·CB 탭(저PBR이면 저PBR 우량 보기)에서 그 회사를 펼침
 function nwLpChip(lp) {
   const ref = lp.on.some((o) => /^저PBR/.test(o)) || lp.status ? `lowpbr:${lp.code}` : `delist:${lp.code}`; // 저PBR 명단·우량이면 저PBR 우량 칸, 상폐 위험만이면 상폐 위험 칸
-  return `<a class="chip nw-cat nw-lp" href="#deals/delist" data-nw-lp="${esc(ref)}" title="${esc(`${lp.name || ''} ${lp.code}`.trim())}">${esc(lp.on.join(', '))}${lp.status ? ` <b>${esc(lp.status)}</b>` : ''}</a>`;
+  return `<a class="chip nw-cat nw-lp" href="#deals/${ref.split(':')[0]}" data-nw-lp="${esc(ref)}" title="${esc(`${lp.name || ''} ${lp.code}`.trim())}">${esc(lp.on.join(', '))}${lp.status ? ` <b>${esc(lp.status)}</b>` : ''}</a>`;
 }
 function nwLpDraw(body, q) {
   const kinds = [['', '전체'], ...Object.entries(NW_LP_KIND)], cnt = (k) => nwLpList(q, k).length, list = nwLpList(q);

@@ -13,9 +13,9 @@ const DL_ANG_L = { cb: 'CB', buyout: '바이아웃' };
 const DL_COLS = 20; // 표 칸 수(펼친 칸 colspan)
 
 // 새로 고친 뒤에도 보던 검색어·체크·선택·정렬·펼친 행·이력 펼침을 창마다 기억한다(app.js viewGet·viewSet)
-const DL_VIEW = { view: 'string', q: 'string', stage: 'string', mkt: 'string', sk: 'string', good: 'boolean', cb: 'boolean', bo: 'boolean', asc: 'boolean', hist: 'boolean' };
+const DL_VIEW = { q: 'string', stage: 'string', mkt: 'string', sk: 'string', good: 'boolean', cb: 'boolean', bo: 'boolean', asc: 'boolean', hist: 'boolean' };
 const dlS = (() => {
-  const s = { view: 'risk', data: null, at: 0, loading: null, q: '', good: true, cb: false, bo: false, stage: '', mkt: '', sk: 'score', asc: false, hist: false, open: new Set(), focus: null, host: null, aiAll: false };
+  const s = { data: null, at: 0, loading: null, q: '', good: true, cb: false, bo: false, stage: '', mkt: '', sk: 'score', asc: false, hist: false, open: new Set(), focus: null, host: null, };
   const v = viewGet('dl2', null) || {};
   Object.entries(DL_VIEW).forEach(([k, t]) => { if (typeof v[k] === t) s[k] = v[k]; });
   s.open = new Set(Array.isArray(v.open) ? v.open : []);
@@ -34,7 +34,7 @@ const dlList1 = (v) => (Array.isArray(v) ? v : [v]).map(dlStr).filter(Boolean);
 const dlPickN = (k) => ({
   code: dlStr(k.code), name: dlStr(k.name), angle: dlStr(k.angle),
   thesis: k.thesis != null ? dlList1(k.thesis) : [k.why, k.next].map(dlStr).filter(Boolean),
-  km: dlStr(k.key_metrics), structure: dlStr(k.structure), risks: dlStr(k.risks) || dlStr(k.risk),
+  short: dlStr(k.short), km: dlStr(k.key_metrics), structure: dlStr(k.structure), risks: dlStr(k.risks) || dlStr(k.risk),
 });
 
 function dlNorm(raw) {
@@ -80,7 +80,7 @@ function dlNorm(raw) {
     generated: dlStr(raw.generated), asof: dlDay(raw.asof),
     rules: { now: rule(r.now), next: rule(r.next), near: dlNum(r.near_pct), note: dlStr(r.note), profit: r.profit && typeof r.profit === 'object' ? { 코스피: dlNum(r.profit['코스피']), 코스닥: dlNum(r.profit['코스닥']) } : null },
     filters: { raw: fl }, items, byCode: new Map(items.map((x) => [x.code, x])),
-    picks: { at: dlStr(p.at), stale: p.stale === true, summary: dlStr(p.summary), items: dlArr(p.items).map(dlPickN).filter((k) => k.code || k.name) },
+    picks: { at: dlStr(p.at), stale: p.stale === true, title: dlStr(p.title), summary: dlStr(p.summary), items: dlArr(p.items).map(dlPickN).filter((k) => k.code || k.name) },
     hist: hist.filter((hh) => hh.at !== dlStr(p.at)), // 지금 추천과 같은 회차는 이력에서 뺀다
     year: ys.length ? Math.max(...ys) : null, // 표 머리 '○○○○ 결산'·매출·영업이익 3개년 기준
     lp: typeof lbNorm === 'function' ? lbNorm(raw.lowpbr) : null, // 저PBR 우량 갈래(lowpbr.js, 12/22)
@@ -312,28 +312,25 @@ function dlPipe(x) {
 /* ---------- AI 추천 ---------- */
 // 핵심 지표 글('시총 324 / 영업이익 93 / EV/영업이익 2.1배')은 '이름 값' 조각마다 한 칸으로
 const dlKm = (s) => (s ? dlKg(String(s).split(/\s+\/\s+/).filter(Boolean).map((t) => { const m = t.match(/^(.*\S)\s+([-+]?[\d.,]+\S*)$/); return m ? [esc(m[1]), esc(m[2])] : ['', esc(t)]; })) : '');
-// 카드(full=false)는 투자 포인트·지표만, 구조·위험은 회사 행을 펼친 'AI 추천' 상자에(빈 칸은 카드끼리 줄 높이를 맞추려고 남긴다)
-const dlPickBody = (k, full = true) => `<ul class="th">${k.thesis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
-  + `<div class="km">${dlKm(k.km)}</div><div class="st">${full ? esc(k.structure) : ''}</div><div class="rk">${full && k.risks ? `⚠ ${esc(k.risks)}` : ''}</div>`;
+const dlPickBody = (k) => `<ul class="th">${k.thesis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
+  + `<div class="km">${dlKm(k.km)}</div><div class="st">${esc(k.structure)}</div><div class="rk">${k.risks ? `⚠ ${esc(k.risks)}` : ''}</div>`;
 function dlPicks() {
   const d = dlS.data, p = d?.picks;
   if (!p || (!p.items.length && !d.hist.length)) return '';
   // 관심 없음으로 표시한 회사 카드는 맨 뒤로 보내고 흐리게
   const [pkKeep, pkSkip] = dlFv(p.items, (k) => (k.code ? `delist:${k.code}` : null)), items = [...pkKeep, ...pkSkip];
-  const card = (k) => {
-    const x = d.byCode.get(k.code);
-    return `<div class="dl-card${x ? '' : ' off'}${pkSkip.includes(k) ? ' dl-fvoff' : ''}"${x ? ` role="button" tabindex="0" data-dl-go="${esc(k.code)}"` : ''}>
-      <div class="nm"><b>${dlNm(k.name || x?.name || k.code)}</b>${k.code ? `<span class="cd">${esc(k.code)}</span>` : ''}${k.angle ? `<span class="ag">${dlAngBadges(k.angle)}</span>` : ''}</div>
-      ${dlPickBody(k, !x)}</div>`;
+  // 회사마다 한 줄(이름, 투자 방식, 짧은 근거)만, 근거와 구조, 위험은 누르면(12/29)
+  const row = (k) => {
+    const x = d.byCode.get(k.code), why = k.short || (k.thesis[0] || '').replace(/^직전 추천 유지,\s*/, '');
+    return accRow(`dl:${k.code || k.name}`, `<small><span class="nm">${dlNm(k.name || x?.name || k.code)}</span>${k.angle ? dlAngBadges(k.angle) : ''}</small><b>${esc(why)}</b>`,
+      `<div class="dl-pkb">${dlPickBody(k)}</div>${x ? `<button type="button" class="btn sm" data-dl-go="${esc(k.code)}">표에서 보기</button>` : ''}`, pkSkip.includes(k) ? 'dl-fvoff' : '');
   };
   const hist = d.hist.length ? `<details class="dl-hist" id="dl-hist"${dlS.hist ? ' open' : ''}><summary>지난 추천 이력</summary>${d.hist.map((hh) => `
       <div class="h-run">${esc(dlTime(hh.at, false) || hh.at)}${hh.summary ? `<span class="h-sum">${esc(hh.summary)}</span>` : ''}</div>
       ${hh.items.map((k) => `<div class="h-pick"><div class="h-nm"><b>${dlNm(k.name)}</b>${k.code ? `<span class="cd">${esc(k.code)}</span>` : ''}${k.angle ? dlAngBadges(k.angle) : ''}</div>${k.thesis.length ? `<ul>${k.thesis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`).join('')}`).join('')}</details>` : '';
   const t = dlTime(p.at, false);
   return `<section class="card dl-ai"><div class="dl-ai-head"><span class="ttl">AI 추천</span>${t ? `<span class="meta${p.stale ? ' ipo-stale' : ''}"${p.stale ? ' title="오늘 선정 실패, 직전 추천"' : ''}>${esc(t)}</span>` : ''}</div>
-    ${p.summary ? `<p class="dl-ai-note">${esc(p.summary)}</p>` : ''}
-    ${items.length ? `<div class="dl-ai-grid${dlS.aiAll ? ' all' : ''}">${items.map(card).join('')}</div>` : ''}
-    ${p.items.length > 2 && !dlS.aiAll ? `<button type="button" class="btn dl-aimore" data-dl-aimore>나머지 ${p.items.length - 2}곳 보기</button>` : ''}${hist}</section>`;
+    ${items.map(row).join('')}${p.summary ? accRow('dl:sum', `<small>총평</small><b>${esc(p.title || '이번 명단을 고른 기준')}</b>`, `<p>${esc(p.summary)}</p>`) : ''}${hist}</section>`;
 }
 
 /* ---------- 요약 줄·조건 줄 ---------- */
@@ -493,7 +490,6 @@ function dlBind(root) {
     if (t.closest('#dl-xls')) { dlCsv(); return; }
     const pb = t.closest('[data-dl-pipe]'); if (pb) { dlPipeAdd(pb); return; }
     const go = t.closest('[data-dl-go]'); if (go) { dlGo(go.dataset.dlGo); return; }
-    const am = t.closest('[data-dl-aimore]'); if (am) { dlS.aiAll = true; am.previousElementSibling?.classList.add('all'); am.remove(); return; }
     const th = t.closest('th[data-k]');
     if (th) { // 머리글 안 단추(키보드 Enter·Space도 click). 다시 그린 머리글의 같은 단추로 포커스를 되돌린다
       const k = th.dataset.k, kb = !!t.closest('.dl-sort');
@@ -528,31 +524,13 @@ window.addEventListener('fv-change', () => {
   dlDraw();
   if (sc) sc.scrollTop = top;
 });
-// 위 묶음 단추: 상폐 위험 | 저PBR 우량(12/22). 건수는 각 목록의 기본 거르기(좋은 기업, 우량) 수
-function dlViews() {
-  const d = dlS.data, n = (v) => (v == null ? '' : `<span class="pe-gn">${v.toLocaleString('ko-KR')}</span>`);
-  const v = [['risk', '상폐 위험', d ? d.items.filter((x) => x.pass).length : null], ['lowpbr', '저PBR 우량', d?.lp ? d.lp.counts.pass : null]];
-  return `<div class="seg" role="tablist" aria-label="목록">${v.map(([k, l, c]) => `<button type="button" role="tab" data-dl-view="${k}" class="${dlS.view === k ? 'on' : ''}" aria-selected="${dlS.view === k}">${l}${n(c)}</button>`).join('')}</div>`;
+// 저PBR 우량(12/22)은 12/29부터 위 줄(경영권 묶음)의 단추. 같은 자료를 읽어 lowpbr.js가 그림
+async function renderLowpbr(host) {
+  host.innerHTML = '<div class="empty">불러오는 중</div>';
+  try { await dlLoad(); } catch (e) { if (host.isConnected) host.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (host.isConnected && typeof lbRender === 'function') lbRender(host);
 }
 async function renderDelist(host) {
-  if (typeof lbRender !== 'function') dlS.view = 'risk';
-  host.innerHTML = `<div class="pe-grp dl-views" id="dl-views">${dlViews()}</div><div id="dl-vhost"></div>`;
-  host.querySelector('#dl-views').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-dl-view]'); if (!b || b.dataset.dlView === dlS.view) return;
-    dlS.view = b.dataset.dlView; dlViewSave(); renderDelist(host);
-  });
-  const vh = host.querySelector('#dl-vhost');
-  if (dlS.view === 'lowpbr') {
-    vh.innerHTML = '<div class="empty">불러오는 중</div>';
-    try { await dlLoad(); } catch (e) { if (vh.isConnected) vh.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-    if (!vh.isConnected || dlS.view !== 'lowpbr') return;
-    host.querySelector('#dl-views').innerHTML = dlViews();
-    lbRender(vh);
-    return;
-  }
-  return dlRenderRisk(vh, host);
-}
-async function dlRenderRisk(host, outer) {
   dlS.host = host;
   host.innerHTML = `<div class="ipo-page dl-page" id="dl-root">
     <div class="ipo-top"><div class="ipo-sumrow" id="dl-sum"></div>
@@ -572,7 +550,6 @@ async function dlRenderRisk(host, outer) {
   }
   if (dlS.host !== host || !host.isConnected) return;
   host.querySelector('#dl-ctl').innerHTML = dlControls(); // 단계 이름은 자료의 기준으로 정해지므로 읽은 뒤 다시
-  const vs = outer?.querySelector('#dl-views'); if (vs) vs.innerHTML = dlViews();
   dlDraw();
   // '파이프라인에 있음' 표시가 처음부터 맞게 미리 읽고, 다 읽으면 펼친 행의 버튼만 다시 그림
   if (typeof pipeLoad === 'function') pipeLoad().then(() => { if (dlS.host === host) dlPipeDraw(); }).catch(() => {});
@@ -581,10 +558,9 @@ async function dlRenderRisk(host, outer) {
 /* 다른 화면(파이프라인 등)에서 ref('delist:<종목코드>')로 한 회사를 펼쳐 보여 줄 때: 탭 열기 전에 부르고 돌려준 주소로 이동 */
 function delistFocus(ref) {
   const lp = /^lowpbr:(.+)$/.exec(String(ref || '')); // 저PBR 우량(lowpbr.js): 그 보기로 바꾸고 펼침
-  if (lp && typeof lbFocus === 'function') { dlS.view = 'lowpbr'; dlViewSave(); lbFocus(lp[1]); return '#deals/delist'; }
+  if (lp && typeof lbFocus === 'function') { lbFocus(lp[1]); return '#deals/lowpbr'; }
   const m = /^delist:(.+)$/.exec(String(ref || ''));
   if (!m) return '';
-  dlS.view = 'risk';
   Object.assign(dlS, { q: '', good: false, cb: false, bo: false, stage: '', mkt: '' });
   dlS.open.add(m[1]); dlS.focus = m[1];
   dlSkipOpen(m[1]);

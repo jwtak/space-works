@@ -8,6 +8,7 @@
 .si-h .muted { font-size: var(--fs-md); }
 .si-h .si-rep { margin-left: auto; align-self: center; }
 .si-kv { padding: 0 var(--pad-card) var(--sp-5); }
+.si-kv .ac-b .pe-ds:not(.si-in) { background: var(--card); }
 .si-own { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text2); }
 
 /* 사내 대화 표시(상장사 미공개 정보일 수 있는 내용): 목록 이름 옆 칩, 인수 업종 칩 */

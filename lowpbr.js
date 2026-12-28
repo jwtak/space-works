@@ -254,7 +254,7 @@ function lbBind(root) {
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     if (t.closest('#lb-ref')) {
-      dlLoad(true).then(() => { const v = document.getElementById('dl-views'); if (v) v.innerHTML = dlViews(); lbDraw(); }).catch((e) => toast(e.message));
+      dlLoad(true).then(() => { lbDraw(); }).catch((e) => toast(e.message));
       if (typeof pipeLoad === 'function') pipeLoad(true).then(() => lbPipeDraw()).catch(() => {});
       return;
     }

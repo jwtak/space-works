@@ -38,9 +38,9 @@ const fvNow = () => { const d = new Date(); return `${ymd(d)}T${pad(d.getHours()
 // 관심 표시한 화면: 지금 보고 있는 딜소싱 화면 이름, 모르면 ref 앞머리로
 function fvSrc(ref) {
   const k = typeof ui === 'object' ? ui.dealTab : '';
-  if (k && typeof DEAL_SCREENS === 'object' && DEAL_SCREENS[k] && route().startsWith('deals')) return { src: k === 'deep' ? '딥테크' : DEAL_SCREENS[k][0], tab: k }; // 기술성장기업(12/28 새 이름)은 전에 표시한 것과 같은 이름으로 저장
+  if (k && typeof DEAL_SCREENS === 'object' && DEAL_SCREENS[k] && route().startsWith('deals')) return { src: k === 'deep' ? '딥테크' : k === 'delist' ? '상폐 위험·CB' : DEAL_SCREENS[k][0], tab: k }; // 기술성장기업(12/28 새 이름)은 전에 표시한 것과 같은 이름으로 저장
   const p = String(ref).split(':'), t = p[0] === 'pe' ? p[1] : p[0];
-  return { src: (typeof DEAL_SCREENS === 'object' && DEAL_SCREENS[t]?.[0]) || (typeof PP_TABS === 'object' && PP_TABS[p[0]]?.[1]) || '', tab: t };
+  return { src: p[0] === 'delist' ? '상폐 위험·CB' : (typeof DEAL_SCREENS === 'object' && DEAL_SCREENS[t]?.[0]) || (typeof PP_TABS === 'object' && PP_TABS[p[0]]?.[1]) || '', tab: t };
 }
 
 /* ---------- 펼친 칸 머리 버튼(fsq.js fqHead가 부른다) ---------- */

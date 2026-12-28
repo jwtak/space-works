@@ -20,37 +20,21 @@
 .dl-ai-head .ttl { font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 700; }
 .dl-ai-head .meta { font-size: var(--fs-md); color: var(--text3); }
 .dl-ai-head .meta.ipo-stale { color: var(--danger); }
-.dl-ai-note { margin: 0 0 var(--sp-4); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
-.dl-ai-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); grid-template-rows: repeat(5, auto); gap: 0 var(--sp-3); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: thin; }
-.dl-ai-grid .dl-card { grid-row: span 5; scroll-snap-align: start; }
-.dl-card { display: flex; flex-direction: column; min-width: 0; padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-.dl-card:hover { border-color: #C9D9F7; box-shadow: 0 4px 16px rgba(17, 24, 39, .06); }
-.dl-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.dl-card.off { cursor: default; }
-.dl-card.off:hover { border-color: var(--line); box-shadow: none; }
-.dl-card .nm { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: var(--fs-lg); line-height: var(--lh-lg); }
-.dl-card .nm b { font-weight: 700; }
-.dl-card:not(.off):hover .nm b { color: var(--primary); }
-.dl-card .cd { font-size: var(--fs-md); color: var(--text3); }
-/* 12/08 가독성 점검: 앵글 칩은 이름 줄이 길면 다음 줄 오른쪽 끝에 떠서, 카드마다 이름 아래 왼쪽 줄로 고정 */
-.dl-card .ag { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; margin-top: 2px; }
-.dl-card .ag .dl-bdg { margin: 0; }
-.dl-card ul.th, .dl-pkb ul.th { margin: 8px 0 12px; padding-left: 17px; font-size: var(--fs-md); line-height: var(--lh-md); }
-.dl-card ul.th li + li, .dl-pkb ul.th li + li { margin-top: 4px; }
-.dl-card ul.th:empty, .dl-pkb ul.th:empty { display: none; }
-.dl-card .km, .dl-pkb .km { margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
-.dl-card .km .dl-kg, .dl-pkb .km .dl-kg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.dl-card .st, .dl-pkb .st { margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
-.dl-card .rk, .dl-pkb .rk { margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--danger); }
-.dl-card .km:empty, .dl-card .st:empty, .dl-card .rk:empty { display: none; }
+/* 회사마다 한 줄(style.css .ac-r): 위 작은 줄은 이름과 투자 방식, 아래는 짧은 근거. 누르면 근거, 지표, 구조, 위험 */
+.dl-ai .ac-r summary .nm { font-size: var(--fs-base); font-weight: 600; color: var(--text2); }
+.dl-ai .ac-r summary .dl-bdg { margin: 0; }
+.dl-ai .ac-r.dl-fvoff > summary { opacity: .55; }
+.dl-ai .ac-b .btn { margin-top: var(--sp-3); background: var(--card); }
+.dl-ai .ac-b .km .dl-kg { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.dl-ai .ac-b .dl-pkb ul.th { margin-top: 0; }
+.dl-pkb ul.th { margin: 8px 0 12px; padding-left: 17px; font-size: var(--fs-md); line-height: var(--lh-md); }
+.dl-pkb ul.th li + li { margin-top: 4px; }
+.dl-pkb ul.th:empty { display: none; }
+.dl-pkb .km { margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.dl-pkb .km .dl-kg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dl-pkb .st { margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+.dl-pkb .rk { margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--danger); }
 .dl-pkb .km:empty, .dl-pkb .st:empty, .dl-pkb .rk:empty { display: none; }
-/* 카드끼리 투자 포인트·지표·구조·위험 줄의 시작 높이를 맞춘다 */
-@supports (grid-template-rows: subgrid) {
-  .dl-ai-grid .dl-card { display: grid; grid-template-rows: subgrid; grid-row: span 5; align-content: start; row-gap: 0; }
-  .dl-ai-grid .dl-card .km { margin-top: 0; }
-  .dl-ai-grid .dl-card .km:empty, .dl-ai-grid .dl-card .st:empty, .dl-ai-grid .dl-card .rk:empty, .dl-ai-grid .dl-card ul.th:empty { display: block; }
-  .dl-ai-grid .dl-card .km:empty { border-top: 1px dashed var(--line); padding-top: 0; }
-}
 .dl-hist { margin-top: 14px; font-size: var(--fs-md); line-height: var(--lh-md); }
 .dl-hist summary { cursor: pointer; color: var(--text3); user-select: none; }
 .dl-hist summary:hover { color: var(--ink); }
@@ -134,8 +118,6 @@
 .dl-tbl tbody tr.dl-fvoff td:not(.stick), .dl-tbl tbody tr.dl-fvoff td.stick > * { opacity: .6; }
 .dl-tbl tbody tr.dl-fvoff:hover td:not(.stick), .dl-tbl tbody tr.dl-fvoff:hover td.stick > *,
 .dl-tbl tbody tr.dl-fvoff.open td:not(.stick), .dl-tbl tbody tr.dl-fvoff.open td.stick > * { opacity: 1; }
-.dl-card.dl-fvoff { opacity: .55; }
-.dl-card.dl-fvoff:hover { opacity: 1; }
 
 /* 펼친 칸: 표가 옆으로 밀려도 보이는 폭(--dl-bw) 그대로 왼쪽에 붙어 있다 */
 .dl-tbl tr.dl-xrow > td { padding: 0; background: var(--card); white-space: normal; border-bottom: 1px solid #C9D9F7; cursor: default; }
@@ -173,26 +155,15 @@
   .dl-xin .ipo-kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 
-/* 폰 전용 요소(추천 더 보기)는 PC에서 숨긴다 */
-.dl-aimore { display: none; }
 
 /* 폰: 넓은 표 대신 회사 카드 목록(delist.js dlRowM), AI 추천은 위아래로 쌓고 두 곳만 먼저 */
 @media (max-width: 760px) {
   .dl-ai { margin-bottom: 0; padding: 16px; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 8px solid var(--row); }
   .dl-ai-head .ttl { font-size: var(--fs-xl); }
-  .dl-ai-note { font-size: var(--fs-base); line-height: var(--lh-base); color: var(--text2); }
-  .dl-ai-grid { display: flex; flex-direction: column; gap: 12px; overflow: visible; padding: 0; }
-  .dl-ai-grid .dl-card { display: flex; grid-row: auto; padding: 16px; }
-  .dl-ai-grid:not(.all) .dl-card:nth-child(n+3) { display: none; }
-  .dl-ai-grid .dl-card .km { margin-top: 0; }
-  .dl-ai-grid .dl-card .km:empty, .dl-ai-grid .dl-card .st:empty, .dl-ai-grid .dl-card .rk:empty, .dl-ai-grid .dl-card ul.th:empty { display: none; }
-  .dl-card .nm { font-size: var(--fs-xl); line-height: var(--lh-xl); }
-  .dl-card .cd { font-size: var(--fs-md); }
-  .dl-card ul.th, .dl-pkb ul.th { margin: 8px 0 12px; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
-  .dl-card ul.th li + li, .dl-pkb ul.th li + li { margin-top: 6px; }
-  .dl-card .km, .dl-pkb .km, .dl-card .st, .dl-pkb .st, .dl-card .rk, .dl-pkb .rk { font-size: var(--fs-md); line-height: var(--lh-md); }
-  .dl-card .km, .dl-pkb .km { color: var(--text2); }
-  .dl-aimore { display: flex; justify-content: center; width: 100%; height: var(--h-lg); margin-top: 12px; font-size: var(--fs-base); }
+  .dl-pkb ul.th { margin: 8px 0 12px; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
+  .dl-pkb ul.th li + li { margin-top: 6px; }
+  .dl-pkb .km, .dl-pkb .st, .dl-pkb .rk { font-size: var(--fs-md); line-height: var(--lh-md); }
+  .dl-pkb .km { color: var(--text2); }
   .dl-hist { margin-top: 4px; font-size: var(--fs-base); line-height: var(--lh-base); }
   .dl-hist summary { padding: 10px 0; }
   .dl-hist .h-run { margin-top: 16px; }
@@ -233,7 +204,6 @@
 
 /* 저PBR 우량(lowpbr.js, 12/22): 위 묶음 단추(pe.css .pe-grp .seg)로 상폐 위험과 바꿔 봄.
    표는 값 칸 일곱(시장～점수)을 같은 폭, 번호·회사·투자 방식·상태만 따로(colgroup) */
-.dl-views .seg button { white-space: nowrap; }
 .dl-tbl.lb-tbl { min-width: 1400px; table-layout: fixed; }
 .lb-tbl col.c-no { width: 60px; }
 .lb-tbl col.c-nm { width: 208px; }
@@ -249,5 +219,4 @@
 .lb-news a:hover { color: var(--primary); }
 @media (max-width: 760px) {
   .dl-tbl.lb-tbl { min-width: 0; table-layout: auto; }
-  .dl-views { margin: 12px 16px 0; }
 }

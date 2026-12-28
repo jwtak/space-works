@@ -1051,3 +1051,18 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .pdfv-pg { position: relative; flex: none; background: #fff; box-shadow: 0 1px 4px rgba(17, 24, 39, .12); }
 .pdfv-pg canvas { display: block; }
 .pdfv-no { position: absolute; right: var(--sp-2); bottom: var(--sp-2); padding: 0 var(--sp-2); border-radius: var(--r-xs); background: rgba(17, 24, 39, .6); color: #fff; font-size: var(--fs-md); line-height: 24px; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* 펼치는 줄(app.js accRow, 12/29): 정책자금 팩트체크, 산업보고서 핵심 요약, 상폐 위험 AI 추천, SI 요약. 매크로(.mc-ac)와 같은 모양 */
+.ac-r { border-bottom: 1px solid var(--row); }
+.ac-r:last-child { border-bottom: 0; }
+.ac-r > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: 56px; padding: var(--sp-3) 0; list-style: none; cursor: pointer; }
+.ac-r > summary::-webkit-details-marker { display: none; }
+.ac-r > summary .tx { flex: 1; min-width: 0; }
+.ac-r > summary b { display: block; font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 600; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.ac-r > summary small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.ac-r > summary:hover b { color: var(--primary); }
+.ac-r > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-sm); }
+.ac-r > summary > svg.i { flex: none; color: var(--text4); transform: rotate(90deg); transition: transform .15s; }
+.ac-r[open] > summary > svg.i { transform: rotate(-90deg); }
+.ac-b { margin-bottom: var(--sp-4); padding: var(--sp-4); border-radius: var(--r); background: var(--fill); }
+.ac-b p { margin: 0; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }

@@ -42,9 +42,8 @@
 /* 첫 화면: 핵심 요약 | 주목 기업 상위 5 */
 .in-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 .in-hero.one { grid-template-columns: minmax(0, 1fr); }
-.in-sum { margin: 0; padding: 0 var(--pad-card) var(--sp-3); list-style: none; }
-.in-sum li { display: flex; align-items: center; min-height: 48px; padding: var(--sp-2) 0; font-size: var(--fs-base); line-height: var(--lh-md); text-wrap: pretty; }
-.in-sum li + li, .in-top5 button + button { border-top: 1px solid var(--row); }
+.in-sum { padding: 0 var(--pad-card) var(--sp-3); }
+.in-top5 button + button { border-top: 1px solid var(--row); }
 .in-hero .card-head .act { margin-right: calc(-1 * var(--sp-2)); }
 .in-top5 { padding: 0 var(--sp-3) var(--sp-3); }
 .in-top5 button { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 72px 28px; align-items: center; gap: var(--sp-3); width: 100%; min-height: 48px; padding: var(--sp-2) var(--sp-3); border: 0; background: none; font: inherit; font-size: var(--fs-base); line-height: var(--lh-md); color: var(--text2); text-align: left; cursor: pointer; }

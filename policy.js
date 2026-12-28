@@ -73,7 +73,7 @@ function polNormMat(raw) {
 }
 function polNormFc(raw) {
   const claims = polArr(raw.claims).map(polObj).map((c) => ({
-    claim: polStr(c.claim), judge: polStr(c.judge), why: polStr(c.why),
+    claim: polStr(c.claim), judge: polStr(c.judge), short: polStr(c.short), why: polStr(c.why),
     src: polArr(c.src).map(polObj).map((s) => ({ name: polStr(s.name), url: polUrl(s.url) })).filter((s) => s.name || s.url),
   })).filter((c) => c.claim);
   const history = polArr(raw.history).map(polObj).map((h) => ({
@@ -82,7 +82,7 @@ function polNormFc(raw) {
   })).filter((h) => h.period || h.policy);
   const paths = polArr(raw.paths).map(polObj).map((p) => ({ name: polStr(p.name), lag: polStr(p.lag), size: polStr(p.size), note: polStr(p.note) })).filter((p) => p.name);
   const summary = polStr(raw.summary);
-  return claims.length || history.length || paths.length || summary ? { updated: polStr(raw.updated), claims, history, paths, summary, unknown: polList(raw.unknown) } : null;
+  return claims.length || history.length || paths.length || summary ? { updated: polStr(raw.updated), claims, history, paths, short: polStr(raw.short), summary, unknown: polList(raw.unknown) } : null;
 }
 const POL_NORM = { fund: polNormFund, mat: polNormMat, fc: polNormFc };
 
@@ -118,8 +118,10 @@ const polViewSeg = (key, cur) => polSeg(key, [['chart', '차트'], ['tbl', '표'
 /* ---------- 결론: 요약과 주장 판정 ---------- */
 function polFc(fc) {
   if (!fc || (!fc.summary && !fc.claims.length)) return '';
-  const cl = fc.claims.map((c) => `<li class="pol-cl"><span class="pol-j j-${POL_JUDGE[c.judge] || 'na'}">${esc(c.judge || '확인 불가')}</span><div class="pol-cb"><b>${esc(c.claim)}</b>${c.why ? `<p>${esc(c.why)}</p>` : ''}${c.src.length ? `<div class="pol-srcs">${c.src.map((s) => polLink(s.name || '출처', s.url)).join('')}</div>` : ''}</div></li>`).join('');
-  return mkSec('팩트체크', fc.updated ? `<span class="mk-dim mk-hd">${esc(polDay(fc.updated))}</span>` : '', `${fc.summary ? `<p class="pol-sum">${esc(fc.summary)}</p>` : ''}${cl ? `<ul class="pol-cls">${cl}</ul>` : ''}`, 'pol-fc');
+  // 주장만 먼저, 누르면 판정, 결과 한 줄, 근거, 출처(12/29). 총평도 한 줄(short)만 보이고 나머지는 펼친 칸
+  const sum = !fc.summary ? '' : fc.short ? accRow('pol:sum', `<small>종합</small><b>${esc(fc.short)}</b>`, `<p>${esc(fc.summary)}</p>`) : `<p class="pol-sum">${esc(fc.summary)}</p>`;
+  const cl = fc.claims.map((c) => accRow(`pol:${c.claim}`, `<b>${esc(c.claim)}</b>`, `<div class="pol-jh"><span class="pol-j j-${POL_JUDGE[c.judge] || 'na'}">${esc(c.judge || '확인 불가')}</span>${c.short ? `<b>${esc(c.short)}</b>` : ''}</div>${c.why ? `<p>${esc(c.why)}</p>` : ''}${c.src.length ? `<div class="pol-srcs">${c.src.map((s) => polLink(s.name || '출처', s.url)).join('')}</div>` : ''}`)).join('');
+  return mkSec('팩트체크', fc.updated ? `<span class="mk-dim mk-hd">${esc(polDay(fc.updated))}</span>` : '', `${sum}${cl}`, 'pol-fc');
 }
 
 /* ---------- 정책자금 연도별 ---------- */

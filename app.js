@@ -100,6 +100,10 @@ function openSheet(html, mount, cls = '') { // 아래에서 올라오는 패널(
   return close;
 }
 const ico = (n, cls = '') => `<svg class="i ${cls}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+/* 펼치는 줄(12/29 사용자 "주장을 먼저 써놓고 누르면", design-ref 「글이 많은 화면 기준」): 줄에는 짧은 결론 하나, 근거와 출처는 펼친 칸. 펼친 줄은 다시 그려도 그대로 */
+const ACC = new Set();
+document.addEventListener('toggle', (e) => { const id = e.target.dataset?.accId; if (id) ACC[e.target.open ? 'add' : 'delete'](id); }, true);
+const accRow = (id, head, body, cls = '') => `<details class="ac-r ${cls}" data-acc-id="${esc(id)}"${ACC.has(id) ? ' open' : ''}><summary><span class="tx">${head}</span>${ico('right', 'sm')}</summary><div class="ac-b">${body}</div></details>`;
 
 function workDay(dateStr) { // DAY1부터 평일 기준 N일째
   let n = 0, d = parse(DAY1); const end = parse(dateStr);
@@ -1037,7 +1041,8 @@ const DEAL_SCREENS = {
   secfund: ['세컨더리 펀드', 'forward', () => (typeof renderSecfund === 'function' ? renderSecfund : null)], // secondary.js: 세컨더리 시장 숫자, 소식, 매수자(2026-12-22)
   heir: ['오너기업', 'link', () => dealPe('heir')],
   dup: ['중복상장', 'link', () => dealPe('dup')],
-  delist: ['상폐 위험·CB', 'alert', () => (typeof renderDelist === 'function' ? renderDelist : null)],
+  delist: ['상폐 위험', 'alert', () => (typeof renderDelist === 'function' ? renderDelist : null)],
+  lowpbr: ['저PBR 우량', 'alert', () => (typeof renderLowpbr === 'function' ? renderLowpbr : null)], // 12/29 상폐 위험 안의 둘째 단추 줄을 이 줄로 올림
   facts: ['팩트시트', 'file', () => (typeof renderFacts === 'function' ? renderFacts : null)],
   sector: ['섹터', 'chart', () => (typeof renderSector === 'function' ? renderSector : null)],
   cons: ['소비재', 'box', () => (typeof renderCons === 'function' ? renderCons : null)],
@@ -1058,9 +1063,9 @@ const DEAL_SCREENS = {
   sdeal: ['우주 딜', 'link', () => spSubRender('sdeal')], // 투자 라운드·상장 준비·펀드 만기·오너기업·매물장터 중 테마 우주·방산(12/06)
   pipeline: ['파이프라인', 'inbox', () => (typeof renderPipeline === 'function' ? renderPipeline : null)],
 };
-const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'sector', 'si', 'cvc']]];
+const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'lowpbr', 'sector', 'si', 'cvc']]];
 // 타깃 안 묶음(12/28): 줄 왼쪽은 묶음 다섯, 묶음에 화면이 여럿이면 줄 오른쪽 끝에서 고름(산업 리서치 동향과 같은 모양). 화면 주소는 전과 같고, 묶음 주소 #deals/<묶음>은 그 묶음에서 마지막으로 본 화면
-const TGT_GROUPS = [['ipoa', '기술성장기업', ['deep']], ['consg', '소비재', ['cons']], ['ctrl', '경영권', ['heir', 'dup', 'delist']], ['secg', '섹터', ['sector']], ['sicvc', 'SI·CVC', ['si', 'cvc']]];
+const TGT_GROUPS = [['ipoa', '기술성장기업', ['deep']], ['consg', '소비재', ['cons']], ['ctrl', '경영권', ['heir', 'dup', 'delist', 'lowpbr']], ['secg', '섹터', ['sector']], ['sicvc', 'SI·CVC', ['si', 'cvc']]];
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
 // 사이드바 '스페이스테크'의 묶음(12/06). 하위 탭 이름은 묶음 안에서 짧게(SPACE_SHORT), 묶음 키는 화면 키와 겹치지 않게
 const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '펀드·출자', 'file', ['sfund', 'fund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];

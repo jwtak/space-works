@@ -52,7 +52,7 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
   ]],
 ] };
 // ref 앞부분 → 그 딜이 있는 탭
-const PP_TABS = { ipo: ['#deals/ipo', '신규상장'], yesim: ['#deals/yesim', '상장 준비'], sell: ['#deals/sell', '펀드 만기'], bids: ['#deals/bids', '입찰딜'], events: ['#deals/events', '행사·IR'], facts: ['#deals/facts', '팩트시트'], delist: ['#deals/delist', '상폐 위험·CB'], lowpbr: ['#deals/delist', '저PBR 우량'], heir: ['#deals/heir', '오너기업'], dup: ['#deals/dup', '중복상장'], cons: ['#deals/cons', '소비재'], deep: ['#deals/deep', '딥테크'], round: ['#deals/round', '투자 라운드'], si: ['#deals/si', 'SI 타깃'], space: ['#deals/space', '우주·방산'] };
+const PP_TABS = { ipo: ['#deals/ipo', '신규상장'], yesim: ['#deals/yesim', '상장 준비'], sell: ['#deals/sell', '펀드 만기'], bids: ['#deals/bids', '입찰딜'], events: ['#deals/events', '행사·IR'], facts: ['#deals/facts', '팩트시트'], delist: ['#deals/delist', '상폐 위험·CB'], lowpbr: ['#deals/lowpbr', '저PBR 우량'], heir: ['#deals/heir', '오너기업'], dup: ['#deals/dup', '중복상장'], cons: ['#deals/cons', '소비재'], deep: ['#deals/deep', '딥테크'], round: ['#deals/round', '투자 라운드'], si: ['#deals/si', 'SI 타깃'], space: ['#deals/space', '우주·방산'] };
 // ref → 탭. PE 쪽 ref(pe:heir:… · pe:dup:…)는 오너기업·중복상장 탭으로
 const ppTabOf = (ref) => { const p = String(ref || '').split(':'); if (p[0] === 'ind') return [`#industry/${p[1]}/ipick`, '산업 리서치']; /* 산업 리서치 › 주목 기업 ind:<산업>:<이름>(industry.js, 12/22) */ return PP_TABS[p[0] === 'pe' ? (p[1] === 'dup' ? 'dup' : 'heir') : p[0]]; };
 const PP_HASH = '#deals/pipeline';

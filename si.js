@@ -73,7 +73,7 @@ function siNormOne(raw) {
   }).filter(Boolean);
   const fy = siCount(items.map((e) => (e.perf.fy != null ? String(e.perf.fy) : '')))[0]?.[0];
   return {
-    id: siStr(raw.id) || `si:${name}`, name, code: siStr(raw.code), cc: siStr(raw.cc), asof: siDay(raw.asof), gov, summary: sum, report: siStr(raw.report),
+    id: siStr(raw.id) || `si:${name}`, name, code: siStr(raw.code), cc: siStr(raw.cc), asof: siDay(raw.asof), gov, short: siStr(raw.short), summary: sum, report: siStr(raw.report),
     pattern: { sectors, size: siStr(pt.size), deal: siStr(pt.deal), funding: siStr(pt.funding) }, owned: siList(raw.owned),
     sources: siObj(raw.sources), items, byId: new Map(items.map((e) => [e.id, e])), fy: fy ? +fy : null,
     buckets: siCount(items.map((e) => e.bucket)), froms: siCount(items.flatMap((e) => e.from)),
@@ -260,10 +260,10 @@ function siCard(si) {
   const kv = `${tgKv('지배구조', esc(si.gov))}${tgKv('요약', esc(si.summary))}${tgKv('인수 업종', secs ? `<div class="tgt-flags">${secs}</div>` : '')}
     ${tgKv('인수 규모', esc(si.pattern.size))}${tgKv('인수 구조', esc(si.pattern.deal))}${tgKv('인수 자금', esc(si.pattern.funding))}
     ${tgKv('보유 회사', si.owned.length ? `<div class="si-own" title="${esc(si.owned.join(', '))}">${esc(si.owned.join(', '))}</div>` : '')}`;
-  return `<section class="card si-card">${pick}
-    <div class="si-h"><h2>${esc(si.name)}</h2>${si.code ? `<span class="muted">${esc(si.code)}</span>` : ''}${si.asof ? `<span class="muted">기준일 ${esc(yymd(si.asof))}</span>` : ''}
-      ${si.report ? `<button type="button" class="btn sm si-rep" data-si-rep>${ico('file', 'sm')}리서치 PDF</button>` : ''}</div>
-    <div class="si-kv">${kv}</div></section>`;
+  const head = `<h2>${esc(si.name)}</h2>${si.code ? `<span class="muted">${esc(si.code)}</span>` : ''}`;
+  return `<section class="card si-card">${siS.data.sis.length > 1 ? pick : ''}
+    <div class="si-h">${head}${si.report ? `<button type="button" class="btn sm si-rep" data-si-rep>${ico('file', 'sm')}리서치 PDF</button>` : ''}</div>
+    <div class="si-kv">${accRow(`si:${si.name}`, `<b>${esc(si.short || '회사 설명과 인수 이력')}</b>`, kv)}</div></section>`;
 }
 // 리서치 PDF는 팀 파일함 경로. SharePoint 보기 화면으로 연다(받기 전에 창을 먼저 열어 팝업 차단을 피한다, facts.js fsIrOpen과 같다)
 async function siReport(path) {

@@ -114,7 +114,8 @@ function inNorm(raw, key) {
   return {
     rivals, groups: (Array.isArray(raw.groups) ? raw.groups : []).map(inStr).filter(Boolean), key, name: inStr(raw.name), updated: inStr(raw.updated), scope: inStr(raw.scope),
     report: r ? {
-      title: inStr(r.title), asof: inStr(r.asof), version: inStr(r.version), summary: (Array.isArray(r.summary) ? r.summary : []).map(inStr).filter(Boolean),
+      title: inStr(r.title), asof: inStr(r.asof), version: inStr(r.version), summary: (Array.isArray(r.summary) ? r.summary : []).map(inStr).filter(Boolean), heads: (Array.isArray(r.heads) ? r.heads : []).map(inStr), // heads = 요약 문단마다 짧은 결론(ind_weekly.py heads)
+     
       sections: inArr(r.sections).map((x, i) => ({ id: (inStr(x.id) || `s${i}`).replace(/[^\w-]/g, '') || `s${i}`, part: inStr(x.part), title: inStr(x.title), sub: inStr(x.sub), md: inStr(x.md), blocks: inArr(x.blocks) })).filter((x) => x.title || x.md),
       sources: inSrcs(r.sources), doc: { md: inStr(doc.md), pdf: inStr(doc.pdf), web: inUrl(doc.web_url), team: inStr(doc.team) },
     } : null,
@@ -243,7 +244,7 @@ function inReportHtml(d) {
   const toc = parts.map(([id, t, , c], i) => ({ id, t, no: c?.no && c.no !== '부록' ? c.no : '', part: c?.part || '', first: !!c?.part && c.part !== parts[i - 1]?.[3]?.part })), v2 = toc.some((x) => x.part);
   const pick = v2 ? `<select class="select in-tocs" aria-label="목차">${[...new Set(toc.map((x) => x.part))].map((g) => `<optgroup label="${esc(g)}">${toc.filter((x) => x.part === g).map((x) => `<option value="${esc(x.id)}">${x.no ? `${x.no}. ` : ''}${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select>` : ''; // 폭이 좁으면 묶음 목차 대신 고르기 칸
   return `<div class="in-hero${top.length && r.summary.length ? '' : ' one'}">
-      ${r.summary.length ? `<section class="card"><div class="card-head"><h2>핵심 요약</h2>${day ? `<span class="meta">${esc(inDay(day))} 기준</span>` : ''}</div><ul class="in-sum">${r.summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>` : ''}
+      ${r.summary.length ? `<section class="card"><div class="card-head"><h2>핵심 요약</h2>${day ? `<span class="meta">${esc(inDay(day))} 기준</span>` : ''}</div><div class="in-sum">${r.summary.map((s, i) => accRow(`in:${d.key || indCur()}:${i}`, `<b>${esc((r.heads?.length === r.summary.length && r.heads[i]) || s.split(/(?<=[가-힣)])\.\s/)[0])}</b>`, `<p>${esc(s)}</p>`)).join('')}</div></section>` : ''}
       ${top.length ? `<section class="card"><div class="card-head"><h2>주목 기업</h2><button type="button" class="btn ghost sm act" data-in-pick="">${d.picks.length}곳 전체${ico('right', 'sm')}</button></div>
         <div class="in-top5">${top.map((x) => `<button type="button" data-in-pick="${esc(inKey(x.name))}"><b>${esc(x.name)}</b><span>${esc(x.stage)}</span><span>${esc(x.angle)}</span><em>${x.score != null ? esc(String(x.score)) : ''}</em></button>`).join('')}</div></section>` : ''}
     </div>
