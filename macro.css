@@ -51,13 +51,22 @@ a.mc-a:hover { color: var(--primary); text-decoration: underline; }
 .mc-ac-h small { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
 .mc-ac-h:hover b { color: var(--primary); }
 .mc-ac-h > svg.i { flex: none; color: var(--text4); transform: rotate(90deg); transition: transform .15s; }
-.mc-ac.open .mc-ac-h > svg.i { transform: rotate(-90deg); }
+.mc-ac.open > .mc-ac-h > svg.i { transform: rotate(-90deg); }
 .mc-dirs { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-2); }
 .mc-ac-b { margin-bottom: var(--sp-4); padding: var(--sp-4); border-radius: var(--r); background: var(--fill); }
 .mc-ac-b[hidden] { display: none; }
 .mc-ac-b p { margin: 0; line-height: var(--lh-base); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
 .mc-ac-b p.by { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
 .mc-ac-b h4 { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; color: var(--text2); }
+/* 전망을 펼친 칸: 사람마다 근거 줄, 근거를 누르면 판정 */
+.mc-gr + .mc-gr { margin-top: var(--sp-5); }
+.mc-ac-b .mc-gr h4 { margin: 0; font-size: var(--fs-base); color: var(--ink); }
+.mc-gr > p { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+.mc-gr .mc-acs { margin-top: var(--sp-2); border-top-color: var(--line); }
+.mc-gr .mc-ac { border-bottom-color: var(--line); }
+.mc-gr .mc-ac-h { min-height: 44px; padding: var(--sp-2) 0; }
+.mc-gr .mc-ac-h b { font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 500; }
+.mc-gr .mc-ac-b { margin-bottom: var(--sp-3); padding: var(--sp-3); background: var(--card); }
 .mc-ev { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
 .mc-ev + .mc-ev { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
 .mc-ev .mc-chip { justify-content: center; padding: 0 4px; }

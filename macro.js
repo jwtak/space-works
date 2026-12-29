@@ -64,7 +64,7 @@ function mcNorm(r) {
     claims: mcArr(r.claims).map((c, i) => ({ id: mcStr(c.id) || `c${i}`, who: mcStr(c.who), date: mcDay(c.date), claim: mcStr(c.claim), title: mcStr(c.title), url: mcAt(c.url, c.t), t: mcStr(c.t), verdict: mcStr(c.verdict) || '확인 불가', result: mcStr(c.result), method: mcStr(c.method), caveat: mcStr(c.caveat),
       table: c.table && Array.isArray(c.table.head) && Array.isArray(c.table.rows) && c.table.rows.length ? c.table : null, chart: c.chart && Array.isArray(c.chart.x) && c.chart.x.length && mcArr(c.chart.series).length ? c.chart : null,
       src: mcArr(c.src).map((s) => ({ title: mcStr(s.title), url: mcHttp(s.url) })).filter((s) => s.title || s.url) })).filter((c) => c.claim),
-    calls: mcArr(r.calls).map((c) => ({ who: mcStr(c.who), date: mcDay(c.date), text: mcStr(c.text), by: mcDay(c.check_by), how: mcStr(c.how), status: mcStr(c.status) || '열림', note: mcStr(c.note), url: mcHttp(c.url) })).filter((c) => c.text),
+    calls: mcArr(r.calls).map((c) => ({ fid: mcStr(c.fid), who: mcStr(c.who), date: mcDay(c.date), text: mcStr(c.text), by: mcDay(c.check_by), how: mcStr(c.how), status: mcStr(c.status) || '열림', note: mcStr(c.note), url: mcHttp(c.url) })).filter((c) => c.text),
     cal: mcArr(r.calendar).map((c) => ({ date: mcDay(c.date), text: mcStr(c.text), who: mcWho(c.who), url: mcHttp(c.url) })).filter((c) => c.date && c.text).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
@@ -73,7 +73,7 @@ function mcSumNorm(s) {
   if (!s || typeof s !== 'object') return null;
   const o = {
     at: mcStr(s.at), head: mcStr(s.headline), orgs: mcN(s.orgs),
-    ahead: mcArr(s.ahead).map((a) => ({ when: mcStr(a.when), short: mcStr(a.short), dirs: mcArr(a.dirs).map((d) => ({ what: mcStr(d.what), dir: mcStr(d.dir) })).filter((d) => d.what && MC_ARROW[d.dir]), claims: (Array.isArray(a.claims) ? a.claims : []).map(mcStr).filter(Boolean), text: mcStr(a.text), who: mcWho(a.who), alt: a.alt && mcStr(a.alt.text) ? { text: mcStr(a.alt.text), who: mcWho(a.alt.who) } : null })).filter((a) => a.text),
+    ahead: mcArr(s.ahead).map((a) => ({ when: mcStr(a.when), short: mcStr(a.short), dirs: mcArr(a.dirs).map((d) => ({ what: mcStr(d.what), dir: mcStr(d.dir) })).filter((d) => d.what && MC_ARROW[d.dir]), claims: (Array.isArray(a.claims) ? a.claims : []).map(mcStr).filter(Boolean), text: mcStr(a.text), who: mcWho(a.who), people: mcArr(a.people).map((p) => ({ who: mcStr(p.who), view: mcStr(p.view), grounds: mcArr(p.grounds).map((g) => ({ text: mcStr(g.text), claim: mcStr(g.claim), fid: mcStr(g.fid), quote: mcStr(g.quote), url: mcHttp(g.url) })).filter((g) => g.text) })).filter((p) => p.who && p.grounds.length) })).filter((a) => a.text),
     people: mcArr(s.people).map((p) => { const checks = mcArr(p.checks).map((c) => ({ id: mcStr(c.id), v: mcStr(c.verdict), title: mcStr(c.title), text: mcStr(c.text) })).filter((c) => c.text || c.v), n = p.checked && typeof p.checked === 'object' ? p.checked : null;
       return { who: mcStr(p.who), text: mcStr(p.text), past: p.past && mcN(p.past.n) ? { n: mcN(p.past.n), ok: mcN(p.past.ok), rate: mcN(p.past.rate) } : null, checks, n: MC_VERDICTS.map(([k]) => [k, n ? mcN(n[k]) || 0 : checks.filter((c) => c.v === k).length]).filter((x) => x[1]) }; }).filter((p) => p.who && p.text),
     agree: mcArr(s.agree).map((a) => ({ text: mcStr(a.text), who: mcWho(a.who) })).filter((a) => a.text),
@@ -130,6 +130,7 @@ const mcStance = (s) => { const a = MC_ARROW[s]; return s ? `<span class="mc-st 
 const mcTabs = (attr, opts, cur, label) => `<div class="deal-sub mc-tabs" aria-label="${label}" role="group">${opts.map(([k, l, n]) => `<button type="button" data-${attr}="${esc(k)}" class="${k === cur ? 'on' : ''}" aria-pressed="${k === cur}">${esc(l)}${n != null ? `<span class="mc-n">${n}</span>` : ''}</button>`).join('')}</div>`;
 const mcSel = (id, list, cur, label) => (list.length < 2 ? '' : `<select class="select mc-sel" id="${id}" aria-label="${label}"><option value="">모든 사람</option>${list.map((w) => `<option value="${esc(w)}"${w === cur ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>`);
 const mcWait = '<div class="empty">준비 중</div>';
+const mcDtY = (s) => { const [y, m, d] = s.split('-').map(Number); return `${y}년 ${m}월${d ? ` ${d}일` : ''}`; };
 const mcUniq = (l) => [...new Set(l.filter(Boolean))];
 // 조각이 이틀 넘게 묵었으면 그 구역 제목 옆에 자료 날짜
 function mcOld(k) {
@@ -148,14 +149,22 @@ function mcAc(id, head, body) {
 // 주장 하나의 확인 결과 한 줄(요약 checks의 짧은 글, 없으면 주장 검증의 결과)
 const mcCheckOf = (id) => { const c = mcS.data.claims.find((x) => x.id === id); if (!c) return null; const k = (mcS.data.sum?.people || []).flatMap((p) => p.checks).find((x) => x.id === id); return { ...c, short: k?.text || c.result }; };
 const mcFull = (c) => `<a class="mc-full" href="#market/macro/claims/${esc(encodeURIComponent(c.id))}" data-mc-claim="${esc(c.id)}">그림과 계산 방법</a>`;
-function mcAheadRow(a) {
-  const ck = a.claims.map(mcCheckOf).filter(Boolean), who = (l) => l.map(esc).join(', ');
-  return mcAc(`a:${a.when}`, `<small>${esc(a.when)}</small><b>${esc(a.short || a.text)}</b>${a.dirs.length ? `<span class="mc-dirs">${a.dirs.map(mcDir).join('')}</span>` : ''}`,
-    `${a.short ? `<p>${esc(a.text)}</p>` : ''}${a.who.length ? `<p class="by">${who(a.who)}</p>` : ''}
-      ${ck.length ? `<h4>근거를 과거 데이터로 확인한 결과</h4>${ck.map((c) => `<div class="mc-ev">${mcChip(MC_VERDICTS, c.verdict)}<div><b>${esc(c.title || c.claim)}</b><p>${esc(c.short)}</p>${mcFull(c)}</div></div>`).join('')}` : ''}
-      ${a.alt ? `<h4>다른 견해</h4><p>${esc(a.alt.text)}</p>${a.alt.who.length ? `<p class="by">${who(a.alt.who)}</p>` : ''}` : ''}`);
+// 전망을 펼치면 사람별 근거만, 근거를 누르면 맞는지(12/29 사용자 "각 사람의 근거만 놓고, 그 근거를 눌렀을 때 맞는지 틀린지 팩트체크")
+const mcEv = (c) => `<div class="mc-ev">${mcChip(MC_VERDICTS, c.verdict)}<div><p>${esc(c.short)}</p>${mcFull(c)}</div></div>`;
+function mcGround(a, p, g) {
+  const c = g.claim && mcCheckOf(g.claim), f = g.fid && mcS.data.calls.find((x) => x.fid === g.fid), src = mcLink(g.url, '원문', 'mc-full');
+  const body = c ? mcEv(c)
+    : f && f.status !== '열림' ? `<div class="mc-ev">${mcChip(MC_STATUS, f.status)}<div><p>${esc(f.note || f.text)}</p>${src}</div></div>`
+      : `<div class="mc-ev"><span class="mc-chip na">확인 전</span><div><p>${f && f.by ? `${mcDtY(f.by)} 확인 예정${f.how ? `<br>${esc(f.how)}` : ''}` : esc(g.quote || g.text)}</p>${f?.note ? `<p class="by">${esc(f.note)}</p>` : ''}${src}</div></div>`;
+  return mcAc(`g:${a.when}:${p.who}:${g.claim || g.fid || g.text}`, `<b>${esc(g.text)}</b>`, body);
 }
-const mcClaimRow = (id) => { const c = mcCheckOf(id); return c ? mcAc(`q:${id}`, `<b>${esc(c.title || c.claim)}</b><small>${esc(c.who)}</small>`, `<div class="mc-ev">${mcChip(MC_VERDICTS, c.verdict)}<div><p>${esc(c.short)}</p>${mcFull(c)}</div></div>`) : ''; };
+function mcAheadRow(a) {
+  // 사람별 근거가 없는 옛 자료는 확인한 주장을 사람별로 묶음
+  const ppl = a.people.length ? a.people : mcUniq(a.claims.map((id) => mcCheckOf(id)?.who)).map((who) => ({ who, view: '', grounds: a.claims.map(mcCheckOf).filter((c) => c?.who === who).map((c) => ({ text: c.title || c.claim, claim: c.id })) }));
+  return mcAc(`a:${a.when}`, `<small>${esc(a.when)}</small><b>${esc(a.short || a.text)}</b>${a.dirs.length ? `<span class="mc-dirs">${a.dirs.map(mcDir).join('')}</span>` : ''}`,
+    ppl.map((p) => `<section class="mc-gr"><h4>${esc(p.who)}</h4>${p.view ? `<p>${esc(p.view)}</p>` : ''}<div class="mc-acs">${p.grounds.map((g) => mcGround(a, p, g)).join('')}</div></section>`).join('') || `<p>${esc(a.text)}</p>`);
+}
+const mcClaimRow = (id) => { const c = mcCheckOf(id); return c ? mcAc(`q:${id}`, `<b>${esc(c.title || c.claim)}</b><small>${esc(c.who)}</small>`, mcEv(c)) : ''; };
 function mcSumHtml() {
   const s = mcS.data.sum; if (!s) return mcWait;
   const ppl = s.people.length || mcS.data.views.length, by = [ppl ? `해설자 ${ppl}명` : '', s.orgs ? `기관 ${s.orgs}곳` : ''].filter(Boolean).join('과 ');
