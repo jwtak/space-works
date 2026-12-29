@@ -1,5 +1,5 @@
 /* SPACE WORKS 서비스워커: 앱 화면 파일만 캐시(오프라인에서도 열리게). 메일·일정·파일 같은 데이터는 캐시하지 않는다. */
-const VERSION = 'works-1798504417';
+const VERSION = 'works-1798522050';
 const SHELL = ['./', 'index.html', 'style.css', 'mail.css', 'holidays.js', 'graph.js', 'app.js', 'mail.js', 'push.js', 'events.js', 'events.css', 'ipo.js', 'ipo.css', 'radar.js', 'radar.css', 'fsq.js', 'pipeline.js', 'pipeline.css', 'facts.js', 'fsx.js', 'facts.css', 'pco.js', 'pco.css', 'delist.js', 'lowpbr.js', 'delist.css', 'pe.js', 'pe.css', 'kmx.js', 'kmx.css', 'secondary.js', 'secondary.css', 'sector.js', 'sector.css', 'cond.js', 'cond.css', 'tgt.js', 'tgt.css', 'files.js', 'files.css', 'prep.js', 'prep.css', 'news.js', 'news.css', 'market.js', 'lock.js', 'market.css', 'ma.js', 'ma.css', 'exit.js', 'exit.css', 'vc.js', 'vc.css', 'lp.js', 'lp.css', 'gov.js', 'gov.css', 'policy.js', 'policy.css', 'macro.js', 'macro.css', 'valuation.js', 'valuation.css', 'valuation_sf.js', 'valuation_cfo.js', 'valuation_px.js', 'valuation_sf.css', 'valuation_cfo.css', 'valuation_fin.js', 'valuation_fin.css', 'valuation_dcf.js', 'valuation_dcf.css', 'valuation_v3_engine.js', 'valuation_v3.js', 'valuation_v3.css', 'valuation_ipo_engine.js', 'valuation_ipo.js', 'valuation_ipo.css', 'valuation_ipodoc.js', 'valuation_ipodoc.css', 'feedback.js', 'feedback.css', 'guide.js', 'guide.css', 'mobile.css', 'round.js', 'round.css', 'si.js', 'si.css', 'cvc.js', 'cvc.css', 'fav.js', 'fav.css', 'filt.js', 'filt.css', 'space.js', 'space.css', 'fund.js', 'fund.css', 'sfund.js', 'sfund.css', 'spr.js', 'spr.css', 'indrep.js', 'indrep.css', 'industry.js', 'industry.css', 'cash.js', 'cashinv.js', 'cashxfer_engine.js', 'cashxfer.js', 'cashequip.js', 'cashcard.js', 'cash.css', 'seal.js', 'seal.css', 'room.js', 'room.css', 'logo.js', 'logo.css', 'comp.js', 'comp.css', 'mbrief.js', 'mbrief.css', 'home.js', 'home.css', 'heal.js', 'vendor/msal-browser.min.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 // index.html은 css·js를 '?v=<VERSION>'으로 부른다(배포 때 sw.js·index.html의 works-숫자를 같이 바꾼다). 캐시 열쇠도 같은 주소로
@@ -24,7 +24,7 @@ self.addEventListener('install', (e) => {
   })().catch(async (err) => { await caches.delete(VERSION).catch(() => {}); throw err; }));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'works-data').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'works-data' && k !== HP_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 /* 홈페이지 미리보기: ./hp/… 요청은 팀 파일함 '_홈페이지 미리보기' 폴더의 빌드 결과를 Graph로 읽어 돌려준다.
    공개 주소 없이, 웍스에 로그인한 사람(팀 구성원)만 볼 수 있다. 빌드 주소의 '/__hp__/'는 여기서 실제 경로로 바꾼다. */
@@ -34,6 +34,19 @@ const HP_MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-
   mp4: 'video/mp4', webm: 'video/webm' };
 const HP_TEXT = /^(text\/|image\/svg\+xml|application\/(json|xml))/; // '/__hp__/'를 바꿔 쓰는 형식(나머지는 그대로 흘려보냄)
 const HP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'";
+// 2026-12-29: 쪽을 열 때마다 글꼴, CSS, 사진까지 파일함에서 다시 받아 1초쯤 걸리던 것. 쪽(HTML) 말고는 이 기기에 담아 두고 바로 준다.
+// _astro(이름에 해시)와 글꼴은 그대로 쓰고, 사진과 아이콘은 담아 둔 것을 먼저 준 뒤 뒤에서 새로 받아 다음 번에 바뀐다. 로그아웃하면 graph.js dcClear가 지움
+const HP_CACHE = 'works-hp', HP_KEEP = /\.(css|woff2?|png|jpe?g|webp|avif|gif|svg|ico)$/i, HP_FIXED = /^(_astro|fonts)\//;
+async function hpCached(e) {
+  const url = new URL(e.request.url), rel = url.pathname.slice(hpPath().length);
+  if (!HP_KEEP.test(rel) || e.request.headers.has('Range')) return hpServe(e.request);
+  const c = await caches.open(HP_CACHE).catch(() => null), key = url.origin + url.pathname;
+  const load = async () => { const r = await hpServe(e.request); if (c && r.status === 200) await c.put(key, r.clone()).catch(() => {}); return r; };
+  const hit = c && await c.match(key).catch(() => null);
+  if (!hit) return load();
+  if (!HP_FIXED.test(rel)) e.waitUntil(load().catch(() => {}));
+  return hit;
+}
 let hpTok = null, hpTokReq = null; // { t, exp } — 웍스 화면이 넘겨준 Graph 토큰(메모리에만). hpTokReq: 진행 중인 토큰 요청(동시에 여러 파일을 읽어도 한 번만 묻는다)
 self.addEventListener('message', (e) => { if (e.data?.type === 'token') hpTok = { t: e.data.token, exp: e.data.exp }; });
 function hpToken(force) {
@@ -111,7 +124,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Graph·로그인 요청은 건드리지 않음
   if (url.pathname === hpPath().slice(0, -1)) { url.pathname += '/'; e.respondWith(Response.redirect(url.href, 302)); return; }
-  if (url.pathname.startsWith(hpPath())) { e.respondWith(hpServe(e.request)); return; }
+  if (url.pathname.startsWith(hpPath())) { e.respondWith(hpCached(e)); return; }
   // 페이지(index.html)는 서버 우선(3초 안에 안 오면 이 버전 캐시): 배포 직후 F5 한 번에 새 버전 주소(?v=)를 받는다
   if (e.request.mode === 'navigate') {
     e.respondWith((async () => {

@@ -2308,8 +2308,8 @@ function renderHomepage() {
   PAGE.querySelectorAll('[data-hpv]').forEach((b) => b.addEventListener('click', () => { ui.hpView = b.dataset.hpv; viewSet('hpView', ui.hpView); renderHomepage(); }));
   // 처음 접속이라 서비스워커가 아직 이 화면을 맡기 전이면, 맡는 순간 다시 그린다
   if (!navigator.serviceWorker?.controller) navigator.serviceWorker?.addEventListener('controllerchange', () => { if (route() === 'homepage') renderHomepage(); }, { once: true });
-  G.get(`/drives/${CFG.teamDrive}/root:/${encodeURIComponent('_홈페이지 미리보기')}?$select=lastModifiedDateTime`).then((j) => {
-    const d = new Date(j.lastModifiedDateTime), el = $('#hp-when');
+  G.get(`/drives/${CFG.teamDrive}/root:/${encodeURIComponent('_홈페이지 미리보기')}/index.html?$select=lastModifiedDateTime,fileSystemInfo`).then((j) => {
+    const d = new Date(j.fileSystemInfo?.lastModifiedDateTime || j.lastModifiedDateTime), el = $('#hp-when'); // 폴더 날짜는 안의 파일이 바뀌어도 그대로라 첫 쪽 파일의 빌드 시각을 쓴다
     if (el) el.textContent = `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())} 반영`;
   }).catch(() => {});
 }

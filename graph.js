@@ -336,7 +336,7 @@ const STORE = {
     if (!etag || typeof caches === 'undefined') return;
     try { await (await caches.open(STORE.DC)).put(STORE.dcKey(rel), new Response(text, { headers: { 'x-etag': etag, 'Content-Type': 'text/plain; charset=utf-8' } })); } catch { /* 사본이 없어도 된다 */ }
   },
-  dcClear: () => (typeof caches === 'undefined' ? Promise.resolve() : caches.delete(STORE.DC).catch(() => {})),
+  dcClear: () => (typeof caches === 'undefined' ? Promise.resolve() : Promise.all([STORE.DC, 'works-hp'].map((k) => caches.delete(k))).catch(() => {})),
 
   async meta(rel) {
     try { return await G.get(`${STORE.sharedItem(rel) || STORE.path(rel)}?select=id,name,eTag,lastModifiedDateTime,size,@microsoft.graph.downloadUrl` /* $select로는 다운로드 주소가 안 온다 */); }
