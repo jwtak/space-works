@@ -1,0 +1,31 @@
+/* 딜소싱 › 세컨더리 › 펀드 찾기(ffind.js). 목록과 펼친 행은 ipo.css, 숫자 타일은 space.css(.sp-vt), 조건 줄은 cond.css, 펼친 칸 표와 링크는 sfund.css(.uf-tbl, .uf-lnk).
+   이름 칸만 넓게, 값 칸끼리 같은 폭, 전부 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4, 8, 12, 16 */
+.fnd-page { container-type: inline-size; }
+/* 펀드 | 운용사 | 만기 | 결성일 | 결성총액 | 목적 | 분야 | 투자한 회사 | 펼침 */
+.fnd-page .ipo-cols.fnd-f { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4fr) repeat(6, minmax(0, .8fr)) 16px; }
+/* 운용사 | 조합 | 결성총액 합계 | 가까운 만기 | 최근 결성 | 투자한 회사 | 펼침 */
+.fnd-page .ipo-cols.fnd-g { grid-template-columns: minmax(0, 1.8fr) repeat(5, minmax(0, 1fr)) 16px; }
+.fnd-page .rd-pair { display: none; }
+.fnd-page .ipo-line, .fnd-page .uf-sub { font-variant-numeric: tabular-nums; }
+.fnd-page .ipo-sub { white-space: normal; }
+.fnd-page .fnd-tip { cursor: help; }
+.fnd-page .fnd-past { color: var(--danger); }
+.fnd-hit { color: var(--primary); }
+.fnd-pane { max-width: none; }
+/* 펼친 칸의 펀드 표: 이름 칸만 넓게, 나머지 다섯 칸은 같은 폭 */
+.uf-tbl.fnd-ft { min-width: 720px; }
+.uf-tbl.fnd-ft th:first-child { width: 36%; }
+
+/* 900 아래(요청사항 칸을 연 PC와 폰)부터 쌓은 모양 */
+@container (max-width: 900px) {
+  .fnd-page .ipo-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .fnd-page .ipo-sumrow { flex: 1 1 100%; }
+  .fnd-page .ipo-head { display: none; }
+  .fnd-page .cd-cnt { display: block; }
+  .fnd-page .ipo-cols.fnd-f, .fnd-page .ipo-cols.fnd-g { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); }
+  .fnd-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
+  .fnd-page .ipo-line > .rd-mh { display: none; }
+  .fnd-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
+  .fnd-page .rd-pair { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text2); }
+  .fnd-page .rd-pair > .fnd-w1 { flex: none; width: 112px; }
+}

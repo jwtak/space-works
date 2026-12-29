@@ -1039,6 +1039,7 @@ const DEAL_SCREENS = {
   sell: ['펀드 만기', 'upload', () => (typeof renderSell === 'function' ? renderSell : null)],
   kmx: ['매물장터', 'clip', () => (typeof renderKmx === 'function' ? renderKmx : null)],
   secfund: ['세컨더리 펀드', 'forward', () => (typeof renderSecfund === 'function' ? renderSecfund : null)], // secondary.js: 세컨더리 시장 숫자, 소식, 매수자(2026-12-22)
+  ffind: ['펀드 찾기', 'search', () => (typeof renderFfind === 'function' ? renderFfind : null)], // ffind.js: 운용 중인 조합 전체를 이름, 운용사, 만기로(2026-12-29)
   heir: ['오너기업', 'link', () => dealPe('heir')],
   dup: ['중복상장', 'link', () => dealPe('dup')],
   delist: ['상폐 위험', 'alert', () => (typeof renderDelist === 'function' ? renderDelist : null)],
@@ -1063,7 +1064,7 @@ const DEAL_SCREENS = {
   sdeal: ['우주 딜', 'link', () => spSubRender('sdeal')], // 투자 라운드·상장 준비·펀드 만기·오너기업·매물장터 중 테마 우주·방산(12/06)
   pipeline: ['파이프라인', 'inbox', () => (typeof renderPipeline === 'function' ? renderPipeline : null)],
 };
-const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'lowpbr', 'sector', 'si', 'cvc']]];
+const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund', 'ffind']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'lowpbr', 'sector', 'si', 'cvc']]];
 // 타깃 안 묶음(12/28): 줄 왼쪽은 묶음 다섯, 묶음에 화면이 여럿이면 줄 오른쪽 끝에서 고름(산업 리서치 동향과 같은 모양). 화면 주소는 전과 같고, 묶음 주소 #deals/<묶음>은 그 묶음에서 마지막으로 본 화면
 const TGT_GROUPS = [['ipoa', '기술성장기업', ['deep']], ['consg', '소비재', ['cons']], ['ctrl', '경영권', ['heir', 'dup', 'delist', 'lowpbr']], ['secg', '섹터', ['sector']], ['sicvc', 'SI·CVC', ['si', 'cvc']]];
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
