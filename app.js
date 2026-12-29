@@ -706,7 +706,7 @@ function infoOpen(k) {
 }
 const infoBtn = (k) => (TAB_INFO[k] ? `<button class="btn ghost info-btn" type="button" data-info="${esc(k)}" aria-label="화면 설명">${ico('info', 'sm')}<span class="info-txt">화면 설명</span></button>` : '');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) infoOpen(b.dataset.info); });
-const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', industry: '산업 리서치', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', card: '법인카드', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지', logo: '로고' };
+const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', funds: '펀드·출자', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', industry: '산업 리서치', market: '시장동향', valuation: '가치평가', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', card: '법인카드', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지', logo: '로고' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   if (typeof spView !== 'undefined') spView = ''; // 스페이스테크 › 상장·딜의 우주 거르기는 그 화면에서만(space.js)
@@ -725,6 +725,7 @@ function render() {
   }
   const dq = /^deals\/(\w+)\?(.*)$/.exec(r); // #deals/<탭>?co=<키>&q=<이름> → 그 탭에서 그 회사를 펼침(dealDeepGo). 주소는 #deals/<탭>으로 되돌려 탭 전환과 뒤로 가기는 그대로
   if (dq) { r = `deals/${dq[1]}`; history.replaceState(history.state, '', `#${r}`); hRoute = r; const dp = new URLSearchParams(dq[2]); if (!(typeof tgLinkGo === 'function' && tgLinkGo(dq[1], dp))) dealDeepGo(dp); } // 산업, 조건이 든 타깃 링크는 tgLinkGo
+  if (r === 'funds' || r === 'industry/space/fund') { r = 'deals/fund'; history.replaceState(history.state, '', `#${r}`); hRoute = r; } // 출자사업은 12/29 투자업무 › 펀드·출자로 옮김(옛 산업 리서치 주소도 열림)
   if (r === 'spacetech' || r === 'deals/spacetech') r = 'industry/space'; // 옛 사이드바 스페이스테크 주소(12/22 산업 리서치로 넓힘)
   const ind = /^industry(?:\/([\w-]+))?(?:\/(\w+))?$/.exec(r); // 산업 리서치: #industry/<산업>/<화면이나 묶음>. 산업만이면 그 산업에서 마지막으로 본 화면, 없으면 마지막으로 본 산업
   if (ind) {
@@ -755,7 +756,7 @@ function render() {
   if (cur?.dirty && r !== (cur.name === TM_NAME ? 'todos' : 'notes')) flushNote(); // 업무일지·할 일 메모를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[navR];
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
-  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage, logo: renderLogo }[r] || renderHome)();
+  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, funds: renderDeals, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage, logo: renderLogo }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
   if (typeof slBadge === 'function') slBadge(); // 전자서명 내 차례 숫자(5분 넘었으면 다시 읽음)
@@ -958,6 +959,7 @@ function renderHomeMobile() {
     ['#todos', 'check', '할 일', '<i class="mh-n" data-hb="todos" hidden></i>'],
     ['#notes', 'file', '업무일지·회의록', ''],
     ...(typeof ckAllowed === 'function' && ckAllowed() ? [['#card', 'card', '법인카드', '']] : []),
+    ['#deals/fund', 'coins', '펀드·출자', ''],
     ['#deals/news', 'news', '딜 뉴스', ''],
     ['#market', 'chart', '시장동향', ''],
     ...DEAL_GROUPS.map(([g, t, i]) => [`#deals/${g}`, i, t, '']),
@@ -1020,7 +1022,7 @@ matchMedia('(max-width: 760px)').addEventListener('change', () => { if (S && rou
    뉴스(사이드바): 딜 뉴스 — 회사 목록이 아니라 매일 훑는 소식
    딜소싱: 행사(행사·IR — 회사를 직접 만나는 자리, 11/11 사용자 '맨 앞으로') / 상장(상장 준비 | 신규상장) / 매물(입찰딜 | 매물장터) / 세컨더리(펀드 만기(11/17 매각희망 → FI 회수, 11/18 구주 매물, 11/25 펀드 만기 VC 앵글·PE 앵글, 12/22 매물에서 옮김) | 세컨더리 펀드(12/22 사용자 "세컨더리 탭 추천대로", secondary.js)) / 타깃(기술성장기업(옛 딥테크) | 소비재 | 경영권(오너기업, 중복상장, 상폐 위험·CB) | 섹터 | SI·CVC(SI 타깃, CVC). 12/28 여덟 화면을 다섯 묶음으로, TGT_GROUPS)
    스페이스테크(사이드바, 12/06 사용자 "사이드바에 독립으로", 같은 날 "합칠 수 있는 건 합쳐서"): 딜소싱처럼 묶음 세 개(SPACE_GROUPS)
-     동향(리포트 | 뉴스 | 행사) / 펀드·출자(우주 펀드 | 출자사업) / 기업(우주·방산 | 상장 | 딜). 출자사업은 딜소싱 출자사업 묶음에서 옮김(묶음은 없앰)
+     동향(리포트 | 뉴스 | 행사) / 우주 펀드 / 기업(우주·방산 | 상장 | 딜). 출자사업은 12/29 사이드바 펀드·출자로 옮김
    뉴스·행사·상장·딜은 새 자료 없이 원래 화면을 우주 쪽만 걸러 다시 쓴다. 원래 메뉴(딜 뉴스, 딜소싱 행사·상장·매물·타깃)는 그대로
      뉴스 renderNews(host, 'space'), 행사 renderSpaceEvents(events.js), 상장·딜 spSubRender(space.js spView: list = 우주 분류 전업·겸업, deal = 테마 우주·방산)
    파이프라인(사이드바): 파이프라인(모든 탭에서 올린 카드가 모이는 곳, 12/04 사용자 요청으로 맨 왼쪽) | 팩트시트(관심 회사 모음, 11/16 사용자가 타깃에서 옮김) | 관심 기업
@@ -1064,15 +1066,16 @@ const DEAL_SCREENS = {
   sdeal: ['우주 딜', 'link', () => spSubRender('sdeal')], // 투자 라운드·상장 준비·펀드 만기·오너기업·매물장터 중 테마 우주·방산(12/06)
   pipeline: ['파이프라인', 'inbox', () => (typeof renderPipeline === 'function' ? renderPipeline : null)],
 };
-const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund', 'ffind']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'lowpbr', 'sector', 'si', 'cvc']]];
+const DEAL_GROUPS = [['events', '행사', 'ticket', ['events']], ['listing', '상장', 'flag', ['round', 'yesim', 'ipo']], ['offer', '매물', 'upload', ['bids', 'kmx']], ['secondary', '세컨더리', 'forward', ['sell', 'secfund']], ['target', '타깃', 'link', ['deep', 'cons', 'heir', 'dup', 'delist', 'lowpbr', 'sector', 'si', 'cvc']]];
 // 타깃 안 묶음(12/28): 줄 왼쪽은 묶음 다섯, 묶음에 화면이 여럿이면 줄 오른쪽 끝에서 고름(산업 리서치 동향과 같은 모양). 화면 주소는 전과 같고, 묶음 주소 #deals/<묶음>은 그 묶음에서 마지막으로 본 화면
 const TGT_GROUPS = [['ipoa', '기술성장기업', ['deep']], ['consg', '소비재', ['cons']], ['ctrl', '경영권', ['heir', 'dup', 'delist', 'lowpbr']], ['secg', '섹터', ['sector']], ['sicvc', 'SI·CVC', ['si', 'cvc']]];
+const FUND_TABS = ['fund', 'ffind']; // 사이드바 '펀드·출자' 화면의 탭(12/29 사용자 "투자업무에 맨 위에 넣으면". 출자사업은 스페이스테크에서, 펀드 찾기는 딜소싱 세컨더리에서 옮김. 우주 펀드는 스페이스테크에 그대로)
 const DEAL_PIPE = ['pipeline', 'facts', 'fav']; // 사이드바 '파이프라인' 화면의 탭
 // 사이드바 '스페이스테크'의 묶음(12/06). 하위 탭 이름은 묶음 안에서 짧게(SPACE_SHORT), 묶음 키는 화면 키와 겹치지 않게
-const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '펀드·출자', 'file', ['sfund', 'fund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];
+const SPACE_GROUPS = [['strend', '동향', 'news', ['spr', 'snews', 'sevents']], ['sfundg', '우주 펀드', 'file', ['sfund']], ['scorp', '기업', 'spark', ['space', 'slist', 'sdeal']]];
 const SPACE_SHORT = { spr: '리포트', snews: '뉴스', sevents: '행사', space: '우주·방산 기업', slist: '상장', sdeal: '딜' };
 /* 사이드바 '산업 리서치'(12/22 사용자 "스페이스테크를 '산업 리서치' 뭐 이렇게 한 다음에 산업별로 좀 나눠놓으면", 1순위 스페이스테크, 2순위 보안).
-   줄 맨 왼쪽은 산업 고르기(industry.js indSegHtml, 12/28 단추 하나로), 그 옆은 산업보고서 | 주목 기업 | 동향(스페이스테크는 펀드·출자, 기업까지), 묶음 안 화면은 줄 오른쪽 끝에서 고름.
+   줄 맨 왼쪽은 산업 고르기(industry.js indSegHtml, 12/28 단추 하나로), 그 옆은 산업보고서 | 주목 기업 | 동향(스페이스테크는 우주 펀드, 기업까지), 묶음 안 화면은 줄 오른쪽 끝에서 고름.
    주소 #industry/<산업>/<화면>. 옛 #spacetech, #deals/<스페이스테크 화면>도 그대로 열림(스페이스테크로) */
 const IND_HEAD = [['ireport', '산업보고서', 'file', ['ireport']], ['ipick', '주목 기업', 'check', ['ipick']]];
 const IND_RIVAL = ['irival', '경쟁사', 'flag', ['irival']];
@@ -1088,7 +1091,7 @@ function indSub(key, s) {
   const last = viewGet(`deal.${g[0]}`, null);
   return g[3].includes(last) ? last : g[3][0];
 }
-const DEAL_PAGE = { news: 'news', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', ...Object.fromEntries([...IND_HEAD, IND_RIVAL, ...SPACE_GROUPS, ['inews', '', '', ['inews']]].flatMap((g) => g[3]).map((k) => [k, 'industry'])) }; // 나머지는 딜소싱
+const DEAL_PAGE = { news: 'news', fund: 'funds', ffind: 'funds', pipeline: 'pipeline', facts: 'pipeline', fav: 'pipeline', ...Object.fromEntries([...IND_HEAD, IND_RIVAL, ...SPACE_GROUPS, ['inews', '', '', ['inews']]].flatMap((g) => g[3]).map((k) => [k, 'industry'])) }; // 나머지는 딜소싱
 // 스페이스테크 › 상장·딜: 원래 화면을 우주 쪽만 걸러(space.js spView) 그린다. 안의 원래 화면은 작은 단추로 고르고 viewGet으로 기억(F5 그대로)
 const SP_SUBS = { slist: ['list', ['yesim', 'ipo']], sdeal: ['deal', ['round', 'yesim', 'sell', 'heir', 'kmx']] };
 function spSubRender(key) {
@@ -1174,13 +1177,13 @@ function renderDeals() {
       ${tg ? `<div class="sub-row"><div class="deal-sub" role="tablist" aria-label="타깃">${TGT_GROUPS.map((g) => btn(at(g === tg ? k : dealSub(g[0])), [g[1]], g === tg)).join('')}</div>${tg[2].length < 2 ? '' : `<div class="seg" role="tablist" aria-label="${tg[1]} 화면">${tg[2].map((s) => btn(at(s), [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}</div>`
         : grp[3].length < 2 ? '' : `<div class="deal-sub" role="tablist">${grp[3].map((s) => btn(at(s), [SPACE_SHORT[s] || DEAL_SCREENS[s][0]], s === k)).join('')}</div>`}`;
   } else {
-    const side = [DEAL_PIPE].find((l) => l.includes(k));
+    const side = [DEAL_PIPE, FUND_TABS].find((l) => l.includes(k));
     if (side) segs = `<div class="deal-sub" role="tablist">${side.map((s) => btn(`#deals/${s}`, [DEAL_SCREENS[s][0]], s === k)).join('')}</div>`;
   }
-  // 딜소싱 → 스페이스테크 출자사업(분야 전체) 바로가기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시", 메뉴 구조는 그대로)
+  // 딜소싱 → 펀드·출자 출자사업(분야 전체) 바로가기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시", 메뉴 구조는 그대로)
   // 링크 복사(12/28 사용자 "바로 링크 공유할 수 있게"): 지금 탭 주소. 기술성장기업과 소비재는 고른 산업, 조건, 검색어까지(tgt.js tgLink)
   const share = `<button type="button" class="btn ghost sm" id="deal-link" title="지금 보는 화면을 바로 여는 링크">${ico('link', 'sm')}링크 복사</button>`;
-  const jump = page !== 'deals' ? `<div class="tools tools-link">${share}</div>` : `<div class="tools">${share}<button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" data-fld="all" title="스페이스테크 출자사업, 분야 전체">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>`;
+  const jump = page !== 'deals' ? `<div class="tools tools-link">${share}</div>` : `<div class="tools">${share}<button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" data-fld="all" title="펀드·출자 출자사업, 분야 전체">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>`;
   PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1>${jump}</div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
   PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.fld && typeof fcS === 'object') { fcS.fld = b.dataset.fld; fcSave(); } // 출자사업 바로가기는 분야 전체로 엶

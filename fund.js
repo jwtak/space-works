@@ -1,4 +1,4 @@
-/* UNIVERSE WORKS — 스페이스테크 › 펀드·출자 › 출자사업(#deals/fund, 12/06 딜소싱에서 옮김) (2026-11-25 사용자 요청: 우주항공 펀드 출자 공고 트래커를 '타깃' 오른쪽 탭으로)
+/* UNIVERSE WORKS — 투자업무 › 펀드·출자 › 출자사업(#deals/fund, 12/06 딜소싱에서 스페이스테크로, 12/29 사이드바 펀드·출자로 옮김) (2026-11-25 사용자 요청: 우주항공 펀드 출자 공고 트래커를 '타깃' 오른쪽 탭으로)
    자료: data/fund_calls.json(04. 펀드 결성\_자동화\fund_calls.py가 트래커 엑셀을 바꿔 올림, 수동 실행. --scan이면 fund_scan.py 원천 8곳 최근 공고도 실음).
    근거는 04. 펀드 결성\우주항공 펀드 출자 리서치 노트.md. 이 화면은 읽기만.
    보기 넷: 공고 목록(기본 다가오는 접수순) | 2027 일정 | 새 공고(원천 게시판에서 받은 최근 공고, 선정 결과 제외) | 선정 이력(11/25 사용자 "어떤 출자기관의 어떤 사업을 어떤 곳이 가져갔고, LP한테 나눠줬다면 어느 GP가 했는지").
@@ -21,13 +21,13 @@ const FC_PATH = [['', '전체'], ['go', '우리 길 있음'], ['watch', '관찰'
 const FC_GO = /직접|Co-GP|프로젝트|매칭|공동투자/;
 const FC_KEYS = ['view', 'q', 'st', 'pef', 'cogp', 'path', 'hq', 'horg', 'hroute', 'hkind', 'hsp', 'hchk', 'hord', 'biz', 'bizName', 'hgrp', 'hstg', 'fld', 'cst', 'grp'];
 /* 분야 보기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시"): 우주·방산 = 트래커 엑셀(items), 전체 = 원천 게시판의 올해 출자 공고 전부(calls, fund_elig.py가 공고문 자격 문장으로 PEF, Co-GP 판정) */
-const FC_FLD = [['sp', '우주·방산'], ['all', '전체']];
+const FC_FLD = [['all', '전체'], ['sp', '우주·방산']]; // 기본은 전체(12/29 스페이스테크에서 나오며 바꿈)
 // 전체 공고 묶음(12/29 사용자 '추천대로', VCroute 펀드 카드처럼): 분야별 = 공고 안 분야(리그)마다 한 줄(calls[].parts, fund_terms.py), 공고별 = 공고 한 건이 한 줄
 const FC_GRP = [['part', '분야별'], ['call', '공고별']];
 const FC_CST = [['', '전체'], ['open', '접수 중'], ['closed', '마감'], ['na', '마감일 확인 불가']];
 const FC_YN_CO = [['', '전체'], ['nox', '불가 제외'], ['가능', '가능'], ['불가', '불가'], ['확인 필요', '확인 필요']];
 const FC_COGP_DEF = 'nox'; // 공고 목록 Co-GP 기본 거르기 = 가능과 확인 필요(불가 제외). 되돌리려면 '' (전체)
-const FC_FV = 2; // 저장된 거르기 판. 저장 판이 다르면 Co-GP 거르기를 FC_COGP_DEF로 다시 맞춤(12/17 기본값을 바꾸며 2로)
+const FC_FV = 3; // 저장된 거르기 판. 저장 판이 다르면 Co-GP 거르기를 FC_COGP_DEF로 다시 맞춤(12/17 기본값을 바꾸며 2로), 3부터는 분야를 전체로, 위 두 칸은 접힘으로 한 번 맞춤(12/29)
 const fcCoHit = (v, f) => !f || (f === 'nox' ? v !== '불가' : v === f);
 // 선정 이력 묶음(12/08 사용자 "조금 더 디테일하게"): 회차(기본) | 사업 | 연도 | 운용사(선정 횟수, 최근 선정 시기)
 const FC_HGRP = [['', '회차별'], ['biz', '사업별'], ['year', '연도별'], ['gp', '운용사별']];
@@ -38,12 +38,13 @@ const FC_FIX = [['gp', '선정 GP'], ['cogp', 'Co-GP'], ['field', '분야·리�
 
 const fcS = (() => {
   const v = viewGet('fund', null) || {};
-  const s = { view: 'list', q: '', st: '', pef: '', cogp: FC_COGP_DEF, path: '', fld: 'sp', cst: '', grp: 'part', cases: null, csFold: viewGet('fund_csfold', false) === true, csOpen: new Set(), csx: new Set(viewGet('fund_csx', [])), hq: '', horg: '', hroute: '', hkind: '', hsp: '', hchk: '', hord: 'date', hgrp: '', hstg: '', marks: { items: [], version: null }, edit: '', biz: '', bizName: '', data: null, at: 0, loading: null, host: null, open: new Set(), hopen: new Set(viewGet('fund_hopen', [])), hclose: new Set(), hsig: '', err: '', cgMore: false, cgFold: viewGet('fund_cgfold', false) === true };
+  const s = { view: 'list', q: '', st: '', pef: '', cogp: FC_COGP_DEF, path: '', fld: 'all', cst: '', grp: 'part', cases: null, csFold: viewGet('fund_csfold', false) === true, csOpen: new Set(), csx: new Set(viewGet('fund_csx', [])), hq: '', horg: '', hroute: '', hkind: '', hsp: '', hchk: '', hord: 'date', hgrp: '', hstg: '', marks: { items: [], version: null }, edit: '', biz: '', bizName: '', data: null, at: 0, loading: null, host: null, open: new Set(), hopen: new Set(viewGet('fund_hopen', [])), hclose: new Set(), hsig: '', err: '', cgMore: false, cgFold: viewGet('fund_cgfold', false) === true };
   FC_KEYS.forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; });
   if (!FC_VIEWS.some(([k]) => k === s.view)) s.view = 'list';
   if (!FC_HGRP.some(([k]) => k === s.hgrp)) s.hgrp = '';
-  if (v.fv !== FC_FV) s.cogp = FC_COGP_DEF;
-  if (!FC_FLD.some(([k]) => k === s.fld)) s.fld = 'sp';
+  if (!(v.fv >= 2)) s.cogp = FC_COGP_DEF;
+  if (v.fv !== FC_FV) { s.fld = 'all'; s.csFold = true; s.cgFold = true; } // 펀드·출자 메뉴를 열면 공고 목록이 먼저 보이게 위 두 칸은 접어 둠(누르면 펼침)
+  if (!FC_FLD.some(([k]) => k === s.fld)) s.fld = 'all';
   if (!FC_GRP.some(([k]) => k === s.grp)) s.grp = 'part';
   return s;
 })();

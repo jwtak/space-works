@@ -1,4 +1,4 @@
-/* UNIVERSE WORKS — 딜소싱 › 세컨더리 › 펀드 찾기(#deals/ffind) (2026-12-29 사용자가 VCroute 펀드 목록을 보고 "우리도 이렇게 펀드 트래킹할 수 있는 곳이 있나")
+/* UNIVERSE WORKS — 투자업무 › 펀드·출자 › 펀드 찾기(#deals/ffind) (2026-12-29 사용자가 VCroute 펀드 목록을 보고 "우리도 이렇게 펀드 트래킹할 수 있는 곳이 있나")
    자료: data/funds_all.json(딜레이더 funds_all.py가 매일 만듦, CONTRACT.md 「funds_all.json」). 이 화면은 읽기만
      { generated, asof: { diva, kvic }, srcs: [], bases: [], funds: [{ n 이름, g [운용사], f 결성일, x 만기, x2 [다른 출처의 만기, 출처 D|V|K], s 결성총액(억), p 목적, a 분야, mt [연도, 모태 분야, 출자 억], st 운용 단계, co [[회사, bases 번호, 지분율]], al [다른 이름], sr [srcs 번호], u 공시 링크 }] }
    보기 둘: 펀드(한 줄에 조합 하나) | 운용사(운용 조합 수, 합계, 가까운 만기). 만기 구간은 늘 보이는 분류 줄, 나머지는 조건 단추(cond.js)

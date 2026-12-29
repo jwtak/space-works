@@ -57,10 +57,10 @@ const CFG = {
       'data/macro.json': '012DPUXZSI37LHYYVFGNDLHRCY73BCFGVA', // 시장동향 › 매크로(2026-12-28, 시장동향 담당이 같은 경로 덮어쓰기)
       'data/policy_fund.json': '012DPUXZSFBWNCMHTJSNG2ET3BTMYHNRZP', 'data/fund_maturity.json': '012DPUXZQAF5SAVTDGO5HKP4NAD4Y2HVVD', 'data/kosdaq_factcheck.json': '012DPUXZWZ6JLGHPBZUBF2P6DOUXFHIFKC', // 시장동향 › 정책자금(2026-11-27)
       'data/si_targets.json': '012DPUXZXFEUXZ22JC3NG3DFKAUMJMJZPE', // 딜소싱 › 타깃 › SI 타깃(2026-11-18)
-      'data/fund_calls.json': '012DPUXZSOSPROT2AYJ5HYWND6GKAEXVQQ', // 스페이스테크 › 펀드·출자 › 출자사업(2026-11-25, 12/06 딜소싱에서 옮김)
+      'data/fund_calls.json': '012DPUXZSOSPROT2AYJ5HYWND6GKAEXVQQ', // 펀드·출자 › 출자사업(2026-11-25, 12/06 딜소싱에서 옮김)
       'data/fund_hist_marks.json': '012DPUXZQ6PFITLGLWNJE3CGKPJZZLTWT7', // 출자사업 선정 이력 확인·고친 값(세 분 편집 공유, 2026-11-25)
       'data/space_cands.json': '012DPUXZW5ALVCHXAVWNDJMVZVODLS4YKG', // 스페이스테크 › 기업 › 우주·방산 후보, 다른 탭 우주·방산 표시(2026-11-25)
-      'data/space_funds.json': '012DPUXZW5AKT7CHMPYZFKG6CM2AGCWFHP', // 스페이스테크 › 펀드·출자 › 우주 펀드(2026-12-05)
+      'data/space_funds.json': '012DPUXZW5AKT7CHMPYZFKG6CM2AGCWFHP', // 스페이스테크 › 우주 펀드(2026-12-05)
       'data/space_report.json': '012DPUXZWYXYX2MVGEBVEZCA5GRF3USAOM', // 스페이스테크 › 동향 › 리포트 초안(2026-12-06, 도구\works_push.py)
       'data/cogp_cases.json': '012DPUXZRMY6W4J72COBFIKRVSQHNDC5XL', // 출자사업 › Co-GP 첫 블라인드 사례(2026-12-17, 시장동향 담당)
       'data/cvc.json': '012DPUXZUEMVF2XJ5RRJFL6M72ZS4RS3IU', // 딜소싱 › 타깃 › CVC(2026-12-17, 딜소싱 담당이 같은 경로 덮어쓰기)
@@ -70,7 +70,7 @@ const CFG = {
       'data/sell_early.json': '012DPUXZTW7PG7QAM6ENCLWUFY5N7X3YMV', // 펀드 만기 › 조기 신호, 운용사별(2026-12-24, 딜레이더 sell_early.py가 같은 경로 덮어쓰기)
       'data/logo.json': '012DPUXZRZL7SX2SSJ3RG3CZKBWKBSUPRF', // 개발 › 로고(2026-12-28, 09. 어드민\로고\make_works.py가 같은 경로 덮어쓰기)
       'data/secondary.json': '012DPUXZVVA5PYVJ45KBBKRR5NX5J37TPQ', // 딜소싱 › 세컨더리 › 세컨더리 펀드(2026-12-22, 딜레이더 secondary.py가 같은 경로 덮어쓰기)
-      'data/funds_all.json': '012DPUXZTEX4YEHRLIX5HYTV44LGWOW4J3', // 딜소싱 › 세컨더리 › 펀드 찾기(2026-12-29, 딜레이더 funds_all.py가 같은 경로 덮어쓰기)
+      'data/funds_all.json': '012DPUXZTEX4YEHRLIX5HYTV44LGWOW4J3', // 펀드·출자 › 펀드 찾기(2026-12-29, 딜레이더 funds_all.py가 같은 경로 덮어쓰기)
     },
     folders: { 'data/cash/': '012DPUXZRJRGMBOJNZ2VHLDUVHP6OEM7VQ' /* 자금 메뉴 계좌·거래·계획, 대표님 두 분 읽기 공유(2026-12-10) */, 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */, 'data/ipoval/': '012DPUXZXD2ZOLT3OKVND3GJFBPVUFFB5A' /* 평가 결과 › 상장 밸류: index.json과 사례별 파일(2026-12-07) */, 'data/industry/': '012DPUXZTRNDMIUZGVNZFKRCNBQDUFTR7T' /* 산업 리서치: index.json과 산업별 <key>.json(2026-12-22, 00. 대시보드\industry\ind_weekly.py) */ },// 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
     writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json', 'data/peer_sets.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다
