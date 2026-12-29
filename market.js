@@ -10,8 +10,8 @@ Object.assign(mkS, viewGet('mk', {}));
 function mkLoad(force) {
   if (!force && mkS.at && Date.now() - mkS.at < MK_TTL) return Promise.resolve();
   const read = async (rel) => { try { const r = await STORE.readText(rel); return r.text ? JSON.parse(r.text) : null; } catch { return null; } };
-  mkS.loading ||= Promise.all([read('data/market.json'), read('data/ipo_stats.json'), read('data/yesim.json'), read('data/bids.json'), read('data/ipo_val.json'), read('data/mezz.json')])
-    .then(([m, i, y, b, v, z]) => { mkS.market = m; mkS.ipo = i; mkS.yesim = y; mkS.bids = b; mkS.ipoVal = v; mkS.mezz = z; mkS.at = Date.now(); })
+  mkS.loading ||= Promise.all([read('data/market.json'), read('data/ipo_stats.json'), read('data/yesim.json'), read('data/bids.json'), read('data/ipo_val.json'), read('data/mezz.json'), read('data/algo_track.json')])
+    .then(([m, i, y, b, v, z, a]) => { mkS.algo = a; mkS.market = m; mkS.ipo = i; mkS.yesim = y; mkS.bids = b; mkS.ipoVal = v; mkS.mezz = z; mkS.at = Date.now(); })
     .finally(() => { mkS.loading = null; });
   return mkS.loading;
 }
@@ -171,6 +171,19 @@ function mkCarry(d, ...keys) {
   return ` <span class="chip amber mk-carry"${whole || each.length < 3 ? '' : ` title="${esc(each.join(', '))}"`}>${esc(txt)}</span>`;
 }
 
+/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). 첫 선은 모의 운용이라 굵게, 이름과 각주는 자료에 있는 그대로.
+   색 순서는 색각 이상 구분 검사를 통과한 것(2026-12-29), 선이 늘어도 돌려쓰지 않는다 */
+const MK_ALGO_C = ['#2563EB', '#D97706', '#0891B2', '#DB2777', '#4D7C0F', '#7C3AED'];
+function mkAlgo() {
+  const a = mkS.algo; if (!a?.dates?.length || a.dates.length < 2 || !a.series?.length) return '';
+  const ts = a.dates.map((d) => Date.parse(`${d}T00:00:00Z`)), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  const ss = a.series.slice(0, MK_ALGO_C.length).map((s, i) => ({ name: s.name, color: MK_ALGO_C[i], freq: 'D', w: i ? 1.4 : 3, data: s.values.map((v, k) => ({ t: ts[k], v })) }));
+  const n = ts.length, st = Math.max(1, Math.ceil(n / (isMobile() ? 4 : 7))), short = ts[n - 1] - ts[0] < 180 * MK_DAY; // 반년까지는 날짜 눈금, 그 뒤는 월 눈금
+  const ticks = short ? ts.map((t, k) => ({ t, l: md(a.dates[k]) })).filter((x, k) => k % st === 0 && k > 0 && k < n - 1) : undefined;
+  return mkSec('누적수익률 비교 <span class="chip mk-carry">모의 운용</span>', `<span class="mk-dim mk-hd">${esc(a.base)} = 0%, ${esc(a.asof)} 종가</span>`,
+    `${mkChart([...ss.slice(1), ss[0]], { h: isMobile() ? 220 : 260, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks })}<div class="mk-algo-g">${ss.map((s, i) => `<div><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${mkSigned(s.data[n - 1].v, 2)}</b><small>변동성 ${a.series[i].vol == null ? '-' : `${mkNum(a.series[i].vol, 1)}%`}</small></div>`).join('')}</div><p class="mk-algo-n">${esc([`${a.series[0].name}: ${a.method || ''}`, a.note].filter(Boolean).join('. '))}</p>`, 'mk-algo');
+}
+
 function mkMarketHTML() {
   const d = mkS.market;
   if (!d) return '<div class="card"><div class="empty">아직 수집 전입니다. 평일 아침 7시 20분에 모읍니다.</div></div>';
@@ -180,6 +193,7 @@ function mkMarketHTML() {
     + Object.entries(d.cpi || {}).filter(([, v]) => v).map(([c, v]) => mkTile(`${c} 물가(전년비)`, mkNum(v.yoy, 2), '%', esc(v.date || ''))).join('');
   const parts = [
     mkSec(`주요 지수${mkCarry(d, 'indexes')}`, mkIndexWhen(d.indexes), mkIndexTable(d.indexes)),
+    mkAlgo(),
     Object.keys(d.drawdowns || {}).length ? mkSec(`고점 대비 낙폭${mkCarry(d, 'drawdowns')}`, mkSeg('dd', DD, mkS.dd ?? 'null'), mkDrawdowns(d.drawdowns)) : '',
     mkSec(`금리·환율${mkCarry(d, 'us_bonds', 'kr_rates', 'fx')}`, mkSeg('rate', RT, mkS.rate ?? 'null'), mkRates(d)),
     pol ? mkSec(`기준금리·물가${mkCarry(d, 'policy_rates', 'cpi')}`, '', `<div class="mk-tiles">${pol}</div>`) : '',
@@ -835,7 +849,7 @@ function mkPeHTML() {
 
 // ---------- 화면 설명(ⓘ) — 화면 아래 주석·제목 옆 출처 줄을 여기로 옮겼다(2026-11-15 사용자 '요소가 너무 많다') ----------
 TAB_INFO.market = { title: '시장 지표', rows: [
-  ['기준', ['지수와 낙폭은 배당 미반영 종가 기준, 종목과 ETF 수익률은 배당 재투자 기준입니다.', '2년 이상 기간의 수익률 아래 작은 글씨는 연환산 수익률입니다.', '낙폭 카드의 고점일에 마우스를 올리면 고점 뒤 지난 기간이 나옵니다.']],
+  ['기준', ['지수와 낙폭은 배당 미반영 종가 기준, 종목과 ETF 수익률은 배당 재투자 기준입니다.', '2년 이상 기간의 수익률 아래 작은 글씨는 연환산 수익률입니다.', '낙폭 카드의 고점일에 마우스를 올리면 고점 뒤 지난 기간이 나옵니다.', '누적수익률 비교는 회사 설립일(2026-11-27) 종가를 0%로 둔 모의 운용 결과이고, 전 거래일 종가까지 나옵니다. 변동성은 설립일부터의 연환산 값입니다.']],
   ['갱신', '평일 아침 7시 20분에 모읍니다.'],
 ] };
 // Pre-IPO는 칸마다 설명이 달라 고른 칸(mkS.preSub)의 것만 보여 준다
