@@ -90,13 +90,18 @@ function mailCacheSave(f, list) {
   const items = list.slice(0, 50).map((x) => ({
     id: x.id, subject: x.subject || '', from: who(x.from), toRecipients: (x.toRecipients || []).slice(0, 3).map(who),
     receivedDateTime: x.receivedDateTime, sentDateTime: x.sentDateTime, lastModifiedDateTime: x.lastModifiedDateTime,
-    isRead: !!x.isRead, hasAttachments: !!x.hasAttachments, isDraft: !!x.isDraft, bodyPreview: String(x.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 120),
+    isRead: !!x.isRead, hasAttachments: !!x.hasAttachments, isDraft: !!x.isDraft, flag: x.flag ? { flagStatus: x.flag.flagStatus } : null, bodyPreview: String(x.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 120),
   }));
   try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), items })); } catch { /* 용량이 차면 건너뛴다 */ }
 }
 function mailCacheGet(f) {
   const k = mailCacheKey(f); if (!k) return null;
   try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && Array.isArray(v.items) ? v : null; } catch { return null; }
+}
+// 읽음, 삭제, 옮기기, 별 표시 뒤의 목록도 저장해 둔다. 다음에 메일을 열 때 지운 메일이 잠깐 보이지 않게
+function mailCacheKeep() {
+  const m = ui.mail;
+  if (m && (m.page || 1) === 1 && !m.q && m.filter === 'all' && !m.offline && !m.loading && m.list.length) mailCacheSave(m.folder, m.list.filter((x) => !x._sched));
 }
 const mailIsDown = (e) => e?.status == null || e.status === 0 || e.status >= 500; // 네트워크 오류·응답 없음·5xx (401 로그인 만료는 아님)
 function mailDrawOff() {
@@ -587,9 +592,10 @@ async function renderMail() {
   // 지난번 F5·창 닫기로 남은 손대지 않은 답장·전달 초안(pagehide에서 못 지웠을 때)
   const st = viewGet('mail.autoDraft', null), stale = typeof st === 'string' ? { id: st, box: 'me' } : st; // 예전 값은 id 문자열
   if (stale?.id && m.compose?.draftId !== stale.id) { viewSet('mail.autoDraft', null); G.del(mailMsgP(stale.id, stale.box)).catch(() => {}); }
+  const sel0 = m.sel; m.warm = true; // 지난 목록을 먼저 보여 주고 새로 받는다
   await mailLoadList();
   // F5 전에 읽던 메일: 목록에 있으면 다시 열고, 없으면(지워짐·옮겨짐) 목록으로
-  if (m.view === 'read' && m.sel && !m.msg && !m.compose && route() === 'mail') {
+  if (m.view === 'read' && m.sel && m.sel === sel0 && !m.msg && !m.compose && route() === 'mail') {
     if (m.list.some((x) => x.id === m.sel)) mailOpen(m.sel);
     else { m.sel = null; mailBackToList(); mailDrawPane(); }
   }
@@ -963,6 +969,11 @@ async function mailLoadList(page) {
   m.page = pg; viewSet('mail.page', pg);
   m.list = []; m.next = null; m.checked.clear(); m.listKey = key; m.offline = null; mailDrawOff(); box.classList.remove('off'); box.innerHTML = '<li class="empty">불러오는 중…</li>'; box.scrollTop = 0;
   m.loading = true;
+  // 메일을 열거나 폴더를 옮기면 지난번 목록을 바로 그리고, 받은 목록으로 바꾼다(12/29 사용자 "메일로 넘어오면 반응 느리네": 받는 0.3초 동안 빈 화면).
+  // 임시보관함, 보낸편지함은 예약 메일을 따로 걸러야 해서 빼고, 새로고침 단추는 전처럼 '불러오는 중'
+  const warm = (m.warm || !same) && pg === 1 && !m.q && m.filter === 'all' && !['drafts', 'sentitems'].includes(mailFid(m.folder)) ? mailCacheGet(m.folder) : null;
+  m.warm = false;
+  if (warm?.items.length) { m.list = warm.items.map((x) => ({ ...x, _box: mb })); mailDrawList(); }
   const flt = $('#mail-filter'); if (flt) flt.disabled = !!m.q; // $search 는 $filter 와 같이 못 쓴다
   try {
     let url;
@@ -1005,6 +1016,7 @@ async function mailLoadList(page) {
       top = mailSchedList(mb).filter((x) => (m.filter === 'unread' ? false : m.filter === 'att' ? x.hasAttachments : true));
     }
     m.list = [...top, ...j.value];
+    m.checked.forEach((id) => { if (!m.list.some((x) => x.id === id)) m.checked.delete(id); }); // 지난 목록에서 체크했는데 그새 없어진 메일
     m.next = j['@odata.nextLink'] || null;
     if (m.q) { m.qPages[pg] = m.next; m.total = null; }
     else {
@@ -1016,6 +1028,7 @@ async function mailLoadList(page) {
     if (pg === 1 && !m.q && m.filter === 'all') mailCacheSave(m.folder, j.value);
   } catch (e) {
     if (my !== m.listSeq || !box.isConnected) return;
+    m.list = [];
     // 서버 장애·네트워크 오류: 이 기기에 저장해 둔 마지막 목록을 읽기 전용으로. 로그인 만료(401)는 그대로 알린다
     const c = pg === 1 && !m.q && mailIsDown(e) ? mailCacheGet(m.folder) : null;
     const items = (c?.items || []).filter((x) => (m.filter === 'unread' ? !x.isRead : m.filter === 'att' ? x.hasAttachments : true));
@@ -1044,6 +1057,7 @@ function mailDrawList() {
   mailDrawBulk();
   box.classList.toggle('off', !!m.offline); // 저장해 둔 목록: 체크·별 표시 없이 읽기만
   const ckAll = $('#mail-ckall'); if (ckAll) ckAll.disabled = !!m.offline;
+  mailCacheKeep();
   if (!m.list.length) { box.innerHTML = `<li class="empty">${m.q ? '검색 결과 없음' : '메일 없음'}</li>`; return; }
   box.classList.toggle('has-sched', m.list.some((x) => x._sched));
   box.innerHTML = m.list.map((x) => {
@@ -1094,7 +1108,7 @@ function mailDrawList() {
     const x = m.list.find((i) => i.id === b.dataset.star); if (!x) return;
     const on = !b.classList.contains('on');
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-    try { await G.patch(mailMsgP(x.id, mailBoxX(x)), { flag: { flagStatus: on ? 'flagged' : 'notFlagged' } }); x.flag = { flagStatus: on ? 'flagged' : 'notFlagged' }; }
+    try { await G.patch(mailMsgP(x.id, mailBoxX(x)), { flag: { flagStatus: on ? 'flagged' : 'notFlagged' } }); x.flag = { flagStatus: on ? 'flagged' : 'notFlagged' }; mailCacheKeep(); }
     catch (err) { b.classList.toggle('on', !on); b.setAttribute('aria-pressed', String(!on)); toast(err.message); }
   }));
   box.querySelectorAll('[data-pg]').forEach((b) => b.addEventListener('click', () => { if (!m.loading) mailLoadList(Number(b.dataset.pg)); }));
@@ -1408,7 +1422,7 @@ function mailDrawPane() {
   if (!sched) $('#mail-flag').addEventListener('click', async (e) => {
     const b = e.currentTarget, on = !b.classList.contains('on');
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-    try { await G.patch(mailMsgP(x.id, mailBoxX(x)), { flag: { flagStatus: on ? 'flagged' : 'notFlagged' } }); x.flag = { flagStatus: on ? 'flagged' : 'notFlagged' }; }
+    try { await G.patch(mailMsgP(x.id, mailBoxX(x)), { flag: { flagStatus: on ? 'flagged' : 'notFlagged' } }); x.flag = { flagStatus: on ? 'flagged' : 'notFlagged' }; mailCacheKeep(); }
     catch (err) { b.classList.toggle('on', !on); b.setAttribute('aria-pressed', String(!on)); toast(err.message); }
   });
   if (!sched) $('#mail-rmore').addEventListener('click', async () => {
