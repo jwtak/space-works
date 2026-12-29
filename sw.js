@@ -1,5 +1,5 @@
 /* SPACE WORKS 서비스워커: 앱 화면 파일만 캐시(오프라인에서도 열리게). 메일·일정·파일 같은 데이터는 캐시하지 않는다. */
-const VERSION = 'works-1798522050';
+const VERSION = 'works-1798522516';
 const SHELL = ['./', 'index.html', 'style.css', 'mail.css', 'holidays.js', 'graph.js', 'app.js', 'mail.js', 'push.js', 'events.js', 'events.css', 'ipo.js', 'ipo.css', 'radar.js', 'radar.css', 'fsq.js', 'pipeline.js', 'pipeline.css', 'facts.js', 'fsx.js', 'facts.css', 'pco.js', 'pco.css', 'delist.js', 'lowpbr.js', 'delist.css', 'pe.js', 'pe.css', 'kmx.js', 'kmx.css', 'secondary.js', 'secondary.css', 'sector.js', 'sector.css', 'cond.js', 'cond.css', 'tgt.js', 'tgt.css', 'files.js', 'files.css', 'prep.js', 'prep.css', 'news.js', 'news.css', 'market.js', 'lock.js', 'market.css', 'ma.js', 'ma.css', 'exit.js', 'exit.css', 'vc.js', 'vc.css', 'lp.js', 'lp.css', 'gov.js', 'gov.css', 'policy.js', 'policy.css', 'macro.js', 'macro.css', 'valuation.js', 'valuation.css', 'valuation_sf.js', 'valuation_cfo.js', 'valuation_px.js', 'valuation_sf.css', 'valuation_cfo.css', 'valuation_fin.js', 'valuation_fin.css', 'valuation_dcf.js', 'valuation_dcf.css', 'valuation_v3_engine.js', 'valuation_v3.js', 'valuation_v3.css', 'valuation_ipo_engine.js', 'valuation_ipo.js', 'valuation_ipo.css', 'valuation_ipodoc.js', 'valuation_ipodoc.css', 'feedback.js', 'feedback.css', 'guide.js', 'guide.css', 'mobile.css', 'round.js', 'round.css', 'si.js', 'si.css', 'cvc.js', 'cvc.css', 'fav.js', 'fav.css', 'filt.js', 'filt.css', 'space.js', 'space.css', 'fund.js', 'fund.css', 'sfund.js', 'sfund.css', 'spr.js', 'spr.css', 'indrep.js', 'indrep.css', 'industry.js', 'industry.css', 'cash.js', 'cashinv.js', 'cashxfer_engine.js', 'cashxfer.js', 'cashequip.js', 'cashcard.js', 'cash.css', 'seal.js', 'seal.css', 'room.js', 'room.css', 'logo.js', 'logo.css', 'comp.js', 'comp.css', 'mbrief.js', 'mbrief.css', 'home.js', 'home.css', 'heal.js', 'vendor/msal-browser.min.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 // index.html은 css·js를 '?v=<VERSION>'으로 부른다(배포 때 sw.js·index.html의 works-숫자를 같이 바꾼다). 캐시 열쇠도 같은 주소로
@@ -34,17 +34,52 @@ const HP_MIME = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-
   mp4: 'video/mp4', webm: 'video/webm' };
 const HP_TEXT = /^(text\/|image\/svg\+xml|application\/(json|xml))/; // '/__hp__/'를 바꿔 쓰는 형식(나머지는 그대로 흘려보냄)
 const HP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'";
-// 2026-12-29: 쪽을 열 때마다 글꼴, CSS, 사진까지 파일함에서 다시 받아 1초쯤 걸리던 것. 쪽(HTML) 말고는 이 기기에 담아 두고 바로 준다.
+// 2026-12-29: 쪽을 열 때마다 글꼴, CSS, 사진까지 파일함에서 다시 받아 1초쯤 걸리던 것. 이 기기에 담아 두고 바로 준다. 메뉴를 열면 다른 쪽도 미리 받아 누르는 즉시 넘어간다.
 // _astro(이름에 해시)와 글꼴은 그대로 쓰고, 사진과 아이콘은 담아 둔 것을 먼저 준 뒤 뒤에서 새로 받아 다음 번에 바뀐다. 로그아웃하면 graph.js dcClear가 지움
 const HP_CACHE = 'works-hp', HP_KEEP = /\.(css|woff2?|png|jpe?g|webp|avif|gif|svg|ico)$/i, HP_FIXED = /^(_astro|fonts)\//;
+const hpFly = new Map(); // 지금 받는 중인 파일(주소 → 응답). 미리 받는 중에 누르면 새로 묻지 않고 그 응답을 기다린다
+const hpIsPage = (rel) => !rel || rel.endsWith('/');
+// 새로 받아 담는다. at: 받은 시각
+function hpLoad(key) {
+  if (hpFly.has(key)) return hpFly.get(key).then((r) => r.clone());
+  const p = (async () => {
+    const r = await hpServe(new Request(key));
+    if (r.status !== 200) return r;
+    const h = new Headers(r.headers); h.set('x-at', String(Date.now()));
+    const out = new Response(await r.arrayBuffer(), { status: 200, headers: h });
+    await caches.open(HP_CACHE).then((c) => c.put(key, out.clone())).catch(() => {});
+    return out;
+  })().finally(() => hpFly.delete(key));
+  hpFly.set(key, p);
+  return p.then((r) => r.clone());
+}
+// 이 쪽에 걸린 다른 쪽과 그 안의 사진을 미리 받는다. fresh: 메뉴를 새로 열었으면 담아 둔 쪽도 다시 받는다
+async function hpAhead(html, self0, fresh) {
+  const c = await caches.open(HP_CACHE), base = hpPath(), org = self.location.origin;
+  const pick = (t, rx) => [...new Set([...t.matchAll(rx)].map((m) => m[1].split('#')[0]))].filter((u) => u.startsWith(base)).map((u) => org + u);
+  const imgs = async (t) => { for (const k of pick(t, /<img[^>]*?\ssrc="([^"]+)"/g)) if (!(await c.match(k))) await hpLoad(k).catch(() => {}); };
+  await Promise.all(pick(html, /<a[^>]*?\shref="([^"#]+)/g).filter((k) => k !== self0 && hpIsPage(k.slice((org + base).length))).map(async (k) => {
+    const hit = await c.match(k);
+    if (!fresh && hit && Date.now() - hit.headers.get('x-at') < HP_PAGE_MS) return;
+    const r = await hpLoad(k).catch(() => null);
+    if (r?.status === 200) await imgs(await r.text());
+  }));
+}
+const HP_PAGE_MS = 600e3; // 쪽은 10분까지만 담아 둔 것을 쓴다
 async function hpCached(e) {
-  const url = new URL(e.request.url), rel = url.pathname.slice(hpPath().length);
-  if (!HP_KEEP.test(rel) || e.request.headers.has('Range')) return hpServe(e.request);
+  const url = new URL(e.request.url), rel = url.pathname.slice(hpPath().length), page = hpIsPage(rel);
+  if ((!page && !HP_KEEP.test(rel)) || e.request.headers.has('Range')) return hpServe(e.request);
   const c = await caches.open(HP_CACHE).catch(() => null), key = url.origin + url.pathname;
-  const load = async () => { const r = await hpServe(e.request); if (c && r.status === 200) await c.put(key, r.clone()).catch(() => {}); return r; };
   const hit = c && await c.match(key).catch(() => null);
-  if (!hit) return load();
-  if (!HP_FIXED.test(rel)) e.waitUntil(load().catch(() => {}));
+  if (page) {
+    // 홈페이지 안에서 누른 이동만 담아 둔 쪽을 준다. 웍스 메뉴로 열거나 새로 고치면 늘 새로 받는다(고친 글이 바로 보이게)
+    const inside = !!e.request.referrer && new URL(e.request.referrer).pathname.startsWith(hpPath()) && e.request.cache !== 'no-cache' && e.request.cache !== 'reload';
+    const r = inside && !hpFly.has(key) && hit && Date.now() - hit.headers.get('x-at') < HP_PAGE_MS ? hit : await hpLoad(key);
+    if (r.status === 200) { const t = r.clone().text(); e.waitUntil(t.then((h) => hpAhead(h, key, !inside)).catch(() => {})); }
+    return r;
+  }
+  if (!hit) return hpLoad(key);
+  if (!HP_FIXED.test(rel) && Date.now() - (hit.headers.get('x-at') || 0) > HP_PAGE_MS) e.waitUntil(hpLoad(key).catch(() => {}));
   return hit;
 }
 let hpTok = null, hpTokReq = null; // { t, exp } — 웍스 화면이 넘겨준 Graph 토큰(메모리에만). hpTokReq: 진행 중인 토큰 요청(동시에 여러 파일을 읽어도 한 번만 묻는다)
