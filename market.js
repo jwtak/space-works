@@ -171,17 +171,17 @@ function mkCarry(d, ...keys) {
   return ` <span class="chip amber mk-carry"${whole || each.length < 3 ? '' : ` title="${esc(each.join(', '))}"`}>${esc(txt)}</span>`;
 }
 
-/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). 첫 선은 모의 운용이라 굵게, 이름과 각주는 자료에 있는 그대로.
+/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). mine 선은 모의 운용이라 굵게 맨 위, 이름과 각주(notes)는 자료에 있는 그대로.
    색 순서는 색각 이상 구분 검사를 통과한 것(2026-12-29), 선이 늘어도 돌려쓰지 않는다 */
-const MK_ALGO_C = ['#2563EB', '#D97706', '#0891B2', '#DB2777', '#4D7C0F', '#7C3AED'];
+const MK_ALGO_C = ['#2563EB', '#991B1B', '#D97706', '#0891B2', '#DB2777', '#4D7C0F', '#7C3AED'];
 function mkAlgo() {
   const a = mkS.algo; if (!a?.dates?.length || a.dates.length < 2 || !a.series?.length) return '';
   const ts = a.dates.map((d) => Date.parse(`${d}T00:00:00Z`)), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-  const ss = a.series.slice(0, MK_ALGO_C.length).map((s, i) => ({ name: s.name, color: MK_ALGO_C[i], freq: 'D', w: i ? 1.4 : 3, data: s.values.map((v, k) => ({ t: ts[k], v })) }));
+  const ss = a.series.slice(0, MK_ALGO_C.length).map((s, i) => ({ name: s.name, color: MK_ALGO_C[i], freq: 'D', mine: s.mine, w: s.mine ? 3 : 1.4, data: s.values.map((v, k) => ({ t: ts[k], v })) }));
   const n = ts.length, st = Math.max(1, Math.ceil(n / (isMobile() ? 4 : 7))), short = ts[n - 1] - ts[0] < 180 * MK_DAY; // 반년까지는 날짜 눈금, 그 뒤는 월 눈금
   const ticks = short ? ts.map((t, k) => ({ t, l: md(a.dates[k]) })).filter((x, k) => k % st === 0 && k > 0 && k < n - 1) : undefined;
   return mkSec('누적수익률 비교 <span class="chip mk-carry">모의 운용</span>', `<span class="mk-dim mk-hd">${esc(a.base)} = 0%, ${esc(a.asof)} 종가</span>`,
-    `${mkChart([...ss.slice(1), ss[0]], { h: isMobile() ? 220 : 260, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks })}<div class="mk-algo-g">${ss.map((s, i) => `<div><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${mkSigned(s.data[n - 1].v, 2)}</b><small>변동성 ${a.series[i].vol == null ? '-' : `${mkNum(a.series[i].vol, 1)}%`}</small></div>`).join('')}</div><p class="mk-algo-n">${esc([`${a.series[0].name}: ${a.method || ''}`, a.note].filter(Boolean).join('. '))}</p>`, 'mk-algo');
+    `${mkChart([...ss.filter((s) => !s.mine), ...ss.filter((s) => s.mine).reverse()], { h: isMobile() ? 300 : 260, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks })}<div class="mk-algo-g">${ss.map((s, i) => `<div${s.mine ? ' class="mine"' : ''}><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${mkSigned(s.data[n - 1].v, 2)}</b><small>변동성 ${a.series[i].vol == null ? '-' : `${mkNum(a.series[i].vol, 1)}%`}</small></div>`).join('')}</div>${(a.notes || []).map((t) => `<p class="mk-algo-n">${esc(t)}</p>`).join('')}`, 'mk-algo');
 }
 
 function mkMarketHTML() {
