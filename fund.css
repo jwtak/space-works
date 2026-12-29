@@ -5,9 +5,13 @@
    글 칸(기관, 사업명, 분야, 규모)은 넓게, 짧은 값 네 칸(접수 시기, PEF, Co-GP, 상태)은 같은 좁은 폭(12/08 가독성 점검: 사업명이 세 줄로 꺾이고 '불가' 칸끼리 멀었음) */
 .fc-page .ipo-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) repeat(4, minmax(0, 0.75fr)) 16px; }
 .fc-page .ipo-cols.fc-plan { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+.fc-page .ipo-cols.fc-part-c { grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) repeat(6, minmax(0, .8fr)) 16px; } /* 분야별(12/29): 이름과 투자 대상만 넓게, 값 여섯 칸 같은 폭 */
+.fc-page .fc-pt-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.fc-page .ipo-row[data-pid] .rd-pair > span { white-space: normal; min-width: 0; }
+.fc-due { color: var(--primary); font-weight: 600; }
 .fc-page .ipo-cols.fc-scan { grid-template-columns: 88px minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr); }
 .fc-page .fc-org, .fc-page .rd-pair { display: none; }
-.fc-page .ipo-head.ipo-cols:not(.fc-plan):not(.fc-scan):not(.fc-hist) > div:nth-child(8) { padding-left: var(--sp-2); } /* 상태 머리글을 칩 안 글자 시작선에(칩 좌우 8) */
+.fc-page .ipo-head.ipo-cols:not(.fc-plan):not(.fc-scan):not(.fc-hist):not(.fc-part-c) > div:nth-child(8) { padding-left: var(--sp-2); } /* 상태 머리글을 칩 안 글자 시작선에(칩 좌우 8) */
 .fc-page .fc-gp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; color: var(--text2); } /* 완료된 공고는 선정 GP를 사업명 아래 한 줄로(12/1 사용자 "어디가 선정됐는지 보고 싶은데") */
 .fc-yn.on { color: var(--t-green-c); font-weight: 500; }
 .fc-yn.off { color: var(--text3); }
@@ -18,7 +22,7 @@
   .fc-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
   .fc-page .ipo-sumrow { flex: 1 1 100%; }
   .fc-page .ipo-head { display: none; }
-  .fc-page .ipo-cols, .fc-page .ipo-cols.fc-plan, .fc-page .ipo-cols.fc-scan { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .fc-page .ipo-cols, .fc-page .ipo-cols.fc-plan, .fc-page .ipo-cols.fc-scan, .fc-page .ipo-cols.fc-part-c { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .fc-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
   .fc-page .ipo-line > .rd-mh { display: none; }
   .fc-page .ipo-line.fc-scan > div:first-child { display: none; }
