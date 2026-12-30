@@ -46,9 +46,7 @@ function ipInput(doc) {
 }
 const ipPu = (doc, o) => { const ps = ipInput(doc).peers || []; return Object.entries(o?.pu || {}).filter(([i, v]) => ps[i] && (ps[i].use ?? true) !== v); }; // 처음과 다른 피어 사용 체크
 const ipDirty = (o, doc) => !!o && (o.dlo != null || o.dhi != null || o.pv != null || o.hc != null || (doc ? ipPu(doc, o).length > 0 : Object.keys(o.pu || {}).length > 0));
-function ipCalc(doc, o) {
-  const py = doc.result;
-  if (!ipDirty(o, doc) || typeof IPOV !== 'object') return { r: py, js: false };
+function ipInpOv(doc, o) { // 바꿔 보기를 얹은 입력(다시 계산과 엑셀이 같이 씀)
   const inp = ipInput(doc), pu = ipPu(doc, o);
   if (pu.length) { for (const [i, v] of pu) inp.peers[i].use = v; inp.peer_mult = null; } // 피어를 바꾸면 신고서 적용 배수 대신 산술평균
   inp.discount = { ...(inp.discount || {}) }; inp.band = { ...(inp.band || {}) };
@@ -56,7 +54,12 @@ function ipCalc(doc, o) {
   if (o.dhi != null) { inp.discount.hi = o.dhi; inp.band.hi = null; }
   if (o.pv != null && inp.metric) inp.metric.pv_rate = o.pv;
   if (o.hc != null) inp.haircut = o.hc;
-  try { return { r: IPOV.value(inp, IPOV.dfltFromResult(py)), js: true }; } catch (e) { return { r: py, js: false, err: e.message }; }
+  return inp;
+}
+function ipCalc(doc, o) {
+  const py = doc.result;
+  if (!ipDirty(o, doc) || typeof IPOV !== 'object') return { r: py, js: false };
+  try { return { r: IPOV.value(ipInpOv(doc, o), IPOV.dfltFromResult(py)), js: true }; } catch (e) { return { r: py, js: false, err: e.message }; }
 }
 
 // ---------- 포맷
@@ -98,7 +101,7 @@ function ipResult(r, js) {
     ], 'ivl-res');
   }
   const kvs = rows ? kv.slice(0, 2) : kv; // 기준과 보수 표가 있으면 밴드는 표에만
-  const right = `${js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : ''}${typeof window.ipoDocOpen === 'function' ? '<button type="button" class="btn sm" data-ip-doc>상세</button>' : ''}`;
+  const right = `${js ? '<span class="meta">바꾼 값으로 다시 계산</span>' : ''}${typeof window.ipoDocOpen === 'function' ? '<button type="button" class="btn sm" data-ip-doc>상세</button>' : ''}${typeof IPOX === 'object' ? '<button type="button" class="btn sm" data-ip-xlsx>엑셀</button>' : ''}`;
   return vaSec('상장 밸류', right ? `<span class="ivl-rt">${right}</span>` : '', `<dl class="va-kv ivl-kv">${kvs.map(([k, v], i) => `<div${i === 0 ? ' class="k"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${rows}`);
 }
 
@@ -214,6 +217,24 @@ function ipRef(doc, r) {
   return `<details class="card va-fold" ${ipS.fold ? 'open' : ''}><summary data-ip-fold>참고</summary><div class="mk-body">${parts.join('')}</div></details>`;
 }
 
+// 엑셀 받기: 지금 보는 회사와 시나리오(바꿔 보기 포함)를 수식째. 시트 구성은 valuation_ipo_xlsx.js
+async function ipXlsx() {
+  const id = ipS.id, g = ipGroups().find((x) => x.items.some((i) => i.id === id)), ov = (i) => ipS.ov[i] || {};
+  if (typeof csLoadXlsx === 'function') await csLoadXlsx();
+  if (!window.XLSX) throw new Error('엑셀 도구를 불러오지 못했습니다');
+  const all = await Promise.all(ipScSort(g.items).map(async (x) => { const doc = await ipDoc(x), c = ipCalc(doc, ov(x.id)); return { id: x.id, doc, name: ipScName(x) || x.name, changed: c.js, r: c.r, err: c.err }; }));
+  const me = all.find((x) => x.id === id);
+  if (me.err) throw new Error(me.err);
+  const af = ipS.af ? ipAfPick(g, me.r).xs.sort((a, b) => a.listed.localeCompare(b.listed)) : [];
+  const rows = af.map((x) => ({ name: x.name, code: x.code, listed: x.listed, offer: x.offer, v: ['o', 'm1', 'm3', 'm6', 'm12', 'm24', 'now'].map((k) => x.r[k]) }));
+  const list = IPOX.sheets(me.changed ? ipInpOv(me.doc, ov(id)) : ipInput(me.doc), me.r, { changed: me.changed, scenarios: all, after: { asof: ipS.af?.asof, rows } });
+  const a = document.createElement('a'), d = new Date(), nm = `${g.name}${all.length > 1 ? `(${me.name})` : ''}`.replace(/[\\/:*?"<>|]/g, ' ').trim();
+  a.href = URL.createObjectURL(new Blob([IPOX.book(XLSX.CFB, list)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = `[유니버스인베스트먼트] 상장밸류_${nm}_${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
 async function ipDraw(host) {
   host ||= $('#va-host'); if (!host) return;
   if (ipS.err) { host.innerHTML = `<div class="card"><div class="empty">${esc(ipS.err)}</div></div>`; return; }
@@ -238,6 +259,7 @@ function ipBind(host) {
     const b = e.target.closest('[data-ip-id]'); if (b) { ipS.id = b.dataset.ipId; ipS.hl = null; ipDraw(host); return; }
     const h = e.target.closest('[data-ip-hl]'); if (h) { const i = +h.dataset.ipHl; ipS.hl = ipS.hl === i ? null : i; ipHl(host); return; }
     if (e.target.closest('[data-ip-doc]')) { if (window.ipoDocOpen) ipoDocOpen(ipS.id, ipS.ov[ipS.id]); return; } // 증권신고서 형식 상세(valuation_ipodoc.js). ipS, ipGroups, ipScSort, ipScName, ipCoName, ipDoc, ipCalc, ipInput은 그쪽이 부르니 이름과 인자를 바꾸지 않음
+    const xb = e.target.closest('[data-ip-xlsx]'); if (xb) { xoRun(xb, ipXlsx); return; }
     if (e.target.closest('[data-ip-reset]')) { delete ipS.ov[ipS.id]; ipDraw(host); return; }
     if (e.target.closest('[data-ip-fold]')) { ipS.fold = !e.target.closest('details').open; ipSave(); }
   });
