@@ -94,7 +94,7 @@ const AIE = (() => {
     const due = isD(x.next) ? x.next : '', late = !!due && !!today && due < today, s = signals(co, { cap: x.cap }), seen = new Set(arr0(x.hit)), fresh = s.hits.some((h) => !seen.has(h.k) && x.sig?.[h.k] !== 'n');
     let t, lv;
     if (fresh) { t = '검토 필요'; lv = 'warn'; } else if (x.concl === '손상 인식') { t = x.pct == null ? '손상 인식' : `손상 인식 ${pctT(x.pct)}`; lv = 'bad'; } else if (x.concl === '추가 확인') { t = '추가 확인'; lv = 'warn'; } else if (x.concl === '손상 없음') { t = '손상 없음'; lv = 'ok'; }
-    else { const n = arr0(x.hit).length > 0; t = n ? '검토 필요' : '결론 전'; lv = 'warn'; }
+    else { t = signals(co, x).need ? '검토 필요' : '결론 전'; lv = 'warn'; } // 결론 전이면 검토 화면(review)처럼 지금 신호로
     return { t: late ? `${t}, 검토일 지남` : t, lv: late && lv !== 'bad' ? 'warn' : lv, due };
   }
 

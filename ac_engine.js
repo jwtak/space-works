@@ -172,7 +172,9 @@ const acE = (() => {
         const hit = (k) => { const a = (c.use?.audits || []).filter((x) => x.kind === k && ok(x.date)).sort((x, y) => x.date.localeCompare(y.date)).pop(); return a ? { at: a.date, by: a.by || '' } : null; }, a1 = hit('1차 실사'), a2 = hit('재실사');
         put({ ...C, id: `use0:${c.id}`, due: months(v.date, Math.max(0, m1 - 2)), t: '사용 내역과 증빙 요청', lv, ref: 'time-6', check: ck, auto: a1 });
         put({ ...C, id: `use1:${c.id}`, due: months(v.date, m1), t: '투자금 사용 실사', lv, ref: 'use-3', check: [ck, !a1 && a2 ? '재실사 기록만 있고 1차 실사 기록이 없음' : ''].filter(Boolean).join(', '), auto: a1 });
-        put({ ...C, id: `use2:${c.id}`, due: months(v.date, m2), t: '투자금 사용 재실사', lv: old ? lv : '조건부', ref: 'use-5', check: ck || `${m1 === 12 ? '1년째' : `${m1}개월째`} 사용률이 ${+(burn * 100).toFixed(2)}% 미만일 때`, auto: a2 });
+        // 1차 실사가 집행률 기준 이상이면 재실사는 해당 없음이라 넣지 않는다. 판정은 사용 실사 화면의 계산을 그대로 씀(재실사 기록이 있으면 끝낸 일로 남김)
+        const pass1 = !!a1 && !a2 && typeof AUE !== 'undefined' && AUE.status(c, f, today, hol).step === '실사 마침';
+        if (!pass1) put({ ...C, id: `use2:${c.id}`, due: months(v.date, m2), t: '투자금 사용 재실사', lv: old ? lv : '조건부', ref: 'use-5', check: ck || `${m1 === 12 ? '1년째' : `${m1}개월째`} 사용률이 ${+(burn * 100).toFixed(2)}% 미만일 때`, auto: a2 });
       }
       if (ok(v.listed)) {
         const hc = Object.keys(hol).some((k) => k.startsWith(v.listed.slice(0, 4))) ? '' : ', 그해 공휴일 목록이 없어 날짜 다시 확인';
