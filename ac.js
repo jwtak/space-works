@@ -93,6 +93,8 @@ function acLoad(force) {
     acS.d = r.d; acS.base = acE.clone(r.d); acS.version = r.version; acS.at = Date.now(); acS.err = '';
   }).catch((e) => { if (!acS.d) acS.err = errShow(e.message || '자료를 불러오지 못했습니다'); else toast(e.message, { error: true }); }).finally(() => { acS.loading = null; }));
 }
+// 저장하거나 올리는 동안에는 새 버전 자동 새로 고침을 미루고, 창을 닫으면 묻는다(files.js flUploading과 같은 표시)
+const acHold = (p) => { window.flUploading = (window.flUploading || 0) + 1; return p.finally(() => { window.flUploading--; }); };
 /* 고치기: fn(book)이 자료를 바꾸면 화면에 먼저 보이고 저장한다. → 저장됐으면 true. 저장에 실패하면 저장된 상태로 되돌리고 false(입력 창은 닫지 말 것)
    예시에서는 메모리만 바뀐다 */
 function acSave(fn, msg = '') {
@@ -104,7 +106,7 @@ function acSave(fn, msg = '') {
   if (acS.demo) { acDraw(); return Promise.resolve(true); }
   const seq = ++acS.seq; acS.pend++;
   acDraw();
-  return (acQ = acQ.then(() => acFlush(seq, msg)).finally(() => { acS.pend--; }));
+  return (acQ = acHold(acQ.then(() => acFlush(seq, msg)).finally(() => { acS.pend--; })));
 }
 async function acFlush(seq, msg) {
   if (seq <= acS.fail) return false; // 앞 저장이 실패해 같이 되돌려진 것
@@ -134,13 +136,13 @@ function acConflict(list) {
   const val = (v) => (v === undefined ? '지움' : v === null || v === '' ? '빈 칸' : typeof v === 'object' ? v.name || v.t || JSON.stringify(v).slice(0, 200) : String(v));
   openSheet(`<h3>다른 분이 먼저 고친 칸</h3><p class="ac-p">아래 칸은 먼저 저장한 값을 두었습니다. 나머지는 저장했습니다.</p>${acTable([['칸', ''], ['저장된 값', ''], ['내가 쓴 값', '']], list.map((c) => [esc(where(c.path)), esc(val(c.theirs)), esc(val(c.mine))]))}`, null, 'ac-wide');
 }
-window.addEventListener('beforeunload', (e) => { if (acS.pend) e.preventDefault(); });
 
 /* ---------- 첨부: 팀 파일함 ---------- */
 const acSafe = (s) => String(s).replace(/["*:<>?/\\|#%]/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80) || '이름 없음';
 const acUrl = (p) => `/drives/${CFG.teamDrive}/root:/${p.split('/').map(encodeURIComponent).join('/')}`;
 // 파일을 회사 폴더 아래 sub에 올리고 경로를 돌려준다. 같은 이름이면 새 이름으로 저장(덮지 않음)
-async function acUpload(co, file, sub = '') {
+const acUpload = (co, file, sub) => acHold(acUpFile(co, file, sub));
+async function acUpFile(co, file, sub = '') {
   if (acS.demo) { toast('예시에서는 파일을 올리지 않습니다'); return `예시/${file.name}`; }
   const dir = [AC_DIR, acSafe(co.name), ...String(sub).split('/').filter(Boolean).map(acSafe)].join('/'), to = `${acUrl(`${dir}/${acSafe(file.name)}`)}:`;
   let j;

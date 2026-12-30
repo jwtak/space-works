@@ -2572,7 +2572,7 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 /* 새로 고침·창 닫기 전에: 저장 안 된 업무일지(입력 대기·저장 중·충돌)나 고친 채 저장 안 한 입력 폼이 있으면 묻는다 */
-const FORMS = '#evf, #pf, #cf';
+const FORMS = '#evf, #pf, #cf, .ac-form, .af-form'; // 뒤 둘은 사후관리 입력 창(ac.js, ac_fin.js)
 const formDirty = () => [...document.querySelectorAll(FORMS)].some((f) => [...f.elements].some((x) => {
   if (x.disabled) return false;
   if (x.type === 'checkbox' || x.type === 'radio') return x.checked !== x.defaultChecked;
@@ -2644,7 +2644,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 var updPending = false, updDone = false;
 function updReload() {
-  if (!updPending || updDone || (cur && cur.dirty) || ui.mail?.compose || formDirty() || window.flUploading > 0 || (typeof rdS !== 'undefined' && rdS.dirty.size) || (typeof ppS !== 'undefined' && ppS.dirty.size) || (typeof ipoState !== 'undefined' && ipoState.dirty.size) || (typeof peS !== 'undefined' && peS.dirty.size) || (typeof ppT !== 'undefined' && ppT.edit?.dirty) || saving() || (document.activeElement?.matches('input,textarea') && document.activeElement.value)) return false;
+  if (!updPending || updDone || (cur && cur.dirty) || ui.mail?.compose || formDirty() || document.querySelector('.ac-form, .af-form, .af-imp') || window.flUploading > 0 || (typeof rdS !== 'undefined' && rdS.dirty.size) || (typeof ppS !== 'undefined' && ppS.dirty.size) || (typeof ipoState !== 'undefined' && ipoState.dirty.size) || (typeof peS !== 'undefined' && peS.dirty.size) || (typeof ppT !== 'undefined' && ppT.edit?.dirty) || saving() || (document.activeElement?.matches('input,textarea') && document.activeElement.value)) return false;
   updDone = true; location.reload(); return true;
 }
 // mail.js·events.js 등 뒤에 붙는 스크립트까지 다 읽힌 다음 시작 (그 전에 그리면 renderMail 등이 아직 없다)
