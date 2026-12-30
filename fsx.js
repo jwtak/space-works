@@ -172,6 +172,13 @@ class FxCo extends FxSheet {
 const FX_PIC = [1, 3, 5];   // 사진 칸 자리 A:B, C:D, E:F
 const FX_PIC_BOX = 180, FX_PIC_PAD = 4, FX_EMU = 9525;
 
+/* 수주잔고 표 줄과 메모. facts.js fsBacklog, fs_xlsx.py backlog_rows와 같은 규칙(바꾸면 거기도) */
+function fxBacklog(v) {
+  const b = fxObj(v.backlog), list = fxArr(b.rows).filter((r) => r && fxIsNum(r.amount));
+  const amt = (r) => { const t = `${r.amount.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`; return r.cond === '약' ? `약 ${t}` : `${t} ${r.cond || ''}`.trim(); };
+  return { rows: list.map((r) => [r.asof, amt(r), fxIsNum(r.mul) ? `${r.mul.toFixed(1)}배 (${r.mulY || ''})` : '–', r.scope || '–', r.src, FX_BLANK]),
+    note: !list.length && /^해당 없음/.test(b.note || '') ? '' : b.note || '' };
+}
 function fxCompany(sheet, x, v, pics = new Map()) {
   const s = new FxCo(sheet);
   const [ov, bz, sh, inv, ct, km, vf, df] = ['overview', 'business', 'shareholders', 'invest', 'contact', 'keyman', 'verification', 'defense'].map((k) => fxObj(v[k]));
@@ -219,6 +226,9 @@ function fxCompany(sheet, x, v, pics = new Map()) {
       s.table(head, rows, [2, 3, 4, 5]);
     });
   } else s.kv('손익', '확인 불가 (DART 감사보고서, 사람인 기업정보(NICE), 기사에서 못 찾음)');
+  const bl = fxBacklog(v);
+  if (bl.rows.length) s.table(['수주잔고 기준', '금액', '직전 연매출 대비', '범위', '출처', ''], bl.rows);
+  if (bl.note) s.kv(bl.rows.length ? '수주잔고 메모' : '수주잔고', bl.note);
   s.kv('성장 요약', v.growth);
   s.kv('재무 비고', v.fin_note);
   s.gap();

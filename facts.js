@@ -435,6 +435,19 @@ function fsMixBox(m, rows) {
   return fsBox('매출 구성', `${tbl}${foot}${m.note ? `<p class="fs-mix-note">${fsT(m.note)}</p>` : ''}`);
 }
 
+/* 수주잔고(fs_req.py backlog, 2026-12-30): 기준 시점 | 수주잔고 | 직전 연매출 대비 | 범위. 배수는 회사 전체 잔고일 때만. 엑셀(fsx.js fxBacklog, fs_xlsx.py backlog_rows)과 같은 규칙 */
+function fsBacklog(x) {
+  const m = x.backlog && typeof x.backlog === 'object' ? x.backlog : null; if (!m) return '';
+  const num = (v) => typeof v === 'number' && Number.isFinite(v), rows = (Array.isArray(m.rows) ? m.rows : []).filter((r) => r && num(r.amount));
+  const note = !rows.length && /^해당 없음/.test(m.note || '') ? '' : m.note || '';
+  if (!rows.length) return note ? fsBox('수주잔고', `<p class="ipo-p">${fsT(note)}</p>`) : '';
+  const amt = (r) => { const s = `${r.amount.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`; return r.cond === '약' ? `약 ${s}` : `${s} ${esc(r.cond || '')}`.trim(); };
+  const cols = [['기준', (r) => esc(r.asof || '–'), 1], ['수주잔고', amt, 1], ['직전 연매출 대비', (r) => (num(r.mul) ? `${r.mul.toFixed(1)}배 (${esc(r.mulY || '')})` : '–'), rows.some((r) => num(r.mul))],
+    ['범위', (r) => (r.scope ? fsT(r.scope) : '–'), rows.some((r) => r.scope)]].filter((c) => c[2]);
+  const srcs = [...new Set(rows.map((r) => String(r.src || '').trim()).filter(Boolean))];
+  return fsBox('수주잔고', `<div class="fs-scroll"><table class="ipo-tbl fs-mix fs-bkl"><thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map(([, g]) => `<td>${g(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${srcs.length ? `<p class="fs-mix-src"><span>출처</span>${srcs.map((s) => `<span class="fs-src">${fsSrcHtml(s)}</span>`).join('')}</p>` : ''}${note ? `<p class="fs-mix-note">${fsT(note)}</p>` : ''}`);
+}
+
 function fsPaneProd(x) {
   const imgs = x.images || [];
   const pics = !Array.isArray(x.images) ? '' : imgs.length ? `<div class="fs-pics">${imgs.map((im) => `<figure class="fs-pic"><div class="fs-img" data-fs-img="${esc(im.file)}"></div><figcaption>${esc(im.caption || '')}</figcaption></figure>`).join('')}</div>` : '<p class="ipo-p muted">확보한 제품 이미지가 없습니다.</p>';
@@ -448,6 +461,7 @@ function fsPaneFin(x) {
   const tbl = rows.length ? fsTable('fs-hold', [['주주명', (r) => r.name], ['관계 · 구분', (r) => r.relation, 1], ['주식수', (r) => r.shares, 1], ['지분율', (r) => r.pct, 1], ['취득 · 발행', (r) => r.acquired, 1], ['비고', (r) => r.note, 1]], rows) : '<p class="ipo-p muted">없음</p>';
   return `<div class="ipo-stack">
     <div class="${x.finList ? 'ipo-stack' : 'ipo-two-col'}">${fsPnl(x)}${fsS.solo ? ((x.fin_note || x.fin_src) && fsSoloSkip('재무 비고', x.fin_note || x.fin_src), '') : fsBox('재무 비고', fsBul(x.fin_note || x.fin_src))}</div>
+    ${fsBacklog(x)}
     ${fsBox('주주 현황 · 지분구조', `${s.total_shares ? fsKvSub('발행주식 총수', s.total_shares, s.total_shares_note) : fsKv('발행주식 총수', s.total_shares_note)}<div class="fs-scroll">${tbl}</div>
       ${fsKv('RCPS · CB · BW', s.mezz)}${fsS.solo && x.rounds.length ? '' : fsKv('FI 투자 이력', s.fi_history)}${fsKv('특이사항', s.special)}`)}
   </div>`;
