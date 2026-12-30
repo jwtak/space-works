@@ -70,12 +70,12 @@ const CFG = {
       'data/sell_early.json': '012DPUXZTW7PG7QAM6ENCLWUFY5N7X3YMV', // 펀드 만기 › 조기 신호, 운용사별(2026-12-24, 딜레이더 sell_early.py가 같은 경로 덮어쓰기)
       'data/logo.json': '012DPUXZRZL7SX2SSJ3RG3CZKBWKBSUPRF', // 개발 › 로고(2026-12-28, 09. 어드민\로고\make_works.py가 같은 경로 덮어쓰기)
       'data/secondary.json': '012DPUXZVVA5PYVJ45KBBKRR5NX5J37TPQ', // 딜소싱 › 세컨더리 › 세컨더리 펀드(2026-12-22, 딜레이더 secondary.py가 같은 경로 덮어쓰기)
-      'data/fund_rules.json': '012DPUXZSS2N2UX4ZS7NELC5GCTCTJQ63K', 'data/aftercare.json': '012DPUXZSSRUQVHMUT2ZC3FUOS5EIUCCKF', // 펀드·출자 › 펀드 규정, 사후관리(2026-12-30, market\rules_push.py가 같은 경로 덮어쓰기)
+      'data/fund_rules.json': '012DPUXZSS2N2UX4ZS7NELC5GCTCTJQ63K', 'data/aftercare.json': '012DPUXZSSRUQVHMUT2ZC3FUOS5EIUCCKF', 'data/aftercare_book.json': '012DPUXZVM22SGTDOVQBHIZODJK3GEWAZT', // 펀드·출자 › 펀드 규정, 사후관리(2026-12-30, market\rules_push.py가 같은 경로 덮어쓰기)
       'data/funds_all.json': '012DPUXZTEX4YEHRLIX5HYTV44LGWOW4J3', // 펀드·출자 › 펀드 찾기(2026-12-29, 딜레이더 funds_all.py가 같은 경로 덮어쓰기)
       'data/algo_track.json': '012DPUXZQTFV6BRZDI3REI26ZR75Z4DJDE', // 시장동향 › 시장 지표 › 누적수익률 비교(2026-12-29, market\algo_track.py가 같은 경로 덮어쓰기)
     },
     folders: { 'data/cash/': '012DPUXZRJRGMBOJNZ2VHLDUVHP6OEM7VQ' /* 자금 메뉴 계좌·거래·계획, 대표님 두 분 읽기 공유(2026-12-10) */, 'data/valuation/': '012DPUXZTFWV4ARG2NLRAIGXW24GJWPVDA', 'data/peer_px/': '012DPUXZX375TLREZQSZHIZYIGHAVNBNHG' /* 주가 추이: 전 상장사 최근 1년 종가 조각 32개 */, 'data/ipoval/': '012DPUXZXD2ZOLT3OKVND3GJFBPVUFFB5A' /* 평가 결과 › 상장 밸류: index.json과 사례별 파일(2026-12-07) */, 'data/industry/': '012DPUXZTRNDMIUZGVNZFKRCNBQDUFTR7T' /* 산업 리서치: index.json과 산업별 <key>.json(2026-12-22, 00. 대시보드\industry\ind_weekly.py) */ },// 가치평가 엑셀(사례마다 파일이 늘어 폴더째 읽기 공유, 2026-11-16)
-    writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json', 'data/peer_sets.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다
+    writable: ['data/event_marks.json', 'data/ipo_marks.json', 'data/news_marks.json', 'data/radar_marks.json', 'data/pipeline.json', 'data/fs_req.json', 'data/fund_hist_marks.json', 'data/peer_sets.json', 'data/aftercare_book.json'], // 수집기는 같은 파일을 덮어쓰므로 id가 바뀌지 않는다
   },
   teamDrive: 'b!j-FPAIUPjU6AnBcIJNprMgAfPOR1jCVOvR6mVssjMWkyr34wYSj7Rp-_wJU9Subr', // 팀 '스페이스인베스트먼트' 파일함(공용 폴더) — 팀원이면 누구나 읽고 쓴다
   teamCalendarId: 'AAMkAGY5ZWRkMzlmLTNmYjUtNDE3NC04YTUxLTliZjgyYjU0Yjc1NQBGAAAAAAB2D1ON4THdQYUFMZAr45FEBwA217gkwboaRqzQAV2p_lEqAAAAAAEGAAA217gkwboaRqzQAV2p_lEqAAAAE7aBAAA=',

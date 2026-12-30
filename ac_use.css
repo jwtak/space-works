@@ -1,0 +1,47 @@
+/* 사후관리 › 사용 실사(ac_use.js, 접두어 au-)와 손상 검토(ac_imp.js, 접두어 ai-), 2026-12-30. 카드, 표, 칩은 ac.css */
+.au, .ai { display: flex; flex-direction: column; gap: var(--gap-card); min-width: 0; }
+.au .card-head .act, .ai .card-head .act { flex-wrap: wrap; }
+.au-seg, .au-f { align-self: flex-start; max-width: 100%; }
+.au-f { margin-bottom: var(--sp-3); }
+.au-rate { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
+.au-rate strong { margin-right: var(--sp-1); font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.au-bar { position: relative; height: 12px; border-radius: var(--r-sm); background: var(--fill); }
+.au-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.au-bar i.ok { background: var(--ok); } .au-bar i.over { background: var(--danger); }
+.au-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.au-cap { display: flex; gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-4); font-size: var(--fs-md); color: var(--text3); }
+.au .ac-kv small, .ai .ac-kv small { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.au-iss { margin: 0; padding: 0; list-style: none; }
+.au-iss li { position: relative; padding: var(--sp-1) 0 var(--sp-1) var(--sp-4); line-height: var(--lh-base); word-break: keep-all; }
+.au-iss li::before { content: ''; position: absolute; left: 2px; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--text3); }
+.au-iss li.warn::before { background: var(--t-amber-c); } .au-iss li.bad::before { background: var(--danger); }
+.au-bad { color: var(--danger); }
+.au-n { font-weight: 500; }
+.au-more { margin-top: var(--sp-3); }
+.au-has { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.au-al, .ai-fs { margin: 0; padding: 0; list-style: none; }
+.au-al { padding: 0 var(--pad-card) var(--sp-4); }
+.au-al li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; }
+.au-al small { display: block; font-size: var(--fs-md); color: var(--text3); }
+.ai-fs li { padding: var(--sp-1) 0; }
+.au-op { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-6); margin: 0; }
+.au-op dt { font-size: var(--fs-md); color: var(--text3); }
+.au-op dd { margin: 2px 0 0; line-height: var(--lh-base); overflow-wrap: anywhere; }
+.au-ta { height: auto; padding: var(--sp-2) var(--sp-3); line-height: var(--lh-base); resize: vertical; }
+.ai-on { font-weight: 700; }
+.ai-sg { margin: 0; padding: 0; list-style: none; }
+.ai-sg li { display: grid; grid-template-columns: minmax(0, 1fr) 144px minmax(0, 1fr); align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--row); }
+.ai-sg li:last-child { border-bottom: 0; }
+.ai-sg span { word-break: keep-all; } .ai-sg small { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.ai-sg .select, .ai-sg .input { width: 100%; min-width: 0; }
+.ai-sf { position: sticky; bottom: 0; padding: var(--sp-3) 0; background: var(--card); box-shadow: 0 40px 0 var(--card); } /* 창 아래 여백으로 줄이 비치지 않게 */
+.ac-form .field[hidden] { display: none; }
+@media (max-width: 760px) {
+  .au-seg { display: flex; margin: 0 var(--sp-4); max-width: none; align-self: stretch; }
+  .au-seg button { flex: 1 1 auto; padding: 0 var(--sp-1); }
+  .au-op { grid-template-columns: minmax(0, 1fr); }
+  .au-al { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+  .ai-sg li { grid-template-columns: 128px minmax(0, 1fr); gap: var(--sp-2); }
+  .ai-sg li > span { grid-column: 1 / -1; }
+  .au-cq { container-type: inline-size; }
+}

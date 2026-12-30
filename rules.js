@@ -1,6 +1,6 @@
 /* UNIVERSE WORKS — 펀드 규정(#deals/frules, 투자업무 › 펀드·출자)과 사후관리(#aftercare, 투자업무 맨 아래) (2026-12-30)
    사용자 "블라인드펀드 규정 등 한번 펀드·출자에 정리해놓으면", "사후관리도 잘 조사해서 투자업무 맨 밑에". 두 화면이 이 그리기 코드 하나를 같이 쓴다
-   자료: data/fund_rules.json, data/aftercare.json. 형식은 `04. 펀드 결성\CONTRACT_규정 화면.md`, 올리기는 `00. 대시보드\market\rules_push.py`. 이 화면은 읽기만
+   자료: data/fund_rules.json, data/aftercare.json. 형식은 `CONTRACT_규정 화면.md`, 올리기는 `00. 대시보드\market\rules_push.py`. 이 화면은 읽기만
    저장소가 공개라 규정 내용은 코드에 넣지 않는다. 목록은 질문, 한 줄 답, 판정만, 나머지는 줄을 누르면(app.js accRow). 조건 줄은 cond.js, 펼친 칸 표는 sfund.css .uf-tbl. 접두어 ru */
 
 const RU_TTL = 5 * 60000;
@@ -79,13 +79,13 @@ function ruTable(t) {
   return `<div class="uf-tw"><table class="uf-tbl" style="--uf-n:${n}">${t.head.length ? `<thead><tr>${at(t.head).map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>` : ''}<tbody>${t.rows.map((l) => `<tr>${at(l).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const ruSrc = (y) => `<li>${y.url ? `<a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer">${esc(y.t)}${ico('ext', 'sm')}</a>` : `<b>${esc(y.t)}</b>`}${y.asof ? `<small>${esc(y.asof)}</small>` : ''}${y.quote ? `<blockquote>${esc(y.quote)}</blockquote>` : ''}</li>`;
-// 항목 한 줄(ruListHtml이 부름): 질문, 한 줄 답, 판정. 펼치면 설명부터 조문까지
-function ruRow(r, x) {
-  const body = [x.detail.length ? `<div class="ru-d">${ruP(x.detail)}</div>` : '', ruSec('예시', ruP(x.ex)), x.table ? ruTable(x.table) : '',
-    ruSec('할 일', x.steps.length ? `<ol>${x.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''), ruSec('기한', x.due ? `<p>${esc(x.due)}</p>` : ''),
-    ruSec('해당 펀드', x.fo.length ? `<p>${esc(x.fo.join(', '))}</p>` : ''), ruSec('확인 필요', ruP(x.check), ' ru-chk'), ruSec('조문과 출처', x.src.length ? `<ul class="ru-src">${x.src.map(ruSrc).join('')}</ul>` : '')].join('');
-  return accRow(`ru:${r.k}:${x.id}`, `<span class="ru-h"><span class="ru-q"><b>${esc(x.q)}</b>${x.short ? `<span class="ru-a">${esc(x.short)}</span>` : ''}</span>${x.vd ? `<span class="ru-v ${RU_VD[x.vd] || ''}">${esc(x.vd)}</span>` : ''}</span>`, body || '<p>자세한 설명 준비 중</p>', 'ru-r');
-}
+// 펼친 칸: 설명부터 조문까지. 사후관리 보고 일정의 '근거'(ac.js acRef)도 씀
+const ruBody = (x) => [x.detail.length ? `<div class="ru-d">${ruP(x.detail)}</div>` : '', ruSec('예시', ruP(x.ex)), x.table ? ruTable(x.table) : '',
+  ruSec('할 일', x.steps.length ? `<ol>${x.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''), ruSec('기한', x.due ? `<p>${esc(x.due)}</p>` : ''),
+  ruSec('해당 펀드', x.fo.length ? `<p>${esc(x.fo.join(', '))}</p>` : ''), ruSec('확인 필요', ruP(x.check), ' ru-chk'), ruSec('조문과 출처', x.src.length ? `<ul class="ru-src">${x.src.map(ruSrc).join('')}</ul>` : '')].join('');
+const ruVd = (v) => (v ? `<span class="ru-v ${RU_VD[v] || ''}">${esc(v)}</span>` : '');
+// 항목 한 줄(ruListHtml이 부름): 질문, 한 줄 답, 판정. 누르면 ruBody
+const ruRow = (r, x) => accRow(`ru:${r.k}:${x.id}`, `<span class="ru-h"><span class="ru-q"><b>${esc(x.q)}</b>${x.short ? `<span class="ru-a">${esc(x.short)}</span>` : ''}</span>${ruVd(x.vd)}</span>`, ruBody(x) || '<p>자세한 설명 준비 중</p>', 'ru-r');
 function ruListHtml(r) {
   const hit = ruHit(r, r.s.g);
   if (!hit.length) return '<div class="empty">맞는 항목 없음</div>';
@@ -144,8 +144,37 @@ async function ruRender(k, host) {
 }
 // 투자업무 › 펀드·출자 › 펀드 규정(app.js DEAL_SCREENS.frules)
 const renderFrules = (host) => ruRender('frules', host);
-// 투자업무 › 사후관리(app.js render)
+/* 사후관리 기록 화면은 메뉴를 처음 열 때만 받는다(다른 메뉴의 시작 시간을 늘리지 않게). 받기는 한꺼번에, 실행은 이 순서대로.
+   하나라도 못 받으면 거기서 멈추고, 다시 누르면 남은 것부터(같은 파일을 두 번 실행하면 이름이 겹쳐 오류). 버전 글자는 이 파일을 부른 주소를 따른다 */
+const AC_CSS = ['ac.css', 'ac_fin.css', 'ac_use.css'];
+const AC_JS = ['ac_engine.js', 'ac_fin_engine.js', 'ac_use_engine.js', 'ac_imp_engine.js', 'ac.js', 'ac_fin.js', 'ac_use.js', 'ac_imp.js'];
+const acGot = new Set(), acVer = (() => { try { return new URL(document.currentScript.src).search; } catch { return ''; } })();
+let acBusy = null;
+const acTag = (tag, at) => new Promise((res, rej) => { const n = Object.assign(document.createElement(tag), at); n.onload = () => res(n); n.onerror = () => { n.remove(); rej(new Error('화면 파일을 받지 못했습니다')); }; document.head.append(n); });
+const acLoadFiles = () => (acBusy ||= (async () => {
+  AC_JS.filter((f) => !acGot.has(f)).forEach((f) => { acTag('link', { rel: 'preload', as: 'script', href: f + acVer }).catch(() => {}); });
+  const css = Promise.all(AC_CSS.filter((f) => !acGot.has(f)).map((f) => acTag('link', { rel: 'stylesheet', href: f + acVer }).then(() => acGot.add(f))));
+  css.catch(() => {});
+  for (const f of AC_JS) if (!acGot.has(f)) { await acTag('script', { src: f + acVer }); acGot.add(f); }
+  await css;
+})().finally(() => { acBusy = null; }));
+async function acOnce() {
+  PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB.aftercare}</h1></div><section class="card"><div class="empty">불러오는 중…</div></section>`;
+  const here = PAGE.lastElementChild; let err = null;
+  try { await acLoadFiles(); } catch (e) { err = e; }
+  if (!here.isConnected) return null; // 받는 사이 다른 메뉴로 감
+  if (!err) return renderAc();
+  renderAcGuide(); // 규정 안내는 그대로 보이게
+  PAGE.querySelector('.page-head').insertAdjacentHTML('afterend', '<section class="card"><div class="empty">기록 화면을 불러오지 못했습니다<br><br><button type="button" class="btn">다시 불러오기</button></div></section>');
+  PAGE.querySelector('.page-head + .card button').addEventListener('click', acOnce);
+  return null;
+}
+// 투자업무 › 사후관리(app.js render). 기록하는 화면(ac.js)이 있으면 그쪽이 그리고, 이 화면은 그 안의 '안내'
 function renderAftercare() {
+  return typeof renderAc === 'function' ? renderAc() : acOnce();
+}
+// 아래는 기록 화면 파일을 못 받았을 때도 볼 수 있는 안내만의 화면
+function renderAcGuide() {
   PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB.aftercare}</h1></div><div id="ru-host"></div>`;
   return ruRender('aftercare', $('#ru-host'));
 }

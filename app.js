@@ -737,6 +737,7 @@ function render() {
   if (r === 'deals' || r.startsWith('deals/')) { ui.dealTab = dealSub(r.slice(6)); r = DEAL_PAGE[ui.dealTab] || 'deals'; if (SPACE_GROUPS.some((g) => g[3].includes(ui.dealTab))) ui.indKey = 'space'; } // #deals/spr 등 옛 스페이스테크 주소는 산업 리서치 › 스페이스테크 // #deals/ipo → 딜소싱 > 상장 > 신규상장, #deals/news → 뉴스
   if (/^valuation[/?]/.test(r)) r = 'valuation'; // 가치평가 > 탭, 보는 회사는 ?co=<이름>(valuation.js vaUrl)
   if (r.startsWith('market/')) r = 'market'; // 시장동향 > Pre-IPO·PE 동향
+  if (r.startsWith('aftercare/')) r = 'aftercare'; // 사후관리 > 보고 일정, 출자자 보고, 안내, 회사(#aftercare/co/<id>/<화면>, ac.js)
   if (r.startsWith('cash/')) r = 'cash'; // 자금 > 계좌·수입·지출·자금계획
   if (r === 'cash' && !(typeof csAllowed === 'function' && csAllowed())) r = 'home'; // 탁지원과 대표님 두 분만(cash.js CS_USERS, 대표님은 보기 전용)
   if (r === 'card' && !(typeof ckAllowed === 'function' && ckAllowed())) r = 'home'; // 개인업무 › 법인카드: 카드를 쓰는 탁지원, 유선열 계정만(cashcard.js)
