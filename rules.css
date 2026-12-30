@@ -1,0 +1,50 @@
+/* 펀드 규정과 사후관리(rules.js, 2026-12-30). 단추 줄은 style.css .deal-sub, 펼치는 줄은 .ac-r, 조건 줄은 cond.css, 펼친 칸 표는 sfund.css .uf-tbl.
+   목록은 질문, 한 줄 답, 판정만. 판정은 오른쪽 같은 폭 칸에 왼쪽 정렬, 폰은 질문 위. 간격 4, 8, 12, 16, 24 */
+.ru-page { display: flex; flex-direction: column; gap: var(--gap-card); min-width: 0; }
+.ru-sum { margin: 0; padding: 0; list-style: none; }
+.ru-sum li { position: relative; padding: var(--sp-1) 0 var(--sp-1) 14px; font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.ru-sum li::before { content: ''; position: absolute; left: 0; top: 14px; width: 5px; height: 5px; border-radius: 50%; background: var(--line2); }
+.ru-meta { margin: var(--sp-3) 0 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); word-break: keep-all; }
+.ru-files { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+
+.ru-card { min-width: 0; }
+.ru-card > .ru-tabs { margin: 0; padding: var(--sp-5) var(--pad-card) var(--sp-3); }
+.ru-c { margin-left: 6px; font-weight: 500; color: var(--text3); font-variant-numeric: tabular-nums; }
+.ru-tabs .on .ru-c { color: inherit; }
+.ru-list { padding: var(--sp-2) var(--pad-card) var(--sp-4); }
+.ru-g + .ru-g { margin-top: var(--sp-6); }
+.ru-g h3 { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; color: var(--ink); }
+.ru-n { margin: var(--sp-2) 0; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); word-break: keep-all; }
+
+/* 줄: 질문과 답 | 판정 */
+.ru-h { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: var(--sp-1) var(--sp-6); }
+.ru-a { display: block; margin-top: 2px; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--text2); word-break: keep-all; overflow-wrap: anywhere; }
+.ru-v { justify-self: start; display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: var(--fill); color: var(--text2); font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
+.ru-v.ok { background: var(--t-green); color: var(--t-green-c); }
+.ru-v.part { background: var(--t-amber); color: var(--t-amber-c); }
+.ru-v.no { background: var(--danger-soft); color: var(--danger); }
+.ru-v.must { background: var(--primary-soft); color: var(--primary); }
+
+/* 펼친 칸 */
+.ru-r .ac-b > * + * { margin-top: var(--sp-5); }
+.ru-d p + p, .ru-s p + p { margin-top: var(--sp-2); }
+.ru-s h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); font-weight: 600; color: var(--text2); }
+.ru-chk h4 { color: var(--t-amber-c); }
+.ru-s ol { margin: 0; padding: 0 0 0 22px; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.ru-s ol li + li { margin-top: var(--sp-1); }
+.ru-src { margin: 0; padding: 0; list-style: none; }
+.ru-src li + li { margin-top: var(--sp-3); }
+.ru-src a, .ru-src b { font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.ru-src a { color: var(--primary); text-decoration: none; }
+.ru-src a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ru-src a svg.i { margin-left: 4px; vertical-align: -2px; }
+.ru-src small { display: block; font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
+.ru-src blockquote { margin: var(--sp-1) 0 0; padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--line2); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); word-break: keep-all; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .ru-card > .ru-tabs { padding: var(--sp-4) var(--sp-4) var(--sp-2); }
+  .ru-list { padding: var(--sp-1) var(--sp-4) var(--sp-3); }
+  .ru-h { grid-template-columns: minmax(0, 1fr); }
+  .ru-v { order: -1; }
+}
+.ru-card .cd-srt { display: none; } /* 정렬이 없어 빈 칸이 검색 칸을 밀지 않게 */
