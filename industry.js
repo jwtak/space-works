@@ -35,7 +35,7 @@ function inLoadList(force) {
    12/22 묶음 단추는 산업이 묶음 이름 뒤에 숨어 사용자가 "여러 개 붙여놓지 말고 그냥 다 따로"라고 해서 12/23에 뺐음. 그래서 묶음은 제목으로만 쓰고 산업은 한 번에 다 보이게 함.
    12/28 사용자 "검색창은 보여주고, 어느정도 저거 누르면 뭐뭐 있다고 보여줘야": 단추 옆에 검색창을 늘 두고, 산업 이름 아래에 주요 분야(index.json sub). 검색은 산업과 회사(index.json cos: 이름, 단계, 1 주목 2 밸류체인 3 관찰).
    app.js renderDeals가 부르고, 목록을 처음 읽어 산업이 늘었으면 다시 그림. 새 산업은 IN_GRP에 키를 더함(없으면 맨 끝 '그 밖') */
-const IN_GRP = [['우주와 방산', ['space', 'defense']], ['반도체와 AI', ['fabless', 'semi', 'ai_infra', 'ai', 'security', 'optics', 'quantum']], ['로봇과 헬스케어', ['robot', 'dhealth']], ['에너지와 조선', ['ess', 'power', 'dcpower', 'nuclear', 'ship']], ['소재', ['battery', 'material']], ['소비재', ['kbeauty', 'kfood']]];
+const IN_GRP = [['종합', ['lead']], ['우주와 방산', ['space', 'defense']], ['반도체와 AI', ['fabless', 'semi', 'ai_infra', 'ai', 'security', 'optics', 'quantum']], ['로봇과 헬스케어', ['robot', 'dhealth']], ['에너지와 조선', ['ess', 'power', 'dcpower', 'nuclear', 'ship']], ['소재', ['battery', 'material']], ['소비재', ['kbeauty', 'kfood']]];
 const IN_ORD = IN_GRP.flatMap((g) => g[1]);
 function indSegHtml(cur) {
   const l = indList(), at = (k) => l.find((x) => x.key === k);
@@ -107,7 +107,7 @@ function inNorm(raw, key) {
   const picks = inArr(raw.picks).map((x) => ({
     name: inStr(x.name), listed: inStr(x.listed), ticker: inStr(x.ticker), stage: inStr(x.stage), group: inStr(x.group), why: inStr(x.why), numbers: inStr(x.numbers), angle: inStr(x.angle),
     risk: inStr(x.risk), score: inNum(x.score), ipo: inStr(x.ipo), factsheet: inStr(x.factsheet), round: inStr(x.round), roundAt: inStr(x.round_at), raised: inNum(x.raised_eok), fin: x.fin && typeof x.fin === 'object' && !Array.isArray(x.fin) ? x.fin : {}, founder: inFounder(x.founder), prep: inPrep(x.ipo_prep), added: inStr(x.added), changed: inStr(x.changed), sources: inSrcs(x.sources),
-  })).filter((x) => x.name).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name, 'ko'));
+  })).filter((x) => x.name).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (a.score == null ? 0 : a.name.localeCompare(b.name, 'ko'))); // 점수가 없으면 자료에 적힌 순서(산업 순위의 연락 순서)
   const rv = raw.rivals && typeof raw.rivals === 'object' ? raw.rivals : null;
   const rivals = rv ? { title: inStr(rv.title), asof: inStr(rv.asof), basis: (Array.isArray(rv.basis) ? rv.basis : []).map(inStr).filter(Boolean),
     rows: inArr(rv.rows).map((x) => ({ name: inStr(x.name), listed: inStr(x.listed), level: inStr(x.level), areas: inNames(x.areas), what: inStr(x.what), why: inStr(x.why), note: inStr(x.note), sources: inSrcs(x.sources) })).filter((x) => x.name) } : null;
