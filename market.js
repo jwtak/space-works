@@ -171,7 +171,7 @@ function mkCarry(d, ...keys) {
   return ` <span class="chip amber mk-carry"${whole || each.length < 3 ? '' : ` title="${esc(each.join(', '))}"`}>${esc(txt)}</span>`;
 }
 
-/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). mine 선은 모의 운용이라 굵게 맨 위, 이름과 각주(notes)는 자료에 있는 그대로.
+/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). mine 선은 굵게 맨 위, 이름과 각주(notes)는 자료에 있는 그대로.
    색 순서는 색각 이상 구분 검사를 통과한 것(2026-12-29), 선이 늘어도 돌려쓰지 않는다 */
 const MK_ALGO_C = ['#2563EB', '#991B1B', '#D97706', '#0891B2', '#DB2777', '#4D7C0F', '#7C3AED'];
 function mkAlgo() {
@@ -180,7 +180,7 @@ function mkAlgo() {
   const ss = a.series.slice(0, MK_ALGO_C.length).map((s, i) => ({ name: s.name, color: MK_ALGO_C[i], freq: 'D', mine: s.mine, w: s.mine ? 3 : 1.4, data: s.values.map((v, k) => ({ t: ts[k], v })) }));
   const n = ts.length, st = Math.max(1, Math.ceil(n / (isMobile() ? 4 : 7))), short = ts[n - 1] - ts[0] < 180 * MK_DAY; // 반년까지는 날짜 눈금, 그 뒤는 월 눈금
   const ticks = short ? ts.map((t, k) => ({ t, l: md(a.dates[k]) })).filter((x, k) => k % st === 0 && k > 0 && k < n - 1) : undefined;
-  return mkSec('누적수익률 비교 <span class="chip mk-carry">모의 운용</span>', `<span class="mk-dim mk-hd">${esc(a.base)} = 0%, ${esc(a.asof)} 종가</span>`,
+  return mkSec('누적수익률 비교', `<span class="mk-dim mk-hd">${esc(a.base)} = 0%, ${esc(a.asof)} 종가</span>`,
     `${mkChart([...ss.filter((s) => !s.mine), ...ss.filter((s) => s.mine).reverse()], { h: isMobile() ? 300 : 260, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks })}<div class="mk-algo-g">${ss.map((s, i) => `<div${s.mine ? ' class="mine"' : ''}><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${mkSigned(s.data[n - 1].v, 2)}</b><small>변동성 ${a.series[i].vol == null ? '-' : `${mkNum(a.series[i].vol, 1)}%`}</small></div>`).join('')}</div>${(a.notes || []).map((t) => `<p class="mk-algo-n">${esc(t)}</p>`).join('')}`, 'mk-algo');
 }
 
@@ -849,7 +849,7 @@ function mkPeHTML() {
 
 // ---------- 화면 설명(ⓘ) — 화면 아래 주석·제목 옆 출처 줄을 여기로 옮겼다(2026-11-15 사용자 '요소가 너무 많다') ----------
 TAB_INFO.market = { title: '시장 지표', rows: [
-  ['기준', ['지수와 낙폭은 배당 미반영 종가 기준, 종목과 ETF 수익률은 배당 재투자 기준입니다.', '2년 이상 기간의 수익률 아래 작은 글씨는 연환산 수익률입니다.', '낙폭 카드의 고점일에 마우스를 올리면 고점 뒤 지난 기간이 나옵니다.', '누적수익률 비교는 회사 설립일(2026-11-27) 종가를 0%로 둔 모의 운용 결과이고, 전 거래일 종가까지 나옵니다. 변동성은 설립일부터의 연환산 값입니다.']],
+  ['기준', ['지수와 낙폭은 배당 미반영 종가 기준, 종목과 ETF 수익률은 배당 재투자 기준입니다.', '2년 이상 기간의 수익률 아래 작은 글씨는 연환산 수익률입니다.', '낙폭 카드의 고점일에 마우스를 올리면 고점 뒤 지난 기간이 나옵니다.', '누적수익률 비교는 회사 설립일(2026-11-27) 종가를 0%로 두고 전 거래일 종가까지 나옵니다. 변동성은 설립일부터의 연환산 값입니다.']],
   ['갱신', '평일 아침 7시 20분에 모읍니다.'],
 ] };
 // Pre-IPO는 칸마다 설명이 달라 고른 칸(mkS.preSub)의 것만 보여 준다
