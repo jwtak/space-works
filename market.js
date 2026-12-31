@@ -64,8 +64,8 @@ const mkDate = (t, day = true) => { const d = new Date(t); return `${d.getUTCFul
 
 /* series: [{name, color, freq, data:[{t,v}]}], mode 'line' | 'area'(낙폭: 0이 수면). 그린 뒤 마우스를 올리면 그 시점 값이 뜬다 */
 const MK_CHARTS = [];
-/* 더 쓰는 것(상대가치평가 주가 추이): 선마다 dash(점선), w(굵기). ticks [{t, l}] 가로 눈금을 직접, xfmt(t) 시점 글자(날짜가 아닌 축), near 마우스에서 이보다 먼 점은 안 보임, ref 가로 기준선 값 */
-function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), marker, zero = false, title = '', ticks, xfmt, near, ref } = {}) { // zero: 값이 모두 0 이상이면 아래 축을 0에서 자른다(벤처투자 누적 추이)
+/* 더 쓰는 것(상대가치평가 주가 추이): 선마다 dash(점선), w(굵기). ticks [{t, l}] 가로 눈금을 직접, xfmt(t) 시점 글자(날짜가 아닌 축), near 마우스에서 이보다 먼 점은 안 보임, ref 가로 기준선 값, ends true면 값 눈금을 왼쪽에 두고 선 끝에 이름(s.end)을 붙임 */
+function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), marker, zero = false, title = '', ticks, xfmt, near, ref, ends } = {}) { // zero: 값이 모두 0 이상이면 아래 축을 0에서 자른다(벤처투자 누적 추이)
   const all = series.flatMap((s) => s.data); if (!all.length) return '';
   const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t));
   let lo, hi, step;
@@ -82,13 +82,17 @@ function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), mar
   const rf = ref != null ? `<line x1="0" x2="${W}" y1="${y(ref)}" y2="${y(ref)}" class="rf" vector-effect="non-scaling-stroke"/>` : '';
   const ylab = grid.map((g) => `<span class="yl" style="top:${(y(g) / H) * 100}%">${esc(fmt(g))}</span>`).join('');
   const dots = series.map((s) => { const l = s.data[s.data.length - 1]; return `<i class="dot" style="left:${(x(l.t) / W) * 100}%;top:${(y(l.v) / H) * 100}%;background:${s.color}"></i>`; }).join('');
+  const el = ends ? series.map((s) => ({ s, y: (y(s.data[s.data.length - 1].v) / H) * h })).sort((a, b) => a.y - b.y) : []; // 선 끝 이름: 18px보다 붙으면 아래로 벌리고, 넘치면 밑에서부터 올림
+  el.forEach((e, i) => { e.y = Math.max(e.y, i ? el[i - 1].y + 18 : 6); });
+  for (let i = el.length - 1; i >= 0; i--) el[i].y = Math.min(el[i].y, i === el.length - 1 ? h - 6 : el[i + 1].y - 18);
+  const elab = el.map(({ s, y: t }) => `<span class="el${s.mine ? ' mine' : ''}" style="top:${t.toFixed(1)}px;color:${s.color}">${esc(s.end || s.name)}</span>`).join('');
   const mk = marker && marker.t >= t0 && marker.t <= t1 ? `<div class="mk-mark" style="left:${(x(marker.t) / W) * 100}%"><span class="${x(marker.t) / W > 0.65 ? 'r' : ''}">${esc(marker.label)}</span></div>` : '';
   const xt = (ticks || mkTicks(t0, t1).filter((k) => x(k.t) / W > 0.05 && x(k.t) / W < 0.95)).map( // 자동 눈금은 양 끝 5% 안은 빼서 글자가 겹치거나 잘리지 않게
 (k) => `<span style="left:${(x(k.t) / W) * 100}%">${k.l}</span>`).join('');
   // 화면낭독기용 차트 이름(화면 글자는 그대로): 무엇의 추이인지, 기간, 마지막 값
   const day = !series.every((s) => s.freq === 'M'), when = xfmt || ((t) => mkDate(t, day)), last = series.map((s) => `${s.name} ${fmt(s.data[s.data.length - 1].v)}`).join(', ');
   const aria = `${title || series.map((s) => s.name).join(', ')} ${mode === 'area' ? '고점 대비 낙폭' : '추이'}, ${when(t0)}부터 ${when(t1)}까지. 마지막 ${last}${marker ? `. 최저 ${marker.label}` : ''}`;
-  return `<div class="mk-chart" data-chart="${id}" role="img" aria-label="${esc(aria)}"><div class="plot" style="height:${h}px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gl}${rf}${lines}</svg>${ylab}${mk}${dots}<div class="hv" hidden></div><div class="tip" hidden></div></div><div class="xt">${xt}</div></div>`;
+  return `<div class="mk-chart${ends ? ' ends' : ''}" data-chart="${id}" role="img" aria-label="${esc(aria)}"><div class="plot" style="height:${h}px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gl}${rf}${lines}</svg>${ylab}${elab}${mk}${dots}<div class="hv" hidden></div><div class="tip" hidden></div></div><div class="xt">${xt}</div></div>`;
 }
 function mkChartHover(root) {
   root.querySelectorAll('.mk-chart').forEach((el) => {
@@ -171,17 +175,21 @@ function mkCarry(d, ...keys) {
   return ` <span class="chip amber mk-carry"${whole || each.length < 3 ? '' : ` title="${esc(each.join(', '))}"`}>${esc(txt)}</span>`;
 }
 
-/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). mine 선은 굵게 맨 위, 이름과 각주(notes)는 자료에 있는 그대로.
+/* 누적수익률 비교: data/algo_track.json(00. 대시보드\market\algo_track.py, 평일 아침). mine 선은 굵게 맨 위. 리포트(news/report.py _algo)와 같은 모양: 선 끝에 이름, 누적과 변동성은 아래 표(누적 높은 순). 폰은 선 끝 이름 없이 한 줄에 하나씩인 표. 이름과 각주(notes)는 자료에 있는 그대로.
    색 순서는 색각 이상 구분 검사를 통과한 것(2026-12-29), 선이 늘어도 돌려쓰지 않는다 */
 const MK_ALGO_C = ['#2563EB', '#991B1B', '#D97706', '#0891B2', '#DB2777', '#4D7C0F', '#7C3AED'];
 function mkAlgo() {
   const a = mkS.algo; if (!a?.dates?.length || a.dates.length < 2 || !a.series?.length) return '';
   const ts = a.dates.map((d) => Date.parse(`${d}T00:00:00Z`)), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-  const ss = a.series.slice(0, MK_ALGO_C.length).map((s, i) => ({ name: s.name, color: MK_ALGO_C[i], freq: 'D', mine: s.mine, w: s.mine ? 3 : 1.4, data: s.values.map((v, k) => ({ t: ts[k], v })) }));
+  const ss = a.series.slice(0, MK_ALGO_C.length).map((s, i) => ({ name: s.name, color: MK_ALGO_C[i], freq: 'D', mine: s.mine, vol: a.series[i].vol, end: s.mine ? s.name.replace(/^(\S+).*\((.+)\)$/, '$2($1)') : s.name, w: s.mine ? 3 : 1.4, data: s.values.map((v, k) => ({ t: ts[k], v })) }));
   const n = ts.length, st = Math.max(1, Math.ceil(n / (isMobile() ? 4 : 7))), short = ts[n - 1] - ts[0] < 180 * MK_DAY; // 반년까지는 날짜 눈금, 그 뒤는 월 눈금
   const ticks = short ? ts.map((t, k) => ({ t, l: md(a.dates[k]) })).filter((x, k) => k % st === 0 && k > 0 && k < n - 1) : undefined;
+  const m = isMobile(), by = [...ss].sort((p, q) => q.data[n - 1].v - p.data[n - 1].v), cum = (s) => mkSigned(s.data[n - 1].v, 2), vol = (s) => (s.vol == null ? '-' : `${mkNum(s.vol, 1)}%`);
+  const nm = (s) => `<i style="background:${s.color}"></i>${esc(s.name).replace(/ (\(.+\))$/, ' <span>$1</span>')}`, c = (s) => (s.mine ? ' class="mine"' : '');
+  const tbl = m ? `<thead><tr><th></th><th>누적</th><th>변동성</th></tr></thead><tbody>${by.map((s) => `<tr${c(s)}><td>${nm(s)}</td><td>${cum(s)}</td><td>${vol(s)}</td></tr>`).join('')}</tbody>`
+    : `<thead><tr><th></th>${by.map((s) => `<th${c(s)}>${nm(s)}</th>`).join('')}</tr></thead><tbody><tr><td>누적</td>${by.map((s) => `<td${c(s)}>${cum(s)}</td>`).join('')}</tr><tr><td>변동성</td>${by.map((s) => `<td${c(s)}>${vol(s)}</td>`).join('')}</tr></tbody>`;
   return mkSec('누적수익률 비교', `<span class="mk-dim mk-hd">${esc(a.base)} = 0%, ${esc(a.asof)} 종가</span>`,
-    `${mkChart([...ss.filter((s) => !s.mine), ...ss.filter((s) => s.mine).reverse()], { h: isMobile() ? 300 : 260, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks })}<div class="mk-algo-g">${ss.map((s, i) => `<div${s.mine ? ' class="mine"' : ''}><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${mkSigned(s.data[n - 1].v, 2)}</b><small>변동성 ${a.series[i].vol == null ? '-' : `${mkNum(a.series[i].vol, 1)}%`}</small></div>`).join('')}</div>${(a.notes || []).map((t) => `<p class="mk-algo-n">${esc(t)}</p>`).join('')}`, 'mk-algo');
+    `${mkChart([...ss.filter((s) => !s.mine), ...ss.filter((s) => s.mine).reverse()], { h: 300, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks, ends: !m })}<table class="mk-tbl mk-algo-t">${tbl}</table>${(a.notes || []).map((t) => `<p class="mk-algo-n">${esc(t)}</p>`).join('')}`, 'mk-algo');
 }
 
 function mkMarketHTML() {
