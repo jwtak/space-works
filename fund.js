@@ -357,11 +357,12 @@ function fcPartDetail(t) {
   return `<div class="ipo-detail"><div class="ipo-pane"><div class="ipo-two-col${a ? '' : ' fc-one'}">${a ? `<div class="ipo-stack">${box('투자 조건', a)}</div>` : ''}<div class="ipo-stack">${box('공고와 자격', b)}</div></div></div></div>`;
 }
 // 접수 마감순이면 접수 중, 마감일 확인 불가, 마감으로 묶음 머리를 넣는다
-function fcGrouped(calls, row) {
-  if (fcS.ord === 'new') return calls.map(row).join('');
+function fcGrouped(calls, row) { // 30건씩(app.js moreList), 조건이 바뀌면 처음부터
+  const sig = [fcS.scr, fcS.q.trim(), fcS.cst, fcS.pef, fcS.cogp, fcS.ord, row === fcCallRow].join('|');
+  if (fcS.ord === 'new') return moreList('fc-call', calls, (c) => row(c), { n: 30, sig });
   const n = {}; calls.forEach((c) => { const k = fcCallSt(c); n[k] = (n[k] || 0) + 1; });
   let at = '';
-  return calls.map((c) => { const k = fcCallSt(c), h = k === at ? '' : `<div class="rd-grp${k === 'open' ? ' fc-g-on' : ''}"><b>${FC_CST_L[k]}</b><span>${n[k]}건</span></div>`; at = k; return h + row(c); }).join('');
+  return moreList('fc-call', calls, (c) => { const k = fcCallSt(c), h = k === at ? '' : `<div class="rd-grp${k === 'open' ? ' fc-g-on' : ''}"><b>${FC_CST_L[k]}</b><span>${n[k]}건</span></div>`; at = k; return h + row(c); }, { n: 30, sig });
 }
 function fcPartBody() {
   const d = fcS.data;
@@ -578,9 +579,10 @@ function fcHistBody() {
   fcS.hkeys = bs.map((b) => b.k);
   const all = bs.every((b) => fcHOpen(b.k));
   const bar = `<div class="fc-hbar"><span>${FC_HGRP_L[g]} <b>${bs.length}</b></span>${fcWaitN()}<button type="button" class="btn sm ghost" data-fc-hall="${all ? 'close' : 'open'}">${all ? '모두 접기' : '모두 펼치기'}</button></div>`;
-  if (g) return err + man + bar + bs.map((b) => (g === 'gp' ? fcGpBlock(b) : fcGrpBlock(b, g))).join('') + sel;
+  const mo = { n: 30, sig: [sig, fcS.hord, fcS.horg, fcS.hroute, fcS.hkind, fcS.hsp, fcS.hstg, fcS.scr].join('|') }; // 묶음 30개씩
+  if (g) return err + man + bar + moreList('fc-hist', bs, (b) => (g === 'gp' ? fcGpBlock(b) : fcGrpBlock(b, g)), mo) + sel;
   let org = '';
-  return err + man + bar + bs.map((b) => { const oh = fcS.hord === 'org' && b.org !== org ? (org = b.org, `<div class="fc-org-h">${esc(b.org)}</div>`) : ''; return oh + fcHistBlock(b); }).join('') + sel;
+  return err + man + bar + moreList('fc-hist', bs, (b) => { const oh = fcS.hord === 'org' && b.org !== org ? (org = b.org, `<div class="fc-org-h">${esc(b.org)}</div>`) : ''; return oh + fcHistBlock(b); }, mo) + sel;
 }
 
 /* ---------- Co-GP 제안 대상(12/08) ----------
@@ -735,7 +737,7 @@ function fcBody() {
   if (fcS.view === 'hist') return fcHistBody();
   if (fcS.scr === 'fund') return fcS.grp === 'part' ? fcPartBody() : fcCallBody();
   const l = fcList();
-  return l.length ? FC_HEAD + l.map(fcRow).join('') : '<div class="empty">조건에 맞는 공고가 없습니다.</div>';
+  return l.length ? FC_HEAD + moreList('fc-sp', l, (x) => fcRow(x), { n: 30, sig: [fcS.scr, fcS.q.trim(), fcS.st, fcS.pef, fcS.cogp, fcS.path, fcS.ord].join('|') }) : '<div class="empty">조건에 맞는 공고가 없습니다.</div>';
 }
 // 보기마다 그 자료를 받은 날
 function fcAsof() {

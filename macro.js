@@ -395,7 +395,7 @@ function mcPaint(k) {
   mcSave();
 }
 const mcHash = (k) => `#market/macro${k === mcFirst() ? '' : `/${k}`}`;
-// 보고 있는 구역을 단추 줄과 주소에 남긴다(새로 고쳐도, 링크를 보내도 그 구역)
+// 구역은 한 번에 하나만 보인다(2027-01-01, 전에는 한 장에 이어 붙여 PC 13,500px). 고른 구역을 단추 줄과 주소에 남긴다(새로 고쳐도, 링크를 보내도 그 구역)
 function mcMark(k, rest) {
   const h = mcS.host; if (!h || !h.isConnected) return;
   if (k !== mcS.sec || rest) {
@@ -407,25 +407,12 @@ function mcMark(k, rest) {
   if (location.hash !== to && /^#market\/macro(\/|$)/.test(location.hash)) { history.replaceState(history.state, '', to); hRoute = route(); }
 }
 function mcGo(k, rest) {
-  const el = mcS.host?.querySelector(`#mc-${k}`), sc = el?.closest('.scroll'); if (!el || !sc) return;
-  const row = rest ? [...el.querySelectorAll('[data-mc-row]')].find((r) => r.dataset.mcRow === `c:${rest}`) : null, bar = mcS.host.querySelector('.mc-bar').offsetHeight;
-  mcS.hold = Date.now() + 200; // 옮기는 동안의 스크롤 알림은 넘긴다
-  if (k === mcFirst()) sc.scrollTop = 0; else sc.scrollTop += (row || el).getBoundingClientRect().top - sc.getBoundingClientRect().top - bar - 8;
+  const h = mcS.host, el = h?.querySelector(`#mc-${k}`), sc = el?.closest('.scroll'); if (!el || !sc) return;
+  h.querySelectorAll('.mc-sec').forEach((s) => { s.hidden = s !== el; });
+  el.querySelectorAll('.deal-sub').forEach(segFit);
+  const row = rest ? [...el.querySelectorAll('[data-mc-row]')].find((r) => r.dataset.mcRow === `c:${rest}`) : null;
+  if (row) sc.scrollTop += row.getBoundingClientRect().top - sc.getBoundingClientRect().top - h.querySelector('.mc-bar').offsetHeight - 8; else sc.scrollTop = 0;
   mcMark(k, row ? encodeURIComponent(rest) : '');
-}
-// 스크롤 위치로 지금 구역을 정한다. 맨 아래에 닿으면 마지막 구역
-function mcSpy(sc) {
-  let q = 0;
-  sc.addEventListener('scroll', () => {
-    if (q) return;
-    q = requestAnimationFrame(() => {
-      q = 0; const h = mcS.host; if (!h || !h.isConnected || !h.querySelector('.mc-nav') || Date.now() < mcS.hold) return;
-      const line = sc.getBoundingClientRect().top + h.querySelector('.mc-bar').offsetHeight + 80; const secs = mcSecs(); let cur = secs[0][0];
-      secs.forEach(([k]) => { const e = h.querySelector(`#mc-${k}`); if (e && e.getBoundingClientRect().top <= line) cur = k; });
-      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2 && sc.scrollTop > 0) cur = secs[secs.length - 1][0];
-      if (cur !== mcS.sec) mcMark(cur);
-    });
-  }, { passive: true });
 }
 async function mcCopy(path) {
   try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}${path}`); toast('링크를 복사했습니다'); } catch { toast('링크를 복사하지 못했습니다', { error: true }); }
@@ -502,8 +489,7 @@ async function renderMacro(host) {
   mcBind(host.querySelector('#mc-root'));
   secs.forEach(([k]) => mcPaint(k));
   mcS.want = '';
-  const sc = host.closest('.scroll'); if (sc && !sc.dataset.mcSpy) { sc.dataset.mcSpy = '1'; mcSpy(sc); }
-  if (sec === mcFirst()) mcMark(sec); else mcGo(sec, id);
+  mcGo(sec, id);
 }
 
 /* ---------- 화면 설명(ⓘ) ---------- */

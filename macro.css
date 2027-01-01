@@ -319,3 +319,6 @@ a.mc-vc .go { text-decoration: underline; text-underline-offset: 3px; }
   .mc-xb .btn.sm { height: var(--h-lg); }
   #mk-host .mc-xb .mk-seg button { height: 38px; }
 }
+
+.mc-sec[hidden] { display: none; }
+@media (max-width: 760px) { .mc-lead { font-size: var(--fs-xl); line-height: 24px; } }

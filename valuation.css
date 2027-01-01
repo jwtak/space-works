@@ -689,3 +689,4 @@ button.va-gr.me:hover { background: var(--primary-soft); }
   .va .mk-tbl.va-mt th { white-space: nowrap; }
   .sf .mk-seg + .mk-seg { margin-top: 0; }
 }
+@media (max-width: 760px) { .va-opt .va-ctrl > .btn, .va-opt .va-mctl > .btn { align-self: flex-start; } .va-opt .va-ctrl > p { margin: 0; font-size: var(--fs-md); color: var(--text2); } }

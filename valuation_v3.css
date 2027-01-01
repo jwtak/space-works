@@ -15,7 +15,7 @@
 .v3-bad { margin-left: 8px; padding: 0 6px; border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-style: normal; font-weight: 600; }
 .v3-n { margin-left: 4px; color: var(--primary); font-weight: 600; }
 .v3-err { margin: 0; padding: 10px 12px; border-radius: var(--r); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-md); }
-.v3-head .va-ctrl .btn:disabled { color: var(--text4); cursor: default; }
+.v3-head .va-ctrl .btn:disabled { color: var(--text3); cursor: default; }
 /* 머리 도구 단추는 한 줄로(넓은 화면에서 「엑셀 받기」만 아래로 떨어지던 것), 고르는 칸과 단추 묶음은 높이 36으로 맞춤 */
 .v3-head .va-ttl > div:first-child { flex: 1 1 auto; min-width: 0; }
 .v3-head .va-tools { flex: none; flex-wrap: nowrap; }
@@ -1360,5 +1360,30 @@
 /* 풋볼필드 표: 폰 폭에 네 칸이 다 들어오게 */
 @container (max-width: 620px) {
   .va .v3q-ft td:last-child, .va .v3q-ft th { white-space: normal; word-break: keep-all; }
-  .va .v3q-ft .st { max-width: 120px; }
+  .va .mk-tbl.v3q-ft td.st { max-width: 120px; white-space: normal; word-break: keep-all; }
 }
+
+/* ---------- 2027-01-01 겹겹이 쌓인 조건 줄 정리 ---------- */
+.v3-more { flex: 1 1 320px; min-width: 0; }
+.v3-more > summary, .v3-flow > summary { list-style: none; cursor: pointer; }
+.v3-more > summary::-webkit-details-marker, .v3-flow > summary::-webkit-details-marker { display: none; }
+.v3-more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h-md); font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.v3-more > summary span { font-weight: 500; color: var(--text2); }
+.v3-more > summary::after { content: ''; width: 7px; height: 7px; margin: -4px 4px 0; border-right: 2px solid var(--text3); border-bottom: 2px solid var(--text3); transform: rotate(45deg); }
+.v3-more[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.v3-ctl:has(.v3-more[open]) { align-items: flex-start; }
+.v3-more-b { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 12px; }
+.v3-more-b > div { display: flex; align-items: center; gap: 10px; }
+.v3-more-b > div > span { font-size: var(--fs-md); font-weight: 600; color: var(--text2); white-space: nowrap; }
+.v3-more-b > p { flex: 1 1 100%; margin: 0; font-size: var(--fs-md); color: var(--text2); }
+.v3-flow > summary { align-items: center; }
+.v3-flow > summary .meta { display: inline; margin-right: auto; }
+.v3-flow > summary .ico, .v3-flow > summary svg { flex: none; color: var(--text3); transition: transform .15s; }
+.v3-flow[open] > summary :is(.ico, svg) { transform: rotate(90deg); }
+.v3-flow:not([open]) > summary { margin-bottom: 0; }
+/* 매출액, 매출원가, 판관비 표: 글자 14 이상 */
+.va .v3r-t th, .v3r-t .v3-ci input, .v3r-t tr.v3r-b td, .v3r-c.sub, .v3r-t td.st .v3r-c small, .va .v3r-t td.cg { font-size: var(--fs-md); }
+/* 연도별 상세 머리: 카드 높이가 줄 수만큼 늘게, 첫 줄 점은 이름 칸 안쪽에 */
+.v3y-sec > .card-head { height: auto; min-height: 56px; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; gap: 8px 12px; }
+.v3y-sec .v3y-tools { margin-left: 0; }
+.v3y-sec .v3y-tools .btn { padding-left: 8px; padding-right: 8px; }

@@ -326,15 +326,18 @@ function v3Head(c, x) {
       <div><span>${esc(v3DcfName(x))}</span><b>${v3Won(dv)}</b><em>${v3UpL(x, typ ? (v3Ok(dv) && x.px ? dv / x.px - 1 : null) : wv.up)}</em></div>
       ${v3Unl(t) ? (tg.blend ? `<div><span>상대가치 PER</span><b>${v3Won(tg.blend.rel?.wavg)}</b><em>${v3UpL(x, v3Ok(tg.blend.rel?.wavg) && x.px ? tg.blend.rel.wavg / x.px - 1 : null)}</em></div>` : '') : `<div><span>상대가치</span><b>${v3Won(bl.rel)}</b><em>${bl.rel_blocked ? '유형에 맞지 않아 뺌' : v3Up(v3Ok(bl.rel) && x.px ? bl.rel / x.px - 1 : null)}</em></div>`}
       ${v3Unl(t) && !v3Ok(x.px) ? '' : `<div><span>${esc(x.pxL)}</span><b>${v3Won(x.px)}</b><em>${esc(v3Unl(t) ? t.ref?.date || '' : t.close_date ? `${t.close_date} 종가` : t.val_date || '')}</em></div>`}</div>`;
+  const cond = `<span data-o="cond">명시 ${x.sw.fc_years}년, 전환 ${x.sw.fade_years || 0}년${n ? `, 바꾼 입력 ${n}` : ''}</span>`,
+    pre = `${v3PresetPick(c, x)}<div><span>명시 기간</span>${v3Sw(x, 'sw.fc_years', [3, 5, 7, 10].map((y) => [y, `${y}년`]), x.sw.fc_years)}</div>
+      <div><span>전환 기간</span>${v3Sw(x, 'sw.fade_years', [0, 5, 10].map((y) => [y, `${y}년`]), x.sw.fade_years)}</div>`,
+    scen = `<div><span>시나리오</span>${v3Seg('sc', V3_SCEN.map((s) => [s, s]), x.sc)}</div>`,
+    scope = `<div><span>입력 적용</span>${v3Seg('scope', [['one', '고른 시나리오'], ['all', '세 시나리오']], v3All(x) ? 'all' : 'one')}</div>`,
+    rst = `<button class="btn ghost sm" type="button" data-v3-reset${n ? '' : ' disabled'}>처음 값으로${n ? ` <b class="v3-n">${n}</b>` : ''}</button>`;
   return `<section class="card va-head v3-head"><div class="va-ttl"><div>${c.mock ? '<h2><span class="chip v3-mock" title="화면 확인용으로 만든 합성 입력입니다. 숫자를 평가로 읽지 않습니다.">시험용 합성 값</span></h2>' : ''}
-      <p>기준일 ${esc(t.val_date || '')}${t.bs_date ? `, 재무상태표 ${esc(t.bs_date)}` : ''}${t.wics ? `, ${esc(t.wics)}` : ''}</p>${mob ? '' : v3Binfo(t)}</div>
+      <p>기준일 ${esc(t.val_date || '')}${t.bs_date ? `, 재무상태표 ${esc(t.bs_date)}` : ''}${t.wics ? `, ${esc(t.wics)}` : ''}</p></div>
       <div class="va-tools">${pick}${infoBtn('valuation_v3')}${mob ? '' : act}</div></div>
     ${kpi}
-    ${vaOpt('v3', `${x.sc}, 명시 ${x.sw.fc_years}년, 전환 ${x.sw.fade_years || 0}년${n ? `, 바꾼 입력 ${n}` : ''}`, `<div class="va-ctrl">${v3PresetPick(c, x)}<div><span>명시 기간</span>${v3Sw(x, 'sw.fc_years', [3, 5, 7, 10].map((y) => [y, `${y}년`]), x.sw.fc_years)}</div>
-      <div><span>전환 기간</span>${v3Sw(x, 'sw.fade_years', [0, 5, 10].map((y) => [y, `${y}년`]), x.sw.fade_years)}</div>
-      <div><span>시나리오</span>${v3Seg('sc', V3_SCEN.map((s) => [s, s]), x.sc)}</div>
-      <div><span>입력 적용</span>${v3Seg('scope', [['one', '고른 시나리오'], ['all', '세 시나리오']], v3All(x) ? 'all' : 'one')}</div>
-      <button class="btn ghost sm" type="button" data-v3-reset${n ? '' : ' disabled'}>처음 값으로${n ? ` <b class="v3-n">${n}</b>` : ''}</button>${mob ? `<div class="va-opt-a">${act}</div>${v3Binfo(t)}` : ''}</div>`)}
+    ${mob ? vaOpt('v3', `${x.sc}, ${cond}`, `<div class="va-ctrl">${pre}${scen}${scope}${rst}<div class="va-opt-a">${act}</div>${v3Binfo(t)}</div>`)
+      : `<div class="va-ctrl v3-ctl">${scen}<details class="v3-more" data-va-opt="v3pc"${vaS.opt.v3pc ? ' open' : ''}><summary>계산 조건<span>${cond}</span></summary><div class="v3-more-b">${pre}${scope}${v3Binfo(t)}</div></details>${rst}</div>`}
     ${x.err ? `<p class="v3-err">지금 입력으로는 계산하지 못해 처음 값을 보여 줍니다. ${esc(x.err)}</p>` : ''}</section>`;
 }
 
@@ -385,7 +388,7 @@ function v3Flow(c, x) {
     <div class="v3-eq">${sot ? `${card(15, '합산 영업가치', v3Eok(one('DCF.sotp.ev')), '사업부 + 보유 자산 − 본사 비용')}<i class="v3-op">+</i>${card(12, '주주가치 다리', v3Eok(one('DCF.sotp.net')), '비영업자산 − 비주주청구권', '', '+')}<i class="v3-op">=</i>${card(15, '주주가치', v3Eok(one('DCF.sotp.eq')), '', 'sum', '=')}`
       : `${card(10, '영업가치', v3Eok(one('DCF.ev')))}<i class="v3-op">+</i>${card(11, '비영업자산', v3Eok(nonop), '', '', '+')}<i class="v3-op">−</i>${card(12, '비주주청구권', v3Eok(claim), '', '', '−')}<i class="v3-op">=</i>${card(12, '주주가치', v3Eok(one('DCF.eq')), '', 'sum', '=')}`}</div>
     <div class="v3-eq r2"><i class="v3-op">÷</i>${card(13, '주식 수', `${v3Num(one('DCF.shares'))}주`, '', '', '÷')}<i class="v3-op">=</i>${card(14, `${x.sc} 내재 가치`, ok ? v3Won(ps) : '계산 불가', ok ? (v3Ok(one('DCF.up')) ? `${esc(x.pxL)} 대비 ${v3Up(one('DCF.up'))}` : '') : '영구성장률이 할인율 이상', `res ${x.sc}`)}</div></div>`;
-  return v3Sec('가치 산정 흐름', `<span class="v3-dot ${x.sc}"></span><span class="meta">${x.sc}${sot ? ', 사업부별 합산 기준' : ''}</span>`, body, 'v3-flow', 'v3-flow');
+  return `<details class="card mk-sec v3-flow" id="v3-flow" data-va-opt="flow"${vaS.opt.flow ? ' open' : ''}><summary class="card-head"><h2>가치 산정 흐름</h2><span class="meta" data-o="flowv">${x.sc} 내재 가치 ${ok ? v3Won(ps) : '계산 불가'}${sot ? ', 사업부별 합산 기준' : ''}</span>${ico('right', 'sm')}</summary><div class="mk-body">${body}</div></details>`;
 }
 
 const v3Try = (fn, x, c) => { try { return fn(x, c); } catch (e) { console.error(e); return `<div class="card"><div class="empty">이 화면을 그리지 못했습니다. ${esc(e.message)}</div></div>`; } };
@@ -422,8 +425,7 @@ function v3Html(c, x) {
   const bad = ck.filter((k) => k.level === 'err').length + (ver && ver.bad.length ? 1 : 0), warn = ck.filter((k) => k.level === 'warn').length;
   const tabs = [['in', '입력'], ['yr', '연도별 상세'], ['rep', '보고서'], ['chk', `점검${bad ? ` 오류 ${bad}` : warn ? ` ${warn}` : ''}`]];
   const nav = `<div class="va-tabs v3-tabs" id="v3-tabs">${v3Seg('tab', tabs, tab)}</div>`, body = `<div id="v3-body" class="v3-body">${v3Body(c, x)}</div>`;
-  if (isMobile()) return `${v3Head(c, x)}${nav}${tab === 'in' ? v3Flow(c, x) : ''}${body}`; // 폰: 안쪽 탭을 목표주가 바로 아래에, 산정 흐름은 입력 탭에서만
-  return `${v3Head(c, x)}${v3Flow(c, x)}${nav}${body}`;
+  return `${v3Head(c, x)}${nav}${tab === 'in' ? v3Flow(c, x) : ''}${body}`; // 안쪽 탭은 머리 바로 아래, 산정 흐름은 입력 탭에서만(접어 둠)
 }
 
 // ---------- 그리기 ----------
@@ -2704,7 +2706,7 @@ const V3Y_RATIO = { pct: 1, x: 1, days: 1 };
 const V3Y_SOTP = { 'DCF.sotp.ev': '합산 영업가치', 'DCF.sotp.net': '주주가치 다리 합', 'DCF.sotp.dcf_ps': '전사 DCF 주당 가치', 'DCF.sotp.gap': '전사 DCF 대비', 'DCF.sotp.hq': '본사 비용 가치' };
 const v3yOpen = (x) => (Array.isArray(x.st.yo) ? x.st.yo : []);
 /* 보일 과거 연도 수(x.st.yn). 처음은 사례의 과거 연도 전부(예전 상태 yh = 0이면 0) */
-const v3yNH = (x) => { const H = x.tl.H, v = x.st.yn; if (v == null || v === '') return +x.st.yh === 0 && x.st.yh != null ? 0 : isMobile() ? Math.min(1, H) : H; return Math.max(0, Math.min(H, Math.trunc(+v) || 0)); };
+const v3yNH = (x) => { const H = x.tl.H, v = x.st.yn; if (v == null || v === '') return +x.st.yh === 0 && x.st.yh != null ? 0 : isMobile() ? Math.min(1, H) : (v3Host()?.clientWidth || 1200) < 1000 ? Math.min(2, H) : H; return Math.max(0, Math.min(H, Math.trunc(+v) || 0)); };
 const v3yNear = (a, b) => v3Ok(a) && v3Ok(b) && Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a));
 const v3yFmt = (v, fmt) => (fmt === 'amt' && v3Ok(v) && Math.abs(v) < 10 ? (Math.abs(v) < 0.05 ? '0' : v3Num(v, 1)) : v3Fmt(v, fmt).replace(/^-(0(?:\.0+)?%?)$/, '$1'));
 /* 어색한 행 이름 다듬기: custom.<키>는 그 비용이 따라가는 매출 줄 이름으로, 가정 행의 「g」「val」 꼬리는 우리말로 */

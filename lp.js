@@ -204,7 +204,7 @@ function lpDetail(x) {
 function lpBody() {
   const list = lpList();
   if (!list.length) return '<div class="empty">조건에 맞는 투자 건이 없습니다.</div>';
-  return `${LP_HEAD}${moreList('lp', list, lpRow, { sig: JSON.stringify(lpS.f), focus: lpS.focus ? (x) => x.id === lpS.focus : null })}`;
+  return `${LP_HEAD}${moreList('lp', list, lpRow, { n: 30, sig: JSON.stringify(lpS.f), focus: lpS.focus ? (x) => x.id === lpS.focus : null })}`;
 }
 
 /* ---------- 요약 줄·필터 ---------- */
