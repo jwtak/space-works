@@ -18,3 +18,7 @@
 
 /* 폰 '전체' 메뉴 시트 */
 @media (max-width: 760px) { .mh-grid-all { padding: var(--sp-3) 0 var(--sp-4); border-bottom: 0; } }
+
+/* 홈 카드 안 요약 상자: 테두리 없이 면만(2027-01-01) */
+.home .home-brief { border: 0; }
+.home .hm-act { color: var(--primary-hover); white-space: normal; }

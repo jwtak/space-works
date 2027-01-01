@@ -781,8 +781,8 @@ function render() {
 }
 /* GP 등록(12/14 사용자 "추천대로", 사이드바가 PC 화면 높이를 넘어서): 법인 설립(#corp), 금감원 면담(#fss), 컴플 및 법률(#comp)을 탭 하나로 묶음.
    주소는 그대로 살려 즐겨찾기와 알림 메일 링크가 그대로 열리고, 탭을 누르면 그 주소로 옮겨 뒤로 가기도 된다. 세 화면 모두 모든 계정에 열려 있음 */
-const GP_TABS = [['corp', '법인 설립', 'home'], ['fss', '금감원 면담', 'flag'], ['comp', '컴플 및 법률', 'scale']];
-const gpLast = () => { const k = viewGet('gp.tab', 'corp'); return GP_TABS.some(([t]) => t === k) ? k : 'corp'; };
+const GP_TABS = [['fss', '금감원 면담', 'flag'], ['corp', '법인 설립', 'home'], ['comp', '컴플 및 법률', 'scale']];
+const gpLast = () => { const k = viewGet('gp.tab', 'fss'); return GP_TABS.some(([t]) => t === k) ? k : 'fss'; }; // 진행 중인 금감원 면담이 먼저(2027-01-01)
 function renderGp(k) {
   viewSet('gp.tab', k);
   PAGE.innerHTML = `<div class="page-head"><h1>GP 등록</h1></div>
@@ -908,7 +908,7 @@ function renderHome() {
         <section class="card sec-profile">
           <div class="hp-top"><div class="nm">${esc(myName())} 님, ${greet(d.getHours())}</div><div class="dp">${esc(myRole())}</div></div>
           <div class="hp-kv">
-            <div class="kv"><span class="k">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</span><span class="v blue" id="live-time">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</span></div>
+            <div class="kv"><span class="k">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</span><span class="v blue" id="live-time">${pad(d.getHours())}:${pad(d.getMinutes())}</span></div>
             ${G.isOwner ? `<div class="kv"><span class="k">입사 후</span><span class="v">Day-${workDay(td)}</span></div>` : ''}
             ${ms.map((m) => `<a class="kv" href="#calendar"><span class="k">${esc(m.title.replace(/\s*\(.*\)$/, ''))}</span><span class="v">D-${diffDays(m.date, td)}</span><span class="s">${mdw(m.date)}</span></a>`).join('')}
           </div>
@@ -941,14 +941,24 @@ function renderHome() {
   homeNotesBind(PAGE);
   homeCalendar();
   mountMonth($('#home-month'));
-  if (typeof ipoHomeBlock === 'function') ipoHomeBlock().then((h) => { const box = $('#home-ipo'); if (box) { if (h) { box.outerHTML = h; if (typeof ipoHomeBrief === 'function') $('.ipo-home .card-body')?.insertAdjacentHTML('afterbegin', ipoHomeBrief()); } else box.remove(); } }).catch(() => {});
-  if (typeof eventsHomeBlock === 'function') eventsHomeBlock().then((h) => { const box = $('#home-ev'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
+  if (typeof ipoHomeBlock === 'function') ipoHomeBlock().then((h) => { const box = $('#home-ipo'); if (box) { if (h) { box.outerHTML = h; if (typeof ipoHomeBrief === 'function') { $('.ipo-home .card-body')?.insertAdjacentHTML('afterbegin', ipoHomeBrief()); homeMerge($('.ipo-home'), 'ipoGo'); } } else box.remove(); } }).catch(() => {});
+  if (typeof eventsHomeBlock === 'function') eventsHomeBlock().then((h) => { const box = $('#home-ev'); if (box) { if (h) { box.outerHTML = h; homeMerge($('.ev-home'), 'evGo'); } else box.remove(); } }).catch(() => {});
   if (typeof newsHomeBlock === 'function') newsHomeBlock().then((h) => { const box = $('#home-news'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
   if (typeof pipeHomeBlock === 'function') pipeHomeBlock().then((h) => { const box = $('#home-pp'); if (box) { if (h) box.outerHTML = h; else box.remove(); } }).catch(() => {});
   homePrenew();
   homeExit();
   if (typeof mbMount === 'function') mbMount(); // 아침 브리핑(mbrief.js, 탁지원만)
   if (typeof hbPaintAll === 'function') hbPaintAll(); // 맨 위 바로가기 숫자(home.js)
+}
+// 행사, 락업 카드: 위 요약 상자와 아래 목록에 같은 회사가 두 번 나오지 않게, 할 일 한 줄만 목록으로 옮기고 상자에서 뺀다(renderHome, 2027-01-01)
+function homeMerge(card, key) {
+  const box = card?.querySelector('.home-brief'); if (!box) return;
+  box.querySelectorAll('.lnk').forEach((a) => {
+    const li = [...card.querySelectorAll('.list > li')].find((x) => x.dataset[key] === a.dataset[key]); if (!li) return;
+    const act = a.querySelector('.nb-a')?.textContent; if (act) li.querySelector('.t')?.insertAdjacentHTML('beforeend', `<div class="meta hm-act">${esc(act)}</div>`);
+    a.closest('li').remove();
+  });
+  if (!box.querySelector('.lnk')) box.remove();
 }
 // 회수 사례(exit.js exitHomeBlock, 2026-12-16 배청준 대표님 요청): PC 홈 왼쪽 딜 뉴스 아래, 폰 홈 맨 아래
 function homeExit() {
@@ -2476,8 +2486,43 @@ async function openNote(name) {
       const st = $('#nst'); if (st && !c.conflict) st.textContent = '입력 중…';
       clearTimeout(noteTimer); if (!c.conflict) noteTimer = setTimeout(flushNote, 800); else noteDraftSet(c);
     });
-    if (tm) { tmDeco(ta); tmJumpTo(ta); }
+    if (tm) { tmDeco(ta); tmJumpTo(ta); } else noteViewOn(ed, ta, c);
   } catch (e) { if (tok === noteTok) ed.innerHTML = `<div class="empty" style="margin:auto">${esc(errShow(e.message))}</div>`; }
+}
+
+// 제목(#), 굵은 글자(**), 표가 든 기록은 읽기 모양으로 먼저 보이고 '고치기'를 눌러야 원문이 나온다(2027-01-01). 기호가 없는 업무일지와 새 기록은 바로 쓰는 칸. openNote가 부름
+const noteHasMd = (t) => /^#{1,6}\s|\*\*[^*\n]+\*\*|^\|.+\|\s*$/m.test(t);
+function noteViewOn(ed, ta, c) {
+  if (!noteHasMd(c.text)) return;
+  const sv = ed.querySelector('#note-save'), bt = document.createElement('button'), v = document.createElement('div');
+  bt.type = 'button'; bt.className = 'btn sm'; bt.id = 'note-mode'; sv.before(bt);
+  v.className = 'note-md'; v.tabIndex = 0; ta.before(v);
+  const show = (view) => {
+    ui.noteRaw = view ? null : c.name; if (view) v.innerHTML = noteMdHtml(c.text);
+    v.hidden = !view; ta.hidden = view; sv.hidden = view; bt.textContent = view ? '고치기' : '보기';
+  };
+  bt.onclick = () => { const view = ta.hidden; show(!view); if (view) { ta.focus({ preventScroll: true }); ta.setSelectionRange(0, 0); ta.scrollTop = 0; } };
+  show(!(c.dirty || c.conflict || ui.noteRaw === c.name));
+}
+// 마크다운 글 → 읽기 모양(제목, 목록과 들여쓰기, 번호, 표, 굵은 글자, 코드, 링크, 구분선). 글자는 모두 esc를 거치고 링크는 http만
+function noteMdHtml(text) {
+  const inl = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const cells = (l) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((x) => x.replace(/\\\|/g, '|').trim());
+  const ls = text.split(/\r?\n/), out = [];
+  for (let i = 0; i < ls.length; i++) {
+    const l = ls[i]; let m;
+    if (!l.trim()) continue;
+    if (/^\s*\|.+\|\s*$/.test(l) && /^\s*\|[\s:|-]+\|\s*$/.test(ls[i + 1] || '')) {
+      const hd = cells(l), rows = []; i += 2;
+      while (i < ls.length && /^\s*\|.+\|\s*$/.test(ls[i])) rows.push(cells(ls[i++]));
+      i--; out.push(`<div class="nm-tw"><table><thead><tr>${hd.map((x) => `<th>${inl(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${hd.map((_, k) => `<td>${inl(r[k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    } else if ((m = /^(#{1,6})\s+(.*?)\s*#*$/.exec(l))) out.push(`<h${Math.min(m[1].length + 1, 5)}>${inl(m[2])}</h${Math.min(m[1].length + 1, 5)}>`);
+    else if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) out.push('<hr>');
+    else if ((m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(l))) out.push(`<div class="nm-li" style="--d:${Math.min(4, Math.floor(m[1].replace(/\t/g, '  ').length / 2))}"><span>${/\d/.test(m[2]) ? esc(m[2]) : '•'}</span><span>${inl(m[3])}</span></div>`);
+    else if ((m = /^\s*>\s?(.*)$/.exec(l))) out.push(`<p class="nm-q">${inl(m[1])}</p>`);
+    else out.push(`<p>${inl(l.trim())}</p>`);
+  }
+  return out.join('');
 }
 
 // 업무일지 들여쓰기: Tab=고른 줄(없으면 지금 줄)을 한 단계 안으로, Shift+Tab=한 단계 밖으로.
@@ -2621,9 +2666,15 @@ async function newDealNote(id) {
 function tick() {
   const d = new Date();
   $('#clock').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const lt = $('#live-time'); if (lt) lt.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const lt = $('#live-time'); if (lt) lt.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 tick(); setInterval(tick, 1000);
+// 폰의 떠 있는 단추(.fab, .mail-fab): 목록을 내리는 동안 숨고 올리거나 맨 위면 다시 나온다(목록 오른쪽 값을 가리지 않게)
+{ const at = new WeakMap(); document.addEventListener('scroll', (e) => {
+  const t = e.target; if (!isMobile() || !(t instanceof Element) || t.scrollHeight <= t.clientHeight + 8) return;
+  const y = t.scrollTop, o = at.get(t) ?? 0; if (Math.abs(y - o) < 8 && y > 8) return;
+  at.set(t, y); document.body.classList.toggle('fab-off', y > o && y > 8);
+}, { capture: true, passive: true }); addEventListener('hashchange', () => document.body.classList.remove('fab-off')); }
 /* 새로 고침·창 닫기 전에: 저장 안 된 업무일지(입력 대기·저장 중·충돌)나 고친 채 저장 안 한 입력 폼이 있으면 묻는다 */
 const FORMS = '#evf, #pf, #cf, .ac-form, .af-form'; // 뒤 둘은 사후관리 입력 창(ac.js, ac_fin.js)
 const formDirty = () => [...document.querySelectorAll(FORMS)].some((f) => [...f.elements].some((x) => {
