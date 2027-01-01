@@ -292,8 +292,10 @@
 @media screen and (max-width: 760px) {
   /* 폰: 왼쪽 메뉴를 위쪽 작성하기 단추와 가로로 밀리는 메뉴 줄로 */
   .sl-shell { display: block; min-height: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
-  .sl-side { gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); background: none; border: 0; }
-  .sl-menu { flex-direction: row; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--sp-4) * -1); padding: 0 var(--sp-4); scroll-padding: 0 var(--sp-4); }
+  .sl-side { flex-direction: row; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-3) var(--sp-4); background: none; border: 0; }
+  .sl-write { flex: none; width: auto; padding: 0 var(--sp-4) 0 var(--sp-3); }
+  .sl-shell:has(.sl-wr) .sl-write { display: none; }
+  .sl-menu { flex-direction: row; gap: var(--sp-2); min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 var(--sp-4) 0 0; scroll-padding: 0 var(--sp-4); }
   .sl-menu::-webkit-scrollbar { display: none; }
   .sl-mg { display: contents; }
   .sl-gh { display: none; }
@@ -305,28 +307,31 @@
   .sl-main > .card { margin: calc(var(--sp-4) * -1); }
   .sl-recbox { margin: 0 calc(var(--sp-4) * -1) calc(var(--sp-4) * -1); padding: var(--sp-4); border-radius: 0; }
   .sl-q { width: 100%; height: var(--h-lg); }
-  .sl-lbar { gap: var(--sp-2); }
+  .sl-lbar { flex-wrap: nowrap; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+  .sl-lbar .sl-q { flex: 1 1 0; min-width: 0; }
+  .sl-kf { flex: none; } .sl-kf > span { display: none; }
+  .sl-kf select { max-width: 132px; height: var(--h-lg); text-overflow: ellipsis; }
   .sl-head { padding: var(--sp-3) var(--sp-4); }
   .sl-flt { width: 100%; overflow-x: auto; }
-  .sl-flt button { flex: 1 0 auto; height: var(--h-lg); padding: 0 var(--sp-2); }
+  .sl-flt button { flex: 1 0 auto; justify-content: center; height: calc(var(--h-lg) - 2px); padding: 0 var(--sp-2); }
+  .sl-head:has(.sl-q) .sl-flt { flex: none; width: auto; } .sl-head:has(.sl-q) .sl-flt button { padding: 0 var(--sp-3); }
+  .sl-head .sl-q { flex: 1 1 0; width: auto; min-width: 0; }
   .sl-head .act { width: 100%; margin-left: 0; }
   .sl-head .act .btn { flex: 1; height: var(--h-lg); justify-content: center; }
-  .sl-tbl thead { display: none; }
-  .sl-tbl, .sl-tbl tbody, .sl-tbl tr, .sl-tbl td { display: block; width: 100%; }
-  .sl-tbl tr { padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); }
-  .sl-book tr { padding: var(--sp-3) var(--sp-4); }
-  .sl-tbl td, .sl-tbl td:first-child, .sl-tbl td:nth-child(n) { display: flex; gap: var(--sp-3); align-items: flex-start; padding: 2px 0; border: 0; min-height: 24px; }
-  .sl-tbl td[data-h]::before { content: attr(data-h); flex: 0 0 72px; font-size: var(--fs-md); line-height: var(--lh-base); color: var(--text3); }
-  .sl-tbl td > :not(.chip) { min-width: 0; }
-  .sl-list td[data-h="상태"] { flex-wrap: wrap; }
-  .sl-list td[data-h="상태"] .sl-tsub { margin: 0; }
-  .sl-list td[data-h="제목"] { flex-wrap: wrap; }
-  .sl-list td[data-h="제목"] .sl-tl { flex: 1; }
-  .sl-list td[data-h="제목"] .sl-tsub { flex-basis: 100%; padding-left: 84px; margin: 0; }
-  .sl-tbl td:empty { display: none; }
+  /* 표는 cash.css의 폰 표 규칙(.m2)을 같이 쓰고, 여기서는 칸 역할만 정함(2027-01-01) */
+  #page .sl-list > tbody > tr { padding-left: 0; padding-right: 0; }
+  #page .sl-list td[data-h="제목"], #page .sl-book td[data-h="문서"], #page .sl-book td[data-h="문서"] > div { display: contents; }
+  #page .sl-list .sl-tl, #page .sl-book td[data-h="문서"] .name { order: 1; flex: 1 1 100%; min-width: 0; font-size: var(--fs-lg); line-height: 24px; font-weight: 600; color: var(--ink); }
+  #page :is(.sl-list, .sl-book) .sl-tsub { order: 4; margin: 0; font-size: var(--fs-md); line-height: 20px; }
+  #page .sl-list td:is([data-h="요청 번호"], [data-h="구분"]), #page .sl-book:not(.sl-xl) td:is([data-h="요청"], [data-h="승인"]) { display: none; } /* 눌러 연 문서 보기에 있는 값 */
+  #page .sl-list td[data-h="상태"], #page .sl-book td[data-h="금고 반납"] { order: 5; display: flex; align-items: center; flex-direction: row-reverse; gap: var(--sp-2); margin-left: auto; }
+  #page .sl-book td[data-h="금고 반납"]:empty { display: none; }
+  #page .sl-xl td[data-h="문서명"] { order: 1; flex: 1 1 100%; font-size: var(--fs-lg); line-height: 24px; color: var(--ink); }
+  #page .sl-xl td:is([data-h$="부수"], [data-h="신청자"], [data-h="승인자"])::before { content: attr(data-h); margin-right: var(--sp-1); color: var(--text3); }
+  .sl-xl { min-width: 0; } .sl-xw { overflow: visible; }
   .sl-list .sl-none td { padding: var(--sp-8) 0; }
   .sl-lfoot { padding: var(--sp-3) 0 0; border: 0; }
-  .sl-book td .chip + .sl-sub { display: inline; margin-left: var(--sp-2); }
+  #page .sl-book td .chip + .sl-sub { display: inline; margin: 0; }
   .sl-imgs { grid-template-columns: 1fr; gap: var(--sp-3); }
   .sheet.sl-wide { max-height: 94vh; }
   .sl-pair { grid-template-columns: 1fr; gap: 0; }
@@ -335,6 +340,15 @@
   .sl-ft, .sl-ft > tbody { display: block; }
   .sl-ft > tbody > tr { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
   .sl-ft > tbody > tr > th, .sl-ft > tbody > tr > td { width: auto; padding: var(--sp-2); border-bottom: 1px solid var(--line); }
+  .sl-wr .sl-ft:not(.sl-lt) { border-top: 0; }
+  .sl-wr .sl-ft:not(.sl-lt) > tbody > tr > :is(th, td) { padding: var(--sp-1) 0; background: none; border: 0; }
+  .sl-wr .sl-ft:not(.sl-lt) > tbody > tr > :is(th:has(+ td :is(.input, .select, .area, .seg)), td:has(.input, .select, .area, .seg)) { grid-column: 1 / -1; }
+  .sl-wr .sl-ft:not(.sl-lt) > tbody > tr > th:has(+ td :is(.input, .select, .area, .seg)) { padding-top: var(--sp-2); }
+  .sl-wr .sl-links { display: none; }
+  .sl-wr .sl-links + .sl-sec { margin-top: 0; }
+  .sl-wr .sl-foot { position: sticky; bottom: -12px; z-index: 3; flex-wrap: nowrap; margin: var(--sp-3) calc(var(--sp-4) * -1) calc(var(--sp-4) * -1); padding: var(--sp-2) var(--sp-4); background: var(--card); border-top: 1px solid var(--line); }
+  .sl-wr .sl-foot .btn { flex: 1 1 auto; justify-content: center; padding: 0 var(--sp-2); }
+  .sl-wr .sl-foot .btn.primary { flex-grow: 2; }
   .sl-lt > tbody > tr, .sl-dline { grid-template-columns: minmax(0, 1fr); } /* 12/16: 결재란 표가 폰 폭을 밀지 않게 */
   .sl-lt > tbody > tr > th, .sl-dline > th { display: flex; align-items: center; justify-content: space-between; }
   .sl-lh2 .sl-add { position: static; }
@@ -540,7 +554,6 @@
   .sl-book:not(.sl-xl) th:nth-child(5) { width: 84px; }
   .sl-book:not(.sl-xl) th:nth-child(8) { width: 84px; }
 } }
-@media screen and (max-width: 760px) { .sl-book td[data-h="날짜"]:not(:has(.sl-n:not(:empty))) { display: none; } }
 /* 12/22 실물 날인: 작성 화면과 기록 창의 문서별 부수 */
 .sl-phh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .sl-phs { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-base); }

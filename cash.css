@@ -9,6 +9,7 @@
 .cs-neg { color: var(--danger); }
 .cs-warn { color: var(--t-amber-c); font-weight: 600; }
 .cs-desc { word-break: break-all; }
+@media (min-width: 761px) { .cs-memo::placeholder { color: transparent; } }
 .cs-memo-t { color: var(--text2); word-break: break-all; }
 .cs-tbl td { vertical-align: middle; }
 /* 칸 안 입력: 글자 시작선을 머리글과 맞춘다(입력 칸 안쪽 여백 12 + 테두리 1) */
@@ -70,16 +71,6 @@
   .card + .cs-tiles { padding-top: 16px; }
   .cs-tiles .tile { padding: 12px 16px; gap: 8px; }
   .cs-tiles .tile .v { font-size: var(--fs-xl); line-height: 24px; }
-  /* 표: 행마다 카드처럼 쌓고 칸 앞에 머리글 */
-  .cs-tbl thead { display: none; }
-  .cs-tbl, .cs-tbl tbody, .cs-tbl tr, .cs-tbl td { display: block; width: 100%; }
-  .cs-tbl tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  .cs-tbl td, .cs-tbl td:first-child { display: flex; gap: 12px; align-items: center; padding: 2px 0; border: 0; min-height: 24px; }
-  .cs-tbl td[data-h]::before { content: attr(data-h); flex: 0 0 76px; font-size: var(--fs-md); color: var(--text3); }
-  .cs-tbl td > * { min-width: 0; }
-  .cs-tbl td:nth-child(n) { display: flex; } /* style.css 폰 규칙이 .tbl 3, 4번째 칸을 숨기는 것 되돌림 */
-  .cs-tbl td:empty, .cs-tbl td:has(> span:empty:only-child) { display: none; }
-  .cs-tbl .cs-cat, .cs-tbl .cs-memo { margin-left: 0; width: auto; flex: 1; height: 36px; }
   .cs-wide .tbl th:nth-child(n), .cs-wide .tbl td:nth-child(n) { display: table-cell; } /* 옆으로 미는 표는 칸을 숨기지 않음 */
   .cs-sheet th:first-child, .cs-sheet td:first-child { width: 152px; }
   .cs-sheet td.cs-ind:first-child { padding-left: 24px; }
@@ -124,8 +115,6 @@
 @media (max-width: 760px) {
   :is(#cs-body, #ck-body) .card > .empty, #cs-body .cs-savebody > .empty { padding-left: 16px; padding-right: 16px; }
   .cs-sheet th:first-child, .cs-sheet td:first-child { width: 168px; }
-  .cs-pays td[data-h]::before { flex-basis: 120px; } /* '월세, 인건비 제외'가 두 줄로 꺾이지 않게 */
-  .cs-tbl tr[hidden] { display: none; } /* 행을 카드로 쌓는 규칙이 접힌 근거, 메모 줄까지 펼쳐 보이던 것 막음 */
 }
 
 /* 대표님 보기 전용(2026-12-10, cash.js csRO): 고치는 버튼은 숨기고 편집이 열리던 줄은 손가락 모양 없앰 */
@@ -190,4 +179,55 @@
   .ck-card .cs-unit { display: none; }
   .ck-card .card-head { flex-wrap: wrap; }
   .ck-card .card-head .act { flex-basis: 100%; justify-content: flex-start; }
+}
+
+/* 폰 표(2027-01-01): 한 건을 두세 줄로. 첫 줄은 이름과 핵심 값, 둘째 줄은 나머지를 작은 글씨로 이어 적고 상태는 오른쪽 끝.
+   .m2를 붙인 다른 화면의 표(컴플, 전자서명, GP 등록)도 이 규칙을 같이 씀. 칸 역할은 표마다 아래에서 정함: 이름 order 1, 값 2, 나머지 4, 상태 5. 라벨이 있어야 뜻이 통하는 값만 앞에 라벨 */
+@media (max-width: 760px) {
+  #page :is(.cs-tbl, .m2) { display: block; width: 100%; }
+  #page :is(.cs-tbl, .m2) :is(colgroup, thead) { display: none; }
+  #page :is(.cs-tbl, .m2) > tbody { display: block; }
+  #page :is(.cs-tbl, .m2) > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); }
+  #page :is(.cs-tbl, .m2) > tbody > tr[hidden] { display: none; }
+  #page :is(.cs-tbl, .m2) > tbody > tr:last-child { border-bottom: 0; }
+  #page :is(.cs-tbl, .m2) > tbody > tr::after { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+  #page :is(.cs-tbl, .m2) > tbody > tr > td { display: block; order: 4; width: auto; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; font-size: var(--fs-md); line-height: 20px; color: var(--text2); overflow-wrap: anywhere; }
+  #page :is(.cs-tbl, .m2) > tbody > tr > td:is(:empty, :has(> span:empty:only-child)) { display: none; }
+  #page :is(.cs-tbl, .m2) td > :is(.cs-sub, .cs-n, b) { font-size: inherit; font-weight: inherit; }
+  #page :is(.cs-tbl, .m2) > tbody > tr > td[colspan] { flex: 1 1 100%; order: 0; font-size: var(--fs-base); line-height: var(--lh-base); }
+  #page .cs-tbl > tbody > tr.cs-adet { background: var(--fill); }
+  /* 이름 */
+  #page :is(.cs-now, .cs-alloc) td[data-h="통장, 상품"], #page .cs-nowx td[data-h="내용"], #page .cs-chk td[data-h="지표"], #page :is(.cs-plan, .cs-wct, .cs-save) td[data-h="항목"], #page .cs-pays td[data-h="결제 수단"],
+  #page :is(.cs-pvat, .cs-sumt) td[data-h="분류"], #page .cs-acc td[data-h="계좌"] > .name, #page .cs-txt td[data-h="내용"] > .cs-desc, #page .ck-tbl td[data-h="사용처"], #page .ck-mon td[data-h="월"], #page .ci-tbl td[data-h="공급자"], #page .xf-tbl td[data-h="받는 곳"], #page .ce-tbl td[data-h="품목"],
+  #page .m2 > tbody > tr > td.m-t { order: 1; flex: 1 1 0; min-width: 42%; font-size: var(--fs-lg); line-height: 24px; font-weight: 600; color: var(--ink); }
+  #page :is(.cs-tbl, .m2) .name { font-size: inherit; }
+  #page :is(.cs-acc td[data-h="계좌"], .cs-txt td[data-h="내용"]) { display: contents; } /* 아래 작은 글씨를 둘째 줄의 다른 값과 나란히 */
+  #page :is(.cs-acc td[data-h="계좌"], .cs-txt td[data-h="내용"]) > .cs-sub { order: 4; font-size: var(--fs-md); line-height: 20px; }
+  #page .cs-txt td[data-h="날짜"] .cs-sub { display: inline; margin-left: var(--sp-1); }
+  /* 핵심 값 */
+  #page .cs-now td[data-h="현재"], #page :is(.cs-nowx, .cs-plan, .cs-wct, .cs-alloc, .ck-tbl, .xf-tbl, .ce-tbl) td[data-h="금액"], #page .cs-chk td[data-h="우리 값"], #page .cs-pays td[data-h="월 합계"], #page .cs-pvat td[data-h="실적"], #page .cs-save td[data-h="1년 절감"],
+  #page .cs-acc td[data-h="잔고"], #page :is(.cs-txt, .cs-sumt) td:is([data-h="입금"], [data-h="출금"]), #page .ck-mon td:is([data-h="합계"], [data-h="사용"]), #page .ci-tbl td[data-h="합계"],
+  #page .m2 > tbody > tr > td.m-v { order: 2; flex: none; max-width: 54%; text-align: right; font-size: var(--fs-lg); line-height: 24px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #page .cs-chk td[data-h="우리 값"] .cs-n { white-space: normal; }
+  /* 상태 */
+  #page .cs-tbl td:is([data-h="상태"], [data-h="판정"]), #page .m2 > tbody > tr > td.m-c { order: 5; margin-left: auto; }
+  /* 라벨을 붙이는 값 */
+  #page .cs-now td:is([data-h="계획"], [data-h="차이"], [data-h="기준일"])::before, #page .cs-pvat td:is([data-h="계획"], [data-h="차이"])::before, #page .cs-pays td[data-h="월세, 인건비 제외"]::before, #page .cs-wct td[data-h="예정일"]::before, #page .cs-sumt td[data-h="건수"]::before,
+  #page .cs-acc td:is([data-h="금리"], [data-h="만기"], [data-h="잔고 기준일"])::before, #page .cs-alloc td:is([data-h="만기"], [data-h="금리"], [data-h="첫해 이자"], [data-h="원천징수"], [data-h="세후 이자"])::before, #page .cs-txt td[data-h="잔액"]::before,
+  #page .ck-mon td:not([data-h="월"], [data-h="합계"], [data-h="사용"])::before, #page .ci-tbl td:is([data-h="공급가액"], [data-h="세액"], [data-h="받은 곳"])::before, #page .ce-tbl td:is([data-h="수량"], [data-h="구매처"], [data-h="결제 수단"])::before, #page .xf-tbl td[data-h="근거"]::before,
+  #page .cs-save td:is([data-h="지금"], [data-h="대안"], [data-h="할 일"])::before, #page .m2 > tbody > tr > td.m-l::before { content: attr(data-h); margin-right: var(--sp-1); color: var(--text3); }
+  #page .xf-tbl td:is([data-h="은행"], [data-h="계좌번호"]):has(> .cs-neg)::before { content: attr(data-h); margin-right: var(--sp-1); color: var(--text3); }
+  #page .xf-tbl td[data-h="은행"]:has(> .cs-neg):has(+ td > .cs-neg) { display: none; } /* 둘 다 비면 계좌번호 하나로 */
+  /* 줄을 눌러 펼쳤을 때만 */
+  #page .ci-tbl > tbody > tr:not([aria-expanded="true"]) > td:is([data-h="공급가액"], [data-h="세액"], [data-h="받은 곳"]), #page .ce-tbl > tbody > tr:not([aria-expanded="true"]) > td:is([data-h="수량"], [data-h="구매처"], [data-h="결제 수단"]),
+  #page .xf-tbl > tbody > tr:not([aria-expanded="true"]) > td[data-h="근거"], #page .cs-alloc > tbody > tr:not([aria-expanded="true"], .cs-totr) > td:is([data-h="첫해 이자"], [data-h="원천징수"]), #page .cs-save > tbody > tr:not([aria-expanded="true"], .cs-totr) > td:is([data-h="지금"], [data-h="할 일"]) { display: none; }
+  /* 거래: 분류와 메모는 셋째 줄에 나란히 */
+  #page .cs-txt td:is([data-h="분류"], [data-h="메모"]) { order: 6; flex: 1 1 0; margin-top: var(--sp-2); }
+  #page .cs-txt td[data-h="메모"] { flex: 1.2 1 0; }
+  #page .cs-txt td:is([data-h="분류"], [data-h="메모"]) > :is(.cs-cat, .cs-memo) { width: 100%; height: var(--h-lg); margin: 0; font-size: var(--fs-lg); }
+  #page .cs-txt > tbody > tr::before { content: ''; order: 5; flex: 0 0 100%; height: 0; }
+  #page .ck-mrow { padding: 0; }
+  #page .ck-mrow > td button { min-height: var(--h-lg); }
+  .xf-mon { padding: 0 var(--sp-4) var(--sp-3); }
+  .xf-mon .btn { height: var(--h-lg); } .xf-mon .btn.icon { width: var(--h-lg); }
 }

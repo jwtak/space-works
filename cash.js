@@ -218,7 +218,7 @@ function csAccHTML() {
   }).join('');
   return `<div class="tiles cs-tiles">${csTile('합계', csV(tot))}${byKind.map(([k, a]) => csTile(k, csV(a.reduce((s, x) => s + (Number(x.bal) || 0), 0)), 'violet', `${a.length}개`)).join('')}</div>
     <section class="card"><div class="card-head"><h2>계좌<span class="n">${xs.length}</span></h2><div class="act"><button type="button" class="btn primary sm" data-acc-add>${ico('plus', 'sm')}계좌 추가</button></div></div>
-    ${xs.length ? `<table class="tbl cs-tbl"><thead><tr><th>계좌</th><th>금융기관</th><th>종류</th><th>잔고</th><th>금리</th><th>만기</th><th>잔고 기준일</th><th>메모</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">등록한 계좌 없음</div>'}</section>`;
+    ${xs.length ? `<table class="tbl cs-tbl cs-acc"><thead><tr><th>계좌</th><th>금융기관</th><th>종류</th><th>잔고</th><th>금리</th><th>만기</th><th>잔고 기준일</th><th>메모</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">등록한 계좌 없음</div>'}</section>`;
 }
 function csAccEdit(id) {
   const x = csAccs().find((a) => a.id === id) || { id: '', name: '', bank: '', kind: '보통예금', last4: '', bal: '', balAt: today(), rate: '', due: '', memo: '' };
@@ -313,7 +313,7 @@ function csTxListHTML(list) {
     ${csTd('입금', `<span class="cs-n cs-in">${csAmt(x.in)}</span>`)}${csTd('출금', `<span class="cs-n">${csAmt(x.out)}</span>`)}
     ${csTd('잔액', `<span class="cs-n cs-sub">${x.bal != null ? csWon(x.bal) : ''}</span>`)}
     ${csTd('분류', x.pay ? `<span class="cs-payc">${esc(x.cat || '급여')}</span><button type="button" class="btn ghost sm cs-paydel" data-paydel="${esc(x.id)}" aria-label="급여 합계 줄 지우기">${ico('trash', 'sm')}</button>` : `<select class="select cs-cat ${x.sug ? 'sug' : ''}" data-cat="${esc(x.id)}" aria-label="분류"${csRO() ? ' disabled' : ''}${x.sug ? ' title="지난 분류 제안"' : ''}>${csCatOpts(x.cat)}</select>`)}
-    ${csTd('메모', `<input class="input cs-memo" data-memo="${esc(x.id)}"${csRO() ? ' readonly' : ''} value="${esc(x.memo || '')}" maxlength="200" aria-label="메모" autocomplete="off">`)}</tr>${det}`; }).join('');
+    ${csTd('메모', `<input class="input cs-memo" data-memo="${esc(x.id)}"${csRO() ? ' readonly' : ''} value="${esc(x.memo || '')}" maxlength="200" aria-label="메모" placeholder="메모" autocomplete="off">`)}</tr>${det}`; }).join('');
   return list.length ? `<table class="tbl cs-tbl cs-txt"><thead><tr><th>날짜</th><th>내용</th><th>입금</th><th>출금</th><th>잔액</th><th>분류</th><th>메모</th></tr></thead><tbody>${rows}</tbody></table>
         ${list.length > shown.length ? `<div class="cs-more"><button type="button" class="btn sm" data-more>${list.length - shown.length}건 더 보기</button></div>` : ''}`
     : `<div class="empty">${CS.f.tx.d.items.length ? '해당 거래 없음' : '올린 거래내역 없음'}</div>`;
@@ -920,7 +920,7 @@ function csPvaHTML() {
     return `<tr>${csTd('분류', esc(k || '미분류'))}${csTd('구분', esc(type))}${csTd('계획', `<span class="cs-n">${plan.has(k) ? csWon(pl) : ''}</span>`)}${csTd('실적', `<span class="cs-n">${csWon(ac)}</span>`)}${csTd('차이', `<span class="cs-n ${df && bad ? 'cs-neg' : ''}">${df > 0 ? '+' : ''}${csWon(df)}</span>`)}</tr>`;
   }).join('');
   return `<section class="card"><div class="card-head"><h2>계획 대비 실적</h2><div class="act"><select class="select" data-pva aria-label="달">${(mons.length ? mons : [prev]).map((m) => `<option value="${m}" ${m === ym ? 'selected' : ''}>${m.slice(0, 4)}.${m.slice(5)}</option>`).join('')}</select></div></div>
-    ${keys.length ? `<table class="tbl cs-tbl"><thead><tr><th>분류</th><th>구분</th><th>계획</th><th>실적</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">계획, 실적 없음</div>'}</section>`;
+    ${keys.length ? `<table class="tbl cs-tbl cs-pvat"><thead><tr><th>분류</th><th>구분</th><th>계획</th><th>실적</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">계획, 실적 없음</div>'}</section>`;
 }
 function csPlanEdit(id) {
   const eq = typeof ceByPlan === 'function' && ceByPlan(id); if (eq) { ceEdit(eq.id); return; } // 비품에서 만든 항목은 비품 편집 창으로(금액, 달이 둘로 갈리지 않게)

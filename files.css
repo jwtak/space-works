@@ -106,7 +106,7 @@
   .fl-tools { gap: 4px; }
   .fl-search { flex: 1; }
   .fl-search .input { width: 100%; height: 44px; font-size: var(--fs-xl); }
-  .fl-card { min-height: 0; }
+  .fl-card { min-height: 0; padding-bottom: 96px; } /* 떠 있는 올리기 단추가 마지막 줄 메뉴를 가리지 않게 */
   .fl-upbtn { display: none; }
   #fl-mkdir { width: 44px; height: 44px; padding: 0; }
   #fl-mkdir span, .fl-share span { display: none; }

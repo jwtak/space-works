@@ -147,6 +147,8 @@ function mailTime(iso) {
   if (d.getFullYear() === n.getFullYear()) return `${d.getMonth() + 1}/${d.getDate()}`;
   return `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
 }
+// 목록 미리보기 글: 밑줄을 이어 만든 안내선은 뺌
+const mailPvTxt = (x) => (x.bodyPreview || '').replace(/_{3,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 /* 데스크톱 목록 시각: 오늘 HH:MM, 올해 MM-DD HH:MM, 그 전 YY-MM-DD */
 function mailTimeD(iso) {
   if (!iso) return '';
@@ -416,7 +418,7 @@ function mailFitFrame(fr) {
     if (mailIsMobile() && d.body) d.body.style.wordBreak = 'keep-all'; // 폰: 한글이 낱말 중간(바/탕으로)에서 끊기지 않게
     if (mailIsMobile() && fr.clientWidth && de.scrollWidth > fr.clientWidth + 8) mailReflow(d, fr.clientWidth);
     const w = de.scrollWidth, cw = fr.clientWidth;
-    if (cw && w > cw + 8) de.style.zoom = String(Math.max(0.4, cw / w));
+    if (cw && w > cw + 8) de.style.zoom = String(Math.max(0.7, cw / w)); // 0.7배보다 더 줄이면 못 읽으므로 그 아래는 옆으로 밂(2027-01-01)
   };
   fit();
   d.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
@@ -1074,7 +1076,7 @@ function mailDrawList() {
       <div class="mail-r1"><span class="mail-who">${x.isDraft && wk === 'drafts' ?'<span class="mail-draft">임시</span>' : ''}${esc(who)}</span><span class="mail-tm"><span class="m">${mailTime(iso)}</span><span class="d">${mailTimeD(iso)}</span></span></div>
       <span class="mail-lclip">${x.hasAttachments ? `<span title="첨부">${ico('clip', 'sm')}</span>` : ''}</span>
       <div class="mail-subj">${x.hasAttachments ? `<span class="mail-clip" title="첨부">${ico('clip', 'sm')}</span>` : ''}${fl ? `<span class="mail-fl">${esc(fl)}</span>` : ''}<span class="mail-subj-t">${esc(x.subject || '(제목 없음)')}</span></div>
-      <div class="mail-pv">${esc((x.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 120))}</div></li>`;
+      <div class="mail-pv">${esc(mailPvTxt(x))}</div></li>`;
   }).join('') + mailPager();
   box.querySelectorAll('[data-id]').forEach((li) => {
     li.addEventListener('click', (e) => {
@@ -1124,7 +1126,7 @@ function mailSchedRow(x, fl) {
       <div class="mail-r1"><span class="mail-who"><span class="mail-draft sched">예약</span>${esc(who)}</span><span class="mail-tm"><span class="m">${mt}</span><span class="d">${mailTimeD(iso)}</span></span></div>
       <span class="mail-lclip">${x.hasAttachments ? `<span title="첨부">${ico('clip', 'sm')}</span>` : ''}</span>
       <div class="mail-subj">${x.hasAttachments ? `<span class="mail-clip" title="첨부">${ico('clip', 'sm')}</span>` : ''}${fl ? `<span class="mail-fl">${esc(fl)}</span>` : ''}<span class="mail-subj-t">${esc(x.subject || '(제목 없음)')}</span></div>
-      <div class="mail-pv">${esc((x.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 120))}</div>
+      <div class="mail-pv">${esc(mailPvTxt(x))}</div>
       ${x._sched > Date.now() ? `<span class="mail-sx"><button type="button" class="mail-unsched now" data-sendnow="${esc(x.id)}">바로 보내기</button><button type="button" class="mail-unsched" data-unsched="${esc(x.id)}">취소</button></span>` : '<span class="mail-sx"></span>'}</li>`;
 }
 

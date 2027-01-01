@@ -767,7 +767,7 @@ function slSideHTML() {
       <button type="button" class="btn sl-help" data-info="seal">${ico('info', 'sm')}전자서명 안내</button>
     </nav>`;
 }
-const slSideDraw = () => { const s = $('#sl-side'); if (s) s.innerHTML = slSideHTML(); };
+const slSideDraw = () => { const s = $('#sl-side'); if (!s) return; s.innerHTML = slSideHTML(); const m = s.querySelector('.sl-menu'), on = m?.querySelector('.on'); if (on && m.scrollWidth > m.clientWidth) m.scrollLeft = on.offsetLeft - m.offsetLeft - (m.clientWidth - on.offsetWidth) / 2; }; // 폰 메뉴 줄은 고른 칸이 보이게 밂
 function slDraw() {
   const b = $('#sl-body'); if (!b) return;
   slSideDraw();
@@ -811,7 +811,7 @@ function slListHTML(f) {
   return `<div class="sl-lbar"><label class="sl-kf"><span>문서 종류:</span><select data-slk aria-label="문서 종류"><option value="">전체</option>${SL_KINDS.filter((k) => !k.block).map((k) => `<option value="${k.k}" ${kf === k.k ? 'selected' : ''}>${esc(k.n)}</option>`).join('')}</select></label>
       <input class="input sl-q" type="search" placeholder="제목, 상대방, 기안자" value="${esc(viewGet('seal.q', ''))}" aria-label="검색"></div>
     <h2 class="sl-lh">${SL_VN[f]}</h2>
-    <div class="sl-lw"><table class="tbl sl-tbl sl-list sl-ls"><thead><tr><th>요청 번호</th><th>제목</th><th>기안자</th><th>기안일</th><th>구분</th><th class="chip-col">상태</th></tr></thead>
+    <div class="sl-lw"><table class="tbl sl-tbl m2 sl-list sl-ls"><thead><tr><th>요청 번호</th><th>제목</th><th>기안자</th><th>기안일</th><th>구분</th><th class="chip-col">상태</th></tr></thead>
       <tbody>${xs.length ? xs.map(row).join('') : '<tr class="sl-none"><td colspan="6">문서가 없습니다</td></tr>'}</tbody></table></div>
     <div class="sl-lfoot">문서 수 : ${xs.length}</div>`;
 }
@@ -824,7 +824,7 @@ function slTmpHTML() {
     <td data-h="상대방">${esc(t.party || '')}</td>
     <td data-h="저장일"><span class="sl-n">${slWhen(t.upd || t.at)}</span></td></tr>`;
   return `<h2 class="sl-lh">임시저장</h2>
-    <table class="tbl sl-tbl sl-list sl-tmpl"><thead><tr><th>제목</th><th>문서 종류</th><th>상대방</th><th>저장일</th></tr></thead>
+    <table class="tbl sl-tbl m2 sl-list sl-tmpl"><thead><tr><th>제목</th><th>문서 종류</th><th>상대방</th><th>저장일</th></tr></thead>
       <tbody>${xs.length ? xs.map(row).join('') : '<tr class="sl-none"><td colspan="4">문서가 없습니다</td></tr>'}</tbody></table>
     <div class="sl-lfoot">문서 수 : ${xs.length}</div>`;
 }
@@ -858,7 +858,7 @@ function slBookHTML() {
   return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="구분">${SL_BF.map(([k, l]) => `<button type="button" data-slbf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <input class="input sl-q" type="search" data-bq placeholder="번호, 문서, 제출처" value="${esc(viewGet('seal.bq', ''))}" aria-label="검색">
       <div class="act"><label class="btn sm">${ico('search', 'sm')}파일로 확인<input type="file" accept="application/pdf,.pdf" data-sl-chk hidden></label><button type="button" class="btn sm" data-slxo>${ico('ext', 'sm')}엑셀 열기</button><button type="button" class="btn sm" data-slxd>${ico('file', 'sm')}엑셀 받기</button><button type="button" class="btn primary sm" data-sl-phys>${ico('plus', 'sm')}실물 날인 기록</button></div></div>
-    ${xs.length ? `<div class="sl-lw"><table class="tbl sl-tbl sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>날인</th><th>요청</th><th>승인</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`
+    ${xs.length ? `<div class="sl-lw"><table class="tbl sl-tbl m2 sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>날인</th><th>요청</th><th>승인</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`
       : '<div class="card-body"><div class="empty">기록 없음</div></div>'}</section>`;
 }
 // 실물 날인 기록: 결재를 거친 것(req)은 문서, 도장, 요청, 승인이 승인받은 그대로라 날짜, 날인자, 부수, 메모, 반납만 적음
@@ -1056,7 +1056,7 @@ function slXlHTML() {
     const cls = (h) => ({ 번호: cur[0] === 'e' ? 'sl-x-no' : 'sl-x-i', 날인일자: 'sl-x-day', 용도: 'sl-x-m', 제출처: 'sl-x-m', 날인: 'sl-x-no', 신청자: 'sl-x-s', 승인자: 'sl-x-s', 비고: 'sl-x-m' }[h] || (/부수$/.test(h) ? (h === '날인 부수' ? 'sl-x-c' : 'sl-x-c2') : ''));
     const row = (r) => { const no = cur[0] === 'e' ? r[0] : (slXlKey(r[x.head.indexOf('비고')]).match(/\d{4}-\d{3,}/) || [])[0], b = no ? SL.d.book.find((y) => y.no === no) : null, id = b?.req && slFind(b.req) ? b.req : '';
       return `<tr${id ? ` class="row" data-slo="${esc(id)}"` : ''}>${cols.map(([h, i]) => `<td data-h="${esc(h)}">${r[i] === '' ? '' : h === '문서명' ? (id ? `<a class="name sl-tl" href="#seal/${esc(id)}">${esc(r[i])}</a>` : `<div class="name">${esc(r[i])}</div>`) : `<span class="sl-n">${esc(r[i])}</span>`}</td>`).join('')}</tr>`; };
-    body = `<div class="sl-xw"><table class="tbl sl-tbl sl-book sl-xl"><thead><tr>${cols.map(([h]) => `<th class="${cls(h)}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${[...x.rows].reverse().map(row).join('')}</tbody></table></div>`;
+    body = `<div class="sl-xw"><table class="tbl sl-tbl m2 sl-book sl-xl"><thead><tr>${cols.map(([h]) => `<th class="${cls(h)}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${[...x.rows].reverse().map(row).join('')}</tbody></table></div>`;
   }
   return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="대장">${seg}</div>
       <div class="act"><button type="button" class="btn sm" data-slxo>${ico('ext', 'sm')}엑셀 열기</button><button type="button" class="btn sm" data-slxd>${ico('file', 'sm')}엑셀 받기</button></div></div>${body}</section>`;
