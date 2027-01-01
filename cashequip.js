@@ -13,7 +13,7 @@ const ceByPlan = (pid) => (pid && CS.f.eq?.d ? ceItems().find((x) => x.plan === 
 function csEquipHTML() {
   const L = ceItems(), ro = csRO(), sum = (A) => A.reduce((s, x) => s + (ceAmt(x) || 0), 0);
   const left = L.filter((x) => x.st === '후보'), none = left.filter((x) => ceAmt(x) == null).length;
-  const tiles = `<div class="tiles cs-tiles">${csTile('전체', csV(sum(L)), 'blue', `${L.length}건`)}${csTile('아직 안 산 것', csV(sum(left)), 'amber', `${left.length}건${none ? `, 금액 미정 ${none}건` : ''}`)}</div>`;
+  const tiles = `<div class="tiles cs-tiles">${csTile('전체', csV(sum(L)), 'blue', `${L.length}건`)}${csTile('아직 안 산 것', csV(sum(left)), '', `${left.length}건${none ? `, 금액 미정 ${none}건` : ''}`)}</div>`;
   const body = L.map((x) => {
     const a = ceAmt(x), p = x.plan ? (CS.f.plan.d.items || []).find((y) => y.id === x.plan) : null;
     return `<tr class="row" data-erow="${esc(x.id)}" aria-expanded="${CE.op.has(x.id)}">${csTd('품목', csFoldName(x.name || ''))}${csTd('모델', esc(x.model || ''))}${csTd('수량', `<span class="cs-n">${x.qty ? esc(String(x.qty)) : ''}</span>`)}${csTd('금액', a == null ? '<span class="cs-sub">미정</span>' : `<span class="cs-n">${csWon(a)}</span>`)}${csTd('상태', `<span class="chip ${CE_C[x.st] || 'line'}">${esc(x.st || '후보')}</span>`)}${csTd('구매처', esc(x.shop || ''))}${csTd('결제 수단', esc(x.pay || ''))}${csTd('산 날짜', x.date ? `<span class="cs-n">${yymd(x.date)}</span>` : '')}</tr>

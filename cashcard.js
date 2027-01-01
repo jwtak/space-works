@@ -65,21 +65,21 @@ function ckTable(A, mine, ed, led) {
 }
 // 처음 쓴 달부터 이번 달까지, 최근 달이 위
 const ckMons = (all) => { const now = csThisYm(), out = []; for (let m = all.map((x) => csYm(x.date)).sort()[0] || now; m <= now; m = csYmAdd(m, 1)) out.unshift(m); return out; };
-const ckTodoTile = (all) => { const t = all.filter((x) => !x.docu && !ckFull(x)); return csTile('적을 것', csV(t.length, '건'), 'amber', t.length ? `${csWon(ckSum(t))}원` : ''); };
+const ckTodoTile = (all) => { const t = all.filter((x) => !x.docu && !ckFull(x)); return csTile('적을 것', csV(t.length, '건'), t.length ? 'amber' : '', t.length ? `${csWon(ckSum(t))}원` : ''); };
 const ckMonCard = (heads, rows) => `<section class="card ck-card"><div class="card-head"><h2>월별 사용</h2><div class="act"><span class="cs-unit">단위: 원</span></div></div>
   <table class="tbl cs-tbl ck-mon"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => csTd(heads[i], `<span class="cs-n">${v}</span>`)).join('')}</tr>`).join('')}</tbody></table></section>`;
 
 /* 개인업무 › 법인카드(#card): 내 카드만. 월 한도는 매월 1일부터 말일까지 사용일 기준으로 셈 */
 function ckMineHTML() {
   const me = ckMe(), ym = csThisYm(), all = ckD().items.filter((x) => x.card === me), of = (m) => all.filter((x) => csYm(x.date) === m), now = of(ym), use = ckUse(now), lim = ckLim(me, ym);
-  const tiles = `<div class="tiles cs-tiles">${csTile('이번 달 사용', csV(ckSum(now)), 'blue', `${now.length}건`)}${lim ? csTile('남은 한도', csV(lim - use), lim < use ? 'red' : 'green', `식사와 접대 ${csWon(use)}원`) : ''}${ckTodoTile(all)}</div>`;
+  const tiles = `<div class="tiles cs-tiles">${csTile('이번 달 사용', csV(ckSum(now)), 'blue', `${now.length}건`)}${lim ? csTile('남은 한도', csV(lim - use), lim < use ? 'red' : '', `식사와 접대 ${csWon(use)}원`) : ''}${ckTodoTile(all)}</div>`;
   return `${tiles}${ckTable(all, true, true)}${ckMonCard(['월', '건수', '사용', '식사와 접대', '월 한도', '남은 한도'], ckMons(all).map((m) => { const u = ckUse(of(m)), l = ckLim(me, m); return [csYmTxt(m), `${of(m).length}건`, csWon(ckSum(of(m))), csWon(u), l ? csWon(l) : '', l ? ckLeft(l - u) : '']; }))}`;
 }
 /* 자금 › 법인카드: 공용카드 대장, 개인 카드 사용 내역, 월별 사용(대표님은 보기만). 공용만 보이는 계정은 합계도 뺌(개인 사용액이 역산됨) */
 function csCardHTML() {
   const cards = ckSee(), one = cards.length < 2, all = ckAllowed() ? ckD().items : ckD().items.filter((x) => cards.includes(x.card)), ym = csThisYm(), of = (m, c) => all.filter((x) => csYm(x.date) === m && (!c || x.card === c));
   if (CK.card === CK_CO || !cards.includes(CK.card)) CK.card = '';
-  const tiles = `<div class="tiles cs-tiles">${one ? '' : csTile('이번 달 전체', csV(ckSum(of(ym))), 'blue', `${of(ym).length}건`)}${cards.map((c) => { const u = ckUse(of(ym, c)), l = ckLim(c, ym); return csTile(one ? `이번 달 ${c}` : c, csV(ckSum(of(ym, c))), l && l < u ? 'red' : 'violet', l ? `남은 한도 ${csWon(l - u)}원` : ''); }).join('')}${ckTodoTile(all)}</div>`;
+  const tiles = `<div class="tiles cs-tiles">${one ? '' : csTile('이번 달 전체', csV(ckSum(of(ym))), 'blue', `${of(ym).length}건`)}${cards.map((c) => { const u = ckUse(of(ym, c)), l = ckLim(c, ym); return csTile(one ? `이번 달 ${c}` : c, csV(ckSum(of(ym, c))), l && l < u ? 'red' : '', l ? `남은 한도 ${csWon(l - u)}원` : ''); }).join('')}${ckTodoTile(all)}</div>`;
   const co = all.filter((x) => x.card === CK_CO), own = all.filter((x) => x.card !== CK_CO && (!CK.card || x.card === CK.card));
   return `${tiles}${ckTable(co, false, !csRO(), true)}${one ? '' : ckTable(own, false, !csRO())}${ckMonCard(['월', ...cards.map(esc), ...(one ? [] : ['합계'])], ckMons(all).map((m) => [csYmTxt(m), ...cards.map((c) => csWon(ckSum(of(m, c)))), ...(one ? [] : [csWon(ckSum(of(m)))])]))}`;
 }

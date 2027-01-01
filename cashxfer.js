@@ -20,17 +20,17 @@ function xfStChip(r) {
   return '<span class="chip line">요청 전</span>';
 }
 function xfDraftTile(dr) {
-  if (!dr?.id) return csTile('메일 초안', '없음', 'amber');
+  if (!dr?.id) return csTile('메일 초안', '없음');
   if (dr.sent) return csTile('메일', '보냄', 'green', `${yymd(dr.sent)}`);
   return csTile('메일 초안', '임시보관함', 'violet', `${csWhen(dr.at)} ${dr.by === 'auto' ? '자동' : '저장'}`);
 }
 function csXferHTML() {
   const m = xfMon(), rows = xfRows(m), L = XFE.sendRows(rows), mon = CS.f.xf.d.mons?.[m] || {}, dr = mon.draft, ro = csRO();
   const pd = XFE.payDay(m), rq = XFE.reqDay(m), tot = L.reduce((s, r) => s + Number(r.amt || 0), 0), need = L.filter((r) => r.need).length;
-  const tiles = `<div class="tiles cs-tiles">${csTile('이체 합계', csV(tot), 'blue', `${L.length}건`)}${csTile('계좌 확인 필요', `${need}<small>건</small>`, need ? 'red' : 'green')}${xfDraftTile(dr)}${csTile('요청일', xfMd(rq), 'violet', `지출일 ${xfMd(pd)}`)}</div>`;
+  const tiles = `<div class="tiles cs-tiles">${csTile('이체 합계', csV(tot), 'blue', `${L.length}건`)}${csTile('계좌 확인 필요', `${need}<small>건</small>`, need ? 'red' : '')}${xfDraftTile(dr)}${csTile('요청일', xfMd(rq), 'violet', `지출일 ${xfMd(pd)}`)}</div>`;
   const miss = '<span class="cs-neg">확인 필요</span>';
   const sorted = [...rows.filter((r) => !r.off), ...rows.filter((r) => r.off)];
-  const body = sorted.map((r) => `<tr class="row${r.off ? ' xf-off' : ''}" data-xrow="${esc(r.ref)}" aria-expanded="${XF.op.has(r.ref)}">${csTd('받는 곳', r.to ? csFoldName(r.to) : `<span class="name">${miss}<span class="cs-tog" aria-hidden="true"></span></span>`)}${csTd('은행', r.bank ? esc(r.bank) : miss)}${csTd('계좌번호', r.no ? `<span class="cs-n">${esc(r.no)}</span>` : miss)}${csTd('금액', `<b class="cs-n">${csWon(r.amt)}</b>${Number(r.amt) !== Number(r.amt0) && r.src !== 'add' ? '<span class="ci-dot" title="고친 금액"></span>' : ''}`)}${csTd('내용', esc(r.desc))}${csTd('근거', esc(r.basis))}${csTd('상태', xfStChip(r))}</tr>
+  const body = sorted.map((r) => `<tr class="row${r.off ? ' xf-off' : ''}" data-xrow="${esc(r.ref)}" aria-expanded="${XF.op.has(r.ref)}">${csTd('받는 곳', r.to ? csFoldName(r.to) : `<span class="name">${miss}<span class="cs-tog" aria-hidden="true"></span></span>`)}${csTd('은행', r.bank ? esc(r.bank) : r.no ? miss : '')}${csTd('계좌번호', r.no ? `<span class="cs-n">${esc(r.no)}</span>` : miss)}${csTd('금액', `<b class="cs-n">${csWon(r.amt)}</b>${Number(r.amt) !== Number(r.amt0) && r.src !== 'add' ? '<span class="ci-dot" title="고친 금액"></span>' : ''}`)}${csTd('내용', esc(r.desc))}${csTd('근거', esc(r.basis))}${csTd('상태', xfStChip(r))}</tr>
     <tr class="cs-adet" data-xdet="${esc(r.ref)}"${XF.op.has(r.ref) ? '' : ' hidden'}><td colspan="7"><div class="cs-adet-in"><dl>
       <dt>가져온 곳</dt><dd>${XF_SRC[r.src]}${r.src === 'wc' && r.due ? ` 예정일 ${yymd(r.due)}` : ''}</dd>${Number(r.amt) !== Number(r.amt0) && r.src !== 'add' ? `<dt>원래 금액</dt><dd class="cs-n">${csWon(r.amt0)}</dd>` : ''}<dt>메모</dt><dd>${esc(r.memo || '없음')}</dd></dl>
       <div class="ci-btns">${r.inv ? `<button type="button" class="btn sm" data-ivgo="${esc(r.inv)}">세금계산서</button>` : ''}${ro ? '' : `${r.src === 'add' ? '' : `<button type="button" class="btn sm" data-xoff="${esc(r.ref)}">${r.off ? '다시 넣기' : '빼기'}</button>`}<button type="button" class="btn sm" data-xedit="${esc(r.ref)}">고치기</button>`}</div></div></td></tr>`).join('');
