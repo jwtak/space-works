@@ -149,13 +149,13 @@ function mailTime(iso) {
 }
 // 목록 미리보기 글: 밑줄을 이어 만든 안내선은 뺌
 const mailPvTxt = (x) => (x.bodyPreview || '').replace(/_{3,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-/* 데스크톱 목록 시각: 오늘 HH:MM, 올해 MM-DD HH:MM, 그 전 YY-MM-DD */
+/* 데스크톱 목록 시각: 오늘 HH:MM, 올해 MM.DD HH:MM, 그 전 YY.MM.DD */
 function mailTimeD(iso) {
   if (!iso) return '';
   const d = new Date(iso), n = new Date(), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   if (d.toDateString() === n.toDateString()) return hm;
-  if (d.getFullYear() === n.getFullYear()) return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
-  return `${String(d.getFullYear()).slice(2)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  if (d.getFullYear() === n.getFullYear()) return `${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${hm}`;
+  return `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
 }
 function mailFullTime(iso) {
   if (!iso) return '';
@@ -1304,7 +1304,7 @@ const mailFic = (name, bare) => (fileKind(name) ? fileIcon(name, 'sm') : bare ? 
 function mailDateLine(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}<span>${WD[d.getDay()]}요일</span>${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}<span>${WD[d.getDay()]}요일</span>${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 /* 폰용 동작 목록(바텀시트). 고른 항목의 k, 닫으면 null */
 function mailSheet(items) {

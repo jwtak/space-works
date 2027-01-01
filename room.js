@@ -247,7 +247,7 @@ function rmBookOpen(day, t) {
       <div class="field"><label for="rm-s">시작</label><select class="select" id="rm-s" name="start">${opts(0, 1410, s)}</select></div>
       <div class="field"><label for="rm-e">끝</label><select class="select" id="rm-e" name="end">${opts(30, 1440 - RM_SLOT, Math.max(e0, s + RM_SLOT))}</select></div>
       <div class="rm-chk wide" id="rm-chk" role="status"></div>
-      <div class="actions"><button class="btn primary" type="submit">예약</button><button class="btn" type="button" data-x>취소</button></div>
+      <div class="actions"><button class="btn" type="button" data-x>취소</button><button class="btn primary" type="submit">예약</button></div>
     </form>`, (el, close) => {
     const f = el.querySelector('#rm-f'), sS = f.start, sE = f.end, chk = el.querySelector('#rm-chk'), btn = f.querySelector('[type=submit]');
     let seq = 0, bad = true;
@@ -261,7 +261,7 @@ function rmBookOpen(day, t) {
       try {
         const c = await rmClash(date, sS.value, sE.value);
         if (q !== seq) return;
-        if (c) { chk.className = 'rm-chk wide no'; chk.textContent = `겹침: ${c.allDay ? '종일' : `${c.start.slice(11)}–${c.end.slice(11)}`} ${c.title}`; return; }
+        if (c) { chk.className = 'rm-chk wide no'; chk.textContent = `겹침: ${c.allDay ? '종일' : `${c.start.slice(11)}～${c.end.slice(11)}`} ${c.title}`; return; }
         chk.className = 'rm-chk wide ok'; chk.textContent = '빈 시간'; bad = false; btn.disabled = false;
       } catch (err) { if (q === seq) { chk.className = 'rm-chk wide'; chk.textContent = ''; bad = false; btn.disabled = false; } } // 확인 못 하면 서버가 다시 봄
     };
