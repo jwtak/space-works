@@ -472,7 +472,7 @@ a.mk-hd:hover { color: var(--primary); }
   .lw-case .n { width: 200px; }
 }
 /* 누적수익률 비교(mkAlgo): 각주와 첫 이름 강조 */
-#mk-host .mk-algo-t + .mk-algo-n { margin-top: var(--sp-4); }
+#mk-host .mk-scroll + .mk-algo-n { margin-top: var(--sp-4); }
 #mk-host .mk-algo-n { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: var(--lh-sm, 20px); color: var(--text3); }
 #mk-host .mk-algo-t { margin-top: var(--sp-4); }
 #mk-host .mk-algo-t th { white-space: normal; word-break: keep-all; line-height: 20px; vertical-align: bottom; }

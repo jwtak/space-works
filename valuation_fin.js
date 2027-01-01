@@ -100,7 +100,7 @@ function finRadar(c) {
       <path d="${dia(x0 + 45, y0 + 14, 4)}" class="pd k"/><text x="${x0 + 53}" y="${y0 + 18.5}" class="sv p">${finOk(a.peer) ? vaNum(a.peer) : '-'}</text></g>`;
   }).join('');
   const aria = `${c.name}과 비교기업 묶음별 점수. ${ax.map((a) => `${a.name} ${finOk(a.target) ? vaNum(a.target) : '-'}점 대 ${finOk(a.peer) ? vaNum(a.peer) : '-'}점`).join(', ')}`;
-  return `<figure class="fin-rd"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${rings}${spokes}
+  return `<figure class="fin-rd"><svg viewBox="-8 0 ${W + 16} ${H}" role="img" aria-label="${esc(aria)}">${rings}${spokes}
       <polygon points="${poly((a) => (finOk(a.peer) ? a.peer : 0))}" class="pp"/><polygon points="${poly((a) => (finOk(a.target) ? a.target : 0))}" class="mp"/>${pe}${me}${labs}</svg>
     <figcaption class="fin-leg"><span><i class="me"></i>${esc(c.name)}</span><span><i class="pe"></i>비교기업</span><span class="yr" ${c.radar?.method ? `title="${esc(c.radar.method)}"` : ''}>100점 만점</span></figcaption></figure>`;
 }

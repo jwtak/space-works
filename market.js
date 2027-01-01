@@ -192,7 +192,7 @@ function mkAlgo() {
   const tbl = m ? `<thead><tr><th></th><th>누적</th><th>변동성</th></tr></thead><tbody>${by.map((s) => `<tr${c(s)}><td>${nm(s)}</td><td>${cum(s)}</td><td>${vol(s)}</td></tr>`).join('')}</tbody>`
     : `<thead><tr><th></th>${by.map((s) => `<th${c(s)}>${nm(s)}</th>`).join('')}</tr></thead><tbody><tr><td>누적</td>${by.map((s) => `<td${c(s)}>${cum(s)}</td>`).join('')}</tr><tr><td>변동성</td>${by.map((s) => `<td${c(s)}>${vol(s)}</td>`).join('')}</tr></tbody>`;
   return mkSec('누적수익률 비교', `<span class="mk-dim mk-hd">${esc(a.base)} = 0%, ${esc(a.asof)} 종가</span>`,
-    `${mkChart([...ss.filter((s) => !s.mine), ...ss.filter((s) => s.mine).reverse()], { h: 300, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks, ends: !m })}<table class="mk-tbl mk-algo-t">${tbl}</table>${(a.notes || []).map((t) => `<p class="mk-algo-n">${esc(t)}</p>`).join('')}`, 'mk-algo');
+    `${mkChart([...ss.filter((s) => !s.mine), ...ss.filter((s) => s.mine).reverse()], { h: 300, fmt: (v) => mkSigned(v, 1), title: '누적수익률 비교', ref: 0, ticks, ends: !m })}<div class="mk-scroll"><table class="mk-tbl mk-algo-t">${tbl}</table></div>${(a.notes || []).map((t) => `<p class="mk-algo-n">${esc(t)}</p>`).join('')}`, 'mk-algo');
 }
 
 function mkMarketHTML() {
@@ -931,26 +931,28 @@ function mkDraw() {
     q.addEventListener('compositionend', go);
   });
 }
-// 표 최소 폭: 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
+// 표 열 폭: 값 칸은 같은 폭으로, 그러면 넘칠 때만 칸마다 내용 폭 + 고른 여백. 그래도 넘치면 카드 안에서 가로 스크롤(2027-01-01, 전에는 값 칸을 늘 104로 잡아 1440에서 오른쪽이 잘림)
 function mkTblW(root) {
-  const mob = isMobile(); // 폰: 첫 열 104 + 나머지 92(market.css 폰 블록과 짝), 참고 통계 표는 세로로 쌓으니 폭 지정 없음
+  const mob = isMobile(), g = document.createRange(); // 폰: 첫 열 104(market.css 폰 블록과 짝), 참고 통계 표는 세로로 쌓으니 폭 지정 없음
+  const wid = (c) => { let l = 1e9, r = 0; const it = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for (let x = it.nextNode(); x; x = it.nextNode()) { if (!x.textContent.trim()) continue; g.selectNodeContents(x); const b = g.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } } return Math.max(0, r - l); }; // 칸 안 글자 폭
   root.querySelectorAll('.mk-tbl').forEach((t) => {
-    const n = t.tHead.rows[0].cells.length - 1, own = ['mz-mkt', 'mk-ex', 'mk-tl', 'mk-ref'].some((c) => t.classList.contains(c));
-    t.style.minWidth = t.classList.contains('mz-mkt') || t.classList.contains('mk-ex') ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`; // 첫 열 150px + 나머지 같은 폭, 좁으면 카드 안에서 가로 스크롤
-    const ex = t.classList.contains('mk-ex');
-    if (mob || (own && !ex) || !t.offsetParent) return;
+    const hs = [...t.tHead.rows[0].cells], n = hs.length - 1, ex = t.classList.contains('mk-ex'), own = ['mz-mkt', 'mk-tl', 'mk-ref'].some((c) => t.classList.contains(c));
+    t.style.minWidth = t.classList.contains('mz-mkt') || ex ? '' : mob ? (t.classList.contains('mk-ref') ? '' : `${104 + n * 92}px`) : `${150 + n * 104}px`;
+    if ((mob && ex) || own || !t.offsetParent) return;
     // PC(2026-12-08 사용자 '숫자 열 사이가 너무 벌어져'): 첫 열은 이름 길이에 맞춰 120～280, 값 칸은 176까지만 넓혀 칸이 적은 표도 숫자가 붙어 보이게
-    let w = 0; const g = document.createRange();
-    t.querySelectorAll('td.st').forEach((c) => { const it = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for (let x = it.nextNode(); x; x = it.nextNode()) { g.selectNodeContents(x); w = Math.max(w, g.getBoundingClientRect().width); } });
-    const fw = Math.min(280, Math.max(120, Math.ceil(w) + 32));
-    t.tHead.rows[0].cells[0].style.width = `${fw}px`;
-    let vm = 104;
+    hs.forEach((h) => { h.style.width = ''; }); t.style.maxWidth = '';
+    const av = t.parentElement.clientWidth, fw = mob ? 104 : t.classList.contains('mk-algo-t') ? 72 : Math.min(280, Math.max(120, Math.ceil(Math.max(0, ...[...t.querySelectorAll('td.st')].map(wid))) + 32));
+    hs[0].style.width = `${fw}px`;
     if (ex) { // 회수 시간표(12/08 1024 폭에서 숫자 잘림): 값 칸 최소는 가장 긴 머리글 + 좌우 여백, 표 칸이 그 아래로 줄면 실측 칸을 아래로(market.css .mk-ex2)
-      vm = Math.max(...[...t.tHead.rows[0].cells].slice(1).map((c) => { g.selectNodeContents(c); return Math.ceil(g.getBoundingClientRect().width) + 26; }));
-      t.parentElement.style.flexBasis = `${fw + n * vm}px`;
+      const vm = Math.max(...hs.slice(1).map((c) => Math.ceil(wid(c)) + 26));
+      t.parentElement.style.flexBasis = `${fw + n * vm}px`; t.style.minWidth = `${fw + n * vm}px`; t.style.maxWidth = `${fw + n * 176}px`; return;
     }
-    t.style.minWidth = `${fw + n * vm}px`; t.style.maxWidth = `${fw + n * 176}px`;
-    if ([...t.querySelectorAll('td:not(.st)')].some((c) => c.scrollWidth > c.clientWidth + 1)) t.style.maxWidth = ''; // 글자 칸(매각자, 투자자)이 잘리면 줄이지 않음
+    const rows = [...t.rows].filter((r) => r.cells.length === n + 1 && [...r.cells].every((c) => c.colSpan === 1)), pd = mob ? 16 : 24, soft = (c) => c.matches('.vl-peers'); // 비교기업 이름은 길어 말줄임(툴팁)
+    const w = hs.map((_, j) => (j ? Math.min(mob ? 160 : 200, Math.max(mob ? 48 : 64, Math.ceil(Math.max(...rows.map((r) => (soft(r.cells[j]) ? 112 : wid(r.cells[j]))))) + pd + 1)) : fw)), vm = Math.max(...w.slice(1)), sum = w.reduce((a, b) => a + b, 0);
+    if (fw + n * vm <= av || vm <= 80) { t.style.minWidth = `${fw + n * vm}px`; if (!mob) t.style.maxWidth = `${fw + n * Math.max(176, vm)}px`; } else { // 같은 폭으로는 넘침: 칸마다 내용 폭에 남는 폭을 고르게
+      const more = Math.max(0, (av - sum) / n); hs.forEach((h, j) => { if (j) h.style.width = `${w[j] + more}px`; }); t.style.minWidth = `${sum}px`;
+    }
+    if (!mob && [...t.querySelectorAll('td:not(.st):not(.vl-peers)')].some((c) => c.scrollWidth > c.clientWidth + 1)) t.style.maxWidth = ''; // 글자 칸(매각자, 투자자)이 잘리면 줄이지 않음
   });
 }
 // 위 줄 여섯 묶음, 아래 줄 그 묶음의 화면(12/24 사용자 "가로로 너무 많은 것도, 밑에 잘 안 보이는 것도"). 주소는 예전 그대로

@@ -1,6 +1,6 @@
 /* 가치평가 › 업종 실적의 재무비율 보기와 회사 비교(valuation_cfo.js). 표 바탕은 market.css .mk-tbl, 업종별 표는 valuation_sf.css .sf-tbl */
 .mk-tbl.sf-tbl td small { font-variant-numeric: tabular-nums; }
-.sf-tbl.rcmp-c7 { min-width: 1120px; }
+.sf-tbl.rcmp-c7 { min-width: 760px; }
 .va .mk-tbl.sf-tbl.rcmp-c7 .st { width: 22%; }
 
 .rcmp-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
@@ -20,9 +20,9 @@
 .rcmp-line .mk-seg button:disabled { opacity: .45; cursor: default; }
 .rcmp-note { margin: 12px 0 0; font-size: var(--fs-md); color: var(--text2); }
 
-.rcmp-tbl { min-width: 760px; }
+.rcmp-tbl { min-width: 680px; }
 .va .mk-tbl.rcmp-tbl .st { width: 20%; }
-.rcmp-tbl.ask { min-width: 1080px; }
+.rcmp-tbl.ask { min-width: 960px; }
 .va .mk-tbl.rcmp-tbl.ask .st { width: 13%; }
 .rcmp-tbl.ask th:last-child { width: 32%; }
 .mk-tbl.rcmp-tbl td.rcmp-ask { white-space: normal; word-break: keep-all; color: var(--text2); }
