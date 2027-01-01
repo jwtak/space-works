@@ -3,10 +3,30 @@
    data/contacts_org.json(기관 대표번호). 대표님 화면은 뒤 두 파일만 읽고 보기만 한다.
    리멤버는 공식 API를 찾지 못해 내보낸 파일(엑셀, CSV, VCF)을 올리는 방식. 파일 읽기(ctReadFile)와 합치기(ctMerge)는 나눠 두어 다른 출처도 같은 행 모양이면 합쳐진다.
    이 저장소는 공개라 실제 이름, 번호, 이메일을 코드나 시험 자료에 넣지 않는다. */
-const CT_CATS = [['ipo', '증권사 IPO'], ['sec', '증권사 기타'], ['lp', 'LP'], ['vc', 'VC'], ['pe', 'PE'], ['corp', '기업'], ['pro', '회계와 법무'], ['gov', '기관'], ['etc', '기타']];
+const CT_CATS = [['ipo', '증권사 IPO'], ['sec', '증권사 기타'], ['lp', 'LP'], ['vc', 'VC'], ['pe', 'PE'], ['am', '자산운용'], ['corp', '기업'], ['pro', '회계와 법무'], ['gov', '기관'], ['fin', '그 밖의 금융'], ['etc', '기타']];
 const CT_NAME = Object.fromEntries(CT_CATS);
-const CT_SHARE0 = { ipo: true, sec: true, lp: true, vc: true, pe: true, corp: false, pro: false, gov: false, etc: false };
-const CT_GROUPS = [['all', '전체', null], ['sec', '증권사', ['ipo', 'sec']], ['lp', 'LP', ['lp']], ['fund', 'VC와 PE', ['vc', 'pe']], ['corp', '기업', ['corp']], ['etc', '기타', ['pro', 'gov', 'etc']]];
+const CT_SHARE0 = { ipo: true, sec: true, lp: true, vc: true, pe: true, am: false, corp: false, pro: false, gov: false, fin: false, etc: false };
+// 세부 유형(회사), 업종(기업), 담당 업무(증권사, LP, 그 밖의 금융 사람)
+const CT_SUB = {
+  lp: ['은행', '보험', '캐피탈', '연기금과 공제회', '정책기관', '상호금융 중앙회', '지주와 기타'], vc: ['벤처캐피탈', '신기술금융사', '액셀러레이터', '기업 계열 VC'], pe: ['PEF 운용사', '해외 PE'], am: ['자산운용사', '투자자문사', '부동산 운용사'],
+  fin: ['저축은행', '지역 조합과 금고', '할부와 대부', '카드', '보험 대리점', '핀테크', '기타'], pro: ['회계', '법률', '세무', '감정평가', '특허와 노무', '경영 컨설팅과 M&A 자문'], gov: ['공공기관', '대학과 연구소', '협회와 교육기관', '창업지원기관', '정부'], etc: ['언론', '기타', '확인 불가'],
+};
+const CT_BIZ = ['AI와 소프트웨어', '플랫폼과 커머스', '바이오와 의료', '화장품', '식품과 외식', '패션과 생활소비재', '반도체와 전자', '로봇과 기계', '모빌리티', '소재와 에너지', '우주와 방산', '건설과 부동산', '콘텐츠와 교육', '유통과 물류', '광고와 기업 서비스', '기타'];
+const CT_ROLE_SEC = { ipo: 'IPO', ib: 'IB', inv: '투자', wm: '지점', rs: '리서치', other: '그 밖의 부서', unk: '부서 모름' }, CT_ROLE_LP = { inv: '투자 부서', other: '그 밖의 부서', unk: '부서 모름' };
+const ctG = (cat) => (cat === 'ipo' ? 'sec' : cat); // 회사로 보면 증권사 하나
+const ctRoles = (cat) => (ctG(cat) === 'sec' ? CT_ROLE_SEC : cat === 'lp' || cat === 'fin' ? CT_ROLE_LP : null);
+// 첫 줄 큰 분류와 둘째 줄 세부 단추 [키, 이름, 맞는지]. 위에서부터 처음 맞는 칸에 든다. 기업은 단추 대신 업종 고르기
+const CT_GROUPS = [['all', '전체', null], ['sec', '증권사', ['ipo', 'sec']], ['lp', 'LP', ['lp']], ['fund', 'VC와 PE', ['vc', 'pe', 'am']], ['corp', '기업', ['corp']], ['etc', '기관과 기타', ['pro', 'gov', 'fin', 'etc']]];
+const CT_CHIP = {
+  sec: [['ipo', 'IPO', (p) => p.cat === 'ipo'], ['ib', 'IB', (p) => p.role === 'ib'], ['inv', '투자', (p) => p.role === 'inv'], ['rest', '지점과 기타', () => true]],
+  lp: [...['은행', '보험', '캐피탈', '연기금과 공제회', '정책기관'].map((t) => [t, t, (p) => p.sub === t]), ['rest', '그 밖', () => true]],
+  fund: [['am', '자산운용', (p) => p.cat === 'am'], ['pe', 'PEF 운용사', (p) => p.cat === 'pe'], ...['신기술금융사', '액셀러레이터', '기업 계열 VC'].map((t) => [t, t, (p) => p.sub === t]), ['vc', '벤처캐피탈', () => true]],
+  etc: [['acc', '회계', (p) => p.cat === 'pro' && p.sub === '회계'], ['law', '법률', (p) => p.cat === 'pro' && p.sub === '법률'], ['pro', '그 밖의 전문가', (p) => p.cat === 'pro'], ['edu', '대학과 협회', (p) => p.cat === 'gov' && /^(대학|협회)/.test(p.sub || '')], ['gov', '공공기관과 정부', (p) => p.cat === 'gov'], ['fin', '그 밖의 금융', (p) => p.cat === 'fin'], ['rest', '기타', () => true]],
+};
+const CT_CHIP_ORD = { fund: ['vc', '신기술금융사', '액셀러레이터', '기업 계열 VC', 'pe', 'am'], etc: ['acc', 'law', 'pro', 'gov', 'edu', 'fin', 'rest'] }; // 보이는 순서가 위와 다른 묶음
+const ctChip = (g, p) => CT_CHIP[g]?.find((c) => c[2](p))[0];
+// 표의 유형 칸: 증권사는 담당 업무, 기업은 업종, 나머지는 세부 유형
+const ctType = (p) => (p.cat === 'ipo' ? '증권사 IPO' : p.cat === 'sec' ? `증권사${['ib', 'inv', 'wm', 'rs'].includes(p.role) ? ` ${CT_ROLE_SEC[p.role]}` : ''}` : p.cat === 'corp' ? p.biz || '기업' : (p.sub && !['기타', '확인 불가'].includes(p.sub) ? p.sub : CT_NAME[p.cat]));
 const CT_F = ['name', 'company', 'dept', 'title', 'mobile', 'email', 'tel', 'fax', 'addr'];
 const CT_LABEL = { name: '이름', company: '회사', dept: '부서', title: '직함', mobile: '휴대폰', email: '이메일', tel: '근무처 전화', fax: '팩스', addr: '주소' };
 const CT_SRC = ['remember', 'google', 'manual'];
@@ -44,7 +64,8 @@ const CT_PE_CO = /프라이빗에쿼티|사모투자|에쿼티|privateequity|equ
 const CT_IPO_DEPT = /ipo|ecm|기업금융|(^|[^비])상장|기업공개|공모|주식발행|대표주관|equitycapitalmarket/i;
 // 자산운용, 투자자문, 투자일임사인지(사용자 2027-01-01 "자산운용사는 LP 아님"). 은행, 보험, 공제회 이름이 앞에 붙은 운용사를 거른다. '공제회 자산운용본부'처럼 부서가 붙은 이름과 성장금융, 한국벤처투자는 아님
 const ctAm = (c) => /자산운용(?!(사업|전략|기획|지원)?(본부|부문|부$|\d*부$|팀|실|그룹))|투자운용(?!(사업|전략|기획|지원)?(본부|부문|부$|\d*부$|팀|실|그룹))|투신운용|투자신탁|투자자문|투자일임|assetmanagement/.test(c) && !/성장금융|한국벤처투자/.test(c);
-// 회사, 부서, 직함으로 분류 하나를 고른다. 위에서부터 먼저 맞는 것
+const CT_CENTRAL = /(신협|신용협동조합|농협|농업협동조합|수협|수산업협동조합|새마을금고|산림조합|저축은행|중소기업)중앙회/;
+// 회사, 부서, 직함으로 분류 하나를 고른다(회사 분류표에 없을 때의 글자 규칙). 위에서부터 먼저 맞는 것
 function ctCat(p, org) {
   const c = ctCo(p.company).replace(/&/g, ''), cRaw = ctStr(p.company).toLowerCase().replace(/\s+/g, ''), job = `${ctStr(p.dept)} ${ctStr(p.title)}`, am = ctAm(c);
   if (!c) return 'etc';
@@ -52,15 +73,84 @@ function ctCat(p, org) {
   if (sec) return CT_IPO_DEPT.test(job.replace(/\s+/g, ' ')) || CT_IPO_DEPT.test(cRaw.replace(/^.*?증권/, '')) ? 'ipo' : 'sec';
   if (/회계법인|법무법인|법률사무소|세무|감정평가|감정원|특허법인|특허법률|노무법인|관세법인|법무사|변호사|회계사|김앤장|kimchang|pwc|kpmg|deloitte|딜로이트|어니스트앤영|lawfirm|accounting|llp$/.test(c) || /^ey(한영)?$/.test(c)) return 'pro';
   if (/신문|일보|뉴스|방송|미디어데일리|매거진|매일경제|한국경제$|머니투데이|이데일리|서울경제|아시아경제|파이낸셜|더벨|thebell|기자/.test(c) || /기자$/.test(ctStr(p.title))) return 'etc';
-  if (/한국은행|은행연합회|금융위원회|금융감독원|거래소|금융투자협회|예탁결제원|벤처캐피탈협회|벤처기업협회|생명보험협회|손해보험협회/.test(c)) return 'gov';
+  if (/한국은행|금융위원회|금융감독원|거래소|예탁결제원|협회(?!장)|연합회|연수원|교육원|보험개발원|금융결제원|(보험|금융|은행)연구원/.test(c)) return 'gov'; // 이름에 은행이나 보험이 있어도 출자하는 곳이 아님
   if (!am && (org?.group === 'lp' || /한국벤처투자|모태펀드|성장금융|성장펀드/.test(c))) return 'lp';
   if (CT_PE_CO.test(c) || CT_PE_CO.test(cRaw) || /(^|[^a-z])pe$/.test(cRaw) || (!/은행|보험|생명|화재|캐피탈|공제회/.test(c) && /(^|[^a-z])pe([^a-z]|$)|사모투자|프라이빗|바이아웃/i.test(job) && /투자|인베스트|파트너스|자산운용|캐피탈|invest|partners|capital/.test(c))) return 'pe';
   if (/벤처투자|벤처스|벤처캐피|벤처파트너|ventures?|인베스트|invest|창업투자|창투|기술투자|투자파트너스|액셀러레이|엑셀러레이|accelerator|인큐베이|신기술금융/.test(c)) return 'vc';
-  if (!am && /국민연금|연금공단|사학연금|공무원연금|공제회|공제조합|새마을금고|신협|농협|수협|은행|금융지주|금융그룹|생명(?!과학|공학|연구|윤리|자원|의료|나눔)|화재|손해보험|손보$|보험|캐피탈|카드$|증권금융|우정사업본부|한국투자공사|교직원|신용보증기금|기술보증기금|무역보험|bank$|insurance/.test(c)) return 'lp';
+  if (!am) {
+    if (CT_CENTRAL.test(c)) return 'lp';
+    if (/저축은행|보험대리|보험중개|보험서비스/.test(c)) return 'fin';
+    if (/국민연금|연금공단|사학연금|공무원연금|공제회|공제조합|은행|생명(?!과학|공학|연구|윤리|자원|의료|나눔)|화재|손해보험|손보$|보험|증권금융|우정사업본부|한국투자공사|교직원|신용보증기금|기술보증기금|bank$|insurance/.test(c)) return 'lp';
+    if (/신협|신용협동조합|농협|축협|수협|농업협동조합|축산업협동조합|새마을금고|캐피탈|카드$|할부금융|팩토링|(오토|산업|금융)리스$|대부(업|중개|금융)?$|금융지주|금융그룹|핀테크/.test(c)) return 'fin'; // 캐피탈은 이름만으로 LP로 보지 않는다(회사 분류표가 정함)
+  }
   if (/파트너스|partners|capital/.test(c) && /심사역|투자|파트너|invest|partner|운용/i.test(job)) return 'vc';
   if (/(기획재정|산업통상자원|산업통상|중소벤처기업|과학기술정보통신|국토교통|국방|보건복지|환경|외교|통일|행정안전|고용노동|해양수산|농림축산식품|문화체육관광|교육|법무)부|위원회|진흥원|공단|공사$|협회|연구원|연구소$|시청|도청|구청|군청|[가-힣]{2,}청$|테크노파크|혁신센터|대학교|대학원|재단|국회|대사관|법원|코트라|kotra|학회|university|항공우주청/.test(c)) return 'gov';
-  if (am) return 'etc';
+  if (am) return 'am';
   return 'corp';
+}
+
+// 분류표에 없는 회사의 세부 유형(글자 규칙). 기업의 업종은 이름으로 알 수 없어 비운다
+const CT_ORGK = { 연기금: '연기금과 공제회', 공제회: '연기금과 공제회', 은행: '은행', 보험: '보험', 캐피탈: '캐피탈', 정책기관: '정책기관' };
+function ctSub(cat, company, org) {
+  const c = ctCo(company), pick = (a, z) => (a.find(([re]) => re.test(c)) || [0, z])[1];
+  if (cat === 'lp') return (org?.group === 'lp' && CT_ORGK[org.kind]) || pick([[CT_CENTRAL, '상호금융 중앙회'], [/벤처투자|모태|성장금융|성장펀드|보증기금|무역보험|투자공사|증권금융/, '정책기관'], [/연금|공제|교직원|우정사업/, '연기금과 공제회'], [/은행|bank/, '은행'], [/생명|화재|손보|보험|insurance/, '보험'], [/캐피탈/, '캐피탈']], '지주와 기타');
+  if (cat === 'vc') return pick([[/신기술|기술금융/, '신기술금융사'], [/액셀러|엑셀러|accelerator|인큐베이/, '액셀러레이터']], '벤처캐피탈');
+  if (cat === 'pe') return 'PEF 운용사';
+  if (cat === 'am') return pick([[/자문|일임/, '투자자문사'], [/부동산|리츠/, '부동산 운용사']], '자산운용사');
+  if (cat === 'fin') return pick([[/저축은행/, '저축은행'], [/보험/, '보험 대리점'], [/금융지주|금융그룹/, '기타'], [/신협|협동조합|농협|축협|수협|새마을금고/, '지역 조합과 금고'], [/카드/, '카드'], [/핀테크/, '핀테크'], [/캐피탈|할부|팩토링|리스|대부/, '할부와 대부']], '기타');
+  if (cat === 'pro') return pick([[/회계|pwc|kpmg|딜로이트|deloitte|어니스트|^ey|accounting/, '회계'], [/세무/, '세무'], [/감정/, '감정평가'], [/특허|노무|관세/, '특허와 노무'], [/법무|법률|변호사|김앤장|kimchang|lawfirm|llp/, '법률']], '경영 컨설팅과 M&A 자문');
+  if (cat === 'gov') return pick([[/대학|연구원|연구소|학회|university/, '대학과 연구소'], [/협회|연합회|연수원|교육원/, '협회와 교육기관'], [/테크노파크|혁신센터|진흥원|창업/, '창업지원기관'], [/부$|위원회|청$|국회|법원|대사관/, '정부']], '공공기관');
+  return cat === 'etc' ? (/신문|일보|뉴스|방송|매거진|경제$|머니투데이|이데일리|파이낸셜|더벨|thebell/.test(c) ? '언론' : '기타') : '';
+}
+// 부서와 직함으로 담당 업무 하나. 부서가 비어 알 수 없으면 unk
+const CT_IB = /(^|[^a-z])c?ib([^a-z]|$)|기업금융|투자금융|인수금융|구조화|프로젝트금융|부동산금융|커버리지|m&a|dcm|채권발행|신디케/i, CT_INV = /(^|[^a-z])(pi|pe|vc)([^a-z]|$)|자기자본|고유자산|신기술|벤처|직접투자|대체투자|투자조합|심사역/i;
+function ctRole(cat, p) {
+  const job = ctJob(p), g = ctG(cat);
+  if (g === 'sec') return cat === 'ipo' ? 'ipo' : CT_INV.test(job) ? 'inv' : CT_IB.test(job) ? 'ib' : /리서치|애널리스트|투자전략/.test(job) ? 'rs' : /지점|(^|[^a-z])(pb|wm)([^a-z]|$)|리테일|자산관리|영업점|센터/i.test(job) ? 'wm' : p.dept ? 'other' : 'unk';
+  if (g !== 'lp' && g !== 'fin') return '';
+  return CT_INV.test(job) || CT_IB.test(job) || /출자|투자(?!자|상품|권유|정보|전략|지원|컨설팅)|(자금|자산|기금|증권)운용|펀드/.test(job) ? 'inv' : p.dept ? 'other' : 'unk';
+}
+/* 사람 하나의 분류 {cat, sub, biz, role}. 순서: 회사 분류표의 같은 직무(co[k].jobs) > 회사 분류표(co[k]) > 글자 규칙. 사용자가 정한 것은 ctSet이 지킨다.
+   co = {ctCo(회사): {cat, sub, biz, what, conf, roles: {직무 글자: role}, jobs: {직무 글자: {cat, sub}}, by}}. 회사 명단은 개인 파일에만 두고 이 코드에는 넣지 않는다 */
+const ctSq = (x) => ctStr(x).replace(/\s+/g, ''), ctAt = (m, job) => { const k = ctSq(job); const e = Object.entries(m || {}).find(([j]) => ctSq(j) === k); return e && e[1]; };
+function ctClass(p, co, org) {
+  const e = co?.[ctCo(p.company)], ok = e && CT_NAME[e.cat], job = ctJob(p), j = ok && ctAt(e.jobs, job);
+  if (j && CT_NAME[j.cat]) return { cat: j.cat, sub: j.sub || ctSub(j.cat, '', null), biz: j.cat === 'corp' ? j.biz || e.biz || '' : '', role: ctRoles(j.cat) ? (ctG(j.cat) === 'sec' ? ctRole(j.cat, p) : 'inv') : '' };
+  let cat = ok ? e.cat : ctCat(p, org), sub = ok ? e.sub || '' : ctSub(cat, p.company, org), biz = ok && cat === 'corp' ? e.biz || '' : '';
+  if (cat === 'am' && /(^|[^a-z])pe([^a-z]|$)|사모투자|프라이빗에쿼티/i.test(job)) return { cat: 'pe', sub: 'PEF 운용사', biz: '', role: '' }; // 운용사의 PE 부서
+  if (cat === 'corp' && /대체투자|자금운용|출자/.test(p.dept || '')) return { cat: 'lp', sub: '지주와 기타', biz: '', role: 'inv' }; // 일반 기업의 출자 부서
+  let role = ok && ctRoles(cat) ? ctAt(e.roles, job) || (p.dept && Object.entries(e.roles || {}).find(([x]) => ctSq(x).startsWith(ctSq(p.dept)))?.[1]) : '';
+  if (ctG(cat) === 'sec') {
+    if (!role && ok) role = CT_IPO_DEPT.test(job) ? 'ipo' : '';
+    if (ok) cat = role === 'ipo' ? 'ipo' : 'sec';
+  } else if (role) role = role === 'ipo' || role === 'ib' ? 'inv' : role === 'wm' || role === 'rs' ? 'other' : role;
+  if (!ctRoles(cat)?.[role]) role = ctRole(cat, p);
+  return { cat, sub: ctG(cat) === 'sec' ? '' : sub, biz, role };
+}
+// 사람에게 분류를 적는다. 사용자가 정한 분류(catBy), 세부 유형과 업종(subBy), 담당 업무(roleBy)는 그대로 둔다
+function ctSet(p, co, orgs) {
+  const o = ctOrgFind(p.company, orgs), c = ctClass(p, co, o); p.orgKey = o?.key || '';
+  const put = (k, v) => { if (v) p[k] = v; else delete p[k]; };
+  if (p.catBy !== 'user') { p.cat = c.cat; if (p.subBy !== 'user') { put('sub', c.sub); put('biz', c.biz); } if (p.roleBy !== 'user') put('role', c.role); return p; }
+  const same = ctG(c.cat) === ctG(p.cat), e = co?.[ctCo(p.company)], eSame = e && ctG(e.cat) === ctG(p.cat);
+  if (p.subBy !== 'user') { put('sub', same ? c.sub : eSame ? e.sub : ctSub(p.cat, p.company, o)); put('biz', p.cat === 'corp' ? (same ? c.biz : eSame ? e.biz : '') : ''); }
+  if (p.cat === 'ipo') p.role = 'ipo'; else if (p.roleBy !== 'user') put('role', !ctRoles(p.cat) ? '' : p.cat === 'sec' ? (c.role === 'ipo' ? 'other' : same ? c.role : ctRole('sec', p)) : same ? c.role : ctRole(p.cat, p));
+  return p;
+}
+const ctReclass = (d, orgs) => { d.people.forEach((p) => ctSet(p, d.co, orgs)); return d; };
+// 상세 창에서 손으로 고친 것 하나: cat, sub, biz, role 가운데 준 것만
+function ctPin(d, id, v, orgs, at) {
+  const p = d.people.find((x) => x.id === id); if (!p) return;
+  if (v.cat) { p.cat = v.cat; p.catBy = 'user'; delete p.subBy; delete p.roleBy; }
+  if (v.sub != null || v.biz != null) { p.catBy = 'user'; p.subBy = 'user'; if (v.sub != null) p.sub = v.sub; if (v.biz != null) p.biz = v.biz; }
+  if (v.role) { if (ctG(p.cat) === 'sec') { p.cat = v.role === 'ipo' ? 'ipo' : 'sec'; p.catBy = 'user'; } p.role = v.role; p.roleBy = 'user'; }
+  p.updatedAt = at; ctSet(p, d.co, orgs);
+}
+// 이 사람의 분류를 회사 전체에 적용한다. co에 by: user로 적어 자동 갱신이 덮지 않는다. 증권사 안에서 사람마다 정한 IPO와 기타, 담당 업무는 그대로
+function ctPinCo(d, id, orgs, at) {
+  const p = d.people.find((x) => x.id === id), k = p && ctCo(p.company); if (!k) return;
+  const cat = ctG(p.cat); d.co[k] = { ...(d.co[k] || {}), cat, sub: p.sub || '', biz: p.biz || '', by: 'user' }; delete d.co[k].jobs;
+  d.people.forEach((x) => { if (ctCo(x.company) !== k) return; if (!(cat === 'sec' && ctG(x.cat) === 'sec')) { x.catBy = 'auto'; delete x.subBy; } x.updatedAt = at; ctSet(x, d.co, orgs); });
 }
 
 /* ---------- 기관 맞추기 ---------- */
@@ -135,6 +225,7 @@ function ctMerge(d, rows, { src = 'remember', orgs = [], now = new Date().toISOS
           (p.prev ||= []).unshift({ company: p.company, dept: p.dept || '', title: p.title || '', tel: p.tel || '', fax: p.fax || '', addr: p.addr || '', until: p.cardAt || '' });
           for (const f of ['dept', 'title', 'tel', 'fax', 'addr']) { p[f] = ''; if (p.edited) delete p.edited[f]; }
           if (p.edited) delete p.edited.company;
+          delete p.subBy; delete p.roleBy;
           p.prev = p.prev.filter((x) => ctCo(x.company) !== ctCo(r.company));
         }
         for (const f of CT_F) if (r[f] && (!old || !p[f]) && r[f] !== p[f]) { p[f] = r[f]; if (p.edited) delete p.edited[f]; }
@@ -144,8 +235,7 @@ function ctMerge(d, rows, { src = 'remember', orgs = [], now = new Date().toISOS
       if (p.prev && !p.prev.length) delete p.prev;
       if (!p.memo && r.memo) p.memo = r.memo;
     }
-    const o = ctOrgFind(p.company, orgs); p.orgKey = o?.key || '';
-    if (p.catBy !== 'user') p.cat = ctCat(p, o);
+    ctSet(p, d.co, orgs);
     add(p); seen.add(p);
   }
   const ups = [...before].filter(([p, [k]]) => key(p) !== k);
@@ -251,15 +341,17 @@ async function ctReadFile(file) {
 
 /* ---------- 공유: 대표님 두 분이 보는 사람 ---------- */
 const ctShown = (p, share) => (typeof p.sh === 'boolean' ? p.sh : !!({ ...CT_SHARE0, ...share })[p.cat]);
-const ctTeamOf = (d) => d.people.filter((p) => ctShown(p, d.share)).map((p) => { const x = { id: p.id }; CT_F.forEach((f) => { x[f] = p[f] || ''; }); x.cardAt = p.cardAt || ''; x.cat = p.cat; return x; });
+const ctTeamOf = (d) => d.people.filter((p) => ctShown(p, d.share)).map((p) => { const x = { id: p.id }; CT_F.forEach((f) => { x[f] = p[f] || ''; }); x.cardAt = p.cardAt || ''; x.cat = p.cat; for (const f of ['sub', 'biz', 'role']) if (p[f]) x[f] = p[f]; return x; });
 const ctShownN = (d) => d.people.reduce((n, p) => n + (ctShown(p, d.share) ? 1 : 0), 0);
 
 // 읽은 파일을 화면이 쓰는 모양으로
 function ctNorm(j) {
   const d = j && typeof j === 'object' && !Array.isArray(j) ? j : {};
-  d.v = 1; d.imports = Array.isArray(d.imports) ? d.imports : []; d.share = { ...CT_SHARE0, ...(d.share || {}) };
+  const sh = d.share || {}; d.v = 1; d.imports = Array.isArray(d.imports) ? d.imports : [];
+  d.share = { ...CT_SHARE0, ...(sh.etc === true ? { am: true, fin: true } : {}), ...sh }; // 자산운용과 그 밖의 금융은 기타에서 갈라져 나와, 기타를 켜 두었으면 이어받는다
+  d.co = d.co && typeof d.co === 'object' && !Array.isArray(d.co) ? d.co : {};
   d.people = (Array.isArray(d.people) ? d.people : []).filter((p) => p && p.id && p.name);
-  d.people.forEach((p) => { if (!CT_NAME[p.cat]) p.cat = 'etc'; if (p.cat === 'lp' && p.catBy === 'auto' && ctAm(ctCo(p.company))) p.cat = ctCat(p); }); // 예전 규칙으로 LP가 된 운용사. 직접 고른 LP는 그대로
+  d.people.forEach((p) => { if (!CT_NAME[p.cat]) p.cat = 'etc'; });
   d.gone = (Array.isArray(d.gone) ? d.gone : []).filter((g) => g && g.id && g.name);
   return d;
 }
@@ -282,7 +374,7 @@ function ctLoad() {
       const src = mine ? a : t;
       CT.d = src.text ? ctNorm(ctJson(src.text)) : mine ? null : ctNorm({});
       CT.ver = mine ? a.version : null; CT.team = { ver: t.version, text: t.text }; CT.err = ''; CT.at = Date.now();
-      CT.d?.people.forEach((p) => { p.orgKey = ctOrgFind(p.company, CT.org)?.key || ''; });
+      if (mine && CT.d) ctReclass(CT.d, CT.org); else CT.d?.people.forEach((p) => { p.orgKey = ctOrgFind(p.company, CT.org)?.key || ''; }); // 두 분 파일에는 분류가 이미 적혀 있다
       if (mine && CT.d && CT.team.ver) ctTeamSave(); // 지난번에 공유 목록 저장만 실패했으면 맞춘다(같으면 아무것도 안 함)
     } catch (e) { CT.err = e instanceof SyntaxError ? '연락처 파일을 읽을 수 없습니다' : e.message; }
   })().finally(() => { CT.load = null; });
@@ -301,7 +393,7 @@ async function ctFlush() {
         try { CT.ver = await STORE.writeText(CT_FILE, JSON.stringify(CT.d), CT.ver, 'application/json; charset=utf-8'); break; }
         catch (e) {
           if (e.status !== 409 || i >= 2) throw e;
-          const r = await STORE.readText(CT_FILE), d = ctNorm(ctJson(r.text)); // 다른 기기에서 먼저 고쳤으면 그 위에 다시 얹는다
+          const r = await STORE.readText(CT_FILE), d = ctReclass(ctNorm(ctJson(r.text)), CT.org); // 다른 기기에서 먼저 고쳤으면 그 위에 다시 얹는다
           CT.q.forEach((f) => f(d)); CT.d = d; CT.ver = r.version;
         }
       }
@@ -333,17 +425,24 @@ const ctJob = (p) => [p.dept, p.title].filter(Boolean).join(' ');
 const ctDay = (s) => (s ? s.replace(/-/g, '.') : '');
 const ctById = (id) => CT.d?.people.find((p) => p.id === id);
 const ctV = () => {
-  const g = viewGet('ct.g', 'all'), grp = CT_GROUPS.find((x) => x[0] === g) || CT_GROUPS[0];
-  return { g: grp[0], cats: grp[2], sub: viewGet('ct.sub', ''), q: viewGet('ct.q', ''), sort: viewGet('ct.sort', 'day'), org: ['sec', 'lp'].includes(grp[0]) && viewGet('ct.view', 'man') === 'org', know: viewGet('ct.know', '') };
+  const g = viewGet('ct.g', 'all'), grp = CT_GROUPS.find((x) => x[0] === g) || CT_GROUPS[0], k = grp[0];
+  let sub = viewGet('ct.sub', ''); if (k === 'corp' ? sub !== '-' && !CT_BIZ.includes(sub) : !CT_CHIP[k]?.some((c) => c[0] === sub)) sub = '';
+  return { g: k, cats: grp[2], sub, inv: k === 'lp' ? viewGet('ct.inv.lp', true) : k === 'sec' ? viewGet('ct.inv.sec', false) : false, q: viewGet('ct.q', ''), sort: viewGet('ct.sort', 'day'), org: ['sec', 'lp'].includes(k) && viewGet('ct.view', 'man') === 'org', know: viewGet('ct.know', '') };
 };
-// 분류 단추 아래 고르기: 증권사는 IPO와 기타, 부서가 비어 못 가린 사람
-const ctSubs = (v) => (v.g === 'sec' ? [['', '증권사 전체'], ['ipo', 'IPO'], ['sec', '기타'], ['nodept', '부서 없음']] : !v.cats ? [] : v.cats.length > 1 ? [['', '전체'], ...v.cats.map((c) => [c, CT_NAME[c]])] : []);
+const ctUnk = (p) => !p.role || p.role === 'unk', ctInv = (p) => ['inv', 'ib', 'ipo'].includes(p.role) || ctUnk(p); // 투자 부서만 볼 때 남는 사람. 부서를 모르는 사람도 남긴다
+// {a: 보이는 사람, hid: '투자 부서만'에 가려진 수, n: 세부 단추마다 수}
 function ctList(v) {
-  const q = ctNm(v.q), dg = /^[\d\s-]{4,}$/.test(v.q.trim()) ? ctDig(v.q) : '';
-  const a = CT.d.people.filter((p) => (!v.cats || v.cats.includes(p.cat)) && (!v.sub || (v.sub === 'nodept' ? p.cat === 'sec' && !p.dept : p.cat === v.sub))
-    && (!q || ctNm([p.name, p.company, p.dept, p.title, p.email].join('|')).includes(q) || (dg && (ctDig(p.mobile) + '|' + ctDig(p.tel)).includes(dg))));
+  const q = ctNm(v.q), dg = /^[\d\s-]{4,}$/.test(v.q.trim()) ? ctDig(v.q) : '', n = {}; let hid = 0;
+  const a = CT.d.people.filter((p) => {
+    if (v.cats && !v.cats.includes(p.cat)) return false;
+    const k = v.g === 'corp' ? p.biz || '-' : ctChip(v.g, p), see = !v.inv || ctInv(p); if (k && see) n[k] = (n[k] || 0) + 1;
+    if (v.sub && k !== v.sub) return false;
+    if (q && !ctNm([p.name, p.company, p.dept, p.title, p.email, ctType(p)].join('|')).includes(q) && !(dg && (ctDig(p.mobile) + '|' + ctDig(p.tel)).includes(dg))) return false;
+    if (!see) hid++; return see;
+  });
   const ko = (x, y) => String(x || '').localeCompare(String(y || ''), 'ko');
-  return a.sort(v.sort === 'name' ? (x, y) => ko(x.name, y.name) : v.sort === 'co' ? (x, y) => ko(ctCo(x.company) || '힣', ctCo(y.company) || '힣') || ko(x.name, y.name) : (x, y) => (y.cardAt || '').localeCompare(x.cardAt || '') || ko(x.name, y.name));
+  const by = v.sort === 'name' ? (x, y) => ko(x.name, y.name) : v.sort === 'co' ? (x, y) => ko(ctCo(x.company) || '힣', ctCo(y.company) || '힣') || ko(x.name, y.name) : (x, y) => (y.cardAt || '').localeCompare(x.cardAt || '') || ko(x.name, y.name);
+  return { a: a.sort(v.inv ? (x, y) => ctUnk(x) - ctUnk(y) || by(x, y) : by), hid, n };
 }
 
 function renderContacts(force) {
@@ -367,15 +466,19 @@ function ctDraw() {
   const sb = $('#ct-share'); if (sb) sb.hidden = !CT.d.people.length;
   const v = ctV(), n = {}; CT.d.people.forEach((p) => { n[p.cat] = (n[p.cat] || 0) + 1; });
   const cnt = (cats) => (cats ? cats.reduce((a, c) => a + (n[c] || 0), 0) : CT.d.people.length);
-  const subs = v.org ? [['', '기관 전체'], ['y', '아는 사람 있음'], ['n', '아는 사람 없음']] : ctSubs(v), sv = v.org ? v.know : v.sub;
+  const num = (x) => x.toLocaleString('ko-KR'), sn = CT_CHIP[v.g] || v.g === 'corp' ? ctList({ ...v, q: '', sub: '' }).n : {};
+  const subs = v.org ? [['', '기관 전체'], ['y', '아는 사람 있음'], ['n', '아는 사람 없음']] : v.g === 'corp' ? [['', '업종 전체'], ...[...CT_BIZ, '-'].filter((k) => sn[k] || k === v.sub).map((k) => [k, `${k === '-' ? '업종 모름' : k} ${num(sn[k] || 0)}`])] : [], sv = v.org ? v.know : v.sub;
+  const ord = CT_CHIP_ORD[v.g], chips = !CT_CHIP[v.g] || (v.org && v.g === 'sec') ? [] : (ord ? ord.map((k) => CT_CHIP[v.g].find((c) => c[0] === k)) : CT_CHIP[v.g]).filter(([k]) => sn[k] || k === v.sub || (v.org && k !== 'rest')); // 숫자는 data-n으로 그려 폰의 고른 조건 칩에 섞이지 않게
   host.innerHTML = `<div class="sub-row"><div class="deal-sub" role="tablist" aria-label="분류">${CT_GROUPS.map(([k, t, c]) => `<button type="button" role="tab" data-ct-g="${k}" aria-selected="${k === v.g}" class="${k === v.g ? 'on' : ''}">${t}<span class="ct-n">${cnt(c).toLocaleString('ko-KR')}</span></button>`).join('')}</div>
       ${['sec', 'lp'].includes(v.g) ? `<div class="seg" aria-label="보기">${[['man', '사람'], ['org', '기관']].map(([k, t]) => `<button type="button" data-ct-v="${k}" class="${(k === 'org') === v.org ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}</div>
     <section class="card ipo-page ct-card"><div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="ct-q" type="search" placeholder="${v.org ? '기관, 이름 검색' : '이름, 회사, 부서 검색'}" aria-label="연락처 검색" value="${esc(v.q)}" autocomplete="off"></div>
       ${subs.length ? `<select class="select" id="ct-sub" aria-label="나눠 보기">${subs.map(([k, t]) => `<option value="${k}" ${k === sv ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
       ${v.org ? '' : `<select class="select" id="ct-sort" aria-label="정렬">${[['day', '명함 받은 날 순'], ['name', '이름순'], ['co', '회사순']].map(([k, t]) => `<option value="${k}" ${k === v.sort ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</div>
+      ${chips.length ? `<div class="ipo-filter ct-chips"><div class="seg" aria-label="세부 유형">${[['', '전체'], ...chips].map(([k, t]) => `<button type="button" data-ct-s="${k}" class="${k === v.sub ? 'on' : ''}"${v.org ? '' : ` data-n="${num(k ? sn[k] || 0 : Object.values(sn).reduce((x, y) => x + y, 0))}"`}>${t}</button>`).join('')}</div></div>` : ''}
       <div id="ct-list"></div></section>`;
   host.querySelectorAll('[data-ct-g]').forEach((b) => b.addEventListener('click', () => { viewSet('ct.g', b.dataset.ctG); viewSet('ct.sub', ''); viewSet('ct.know', ''); CT.sel.clear(); ctDraw(); segFit(host.querySelector('.deal-sub')); host.querySelector('.deal-sub .on')?.focus({ preventScroll: true }); }));
   host.querySelectorAll('[data-ct-v]').forEach((b) => b.addEventListener('click', () => { viewSet('ct.view', b.dataset.ctV); CT.sel.clear(); ctDraw(); }));
+  host.querySelectorAll('[data-ct-s]').forEach((b) => b.addEventListener('click', () => { viewSet('ct.sub', b.dataset.ctS); CT.sel.clear(); host.querySelectorAll('[data-ct-s]').forEach((x) => x.classList.toggle('on', x === b)); ctListDraw(); }));
   let t = 0; $('#ct-q').addEventListener('input', (e) => { viewSet('ct.q', e.target.value); clearTimeout(t); t = setTimeout(ctListDraw, 120); });
   $('#ct-sub')?.addEventListener('change', (e) => { viewSet(v.org ? 'ct.know' : 'ct.sub', e.target.value); ctListDraw(); });
   $('#ct-sort')?.addEventListener('change', (e) => { viewSet('ct.sort', e.target.value); ctListDraw(); });
@@ -384,24 +487,29 @@ function ctDraw() {
 function ctListDraw() {
   const el = $('#ct-list'); if (!el || !CT.d) return;
   const v = ctV(); if (v.org) { ctOrgDraw(el, v); return; }
-  const a = ctList(v), sig = JSON.stringify([v, isMobile()]), mob = isMobile(), mine = G.isOwner, pick = mine && (!mob || CT.pick);
+  const { a, hid } = ctList(v), sig = JSON.stringify([v, isMobile()]), mob = isMobile(), mine = G.isOwner, pick = mine && (!mob || CT.pick);
   const ids = new Set(a.map((p) => p.id)); CT.sel.forEach((i) => { if (!ids.has(i)) CT.sel.delete(i); }); // 안 보이는 사람이 골라진 채 바뀌지 않게
   const ck = (p) => (pick ? `<input type="checkbox" class="check" data-ct-ck="${esc(p.id)}" aria-label="${esc(p.name)} 선택" ${CT.sel.has(p.id) ? 'checked' : ''}>` : '');
   const row = mob
-    ? (p) => `<li class="ct-li click" data-ct="${esc(p.id)}">${ck(p)}<div class="ct-t"><div class="l1"><b>${esc(p.name)}</b><span>${esc(p.title || '')}</span></div><div class="l2">${esc([p.company, p.dept].filter(Boolean).join(' ') || CT_NAME[p.cat])}</div></div>${p.mobile || p.tel ? `<a class="iconbtn ct-call" href="tel:${esc((p.mobile || p.tel).replace(/[^\d+]/g, ''))}" aria-label="${esc(p.name)} 전화">${CT_TEL}</a>` : ''}</li>`
-    : (p) => `<tr class="row" data-ct="${esc(p.id)}">${pick ? `<td class="ck">${ck(p)}</td>` : ''}<td><span class="name">${esc(p.name)}</span></td><td>${esc(p.company)}</td><td>${esc(ctJob(p))}</td><td class="num">${esc(p.mobile)}</td><td class="ml">${ctMailA(p)}</td><td class="num">${ctDay(p.cardAt)}</td></tr>`;
-  const head = `<div class="ct-bar"><span class="ct-cnt"><b>${a.length.toLocaleString('ko-KR')}</b>명</span>${mine && mob && a.length ? `<button type="button" class="btn sm" id="ct-pick">${CT.pick ? '선택 끝내기' : '선택'}</button>` : ''}</div><div id="ct-bulk"></div>`;
-  const none = `<div class="empty">${v.q || v.sub ? '조건에 맞는 사람 없음' : '연락처 없음'}</div>`;
+    ? (p) => `<li class="ct-li click" data-ct="${esc(p.id)}">${ck(p)}<div class="ct-t"><div class="l1"><b>${esc(p.name)}</b><span>${esc(p.title || '')}</span><em>${esc(ctType(p))}</em></div><div class="l2">${esc([p.company, p.dept].filter(Boolean).join(' ') || CT_NAME[p.cat])}</div></div>${p.mobile || p.tel ? `<a class="iconbtn ct-call" href="tel:${esc((p.mobile || p.tel).replace(/[^\d+]/g, ''))}" aria-label="${esc(p.name)} 전화">${CT_TEL}</a>` : ''}</li>`
+    : (p) => `<tr class="row" data-ct="${esc(p.id)}">${pick ? `<td class="ck">${ck(p)}</td>` : ''}<td><span class="name">${esc(p.name)}</span></td><td>${esc(p.company)}</td><td>${esc(ctType(p))}</td><td>${esc(ctJob(p))}</td><td class="num">${esc(p.mobile)}</td><td class="ml">${ctMailA(p)}</td><td class="num">${ctDay(p.cardAt)}</td></tr>`;
+  const head = `<div class="ct-bar"><span class="ct-cnt"><b>${a.length.toLocaleString('ko-KR')}</b>명${hid ? `, 다른 부서 <b>${hid.toLocaleString('ko-KR')}</b>명 가림` : ''}</span><span class="sp"></span>${ctInvBtn(v)}${mine && mob && a.length ? `<button type="button" class="btn sm" id="ct-pick">${CT.pick ? '선택 끝내기' : '선택'}</button>` : ''}</div><div id="ct-bulk"></div>`;
+  const none = `<div class="empty">${v.q || v.sub || hid ? '조건에 맞는 사람 없음' : '연락처 없음'}</div>`;
   el.innerHTML = head + (!a.length ? none : mob ? `${pick ? `<label class="ct-all"><input type="checkbox" class="check" id="ct-all">모두 선택</label>` : ''}<ul class="ct-ul">${moreList('contacts', a, row, { sig })}</ul>`
-    : `<table class="tbl ct-tbl${pick ? ' pk' : ''}"><colgroup>${pick ? '<col class="c0">' : ''}<col class="c1"><col><col><col class="c4"><col><col class="c6"></colgroup><thead><tr>${pick ? '<th class="ck"><input type="checkbox" class="check" id="ct-all" aria-label="모두 선택"></th>' : ''}<th>이름</th><th>회사</th><th>부서와 직함</th><th>휴대폰</th><th>이메일</th><th>명함 받은 날</th></tr></thead><tbody>${moreList('contacts', a, row, { sig, tr: pick ? 7 : 6 })}</tbody></table>`);
+    : `<table class="tbl ct-tbl${pick ? ' pk' : ''}"><colgroup>${pick ? '<col class="c0">' : ''}<col class="c1"><col><col class="c3"><col><col class="c4"><col class="c5"><col class="c6"></colgroup><thead><tr>${pick ? '<th class="ck"><input type="checkbox" class="check" id="ct-all" aria-label="모두 선택"></th>' : ''}<th>이름</th><th>회사</th><th>${v.g === 'corp' ? '업종' : '유형'}</th><th>부서와 직함</th><th>휴대폰</th><th class="ml">이메일</th><th>명함 받은 날</th></tr></thead><tbody>${moreList('contacts', a, row, { sig, tr: pick ? 8 : 7 })}</tbody></table>`);
   $('#ct-pick')?.addEventListener('click', () => { CT.pick = !CT.pick; CT.sel.clear(); ctListDraw(); });
   $('#ct-all')?.addEventListener('change', (e) => { CT.sel = new Set(e.target.checked ? a.map((p) => p.id) : []); el.querySelectorAll('[data-ct-ck]').forEach((c) => { c.checked = e.target.checked; }); ctBulkDraw(); });
-  ctBulkDraw();
+  ctInvBind(el); ctBulkDraw();
 }
+// '투자 부서만' 켜고 끄기(증권사, LP). 켠 상태는 묶음마다 기억
+const ctInvBtn = (v) => (v.g === 'lp' || (v.g === 'sec' && !v.org) ? `<button type="button" class="btn sm ct-inv${v.inv ? ' on' : ''}" aria-pressed="${!!v.inv}">투자 부서만</button>` : '');
+const ctInvBind = (el) => el.querySelector('.ct-inv')?.addEventListener('click', () => { const v = ctV(); viewSet(`ct.inv.${v.g}`, !v.inv); CT.sel.clear(); ctDraw(); $('.ct-inv')?.focus({ preventScroll: true }); });
+// 분류를 바꾸기 전 값과 되돌리기
+const CT_K = ['cat', 'catBy', 'sub', 'subBy', 'biz', 'role', 'roleBy'], ctKeep = (p) => Object.fromEntries(CT_K.filter((k) => k in p).map((k) => [k, p[k]])), ctBack = (p, w) => { CT_K.forEach((k) => { delete p[k]; }); Object.assign(p, w); };
 // 고른 사람들의 분류를 한꺼번에 바꾸는 줄. 바꾸기 전에 두 분께 보이는 사람 수를 보여 준다
 function ctBulkDraw() {
   const el = $('#ct-bulk'); if (!el) return;
-  const all = $('#ct-all'), n = CT.sel.size, tot = all ? ctList(ctV()).length : 0;
+  const all = $('#ct-all'), n = CT.sel.size, tot = all ? ctList(ctV()).a.length : 0;
   if (all) { all.checked = n > 0 && n === tot; all.indeterminate = n > 0 && n < tot; }
   if (!n) { el.innerHTML = ''; return; }
   if (el.firstChild) { el.querySelector('b').textContent = n.toLocaleString('ko-KR'); el._n(); return; }
@@ -410,39 +518,42 @@ function ctBulkDraw() {
   el._n = () => { b.disabled = !s.value; el.querySelector('.ct-see').textContent = s.value ? `두 분께 보이는 사람 ${CT.d.people.reduce((k, p) => k + (ctShown(CT.sel.has(p.id) ? { ...p, cat: s.value } : p, CT.d.share) ? 1 : 0), 0).toLocaleString('ko-KR')}명` : ''; };
   s.addEventListener('change', el._n);
   b.addEventListener('click', () => {
-    const ids = new Set(CT.sel), cat = s.value, was = new Map(CT.d.people.filter((p) => ids.has(p.id)).map((p) => [p.id, [p.cat, p.catBy]])), at = new Date().toISOString();
-    ctCommit((d) => d.people.forEach((p) => { if (ids.has(p.id)) { p.cat = cat; p.catBy = 'user'; p.updatedAt = at; } }));
+    const ids = new Set(CT.sel), cat = s.value, was = new Map(CT.d.people.filter((p) => ids.has(p.id)).map((p) => [p.id, ctKeep(p)])), at = new Date().toISOString();
+    ctCommit((d) => ids.forEach((i) => ctPin(d, i, { cat }, CT.org, at)));
     CT.sel.clear(); CT.pick = false; ctDraw();
-    toast(`${ids.size.toLocaleString('ko-KR')}명의 분류를 바꿨습니다`, { action: '되돌리기', onAction: () => { ctCommit((d) => d.people.forEach((p) => { const w = was.get(p.id); if (w) [p.cat, p.catBy] = w; })); ctDraw(); } });
+    toast(`${ids.size.toLocaleString('ko-KR')}명의 분류를 바꿨습니다`, { action: '되돌리기', onAction: () => { ctCommit((d) => d.people.forEach((p) => { const w = was.get(p.id); if (w) ctBack(p, w); })); ctDraw(); } });
   });
 }
 
 /* ---------- 기관별 보기: 기관마다 아는 사람이 있는지 ---------- */
-function ctOrgRows(g) {
-  const main = g === 'sec' ? 'ipo' : 'lp', rows = new Map();
-  CT.org.filter((o) => o.group === (g === 'sec' ? 'ipo' : 'lp')).forEach((o) => rows.set(o.key, { k: o.key, name: o.name, o, ppl: [], etc: [] }));
+const ctOrgRows = (v) => {
+  const g = v.g, sec = g === 'sec', rows = new Map(), lab = Object.fromEntries(CT_CHIP.lp.map((c) => [c[0], c[1]]));
+  CT.org.filter((o) => o.group === (sec ? 'ipo' : 'lp')).forEach((o) => { const e = CT.d.co[ctCo(o.name)]; if (e && ctG(e.cat) !== g) return; rows.set(o.key, { k: o.key, name: o.name, o, ppl: [], etc: [], t: sec ? '' : ctChip('lp', { sub: e?.sub || ctSub('lp', o.name, o) }) }); }); // 분류표에서 LP가 아니라고 확인된 곳은 뺀다
   for (const p of CT.d.people) {
-    if (p.cat !== main && !(g === 'sec' && p.cat === 'sec')) continue;
+    if (ctG(p.cat) !== g) continue;
     const k = rows.has(p.orgKey) ? p.orgKey : `c:${ctCo(p.company)}`; if (k === 'c:') continue;
-    if (!rows.has(k)) rows.set(k, { k, name: p.company, o: null, ppl: [], etc: [] });
-    rows.get(k)[p.cat === main ? 'ppl' : 'etc'].push(p);
+    if (!rows.has(k)) rows.set(k, { k, name: p.company, o: null, ppl: [], etc: [], t: sec ? '' : ctChip('lp', p) });
+    rows.get(k)[(sec ? p.cat === 'ipo' : !v.inv || ctInv(p)) ? 'ppl' : 'etc'].push(p);
   }
-  const day = (a, b) => (b.cardAt || '').localeCompare(a.cardAt || '');
-  return [...rows.values()].map((r) => { r.ppl.sort(day); r.etc.sort(day); return r; }).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-}
+  const day = (a, b) => (b.cardAt || '').localeCompare(a.cardAt || ''), at = (r) => CT_CHIP.lp.findIndex((c) => c[0] === r.t);
+  return [...rows.values()].map((r) => { r.ppl.sort(day); r.etc.sort(day); r.tn = lab[r.t] || ''; return r; }).sort((a, b) => at(a) - at(b) || a.name.localeCompare(b.name, 'ko'));
+};
 const ctWho = (r) => (r.ppl.length ? `${esc(r.ppl.slice(0, 2).map((p) => p.name).join(', '))}${r.ppl.length > 2 ? ` 외 ${r.ppl.length - 2}명` : ''}` : `<span class="ct-none">없음${r.etc.length ? `, 다른 부서 ${r.etc.length}명` : ''}</span>`);
 function ctOrgDraw(el, v) {
-  const q = ctNm(v.q), all = ctOrgRows(v.g), mob = isMobile();
-  const a = all.filter((r) => (!v.know || (v.know === 'y') === !!r.ppl.length) && (!q || ctNm([r.name, ...(Array.isArray(r.o?.alias) ? r.o.alias : []), r.o?.dept, ...r.ppl.concat(r.etc).map((p) => p.name)].join('|')).includes(q)));
+  const q = ctNm(v.q), all = ctOrgRows(v), mob = isMobile();
+  const a = all.filter((r) => (!v.sub || v.g === 'sec' || r.t === v.sub) && (!v.know || (v.know === 'y') === !!r.ppl.length) && (!q || ctNm([r.name, ...(Array.isArray(r.o?.alias) ? r.o.alias : []), r.o?.dept, ...r.ppl.concat(r.etc).map((p) => p.name)].join('|')).includes(q)));
+  const list = []; a.forEach((r, i) => { if (v.g === 'lp' && r.t !== a[i - 1]?.t) { const g = a.filter((x) => x.t === r.t); list.push({ h: r.tn, n: g.length, y: g.filter((x) => x.ppl.length).length }); } list.push(r); }); // 세부 유형마다 머리줄
+  const hd = (r) => `<b>${r.h}</b> ${r.n}곳, 아는 사람 있음 ${r.y}곳`;
   const row = mob
-    ? (r) => `<li class="ct-li click" data-ct-org="${esc(r.k)}"><div class="ct-t"><div class="l1"><b>${esc(r.name)}</b><span>${esc(r.o?.kind || '')}</span></div><div class="l2">${ctWho(r)}</div></div>${r.o?.tel ? `<a class="iconbtn ct-call" href="tel:${esc(ctStr(r.o.tel).replace(/[^\d+]/g, ''))}" aria-label="${esc(r.name)} 대표번호 전화">${CT_TEL}</a>` : ''}</li>`
-    : (r) => `<tr class="row" data-ct-org="${esc(r.k)}"><td><span class="name">${esc(r.name)}</span></td><td>${esc(r.o?.kind || '')}</td><td>${esc(r.o?.dept || '')}</td><td class="num">${esc(r.o?.tel || '')}</td><td>${ctWho(r)}</td><td class="num">${ctDay(r.ppl[0]?.cardAt)}</td></tr>`;
+    ? (r) => r.h ? `<li class="ct-gh">${hd(r)}</li>` : `<li class="ct-li click" data-ct-org="${esc(r.k)}"><div class="ct-t"><div class="l1"><b>${esc(r.name)}</b><span>${esc(r.o?.kind || r.tn)}</span></div><div class="l2">${ctWho(r)}</div></div>${r.o?.tel ? `<a class="iconbtn ct-call" href="tel:${esc(ctStr(r.o.tel).replace(/[^\d+]/g, ''))}" aria-label="${esc(r.name)} 대표번호 전화">${CT_TEL}</a>` : ''}</li>`
+    : (r) => r.h ? `<tr class="ct-gh"><td colspan="6">${hd(r)}</td></tr>` : `<tr class="row" data-ct-org="${esc(r.k)}"><td><span class="name">${esc(r.name)}</span></td><td>${esc(r.o?.kind || r.tn)}</td><td>${esc(r.o?.dept || '')}</td><td class="num">${esc(r.o?.tel || '')}</td><td>${ctWho(r)}</td><td class="num">${ctDay(r.ppl[0]?.cardAt)}</td></tr>`;
   const sig = JSON.stringify([v, mob]);
-  el.innerHTML = `<div class="ct-bar"><span class="ct-cnt">기관 <b>${a.length}</b>곳, 아는 사람 있음 <b>${a.filter((r) => r.ppl.length).length}</b>곳</span></div>` + (!a.length ? '<div class="empty">기관 없음</div>' : mob ? `<ul class="ct-ul">${moreList('contactsOrg', a, row, { sig })}</ul>`
-    : `<table class="tbl ct-tbl ct-otbl"><colgroup><col><col class="c6"><col><col class="c4"><col><col class="c6"></colgroup><thead><tr><th>기관</th><th>구분</th><th>부서</th><th>대표번호</th><th>아는 사람</th><th>최근 명함</th></tr></thead><tbody>${moreList('contactsOrg', a, row, { sig, tr: 6 })}</tbody></table>`);
+  el.innerHTML = `<div class="ct-bar"><span class="ct-cnt">기관 <b>${a.length}</b>곳, 아는 사람 있음 <b>${a.filter((r) => r.ppl.length).length}</b>곳</span><span class="sp"></span>${ctInvBtn(v)}</div>` + (!a.length ? '<div class="empty">기관 없음</div>' : mob ? `<ul class="ct-ul">${moreList('contactsOrg', list, row, { sig, isRow: (r) => !r.h })}</ul>`
+    : `<table class="tbl ct-tbl ct-otbl"><colgroup><col><col class="c6"><col><col class="c4"><col><col class="c6"></colgroup><thead><tr><th>기관</th><th>구분</th><th>부서</th><th>대표번호</th><th>아는 사람</th><th>최근 명함</th></tr></thead><tbody>${moreList('contactsOrg', list, row, { sig, tr: 6, isRow: (r) => !r.h })}</tbody></table>`);
+  ctInvBind(el);
 }
 function ctOrgOpen(k) {
-  const r = ctOrgRows(ctV().g).find((x) => x.k === k); if (!r) return;
+  const r = ctOrgRows(ctV()).find((x) => x.k === k); if (!r) return;
   const o = r.o || {}, url = (u) => (/^https?:\/\//i.test(u || '') ? u : ''), line = (t, h) => (h ? `<div class="r"><label>${t}</label><div class="v">${h}</div></div>` : '');
   const src = (Array.isArray(o.src) ? o.src : []).map((s) => (url(s?.u) ? `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t || s.u)}</a>` : esc(s?.t || '')) + (s?.d ? ` ${esc(s.d)}` : '')).join('<br>');
   const ppl = (a) => `<ul class="ct-ul in">${a.map((p) => `<li class="ct-li click" data-ct="${esc(p.id)}"><div class="ct-t"><div class="l1"><b>${esc(p.name)}</b><span>${esc(ctJob(p))}</span></div><div class="l2">${esc(p.mobile || p.email || '')}</div></div></li>`).join('')}</ul>`;
@@ -460,14 +571,30 @@ function ctOpen(id) {
   const mine = G.isOwner, line = (t, h) => (h ? `<div class="r"><label>${t}</label><div class="v">${h}</div></div>` : '');
   const prev = (p.prev || []).map((x) => esc([x.company, x.dept, x.title].filter(Boolean).join(' ')) + (x.until ? ` <span class="ct-none">${ctDay(x.until)}</span>` : '')).join('<br>');
   openSheet(`<h3>${esc(p.name)}</h3><div class="ev-form ev-view ct-view">${line('회사', esc(p.company))}${line('부서와 직함', esc(ctJob(p)))}${line('휴대폰', ctTel(p.mobile))}${line('이메일', ctMailA(p))}${line('근무처 전화', ctTel(p.tel))}${line('팩스', esc(p.fax || ''))}${line('주소', esc(p.addr || ''))}${line('명함 받은 날', ctDay(p.cardAt))}${line('전 회사', prev)}
-    ${mine ? `<div class="r"><label for="ct-cat">분류</label><select class="select narrow" id="ct-cat">${CT_CATS.map(([k, t]) => `<option value="${k}" ${k === p.cat ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    ${mine ? `${line('하는 일', esc(CT.d.co[ctCo(p.company)]?.what || ''))}<div id="ct-cls"></div>
     <div class="r"><label for="ct-sh">공유</label><label class="ck ct-shl"><input type="checkbox" class="check" id="ct-sh" ${ctShown(p, CT.d.share) ? 'checked' : ''}>대표님 두 분께 보이기</label></div>
-    <div class="r"><label for="ct-memo">메모</label><textarea class="area" id="ct-memo">${esc(p.memo || '')}</textarea></div>` : line('분류', CT_NAME[p.cat])}</div>
+    <div class="r"><label for="ct-memo">메모</label><textarea class="area" id="ct-memo">${esc(p.memo || '')}</textarea></div>` : line('분류', CT_NAME[p.cat]) + line(p.cat === 'corp' ? '업종' : '세부 유형', esc(p.cat === 'corp' ? p.biz || '' : p.sub || '')) + line('담당 업무', ctRoles(p.cat)?.[p.role] || '')}</div>
     ${mine || p.email ? `<div class="ev-actions">${mine ? '<button type="button" class="btn ghost danger" data-a="del">삭제</button>' : ''}<span class="sp"></span>${p.email ? '<button type="button" class="btn grey" data-a="mail">메일 쓰기</button>' : ''}${mine ? '<button type="button" class="btn primary" data-a="edit">수정</button>' : ''}</div>` : ''}`, (el, close) => {
     el.querySelectorAll('[data-a="mail"], [data-ct-mail]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); close(); ctMail(p); }));
     if (!mine) return;
     const sh = el.querySelector('#ct-sh');
-    el.querySelector('#ct-cat').addEventListener('change', (e) => { const c = e.target.value, at = new Date().toISOString(); ctCommit((d) => { const x = d.people.find((y) => y.id === id); if (x) { x.cat = c; x.catBy = 'user'; x.updatedAt = at; } }); sh.checked = ctShown(ctById(id), CT.d.share); ctDraw(); });
+    // 분류, 세부 유형(기업은 업종), 담당 업무. 바꾸면 바로 저장하고 아래 칸을 다시 그린다
+    const cls = el.querySelector('#ct-cls'), now = () => new Date().toISOString();
+    const clsDraw = (foc) => {
+      const q = ctById(id); if (!q) return;
+      const sel = (k, t, opts, v) => `<div class="r"><label for="ct-c-${k}">${t}</label><select class="select narrow" id="ct-c-${k}" data-c="${k}">${opts.some((o) => o[0] === (v || '')) ? '' : `<option value="" selected>${v ? esc(v) : '모름'}</option>`}${opts.map(([o, n]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`, same = (a) => a.map((x) => [x, x]), rs = ctRoles(q.cat);
+      cls.innerHTML = sel('cat', '분류', CT_CATS, q.cat) + (q.cat === 'corp' ? sel('biz', '업종', same(CT_BIZ), q.biz) : CT_SUB[q.cat] ? sel('sub', '세부 유형', same(CT_SUB[q.cat]), q.sub) : '') + (rs ? sel('role', '담당 업무', Object.entries(rs), q.role) : '')
+        + (ctCo(q.company) ? '<div class="r"><span></span><div class="v"><button type="button" class="btn sm" data-c-all>이 회사 전체에 적용</button></div></div>' : '');
+      if (foc) cls.querySelector(foc)?.focus();
+    };
+    clsDraw();
+    cls.addEventListener('change', (e) => { const k = e.target.dataset.c, v = e.target.value, at = now(); if (!k || !v) return; ctCommit((d) => ctPin(d, id, { [k]: v }, CT.org, at)); clsDraw(`[data-c="${k}"]`); sh.checked = ctShown(ctById(id), CT.d.share); ctDraw(); });
+    cls.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-c-all]')) return;
+      const q = ctById(id), k = ctCo(q.company), had = CT.d.co[k] && structuredClone(CT.d.co[k]), was = new Map(CT.d.people.filter((x) => ctCo(x.company) === k).map((x) => [x.id, ctKeep(x)])), at = now();
+      ctCommit((d) => ctPinCo(d, id, CT.org, at)); clsDraw('[data-c-all]'); sh.checked = ctShown(ctById(id), CT.d.share); ctDraw();
+      toast(`${q.company} ${was.size.toLocaleString('ko-KR')}명에 적용했습니다`, { action: '되돌리기', onAction: () => { ctCommit((d) => { if (had) d.co[k] = structuredClone(had); else delete d.co[k]; d.people.forEach((x) => { const w = was.get(x.id); if (w) ctBack(x, w); }); }); if (cls.isConnected) clsDraw(); ctDraw(); } });
+    });
     sh.addEventListener('change', () => { const on = sh.checked; ctCommit((d) => { const x = d.people.find((y) => y.id === id); if (x) x.sh = on; }); });
     el.querySelector('#ct-memo').addEventListener('input', (e) => { clearTimeout(CT.memo?.t); CT.memo = { id, v: e.target.value, at: new Date().toISOString(), t: setTimeout(ctMemoFlush, 1000) }; });
     el.querySelector('[data-a="edit"]').onclick = () => { ctMemoFlush(); close(); setTimeout(() => ctEdit(id), 60); };
@@ -489,7 +616,7 @@ function ctEdit(id) {
     ${p?.prev?.length ? `<div class="r"><label>전 회사</label><div>${p.prev.map((x, i) => `<label class="ck ct-pv"><input type="checkbox" class="check" name="prev" value="${i}" checked>${esc([x.company, x.dept, x.title].filter(Boolean).join(' '))}</label>`).join('')}</div></div>` : ''}
     <div class="r"><span></span><span class="ct-see" id="ct-f-see"></span></div>
     <div class="ev-actions"><span class="sp"></span><button type="button" class="btn grey" data-a="no">취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
-    const f = el.querySelector('#cf'), val = () => { const x = {}; CT_F.forEach((k) => { const v = ctStr(f.elements[k].value); x[k] = ['mobile', 'tel', 'fax'].includes(k) ? ctPhone(v) : v; }); x.cardAt = f.elements.cardAt.value; x.cat = f.elements.cat.value || ctCat(x, ctOrgFind(x.company, CT.org)); return x; };
+    const f = el.querySelector('#cf'), val = () => { const x = {}; CT_F.forEach((k) => { const v = ctStr(f.elements[k].value); x[k] = ['mobile', 'tel', 'fax'].includes(k) ? ctPhone(v) : v; }); x.cardAt = f.elements.cardAt.value; x.cat = f.elements.cat.value || ctClass(x, CT.d?.co, ctOrgFind(x.company, CT.org)).cat; return x; };
     const see = () => { const x = val(); el.querySelector('#ct-f-see').textContent = `${CT_NAME[x.cat]}, ${ctShown({ sh: p?.sh, cat: x.cat }, CT.d?.share) ? '두 분께 보임' : '나만 봄'}`; };
     f.addEventListener('input', see); see();
     el.querySelector('[data-a="no"]').onclick = () => close();
@@ -507,7 +634,8 @@ function ctEdit(id) {
           if (q.prev && !q.prev.length) delete q.prev;
         }
         CT_F.forEach((k) => { q[k] = x[k]; });
-        Object.assign(q, { cardAt: x.cardAt, cat: x.cat, catBy: user ? 'user' : 'auto', orgKey: ctOrgFind(x.company, CT.org)?.key || '', updatedAt: at });
+        if (!user || q.cat !== x.cat) { delete q.subBy; delete q.roleBy; }
+        Object.assign(q, { cardAt: x.cardAt, cat: x.cat, catBy: user ? 'user' : 'auto', updatedAt: at }); ctSet(q, d.co, CT.org);
       });
       close(); ctDraw(); toast('저장했습니다');
     });
@@ -608,6 +736,7 @@ matchMedia('(max-width: 760px)').addEventListener('change', () => { if (document
 
 TAB_INFO.contacts = { title: '연락처', rows: [
   ['합치는 기준', ['이메일이 같으면 같은 사람, 다음은 휴대폰, 다음은 이름과 회사', '직접 고친 값과 분류, 메모는 다시 가져와도 그대로', '회사가 바뀌면 전 회사로 남김', '지운 사람은 다시 가져와도 빠지고, 미리보기에서 되살리거나 직접 추가하면 다시 들어옴']],
-  ['분류', ['증권사 IPO: 증권사이면서 부서나 직함에 IPO, ECM, 기업금융, 상장, 공모가 있는 사람', '증권사 기타: 그 밖의 증권사. 부서가 빈 명함 포함', 'LP: 연기금, 공제회, 은행, 보험, 캐피탈, 모태펀드, 성장금융', '기타: 자산운용사, 투자자문사, 언론']],
+  ['분류', ['직접 정한 분류가 먼저, 다음은 회사마다 확인한 분류, 확인하지 않은 회사는 이름과 부서로 나눔', 'LP: 은행, 보험, 연기금과 공제회, 정책기관, 중앙회, 출자가 확인된 캐피탈', '기관과 기타: 저축은행, 지역 조합, 카드, 할부금융은 그 밖의 금융']],
+  ['투자 부서만', ['IPO, IB, 투자와 출자, 자금 운용 부서', '부서를 모르는 사람은 목록 끝에 남김']],
   ['공유', ['대표님 두 분께는 공유를 켠 분류의 사람만 보임', '메모, 전 회사, 지운 사람 기록은 공유하지 않음']],
 ] };

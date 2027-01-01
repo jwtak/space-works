@@ -11,17 +11,24 @@
 .ct-see { color: var(--text2); font-size: var(--fs-base); }
 .ct-see b { color: var(--ink); font-weight: 600; }
 
-/* 표: 이름, 번호, 날짜는 고정 폭, 회사와 부서, 이메일은 남는 폭을 똑같이 */
+/* 표: 한 줄로 두고 넘치는 글자는 줄인다. 이름, 유형, 번호, 날짜는 고정 폭, 회사와 부서, 이메일은 남는 폭을 똑같이 */
 .ct-tbl { border-top: 1px solid var(--line); }
-.ct-tbl .c0 { width: 54px; } .ct-tbl .c1 { width: 128px; } .ct-tbl .c4 { width: 152px; } .ct-tbl .c6 { width: 132px; }
-.ct-tbl td { padding-top: var(--pad-td); padding-bottom: var(--pad-td); overflow-wrap: anywhere; }
-.ct-tbl .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ct-tbl .c0 { width: 54px; } .ct-tbl .c1 { width: 112px; } .ct-tbl .c3 { width: 148px; } .ct-tbl .c4 { width: 144px; } .ct-tbl .c6 { width: 128px; }
+.ct-tbl td { padding-top: var(--pad-td); padding-bottom: var(--pad-td); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-tbl .num { font-variant-numeric: tabular-nums; }
 .ct-tbl .ck .check { margin-top: 3px; }
-.ct-tbl .ml { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-a { max-width: 100%; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 .ct-tbl .ct-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
 .ct-a:hover { text-decoration: underline; }
+#ct-list { container: ctl / inline-size; }
+@container ctl (max-width: 920px) { .ct-tbl:not(.ct-otbl) :is(.c5, .ml) { display: none; } } /* 좁으면 이메일은 상세에서 */
 .ct-bulk { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--pad-card); background: var(--primary-soft); }
+.ct-bar .sp { flex: 1; }
+.ct-inv.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
+.ct-chips .seg button[data-n]::after { content: attr(data-n); margin-left: 6px; color: var(--text3); font-size: var(--fs-md); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ct-chips .seg button.on::after { color: inherit; }
+.ct-gh td, li.ct-gh { padding: var(--sp-4) var(--pad-card) var(--sp-2); color: var(--text3); font-size: var(--fs-base); }
+.ct-gh b { color: var(--ink); font-weight: 600; }
 
 /* 상세와 수정 창 */
 .ct-view .r { margin-bottom: var(--sp-2); }
@@ -37,6 +44,7 @@
 .ct-t .l1 { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-lg); line-height: var(--lh-lg); }
 .ct-t .l1 b { flex: none; max-width: 70%; font-weight: 600; overflow-wrap: anywhere; }
 .ct-t .l1 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); font-size: var(--fs-base); }
+.ct-t .l1 em { flex: none; max-width: 45%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text3); font-size: var(--fs-base); font-style: normal; }
 .ct-t .l2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text3); font-size: var(--fs-base); line-height: var(--lh-md); }
 .ct-call { flex: none; color: var(--primary); }
 .ct-call svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
