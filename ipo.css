@@ -68,11 +68,11 @@
 .ipo-note { width: 240px; height: 32px; font-size: var(--fs-md); }
 .ipo-by { font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
 
-.ipo-tabs { display: flex; gap: 24px; margin-top: 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.ipo-tabs button { position: relative; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; font-size: var(--fs-base); font-weight: 500; color: var(--text3); white-space: nowrap; }
-.ipo-tabs button:hover { color: var(--ink); }
-.ipo-tabs button.on { color: var(--ink); font-weight: 600; }
-.ipo-tabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--primary); } /* 칸 안 1px — 아래로 넘치면 탭 줄이 세로로 1px 밀린다 */
+.ipo-tabs { display: flex; gap: 8px; margin-top: 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ipo-tabs::-webkit-scrollbar { display: none; }
+.ipo-tabs button { position: relative; flex: none; height: 36px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); cursor: pointer; font-size: var(--fs-base); font-weight: 500; color: var(--ink); white-space: nowrap; }
+.ipo-tabs button:hover:not(.on) { background: var(--hover); }
+.ipo-tabs button.on { border-color: color-mix(in srgb, var(--primary) 40%, var(--card)); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 .ipo-pane { padding-top: 20px; max-width: 1120px; }
 .ipo-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6) var(--sp-8); }
 .ipo-stack { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
@@ -120,7 +120,8 @@
 .ipo-pnl td:first-child { font-weight: 500; }
 .ipo-pnl tr.r td { font-size: var(--fs-md); color: var(--text3); }
 .ipo-pnl tr.r td:first-child { padding-left: 12px; font-weight: 400; }
-.ipo-pnl td.neg { color: var(--danger); }
+.ipo-pnl td.neg { color: var(--primary); } /* 손실은 파랑 */
+.ipo-neg { color: var(--primary); }
 .ipo-pnl tr:last-child td { border-bottom: 0; }
 /* 신규상장 손익표는 상자 안 폭으로 칸을 다시 나눈다(예심청구 손익표는 radar.css가 따로). 420보다 좁으면 글자 길이에 맞춰 나누고(숫자 칸끼리 같은 폭,
    글자가 더 길면 그 칸만 넓게) 긴 머리글('2026 반기')은 띄어쓰기에서 두 줄로, 그래도 모자라면 상자 안에서 옆으로 밀어 본다 */
@@ -196,8 +197,8 @@
   #ipo-root .ipo-filter .seg button { flex: 1 1 auto; }
   /* 칸 사이 선은 버튼 위·왼쪽 테두리를 -1px 겹쳐 그린다(간격+배경색은 배율 125·150%에서 번져 안 보임 — 테두리는 항상 1 기기 픽셀) */
   #ipo-root .ipo-filter .seg button { margin: -1px 0 0 -1px; height: 35px; border-top: 1px solid var(--line2); border-left: 1px solid var(--line2); }
-  /* 펼친 행 하위 탭도 한 줄에 다 안 들어가면 옆으로 숨기지 않고 다음 줄로(고른 탭 밑줄은 그 탭 바로 아래). 한 줄에 들어가면 지금과 같다 */
-  #ipo-root .ipo-tabs { flex-wrap: wrap; row-gap: 0; }
+  /* 펼친 행 하위 탭도 한 줄에 다 안 들어가면 옆으로 숨기지 않고 다음 줄로 */
+  #ipo-root .ipo-tabs { flex-wrap: wrap; }
   /* 카드가 1180보다 좁으면 두 단(요약·파이프라인 / 상태·메모) */
   @container (max-width: 1179px) {
     #ipo-root .ipo-dhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; }
@@ -292,7 +293,7 @@
   .ipo-seg button { flex: 1; padding: 0 4px; white-space: nowrap; }
   .ipo-note { flex: 1 1 100%; }
   .ipo-dhead > .rd-pipe { align-self: stretch; height: 40px; justify-content: center; }
-  .ipo-tabs { gap: 20px; }
+  .ipo-tabs button { height: var(--h-lg); }
   .ipo-kv { grid-template-columns: 84px minmax(0, 1fr); }
   .ipo-box-h { padding: 0 0 var(--sp-2); }
   .ipo-box-b { padding: var(--sp-2) 0 0; }
@@ -309,8 +310,6 @@
   #ipo-root .ipo-filter .select { flex: 1 1 100%; min-width: 0; } /* 정렬 상자: 예심청구·매각희망과 같게 남은 폭을 채움 */
   /* 사업 내용은 말줄임 대신 두 줄까지, 본문 보조 크기로 */
   #ipo-root .ipo-c-name > .ipo-sub:not(.ipo-alt) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
-  /* 펼친 행 하위 탭: 옆으로 숨기지 않고 다음 줄로 */
-  #ipo-root .ipo-tabs { flex-wrap: wrap; column-gap: 20px; row-gap: 0; }
   /* 한 회사 = 이름(+ 컨택 상태·펼침) / 락업 D-day | 사업 내용 두 줄. 상장일·작성책임자는 펼친 칸 연락처 탭에 */
   #ipo-root .ipo-c-date, #ipo-root .ipo-c-writer, #ipo-root .ipo-c-lock, #ipo-root .ipo-line > .ipo-c-name > .ipo-sub { display: none; }
   #ipo-root .ipo-c-st { grid-row: 1; align-self: start; }

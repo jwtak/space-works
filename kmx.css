@@ -9,6 +9,11 @@
    매수 폭은 내용대로(12/08 가독성 점검): 인수 금액은 짧은 금액이라 좁게, 긴 문장인 찾는 대상을 넓게 */
 .kmx-page .ipo-cols { grid-template-columns: minmax(0, 1.1fr) minmax(120px, .7fr) minmax(0, 1.7fr) minmax(0, 1.3fr) 16px; }
 .kmx-page .ipo-cols.kmx-3 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 2.6fr) 16px; }
+/* 매도, 매수 단추와 요약 줄을 한 줄에. 좁으면 위아래로(아래 760 구간) */
+@media (min-width: 761px) {
+  #kmx-root { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
+  #kmx-root > :not(#kmx-side, .ipo-top) { grid-column: 1 / -1; min-width: 0; }
+}
 .kmx-meta { display: flex; gap: 8px; }
 .kmx-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kmx-k { display: none; }
@@ -19,6 +24,7 @@
 
 /* 760보다 좁으면(폰 포함) 한 회사를 여러 줄로: 이름·펼침 / 회사 성격·업종 / 이름표 + 값 / 특징. ipo.css 폰 배치(첫 칸 회색 한 줄, 3·4번째 칸 숨김)를 되돌린다 */
 @container (max-width: 760px) {
+  #kmx-root > :is(#kmx-side, .ipo-top) { grid-column: 1 / -1; }
   /* 요약 줄은 한 줄을 다 쓰고 버튼은 다음 줄로(radar.css 폰 배치와 같다) */
   .kmx-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
   .kmx-page .ipo-sumrow { flex: 1 1 100%; }
@@ -32,7 +38,10 @@
   .kmx-page .rd-pair { display: flex; gap: 12px; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
   /* 12/18 360 폭: 규모 칸은 112를 최소로 내용만큼 넓히고, 업종이 안 들어가면 다음 줄로 */
   .kmx-page .rd-pair { flex-wrap: wrap; row-gap: 0; }
-  .kmx-page .rd-pair > .kmx-w1 { width: auto; min-width: 112px; max-width: 100%; }
+  .kmx-page .rd-pair > .kmx-w1 { width: auto; max-width: 100%; }
+  .kmx-page .rd-pair { flex-wrap: nowrap; }
+  .kmx-page .rd-pair > .kmx-w1 { flex: none; }
+  .kmx-page .rd-pair > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .kmx-page .kmx-dkv { display: block; margin-bottom: 12px; }
 }
 /* 폰: 회사 성격·업종은 말줄임 대신 줄바꿈, 본문 보조 크기로 */

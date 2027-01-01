@@ -140,7 +140,10 @@
   #rd-root.rd-sell[data-ang="pe"] .ipo-cols:not(.rd-g6):not(.rd-co) { grid-template-columns: 80px minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr) 100px; }
   #rd-root.rd-sell .ipo-cols.rd-co { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.6fr) repeat(4, minmax(0, .8fr)) 100px; }
   #rd-root.rd-sell .ipo-cols.rd-g6 { grid-template-columns: 80px minmax(0, 1.8fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, .8fr); }
-  #rd-root.rd-bids .ipo-cols { grid-template-columns: 80px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) 100px; }
+  #rd-root.rd-bids .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) repeat(3, minmax(0, 1.2fr)) 100px; }
+  /* 펀드 만기 보기 단추와 요약 줄을 한 줄에. 좁으면 지금처럼 위아래로 */
+  #rd-root.rd-sell { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
+  #rd-root.rd-sell > :not(#rd-ang, .ipo-top) { grid-column: 1 / -1; min-width: 0; }
   /* 펀드 만기 › 공동 투자: 일곱 칸 같은 폭 + 컨택 상태 */
   .rd-page .ipo-cols.rd-co { grid-template-columns: repeat(7, minmax(0, 1fr)) 100px; }
   /* 필터 버튼이 카드보다 길면 옆으로 숨기지 않고 줄을 바꿔 모두 보이게(칸 사이 1px 선은 간격 + 묶음 바탕색으로 — 줄이 바뀌어도 선이 이어지고 줄마다 꽉 참) */
@@ -168,7 +171,8 @@
     #rd-root.rd-sell .ipo-cols:not(.rd-g6):not(.rd-co), #rd-root.rd-sell[data-ang="pe"] .ipo-cols:not(.rd-g6):not(.rd-co) { grid-template-columns: 80px minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 100px; }
     #rd-root.rd-sell .ipo-cols.rd-co { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.4fr) repeat(2, minmax(0, .8fr)) 100px; }
     #rd-root.rd-sell .ipo-cols.rd-g6 { grid-template-columns: 80px minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, .8fr); }
-    #rd-root.rd-bids .ipo-cols { grid-template-columns: 80px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1fr) 100px; }
+    #rd-root.rd-bids .ipo-cols { grid-template-columns: 80px minmax(0, 1.6fr) repeat(2, minmax(0, 1.2fr)) 100px; }
+    #rd-root.rd-sell > :is(#rd-ang, .ipo-top) { grid-column: 1 / -1; }
     .rd-page .rd-alt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
     .rd-page .rd-span3 { grid-column: span 2; }
   }

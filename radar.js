@@ -1414,20 +1414,21 @@ function rdBidsList() {
       || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, 'ko'));
 }
 
-const RD_BIDS_HEAD = '<div class="ipo-head ipo-cols"><div>최근일</div><div>대상</div><div>단계</div><div class="rd-c2">매도자</div><div>자문사</div><div class="rd-c2">규모</div><div class="rd-h-st">컨택 상태</div></div>';
+const RD_BIDS_HEAD = '<div class="ipo-head ipo-cols"><div>최근일</div><div>대상</div><div>단계</div><div>매도자</div><div class="rd-c2">규모</div><div class="rd-h-st">컨택 상태</div></div>';
 
 // go = 자문사별 보기의 행(누르면 딜별 보기에서 그 딜을 펼친다)
 function rdBidsRow(x, go) {
   const open = !go && rdS.bids.open.has(x.id), st = rdSt(rdKey('bids', x.id)), adv = rdSplit(x.advisor);
   // 적합도는 '상'만 이름 옆 표시(중은 기본값이라 뺀다). 출처·공동 자문사는 펼친 칸에. 폰 둘째 줄: 단계 | 업종(없으면 매도자)
+  // 단계 아래 일정은 날짜를 짧게, 자문사는 있는 딜이 드물어 칸 대신 업종 옆에
+  const sch = x.schedule.replace(/\b20(\d\d)-(\d\d)-(\d\d)/g, '$1.$2.$3'), sub = [!go && adv.length ? `자문사 ${adv.join(', ')}` : '', x.sector].filter(Boolean).join(', ');
   const fit = x.fit === '상' && (go || rdBidsShut(x) || rdLowSt(st) || rdIsSkip('bids', x.id)) ? '<span class="rd-fs-tag">적합도 상</span>' : '';
   return `<div class="ipo-row${open ? ' open' : ''}${rdDoneCls(st)}" ${go ? 'data-rd-go' : 'data-id'}="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div>${rdMd(x.last) || RD_NA}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl"${go ? '' : ` aria-expanded="${open}"`}>${rdNm(x.name)}</button>${fit}<div class="ipo-sub">${esc(x.sector)}</div>${rdPair([[esc(x.stage), 'rd-w2'], [x.sector ? esc(x.sector) : rdNm(x.seller)]])}</div>
-      <div class="rd-mh">${esc(x.stage) || RD_NA}<div class="ipo-sub">${esc(x.schedule)}</div></div>
-      <div class="rd-mh rd-c2">${rdClamp(x.seller, rdNm)}</div>
-      <div class="rd-mh">${adv.length ? rdClamp(adv.join(', '), rdNm) : RD_NA}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl"${go ? '' : ` aria-expanded="${open}"`}>${rdNm(x.name)}</button>${fit}<div class="ipo-sub" title="${esc(sub)}">${esc(sub)}</div>${rdPair([[esc(x.stage), 'rd-w2'], [x.sector ? esc(x.sector) : rdNm(x.seller)]])}</div>
+      <div class="rd-mh">${esc(x.stage) || RD_NA}<div class="ipo-sub" title="${esc(x.schedule)}">${esc(sch)}</div></div>
+      <div class="rd-mh">${rdClamp(x.seller, rdNm)}</div>
       <div class="rd-mh rd-c2">${esc(x.size) || RD_NA}</div>
       <div class="ipo-c-st">${go ? rdChip(st) : rdStSel('bids', x, st)}${rdChev()}</div>
     </div>${open ? rdBidsDetail(x) : ''}</div>`;
@@ -1495,17 +1496,18 @@ function rdSummary(tab) {
   const mn = tab === 'yesim' ? d.mandates.filter((x) => x.pre && cls(x)) : []; // 주관사 선정(청구 전)은 items 밖이라 따로 센다
   const parts = {
     yesim: () => [...(d.hasMn ? [['주관사 선정', mn.length]] : []), ['심사 중', n((x) => x.status === '심사중')], ['승인', n((x) => x.status === '승인')], ['새 소식', n((x) => x.isNew)]],
-    sell: () => (pe ? [['매각 신호', n((x) => x.sig && x.st !== 'done')], ...Object.entries(RD_PE_ST).map(([k, l]) => [l, n((x) => x.st === k)])]
-      : er ? [...RD_ER_K.slice(1).map(([k, l]) => [l, n((x) => x.sigs.some((g) => g.k === k))]), ['매출 100억 이상 흑자', n((x) => x.ok)]]
-      : co ? [['3곳 이상', n((x) => x.n >= 3)], ['같은 라운드', n((x) => x.same)]]
-      : [...RD_KINDS.map((k) => [k, n((x) => x.kind === k)]), ...(it.some((x) => x.pre) ? [['Pre-IPO 후보', n((x) => x.pre)]] : [])]),
+    // 보기 단추와 분류 줄에 이미 있는 수는 되풀이하지 않는다. '회수 끝'은 PE 앵글 단추 수(뺀 것)와 목록 수(넣은 것)의 차이
+    sell: () => (pe ? [['매각 신호', n((x) => x.sig && x.st !== 'done')], ['회수 끝', n((x) => x.st === 'done')]]
+      : er ? [['매출 100억 이상 흑자', n((x) => x.ok)]]
+      : co ? [['같은 라운드', n((x) => x.same)]]
+      : it.some((x) => x.pre) ? [['Pre-IPO 후보', n((x) => x.pre)]] : []),
     bids: () => [['적합도 상', n((x) => x.fit === '상')], ['자문사', d.advisors.length]],
   }[tab]();
   const done = (gp ? rdGpAll() : [...it, ...mn]).filter((x) => rdSt(rdKey(tab, x.id)) !== '미접촉').length;
   // 실패한 출처만 이름으로. 분류(Claude 단계)는 출처가 아니라 뺀다(sheets.py와 같은 기준), '출처 · 운용사' 같은 세부 출처는 앞 이름으로 묶고, 실패 원문은 싣지 않는다
   const fails = d.sources && typeof d.sources === 'object'
     ? [...new Set(Object.entries(d.sources).filter(([k, v]) => k !== '분류' && /^실패/.test(rdStr(v))).map(([k]) => k.split(' · ')[0]))] : [];
-  return `${gl ? `<span class="ipo-gen${ok && Date.now() - g > 36 * 3600000 ? ' ipo-stale' : ''}">${gl}</span>` : ''}<span class="rd-sc">${it.length}${pe || co || er ? '곳' : RD_TAB[tab].unit}</span>`
+  return `${gl ? `<span class="ipo-gen${ok && Date.now() - g > 36 * 3600000 ? ' ipo-stale' : ''}">${gl}</span>` : ''}${tab === 'sell' ? '' : `<span class="rd-sc">${it.length}${RD_TAB[tab].unit}</span>`}`
     + `${parts.map(([l, v]) => `<span class="rd-sc">${l} <b>${v}</b></span>`).join('')}<span>컨택 <b>${done}</b></span>`
     + fails.map((k) => `<span class="ipo-stale">${esc(k)} 실패</span>`).join('');
 }

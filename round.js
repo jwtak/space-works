@@ -253,8 +253,8 @@ function rnDetail(e) {
   if (e.tg && !e.rounds.length && typeof tgRoundsBox === 'function') return rnDetailTg(e);
   const p = e.p;
   const g = e.gap;
-  const inv = `${rnKv('마지막 라운드 뒤', g ? `${g.m}개월` : '')}${rnKv('기존 투자사', g ? esc(rnAskTxt(g, 4)) : '')}${rnKv('라운드', esc(e.round))}${rnKv('상태', rnStChip(e.status))}${rnKv('날짜', esc(e.dt))}${rnKv('금액', rnAmt(e))}${rnKv('목표 조달', e.goal != null ? rnEok(e.goal) : '')}
-    ${rnKv('기업가치', esc(e.valTxt || (e.val != null ? rnEok(e.val) : '')))}${rnKv('투자자', esc(e.investors))}${rnKv('누적 투자', e.inv != null ? rnEok(e.inv) : '')}${rnKv('PE 참여', e.pe ? '라운드 참여 후보' : '')}`;
+  const inv = `${rnKv('마지막 라운드 뒤', g ? `${g.m}개월` : '')}${rnKv('기존 투자사', g ? esc(rnAskTxt(g, 4)) : '')}${e.rounds.length ? '' : `${rnKv('라운드', esc(e.round))}${rnKv('상태', rnStChip(e.status))}${rnKv('날짜', esc(e.dt))}${rnKv('금액', rnAmt(e))}`}${rnKv('목표 조달', e.goal != null ? rnEok(e.goal) : '')}
+    ${rnKv('기업가치', esc(e.valTxt || (e.val != null ? rnEok(e.val) : '')))}${e.rounds.length ? '' : rnKv('투자자', esc(e.investors))}${rnKv('누적 투자', e.inv != null ? rnEok(e.inv) : '')}${rnKv('PE 참여', e.pe ? '라운드 참여 후보' : '')}`;
   const co = `${rnKv('업종', esc(e.sector))}${rnKv('내용', esc(e.line))}${rnKv('브랜드', esc(e.brand))}${rnKv('상장 목표', esc(e.target))}${rnKv('주관사', esc(e.broker))}${rnKv('출처', esc(e.from.join(', ')))}
     <div class="ipo-links"><a class="ipo-a" href="https://dart.fss.or.kr/dsab007/main.do?option=corp&textCrpNm=${encodeURIComponent(e.name)}" target="_blank" rel="noopener noreferrer">DART 검색${ico('ext', 'sm')}</a></div>`;
   const pnl = p.fin && typeof rdPnl === 'function' ? rdPnl(p.fin, p.years) : '';
@@ -262,8 +262,8 @@ function rnDetail(e) {
   return `<div class="ipo-detail">${rnHead(e)}
     <div class="ipo-pane"><div class="ipo-stack">${typeof fqBox === 'function' ? fqBox(e.key, e, '투자 라운드') : ''}${rnRoundsTbl(e)}
       <div class="ipo-two-col">
-        <div class="ipo-stack">${rnBox('투자', inv.trim())}</div>
-        <div class="ipo-stack">${pnl}${rnBox('회사 정보', co)}</div>
+        <div class="ipo-stack">${inv.trim() ? rnBox('투자', inv.trim()) : ''}${inv.trim() ? '' : rnBox('회사 정보', co)}</div>
+        <div class="ipo-stack">${pnl}${inv.trim() ? rnBox('회사 정보', co) : ''}</div>
       </div>${news}
     </div></div>
   </div>`;

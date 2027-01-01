@@ -83,12 +83,14 @@ const kmxChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', 
 // 값 칸: 넓으면 표 칸(머리글이 이름), 좁으면 이름표 + 값 한 줄. 값이 없으면 넓을 땐 –, 좁을 땐 줄을 뺀다
 const kmxCell = (k, v) => `<div class="kmx-c${v ? '' : ' kmx-none'}"><span class="kmx-k">${k}</span><span class="kmx-v rd-clamp">${v ? esc(v) : '–'}</span></div>`;
 
+// 줄 제목: 글의 이름이 'A사'처럼 뜻 없는 표시면 업종을 제목으로, 표시는 보조 줄로(kmxRow)
+const kmxTtl = (x) => (/^[A-Z]{1,2}사$/.test(x.name) && x.industry ? { t: x.industry, s: x.name } : { t: x.name || '분류 전 글', s: '' });
 function kmxRow(x) {
   const open = kmxS.open.has(x.id), [, c2, c3] = KMX_COLS[x.side];
-  const meta = [x.corp, x.industry].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
+  const tt = kmxTtl(x), meta = [tt.s, x.corp, tt.s ? '' : x.industry].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols${kmxColCls(x.side)}">
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name || '분류 전 글')}</button>${typeof spBadge === 'function' ? spBadge(kmxSp(x)) : ''}${meta ? `<div class="ipo-sub kmx-meta">${meta}</div>` : ''}${kmxPair(x)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(tt.t)}</button>${typeof spBadge === 'function' ? spBadge(kmxSp(x)) : ''}${meta ? `<div class="ipo-sub kmx-meta">${meta}</div>` : ''}${kmxPair(x)}</div>
       ${x.side === '매도' ? kmxCell(c2, [x.size, x.price].filter(Boolean).join(', ')) : kmxCell(c2, x.size) + kmxCell(c3, x.want)}
       <div class="kmx-c kmx-pt${x.point ? '' : ' kmx-none'}"><span class="kmx-v rd-clamp">${x.point ? esc(x.point) : '–'}</span></div>
       <div class="ipo-c-st">${kmxChev()}</div>
@@ -98,7 +100,7 @@ function kmxRow(x) {
 /* 좁은 카드·폰 목록 둘째 줄(radar.css rd-pair): 매도 = 규모 | 업종, 매수 = 인수 금액 | 찾는 대상. 나머지(회사 성격·업종·특징)는 펼친 칸 위 항목으로 */
 const kmxNa = '<span class="muted">–</span>';
 function kmxPair(x) {
-  const a = x.side === '매도' ? [x.size, x.price].filter(Boolean).join(', ') : x.size, b = x.side === '매도' ? x.industry : x.want;
+  const a = x.side === '매도' ? [x.size, x.price].filter(Boolean).join(', ') : x.size, b = x.side === '매도' ? (kmxTtl(x).s ? x.point : x.industry) : x.want;
   return `<div class="rd-pair"><span class="kmx-w1">${a ? esc(a) : kmxNa}</span><span>${b ? esc(b) : kmxNa}</span></div>`;
 }
 const kmxKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>` : '');
@@ -106,7 +108,7 @@ const kmxKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div 
 function kmxDetail(x) {
   const fav = typeof fvHead === 'function' ? fvHead(`kmx:${x.id}`, { name: [x.name || '분류 전 글', x.no].filter(Boolean).join(' ') }) : ''; // ☆관심(fav.js, 사람별)
   const link = x.url || fav ? `<div class="ipo-links kmx-links">${fav}${x.url ? `<a class="ipo-a" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">원문 보기${ico('ext', 'sm')}</a>` : ''}</div>` : '';
-  const kv = `${kmxKv('회사 성격', x.corp)}${kmxKv('업종', x.industry)}${x.side === '매수' ? kmxKv('찾는 대상', x.want) : ''}${kmxKv('특징', x.point)}`;
+  const kv = `${kmxKv('표시', x.name)}${kmxKv('회사 성격', x.corp)}${kmxKv('업종', x.industry)}${x.side === '매수' ? kmxKv('찾는 대상', x.want) : ''}${kmxKv('특징', x.point)}`;
   return `<div class="ipo-detail">${kv ? `<div class="kmx-dkv">${kv}</div>` : ''}${x.text ? `<p class="ipo-p kmx-text">${esc(x.text)}</p>` : ''}${link}</div>`;
 }
 

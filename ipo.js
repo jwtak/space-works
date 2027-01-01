@@ -191,7 +191,7 @@ async function ipoDownload(btn) {
 const ipoMd = (s) => yymd(s);
 const ipoEok = (v) => (v == null || v === '' ? '–' : `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`);
 // 재무 탭 손익표 값: 상자 안이 좁으면(ipo.css ipo-fin 420 미만) 칸마다 붙는 '억'은 숨긴다(상자 제목에 '억원')
-const ipoEokU = (v) => ipoEok(v).replace(/억$/, '<span class="ipo-u">억</span>');
+const ipoEokU = (v) => { const t = ipoEok(v).replace(/억$/, '<span class="ipo-u">억</span>'); return Number(v) < 0 ? `<span class="ipo-neg">${t}</span>` : t; };
 const ipoWon = (v) => (v == null ? '–' : `${Number(v).toLocaleString('ko-KR')}원`);
 const ipoTel = (t) => (t ? `<a class="ipo-tel" href="tel:${esc(String(t).replace(/[^\d+]/g, ''))}">${esc(t)}</a>` : '–');
 const ipoUrl = (u) => (u ? (/^https?:\/\//i.test(u) ? u : `http://${u}`) : '');
@@ -210,7 +210,7 @@ function ipoLockCell(x) {
   if (!x.next) return '<span class="muted">–</span>';
   const n = diffDays(x.next.d, today());
   // 날짜와 D-day는 '·'로 잇지 않고 띄워 둔다(줄이 바뀌면 D-day만 다음 줄로 — radar.css .rd-dt·.rd-dd)
-  return `<span class="${n <= 14 ? 'ipo-soon' : ''}"><span class="rd-dt">${ipoMd(x.next.d)}</span><wbr><span class="ipo-dd">${n ? `D-${n}` : '오늘'}</span></span><div class="ipo-sub">${esc(x.next['지분율'] || '')}</div>`;
+  return `<span class="${n <= 14 ? 'ipo-soon' : ''}"><span class="rd-dt">${ipoMd(x.next.d)}</span><wbr><span class="ipo-dd">${n ? `D-${n}` : '오늘'}</span></span><div class="ipo-sub">${x.next['지분율'] ? `락업 ${esc(x.next['지분율'])}` : ''}</div>`;
 }
 // 폰 둘째 줄: 락업 D-day | 사업 내용(radar.css rd-pair). 상장일·시장·작성책임자는 PC 칸과 펼친 칸에
 function ipoPair(x) {
@@ -250,7 +250,7 @@ function ipoRow(x) {
   // 컨택 상태 칩은 미접촉(기본값)이면 그리지 않는다(2026-11-15 요소 줄이기)
   return `<div class="ipo-row${open ? ' open' : ''}${st === IPO_DONE ? ' ct-done' : ''}" data-code="${esc(x.code)}">
     <div class="ipo-line ipo-cols">
-      <div class="ipo-c-date">${md(x.listed)}</div>
+      <div class="ipo-c-date">${ipoMd(x.listed)}</div>
       <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${ipoNm(x.name)}</button>${typeof spClsTag === 'function' ? spClsTag(x) : ''}<div class="ipo-sub">${esc(x.product || x.sector)}</div>${ipoPair(x)}</div>
       <div class="ipo-c-cap">${ipoEok(x.mcapNow)} ${ipoChange(x)}</div>
       <div class="ipo-c-rev">${ipoEok(f25[0])}</div>
