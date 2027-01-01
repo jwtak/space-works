@@ -189,6 +189,13 @@ function siRows(si) {
 
 /* ---------- 표시 형식 ---------- */
 const siFitChip = (e) => (e.fit ? `<span class="pe-ds${e.fit === '상' ? ' on' : ''}">${esc(e.fit)}</span>` : TG_NA);
+// 목록의 적합도는 점수와 상·중 글자(모든 줄이 같은 배지라 배지를 뺌). siRow가 부름
+const siFitTx = (e) => (e.score != null ? `<b class="si-sc">${e.score}</b>${e.fit ? `<span class="si-ft">${esc(e.fit)}</span>` : ''}` : e.fit ? esc(e.fit) : TG_NA);
+// 그 SI 목록에서 가장 흔한 딜과 단계. 줄마다 되풀이되는 값을 흐리게 하거나 빼는 데 씀(펼친 칸에는 그대로)
+function siUsual() {
+  const si = siCur(); if (!si) return {};
+  return (si.usual ||= { deal: siCount(si.items.map((e) => e.deal))[0]?.[0] || '', stage: siCount(si.items.map((e) => e.stage))[0]?.[0] || '' });
+}
 const siEok = (v) => (v == null ? TG_NA : tgDn(v, tgEok(v)));
 const siGrp = (t, n, cls = '') => `<div class="rd-grp${cls}"><b>${t}</b><span>${n}곳</span></div>`;
 const SI_HEAD = '<div class="ipo-head ipo-cols"><div class="pe-h-chip">적합도</div><div>회사</div><div class="rd-c2">업종</div><div>매출</div><div>딜</div><div class="rd-c2">출처</div><div class="rd-h-st">컨택 상태</div></div>';
@@ -198,14 +205,15 @@ function siRow(e, fy) {
   const tags = `${e.inh ? `<span class="rd-fs-tag si-in">${SI_INH}</span>` : ''}${e.top ? '<span class="rd-fs-tag">상위 10</span>' : ''}`;
   const alt = [e.bucket, e.from.join(', ')].filter(Boolean).join(', ');
   const ty = p.fy != null && p.fy !== fy ? `${p.fy}년` : '';
-  const mg = tgMg([['적합도', siFitChip(e)], ['매출', siEok(p.rev)], ['영업이익', siEok(p.op)], ['딜', e.deal ? esc(e.deal) : TG_NA]]);
+  const us = siUsual(), dl = e.deal && e.deal !== us.deal, sg = e.stage && e.stage !== us.stage;
+  const mg = `<div class="si-m"><span>${siFitTx(e)}</span><span>매출 ${siEok(p.rev)}</span>${p.op != null ? `<span>영업이익 ${siEok(p.op)}</span>` : ''}${dl ? `<span>${esc(e.deal)}</span>` : ''}</div>`;
   return `<div class="ipo-row${open ? ' open' : ''}${tgDoneCls(st)}" data-id="${esc(e.id)}" data-st="${esc(st)}">
     <div class="ipo-line ipo-cols">
-      <div class="rd-mh">${siFitChip(e)}<div class="ipo-sub">${e.score != null ? `${e.score}점` : ''}</div></div>
+      <div class="rd-mh">${siFitTx(e)}</div>
       <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${tgNm(e.name)}</button>${tags}${e.line ? `<div class="ipo-sub tgt-s">${esc(e.line)}</div>` : ''}${alt ? `<div class="ipo-sub rd-alt">${esc(alt)}</div>` : ''}${e.whyOwn ? `<div class="ipo-sub si-why">${esc(e.why)}</div>` : ''}${mg}</div>
       <div class="rd-mh rd-c2">${e.bucket ? esc(e.bucket) : TG_NA}<div class="ipo-sub">${esc(e.region)}</div></div>
       <div class="rd-mh">${siEok(p.rev)}<div class="ipo-sub">${p.op != null ? `영업이익 ${siEok(p.op)}` : ''}${ty ? ` ${ty}` : ''}</div></div>
-      <div class="rd-mh">${e.deal ? `<div class="rd-clamp">${esc(e.deal)}</div>` : TG_NA}<div class="ipo-sub">${esc(e.stage)}</div></div>
+      <div class="rd-mh">${e.deal ? `<div class="rd-clamp${dl ? '' : ' muted'}">${esc(e.deal)}</div>` : TG_NA}${sg ? `<div class="ipo-sub">${esc(e.stage)}</div>` : ''}</div>
       <div class="rd-mh rd-c2">${e.from.length ? esc(e.from.join(', ')) : TG_NA}${e.signals.length ? `<div class="ipo-sub rd-clamp">${esc(e.signals.slice(0, 2).join(', '))}</div>` : ''}</div>
       <div class="ipo-c-st">${typeof ctSel === 'function' ? ctSel('si', e.id, st, e.refs[0] || '') : tgChip(st)}${tgChev()}</div>
     </div>${open ? siDetail(e) : ''}</div>`;
@@ -260,10 +268,9 @@ function siCard(si) {
   const kv = `${tgKv('지배구조', esc(si.gov))}${tgKv('요약', esc(si.summary))}${tgKv('인수 업종', secs ? `<div class="tgt-flags">${secs}</div>` : '')}
     ${tgKv('인수 규모', esc(si.pattern.size))}${tgKv('인수 구조', esc(si.pattern.deal))}${tgKv('인수 자금', esc(si.pattern.funding))}
     ${tgKv('보유 회사', si.owned.length ? `<div class="si-own" title="${esc(si.owned.join(', '))}">${esc(si.owned.join(', '))}</div>` : '')}`;
-  const head = `<h2>${esc(si.name)}</h2>${si.code ? `<span class="muted">${esc(si.code)}</span>` : ''}`;
+  const head = `<b>${esc(si.name)}${si.code ? ` <span class="muted">${esc(si.code)}</span>` : ''}</b>${si.short ? `<small>${esc(si.short)}</small>` : ''}`;
   return `<section class="card si-card">${siS.data.sis.length > 1 ? pick : ''}
-    <div class="si-h">${head}${si.report ? `<button type="button" class="btn sm si-rep" data-si-rep>${ico('file', 'sm')}리서치 PDF</button>` : ''}</div>
-    <div class="si-kv">${accRow(`si:${si.name}`, `<b>${esc(si.short || '회사 설명과 인수 이력')}</b>`, kv)}</div></section>`;
+    <div class="si-kv${si.report ? ' rep' : ''}">${accRow(`si:${si.name}`, head, kv)}${si.report ? `<button type="button" class="btn sm si-rep" data-si-rep>${ico('file', 'sm')}리서치 PDF</button>` : ''}</div></section>`;
 }
 // 리서치 PDF는 팀 파일함 경로. SharePoint 보기 화면으로 연다(받기 전에 창을 먼저 열어 팝업 차단을 피한다, facts.js fsIrOpen과 같다)
 async function siReport(path) {

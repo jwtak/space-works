@@ -1,13 +1,23 @@
 /* 딜소싱 › 타깃 › SI 타깃 (si.js) — 목록·펼친 행·상자는 ipo.css, 좁은 폭 배치·필터 줄·묶음 제목은 radar.css(.rd-page), 폰 배치는 tgt.css(.tgt-page),
    칩·수치 칸은 pe.css를 그대로 쓰고 여기엔 SI 요약 카드와 표시만. tgt.css 뒤에 읽어야 한다. 목록 일곱 칸은 radar.css 기본 그대로. */
 
-/* SI 요약 카드: SI 고르기(빠른 보기 모양) / 이름·코드·기준일·리서치 PDF / 항목 표 */
+/* SI 요약 카드: SI 고르기(빠른 보기 모양) / 이름과 한 줄 소개, 리서치 PDF. 줄을 누르면 항목 표 */
 .si-card { margin-bottom: 12px; }
-.si-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: var(--sp-4) var(--pad-card) var(--sp-2); }
-.si-h h2 { margin: 0; font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; color: var(--ink); }
-.si-h .muted { font-size: var(--fs-md); }
-.si-h .si-rep { margin-left: auto; align-self: center; }
-.si-kv { padding: 0 var(--pad-card) var(--sp-5); }
+.si-kv { position: relative; padding: 0 var(--pad-card); }
+.si-kv .ac-r > summary .tx { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
+.si-kv .ac-r > summary .muted { font-size: var(--fs-md); font-weight: 400; }
+.si-kv.rep .ac-r > summary { margin-right: 128px; }
+.si-rep { position: absolute; top: 12px; right: var(--pad-card); }
+.si-kv .ac-b { padding-bottom: var(--sp-5); }
+/* 적합도: 점수와 상·중 글자 */
+.si-sc { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.si-ft { margin-left: var(--sp-1); color: var(--text2); }
+/* 폰 한 줄 요약: 점수, 매출, 영업이익, 흔하지 않은 딜 */
+.si-m { display: none; }
+@container (max-width: 699px) {
+  .si-m { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); font-variant-numeric: tabular-nums; }
+  .si-m > span { white-space: nowrap; }
+}
 .si-kv .ac-b .pe-ds:not(.si-in) { background: var(--card); }
 .si-own { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text2); }
 
@@ -21,10 +31,11 @@
 .si-go .ipo-st { margin-left: 4px; }
 
 @media (max-width: 760px) {
-  .si-h { padding: 16px 16px 4px; }
-  .si-kv { padding: 0 16px 16px; }
+  .si-kv { padding: 0 16px; }
+  .si-rep { top: 8px; right: 16px; }
+  .si-page#si-root .ipo-c-name > .ipo-sub.tgt-s { -webkit-line-clamp: 1; }
   .si-card .rd-quick { padding: 16px 16px 0; }
-  .si-h .si-rep { height: var(--h-lg); margin-left: 0; }
+  .si-rep { height: var(--h-lg); }
   .si-page .ipo-dhead > .si-go, .si-page .ipo-acts > .si-go { min-height: var(--h-lg); }
   .si-page .si-why { display: none; } /* 폰은 펼친 칸 머리에서 */
 }

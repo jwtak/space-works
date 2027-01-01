@@ -154,26 +154,27 @@ const cvReg = (c) => (c.country ? (c.dom ? '국내' : /^(해외|global|overseas)
 const cvTip = (v, tip) => (v && tip ? `<span title="${esc(tip)}">${v}</span>` : v);
 const cvAmtTd = (d) => `<td${d.amtNote ? ` title="${esc(d.amtNote)}"` : ''}>${cvEok(d.amt) ? esc(cvEok(d.amt)) : CV_NA}</td>`;
 const cvSrcHtml = (l) => (l.length ? l.map((s) => (s.url ? `<a class="uf-src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.label || s.url)}">${esc(s.label || s.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>` : `<span class="uf-src">${esc(s.label)}</span>`)).join('') : CV_NA);
-const cvTable = (heads, rows) => `<div class="uf-tw"><table class="uf-tbl" style="--uf-n:${heads.length}"><thead><tr>${heads.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+const cvTable = (heads, rows) => `<div class="uf-tw"><table class="uf-tbl" style="--uf-n:${heads.length}"><thead><tr>${heads.map((h) => `<th scope="col"${h === '공동 투자자' ? ' class="cv-coi"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const cvOursTxt = (l) => l.map((o) => o.t).join(', ');
 const cvDup = (n) => (n >= 2 ? cvTag(`CVC ${n}`, 'cv-dup', `${n}개 CVC가 투자`) : '');
+// 공동 투자자는 세 곳까지, 나머지는 '외 N'(전체는 펼친 칸 표). cvCoRow가 부름
+const cvFew = (l, n = 3) => (l.length > n ? `${l.slice(0, n).join(', ')} 외 ${l.length - n}` : l.join(', '));
 const cvCoN = (x) => new Set(x.deals.map((d) => d.c)).size;
 
-const CV_CHEAD = '<div class="ipo-head ipo-cols cv-cvc"><div>CVC</div><div>모회사</div><div>지역</div><div>분야</div><div>규모</div><div>3년 투자</div><div>회수</div><div>점수</div><div>이유</div><div></div></div>';
+const CV_CHEAD = '<div class="ipo-head ipo-cols cv-cvc"><div>CVC</div><div class="cv-w">모회사</div><div>분야</div><div>규모</div><div>3년 투자</div><div>회수</div><div>점수</div><div>이유</div><div></div></div>';
 function cvCvcRow(c) {
   const open = cvS.copen.has(c.id), sec = c.sectors.join(', ');
   return `<div class="ipo-row${open ? ' open' : ''}" data-cid="${esc(c.id)}">
     <div class="ipo-line ipo-cols cv-cvc">
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(c.name)}</button>${cvCogp(c)}${c.nameEn && c.nameEn !== c.name ? `<div class="cv-en">${esc(c.nameEn)}</div>` : ''}
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(c.name)}</button>${cvCogp(c)}${c.parent ? `<div class="cv-pa">${esc(c.parent)}</div>` : ''}
         <div class="rd-pair"><span class="cv-w1">${c.score != null ? `점수 ${esc(cvScore(c.score))}` : CV_NA}</span><span>${esc([c.parent, cvReg(c)].filter(Boolean).join(', '))}</span></div>
         ${c.why ? `<div class="rd-pair cv-whym"><span>${esc(c.why)}</span></div>` : ''}</div>
-      <div class="rd-mh">${cvCell(c.parent)}</div>
-      <div class="rd-mh">${cvCell(cvReg(c))}</div>
+      <div class="rd-mh cv-w">${cvCell(c.parent)}</div>
       <div class="rd-mh">${cvCell(sec)}</div>
-      <div class="rd-mh">${cvCell(cvEok(c.aum))}</div>
-      <div class="rd-mh">${cvCell(cvCnt(c.inv3))}</div>
-      <div class="rd-mh">${cvCell(cvCnt(c.exits))}</div>
-      <div class="rd-mh cv-score">${c.score != null ? esc(cvScore(c.score)) : CV_NA}</div>
+      <div class="rd-mh cv-n">${cvEok(c.aum) ? esc(cvEok(c.aum)) : CV_NA}</div>
+      <div class="rd-mh cv-n">${cvCnt(c.inv3) ? esc(cvCnt(c.inv3)) : CV_NA}</div>
+      <div class="rd-mh cv-n">${cvCnt(c.exits) ? esc(cvCnt(c.exits)) : CV_NA}</div>
+      <div class="rd-mh cv-n cv-score">${c.score != null ? esc(cvScore(c.score)) : CV_NA}</div>
       <div class="rd-mh">${cvCell(c.why)}</div>
       <div class="ipo-c-st">${cvChev()}</div>
     </div>${open ? cvCvcDetail(c) : ''}</div>`;
@@ -195,21 +196,20 @@ function cvCvcDetail(c) {
     <div class="ipo-two-col"><div class="ipo-stack">${cvBox('CVC', a)}</div><div class="ipo-stack">${cvBox('실적과 출처', b)}</div></div></div></div></div>`;
 }
 
-const CV_XHEAD = '<div class="ipo-head ipo-cols cv-co"><div>회사</div><div>투자한 CVC</div><div>분야</div><div>라운드</div><div>시기</div><div>금액</div><div>공동 투자자</div><div>상태</div><div>우리와 겹침</div><div></div></div>';
+const CV_XHEAD = '<div class="ipo-head ipo-cols cv-co"><div>회사</div><div>투자한 CVC</div><div>분야</div><div>라운드</div><div>시기</div><div>금액</div><div>공동 투자자</div><div class="cv-w">상태</div><div></div></div>';
 function cvCoRow(c) {
   const x = c.x, open = cvS.open.has(x.id), cs = c.cs.map((y) => y.name).join(', '), ours = cvOursTxt(x.ours), d = c.last;
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols cv-co">
       <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.co)}</button>${cvDup(c.n)}
-        <div class="rd-pair"><span class="cv-w1">${cvYmd(d?.date || '') ? esc(cvYmd(d.date)) : CV_NA}</span><span>${esc(cs)}</span></div>${ours ? `<div class="rd-pair cv-ours"><span>${esc(ours)}</span></div>` : ''}</div>
+        <div class="rd-pair"><span class="cv-w1">${cvYmd(d?.date || '') ? esc(cvYmd(d.date)) : CV_NA}</span><span>${esc(cs)}</span></div>${ours ? `<div class="cv-ours cv-os">${esc(ours)}</div>` : ''}</div>
       <div class="rd-mh">${cvCell(cs)}</div>
       <div class="rd-mh">${cvCell(c.sector)}</div>
       <div class="rd-mh">${cvCell(d?.round)}</div>
-      <div class="rd-mh">${cvCell(cvYmd(d?.date || ''))}</div>
-      <div class="rd-mh">${cvCell(d ? cvEok(d.amt) : '')}</div>
-      <div class="rd-mh">${cvCell(c.coInv.join(', '))}</div>
-      <div class="rd-mh">${cvCell(c.status)}</div>
-      <div class="rd-mh cv-ours">${ours ? `<span class="rd-clamp">${esc(ours)}</span>` : CV_NA}</div>
+      <div class="rd-mh cv-n">${cvYmd(d?.date || '') ? esc(cvYmd(d.date)) : CV_NA}</div>
+      <div class="rd-mh cv-n">${d && cvEok(d.amt) ? esc(cvEok(d.amt)) : CV_NA}</div>
+      <div class="rd-mh">${cvCell(cvFew(c.coInv))}</div>
+      <div class="rd-mh cv-w">${cvCell(c.status)}</div>
       <div class="ipo-c-st">${cvChev()}</div>
     </div>${open ? cvCoDetail(c) : ''}</div>`;
 }
@@ -253,12 +253,10 @@ function cvSummary() {
   const multi = d.items.filter((x) => cvCoN(x) >= 2).length;
   return `${day}${multi ? `<span>여러 CVC가 함께 투자 <b>${multi}</b></span>` : ''}`;
 }
-// 기준: 접힌 한 줄, 누르면 전체
-function cvCritHtml() {
+// 고른 기준과 뺀 곳은 자료에서 읽어 화면 설명(ⓘ)에 넣음. cvDraw가 처음 그릴 때 부름
+function cvInfo() {
   const l = cvS.data?.criteria || [], ex = cvS.data?.excluded || [];
-  if (!l.length) return '';
-  const exh = ex.length ? `<div class="cv-crit-x">뺀 곳 ${ex.length}</div><ul>${ex.map(([n, w]) => `<li>${esc(n)}${w ? ` <span class="muted">${esc(w)}</span>` : ''}</li>`).join('')}</ul>` : '';
-  return `<details class="cv-crit"><summary><span class="cv-crit-k">기준</span><span class="cv-crit-1">${esc(l[0])}</span></summary><ul>${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${exh}</details>`;
+  TAB_INFO['deals/cvc'].rows = [CV_INFO[0], ...(l.length ? [['고른 기준', l]] : []), ...(ex.length ? [[`뺀 곳 ${ex.length}`, ex.map(([n, w]) => (w ? `${n}: ${w}` : n))]] : []), ...CV_INFO.slice(1)];
 }
 // 조건 줄(cond.js, 12/28). 분야와 상태 항목은 지금 보기의 자료에서. 고른 값이 항목에서 빠지면 풀 수 있게 남긴다
 const cvO = (l, v) => (v && !l.includes(v) ? [...l, v] : l).map((x) => [x, x]);
@@ -279,7 +277,7 @@ function cvViewHtml() {
 }
 function cvDraw(full) {
   const h = cvS.host; if (!h || !h.isConnected) return;
-  if (full) { h.querySelector('#cv-filter').innerHTML = cvFilterHtml(); h.querySelector('#cv-crit').innerHTML = cvCritHtml(); }
+  if (full) { h.querySelector('#cv-filter').innerHTML = cvFilterHtml(); cvInfo(); }
   cdDraw('cv');
   h.querySelector('#cv-view').innerHTML = cvViewHtml();
   h.querySelector('#cv-sum').innerHTML = cvSummary();
@@ -307,7 +305,7 @@ function cvBind(root) {
     const t = ev.target;
     const vb = t.closest('[data-cv-view]');
     if (vb) {
-      const v = vb.dataset.cvView, view = v === 'ours' ? 'co' : v, ours = v === 'ours' ? '1' : v === 'co' ? '' : cvS.ours;
+      const v = vb.dataset.cvView, view = v === 'ours' ? 'co' : v, ours = v === 'ours' ? '1' : v === 'cvc' && cvS.view === 'cvc' ? cvS.ours : ''; // 보기를 바꾸면 앞 보기가 건 겹침 조건은 풂
       if (cvS.view !== view || cvS.ours !== ours) { cvSetView(view, ours); cvDraw(true); }
       return;
     }
@@ -363,20 +361,15 @@ async function renderCvc(host) {
     <div class="ipo-top"><div class="ipo-sumrow" id="cv-sum"></div>${infoBtn('deals/cvc')}
       <button class="btn ghost" type="button" id="cv-xlsx">${ico('file', 'sm')}<span>엑셀 다운로드</span></button>
       <button class="btn ghost" type="button" id="cv-ref">${ico('refresh', 'sm')}<span>새로고침</span></button></div>
-    <div id="cv-crit"></div>
     <section class="card ipo-card"><div id="cv-filter">${cvFilterHtml()}</div><div class="ipo-body" id="cv-body"><div class="empty">불러오는 중…</div></div></section></div>`;
   cvBind(host.querySelector('#cv-root'));
   try { await cvLoad(); } catch (e) { cvS.err = e.message || '자료를 불러오지 못했습니다'; }
   if (cvS.host === host && host.isConnected) cvDraw(true);
 }
 
-TAB_INFO['deals/cvc'] = {
-  title: 'CVC',
-  asof: '자료 data/cvc.json(딜소싱 담당 조사). 출처는 각 CVC와 투자 건의 출처 칸',
-  rows: [
+const CV_INFO = [
     ['무엇인가', [
       '기술 기반 대기업 CVC 가운데 투자 실적이 꾸준한 곳과 그 CVC가 투자한 회사를 모은 것입니다.',
-      '고른 기준은 화면 위 기준 줄을 누르면 전부 보입니다.',
     ]],
     ['어떻게 보나', [
       'CVC 목록은 점수 높은 순입니다. CVC를 누르면 포트폴리오가 펼쳐지고, 회사 이름을 누르면 투자 기업 보기의 그 회사로 갑니다.',
@@ -385,5 +378,5 @@ TAB_INFO['deals/cvc'] = {
       'Co-GP 표시는 그 CVC가 다른 운용사와 펀드를 같이 만든 이력이 있다는 뜻입니다. 우리와 겹침은 파이프라인, 팩트시트 등에 이미 있는 회사입니다.',
     ]],
     ['엑셀', ['화면 필터와 상관없이 전체를 받습니다. 시트는 CVC와 투자 기업(투자 건마다 한 줄)입니다.']],
-  ],
-};
+];
+TAB_INFO['deals/cvc'] = { title: 'CVC', asof: '출처 각 CVC 홈페이지, 공시, 기사. 건마다 펼친 칸에 표시', rows: CV_INFO };

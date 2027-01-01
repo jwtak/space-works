@@ -45,6 +45,11 @@
 /* 스페이스테크 › 기업 › 상장·딜(app.js spSubRender, 12/06): 원래 화면 고르는 단추 줄, 우주 분류 표시(전업 파랑, 겸업 회색) */
 .sp-subs { margin: 0 0 16px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .sp-subs::-webkit-scrollbar { display: none; }
+/* 옆으로 더 있으면 오른쪽 끝을 흐리게(끝까지 밀면 사라짐, 안 넘치면 안 걸림) */
+@supports (animation-timeline: scroll()) {
+  .sp-subs { animation: sp-fade linear both; animation-timeline: scroll(self inline); }
+  @keyframes sp-fade { 0%, 90% { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); } 100% { mask-image: none; } }
+}
 .sp-subs button { flex: none; white-space: nowrap; }
 .rd-fs-tag.sp-cls[title] { cursor: help; }
 .rd-fs-tag.sp-cls2 { background: var(--fill); color: var(--text2); }
@@ -75,5 +80,10 @@
   .sp-vt > button { padding: var(--sp-2) var(--sp-3); gap: 0; }
   .sp-vt .l { font-size: var(--fs-md); line-height: var(--lh-sm); }
   .sp-vt .v, .sp-k .v { font-size: var(--fs-3xl); line-height: var(--lh-3xl); }
-  #page .ipo-page > .ipo-top .ipo-sumrow.sp-kpis { gap: var(--sp-1) var(--sp-6); padding-top: 0; }
+  /* 요약 숫자는 한 줄 글자로(다른 탭 요약 줄과 같게) */
+  #page .ipo-page > .ipo-top .ipo-sumrow.sp-kpis { align-items: baseline; gap: 2px var(--sp-3); }
+  .ipo-sumrow.sp-kpis .sp-k { flex-direction: row; align-items: baseline; }
+  .ipo-sumrow.sp-kpis :is(.l, .v) { font-size: var(--fs-md); line-height: var(--lh-md); }
+  .ipo-sumrow.sp-kpis .l { font-weight: 400; color: inherit; }
+  .ipo-sumrow.sp-kpis .sp-asof { align-self: auto; padding: 0; color: inherit; }
 }

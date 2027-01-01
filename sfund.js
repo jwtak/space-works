@@ -248,7 +248,7 @@ function ufFilterHtml() {
 // 보기 고르기 = 숫자 타일(12/06). 넷째 '우리와 겹침'은 투자기업 보기 + 우리와 겹침 필터
 function ufViewHtml() {
   const b = ufBase(), ours = ufS.view === 'co' && ufS.ours === '1';
-  const ts = [...UF_VIEWS.map(([k, l]) => [k, l, { fund: b?.funds, co: b?.cos, dup: b?.dup }[k], k === 'co' ? ufS.view === 'co' && !ours : ufS.view === k]), ['ours', '우리와 겹침', b?.ours, ours]];
+  const ts = [...UF_VIEWS.map(([k, l]) => [k, l, { fund: b?.funds, co: b?.cos, dup: b?.dup }[k], k === 'co' ? ufS.view === 'co' && !ours : ufS.view === k]), ['ours', isMobile() ? '우리 딜' : '우리와 겹침', b?.ours, ours]];
   if (b?.nameOnly) ts[0].push(`이름에만 우주가 들어간 ${b.nameOnly}개 제외`);
   return `<div class="sp-vt" role="tablist" style="--sp-vt-n:${ts.length}">${ts.map(([k, l, n, on, tip]) => `<button type="button" role="tab" data-uf-view="${k}" class="${on ? 'on' : ''}" aria-selected="${on}"${tip ? ` title="${esc(tip)}"` : ''}><span class="l">${l}</span><b class="v">${n ?? '–'}</b></button>`).join('')}</div>`;
 }

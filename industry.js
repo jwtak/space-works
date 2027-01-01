@@ -34,7 +34,7 @@ function inLoadList(force) {
 /* 산업 고르기(2027-01-01 사용자 "잘 보일 수 있게 보여놓아야"): PC는 검색창과 전체 산업 단추를 묶음 이름 옆에 늘 펼쳐 둠. 폰은 지금 산업 이름의 단추를 누르면 아래로 펼쳐짐(12/28까지는 PC도 단추 하나였음).
    산업은 묶음 뒤에 숨기지 않고 하나씩 따로(12/22 "그냥 다 따로"). 주요 분야(index.json sub)는 PC에서 마우스를 올리면, 폰에서는 이름 아래. 검색은 산업과 회사(index.json cos: 이름, 단계, 1 주목 2 밸류체인 3 관찰).
    app.js renderDeals가 부르고, 목록을 처음 읽어 산업이 늘었으면 다시 그림. 새 산업은 IN_GRP에 키를 더함(없으면 맨 끝 '그 밖') */
-const IN_GRP = [['종합', ['lead']], ['우주와 방산', ['space', 'defense']], ['반도체와 AI', ['fabless', 'semi', 'ai_infra', 'ai', 'security', 'optics', 'quantum']], ['로봇과 헬스케어', ['robot', 'dhealth']], ['에너지와 조선', ['ess', 'power', 'dcpower', 'nuclear', 'ship']], ['소재', ['battery', 'material']], ['소비재', ['kbeauty', 'kfood']]];
+const IN_GRP = [['종합', ['lead']], ['우주와 방산', ['space', 'defense']], ['반도체와 AI', ['fabless', 'semi', 'ai_infra', 'ai', 'security', 'optics', 'quantum']], ['에너지와 조선', ['ess', 'power', 'dcpower', 'nuclear', 'ship']], ['로봇과 헬스케어', ['robot', 'dhealth']], ['소재', ['battery', 'material']], ['소비재', ['kbeauty', 'kfood']]];
 const IN_ORD = IN_GRP.flatMap((g) => g[1]);
 function indSegHtml(cur) {
   const l = indList(), at = (k) => l.find((x) => x.key === k);
@@ -52,7 +52,7 @@ function inHitsHtml(q) {
   const cos = l.flatMap((x) => (x.cos || []).filter((c) => n(c[0]).includes(k) || n(c[1]).includes(k)).map((c) => ({ x, c, r: n(c[0]).startsWith(k) ? 0 : n(c[0]).includes(k) ? 1 : 2 }))).sort((a, b) => a.r - b.r || a.c[2] - b.c[2] || a.c[0].localeCompare(b.c[0], 'ko'));
   if (!ind.length && !cos.length) return '<p class="in-none" role="status">검색 결과 없음</p>';
   const row = (at, t, s) => `<button type="button" data-in-hit="${esc(at)}"><b>${esc(t)}</b><span>${esc(s)}</span></button>`;
-  return `${ind.length ? `<h3>산업</h3>${ind.map((x) => row(x.key, x.name, x.sub || '')).join('')}` : ''}${cos.length ? `<h3>회사 ${cos.length}곳</h3>${cos.slice(0, 30).map(({ x, c }) => row(`${x.key}|${c[0]}|${c[1]}|${c[2]}`, c[0], [x.name, c[2] === 1 ? '주목 기업' : c[2] === 3 ? '관찰 기업' : '', c[1]].filter(Boolean).join(', '))).join('')}` : ''}`;
+  return `${ind.length ? `<h3>산업</h3>${ind.map((x) => row(x.key, x.name, x.sub || '')).join('')}` : ''}${cos.length ? `<h3>회사 ${cos.length}곳</h3>${cos.slice(0, 30).map(({ x, c }) => row(`${x.key}|${c[0]}|${c[1]}|${c[2]}`, c[0], [x.name, c[2] === 1 ? '주목 기업' : c[2] === 3 ? '관찰 기업' : '', inStg(c[1])].filter(Boolean).join(', '))).join('')}` : ''}`;
 }
 // 검색 결과 누르기: 산업은 그 산업, 주목 기업은 그 회사를 펼친 주목 기업, 밸류체인 업체는 그 단계를 펼친 산업보고서, 관찰 기업은 주목 기업 화면
 async function inHitGo(v) {
@@ -67,7 +67,7 @@ function inFind() {
   const q = i.value.trim(); h.hidden = !q; h.innerHTML = q ? inHitsHtml(q) : '';
 }
 const inHitsHide = () => { const h = document.getElementById('in-hits'); if (h) h.hidden = true; };
-// 폰의 산업 펼침과 접힘: 단추, 바깥 누르기, Esc, 지금 산업 다시 누르기. 다른 산업을 누르면 app.js가 주소를 옮기며 새로 그림
+// 폰의 산업 펼침과 접힘: 단추, 바깥 누르기, Esc, 지금 산업 다시 누르기. 다른 산업을 누르면 app.js가 주소를 옮기며 새로 그림. 검색칸은 늘 보임(12/28 사용자)
 function indPan(open) {
   const p = document.getElementById('in-all'); if (!p) return;
   p.classList.toggle('open', open); document.querySelector('.in-cur')?.setAttribute('aria-expanded', String(open));
@@ -150,6 +150,8 @@ const inDay = (d) => (/^\d{4}-\d{2}-\d{2}/.test(d) ? yymd(d) : /^\d{4}-\d{2}$/.t
 const inCell = (v) => (v ? `<span class="rd-clamp">${esc(v)}</span>` : IN_NA);
 const inKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
 const inBox = (t, body) => (body ? `<section class="ipo-box"><div class="ipo-box-h">${t}</div><div class="ipo-box-b">${body}</div></section>` : '');
+// 단계 이름: 자료의 '여덟 칸 밖(드론)' 같은 분류 말은 화면에서만 괄호 안 값으로. 주목 기업, 산업 순위, 핵심 기업 줄이 부름
+const inStg = (s) => String(s || '').replace(/^여덟 칸 밖\((.+)\)$/, '$1');
 const inChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', 'sm')}</span>`;
 const inTable = (heads, rows, cls = '') => `<div class="uf-tw"><table class="uf-tbl${cls}" style="--uf-n:${heads.length}"><thead><tr>${heads.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const inSrcHtml = (l) => (l.length ? `<div class="uf-srcs">${l.map((s) => { const t = [s.title, s.org, inDay(s.date)].filter(Boolean).join(', ') || s.url; return s.url ? `<a class="uf-src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(t)}">${esc(t)}</a>` : `<span class="uf-src">${esc(t)}</span>`; }).join('')}</div>` : '');
@@ -247,7 +249,7 @@ function inRankHtml(d) {
       <td class="ex"><div>${inRkBar(x.exp, 150)}</div></td><td class="sm${inUd(x.vol)}">${inRkP(x.vol)}</td><td class="p6"><div>${inRkBar(x.p6, 50)}</div></td><td class="sm${inUd(x.p12)}">${inRkP(x.p12)}</td><td class="sm">${inRkP(x.up, false)}</td><td class="sm">${l.length ? `${l.length}곳` : IN_NA}</td><td class="cv">${ico('right', 'sm')}</td></tr>
     <tr class="in-rk-d" id="${id}" hidden><td colspan="10"><dl class="in-rk-kv"><div class="mo"><dt>물량</dt><dd class="${inUd(x.vol).trim()}">${inRkP(x.vol)}</dd></div><div class="mo"><dt>주가 12개월</dt><dd class="${inUd(x.p12).trim()}">${inRkP(x.p12)}</dd></div><div class="mo"><dt>이익 증가 상장사</dt><dd>${inRkP(x.up, false)}</dd></div>
       ${x.why ? `<div><dt>근거</dt><dd>${esc(x.why)}</dd></div>` : ''}${x.con ? `<div><dt>반대 근거</dt><dd>${esc(x.con)}</dd></div>` : ''}</dl>
-      ${l.length ? `<div class="in-rk-cos"><div class="h"><span>연락 후보</span><span>사업</span><span>25년 매출</span><span>증가율</span><span>영업이익률</span></div>${l.map((p) => { const f = fin(p); return `<button type="button" data-in-pick="${esc(inKey(p.name))}"><b>${esc(p.name)}</b><span class="w">${esc(p.stage)}</span><span data-l="매출">${f.rev != null ? `${Math.round(f.rev).toLocaleString('ko-KR')}억` : IN_NA}</span><span data-l="증가율">${inRkP(f.g)}</span><span data-l="이익률">${inRkP(f.m, false)}</span></button>`; }).join('')}</div>` : ''}</td></tr>`;
+      ${l.length ? `<div class="in-rk-cos"><div class="h"><span>연락 후보</span><span>사업</span><span>25년 매출</span><span>증가율</span><span>영업이익률</span></div>${l.map((p) => { const f = fin(p); return `<button type="button" data-in-pick="${esc(inKey(p.name))}"><b>${esc(p.name)}</b><span class="w">${esc(inStg(p.stage))}</span><span data-l="매출">${f.rev != null ? `${Math.round(f.rev).toLocaleString('ko-KR')}억` : IN_NA}</span><span data-l="증가율">${inRkP(f.g)}</span><span data-l="이익률">${inRkP(f.m, false)}</span></button>`; }).join('')}</div>` : ''}</td></tr>`;
   };
   return `<section class="card in-rk"><div class="card-head"><h2>산업 순위</h2>${d.rank.asof ? `<span class="meta">${esc(d.rank.asof)}</span>` : ''}${d.picks.length ? `<button type="button" class="btn ghost sm act" data-in-pick="">연락 후보 ${d.picks.length}곳${ico('right', 'sm')}</button>` : ''}</div>
     <table class="in-rk-tb"><thead><tr><th scope="col" class="no">순위</th><th scope="col" class="nm">산업</th><th scope="col" class="tr">판정</th><th scope="col" class="ex">수출 3개월</th><th scope="col" class="sm">수출 물량</th><th scope="col" class="p6">주가 6개월</th><th scope="col" class="sm">주가 12개월</th><th scope="col" class="sm">이익 증가<br>상장사</th><th scope="col" class="sm">연락 후보</th><th class="cv"></th></tr></thead><tbody>${d.rank.rows.map(row).join('')}</tbody></table>
@@ -265,7 +267,7 @@ function inReportHtml(d) {
   return `${d.rank ? inRankHtml(d) : `<div class="in-hero${top.length && r.summary.length ? '' : ' one'}">
       ${r.summary.length ? `<section class="card"><div class="card-head"><h2>핵심 요약</h2>${day ? `<span class="meta">${esc(inDay(day))} 기준</span>` : ''}</div><div class="in-sum">${r.summary.map((s, i) => accRow(`in:${d.key || indCur()}:${i}`, `<b>${esc((r.heads?.length === r.summary.length && r.heads[i]) || s.split(/(?<=[가-힣)])\.\s/)[0])}</b>`, `<p>${esc(s)}</p>`)).join('')}</div></section>` : ''}
       ${top.length ? `<section class="card"><div class="card-head"><h2>주목 기업</h2><button type="button" class="btn ghost sm act" data-in-pick="">${d.picks.length}곳 전체${ico('right', 'sm')}</button></div>
-        <div class="in-top5">${top.map((x) => `<button type="button" data-in-pick="${esc(inKey(x.name))}"><b>${esc(x.name)}</b><span>${esc(x.stage)}</span><span>${esc(x.angle)}</span><em>${x.score != null ? esc(String(x.score)) : ''}</em></button>`).join('')}</div></section>` : ''}
+        <div class="in-top5">${top.map((x) => `<button type="button" data-in-pick="${esc(inKey(x.name))}"><b>${esc(x.name)}</b><span>${esc(inStg(x.stage))}</span><span>${esc(x.angle)}</span><em>${x.score != null ? esc(String(x.score)) : ''}</em></button>`).join('')}</div></section>` : ''}
     </div>`}
     ${d.vc.length ? `<section class="card in-vcard"><div class="card-head"><h2>밸류체인</h2>${d.picks.length ? '<span class="meta in-lg">주목 기업</span>' : ''}</div><div class="card-body" id="in-vcb">${inVcHtml(d)}</div></section>` : ''}
     <div class="in-rep">
@@ -358,8 +360,8 @@ function inPickRow(key, x, no) {
   return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(id)}" data-no="${no}">
     <div class="ipo-line fs-cols in-pk">
       <div class="fs-c-no">${no}</div>
-      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="#facts/${encodeURIComponent(v.k)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.changed ? '<span class="rd-fs-tag in-new" title="이번 주 바뀐 점 있음">바뀜</span>' : ''}${rv ? `<span class="rd-fs-tag rd-coi" title="${esc(rv.why)}">${esc(rv.level)}</span>` : ''}</div><div class="ipo-sub">${esc(x.stage)}</div>
-        <dl class="fs-mg"><div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(v.r25)}</dd></div><div><dt>투자 단계</dt><dd>${esc(st || '–')}</dd></div></dl></div>
+      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="#facts/${encodeURIComponent(v.k)}" target="_blank" rel="noopener">${esc(x.name)}</a></div><div class="ipo-sub">${x.changed ? '<span class="rd-fs-tag in-new" title="이번 주 바뀐 점 있음">바뀜</span>' : ''}${rv ? `<span class="rd-fs-tag rd-coi" title="${esc(rv.why)}">${esc(rv.level)}</span>` : ''}${esc(inStg(x.stage))}</div>
+        <dl class="fs-mg">${sc ? `<div><dt>점수</dt><dd>${sc}</dd></div>` : ''}<div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(v.r25)}</dd></div>${st ? `<div class="st"><dd>${esc(st)}</dd></div>` : ''}</dl></div>
       <div class="fs-c-by">${esc(by)}</div>
       <div class="in-c-sc">${sc || '–'}</div>
       <div class="fs-c-rev">${fsEok(v.r25)}${fy ? `<span class="in-fy">${fy}</span>` : ''}</div>
@@ -377,10 +379,10 @@ function inPipeHtml(key, x) {
   return has ? `<a class="ipo-a rd-pipe" href="#deals/pipeline" data-pp-ref="${esc(ref)}">${ico('done', 'sm')}파이프라인에 있음</a>`
     : `<button type="button" class="btn sm rd-pipe" data-in-pipe>${ico('plus', 'sm')}파이프라인에 올리기</button>`;
 }
-// '이유 보기': 주목 이유와 자세한 투자 단계, 위험만 짧게. 나머지는 줄을 누르면 새 창으로 뜨는 팩트시트에
+// '이유 보기': 주목 이유와 자세한 투자 단계, 위험만 짧게. 나머지는 줄을 누르면 새 창으로 뜨는 팩트시트에(12/22 사용자). 좁은 폭에서 줄에 안 보이는 값은 맨 위(.in-mo)
 function inPickDetail(key, x, v = inPickVals(key, x)) {
   const full = [v.stage, x.round && !String(v.stage || '').includes(x.round) ? `리서치 표기 ${x.round}${x.roundAt ? ` ${x.roundAt}` : ''}` : ''].filter(Boolean).join(' / ');
-  return `<div class="ipo-detail in-rsn"><div class="in-rsn-l">${inKv('주목 이유', esc(x.why))}${inKv('투자 단계', full ? fsT(full) : '')}${inKv('창업자', esc(x.founder))}${inKv('상장 준비', esc(x.prep))}${inKv('숫자', esc(x.numbers))}${inKv('위험', esc(x.risk))}${inKv('상장 일정', esc(x.ipo))}${inKv('바뀐 점', esc(x.changed))}${inKv('출처', inSrcHtml(x.sources))}</div>
+  return `<div class="ipo-detail in-rsn"><div class="in-rsn-l">${inKv('주목 이유', esc(x.why))}<div class="in-mo">${inKv('투자 방식', esc(x.angle))}${inKv('OPM', fsOpm(v))}</div><div class="in-mo gr">${inKv('매출 성장', `<span class="${v.cagr > 0 ? 'fs-up' : v.cagr < 0 ? 'fs-dn' : ''}">${fsPct(v.cagr, true)}</span>`)}</div><div class="in-mo">${inKv('누적 투자', fsTotal(v.total))}</div>${inKv('투자 단계', full ? fsT(full) : '')}${inKv('창업자', esc(x.founder))}${inKv('상장 준비', esc(x.prep))}${inKv('숫자', esc(x.numbers))}${inKv('위험', esc(x.risk))}${inKv('상장 일정', esc(x.ipo))}${inKv('바뀐 점', esc(x.changed))}${inKv('출처', inSrcHtml(x.sources))}</div>
     <div class="in-pacts">${inPipeHtml(key, x)}</div></div>`;
 }
 const inAgs = (d) => { const m = new Map(); d.picks.forEach((x) => { if (x.angle) m.set(x.angle, (m.get(x.angle) || 0) + 1); }); return [...m].sort((p, q) => q[1] - p[1]).map(([k]) => k); };
@@ -405,7 +407,7 @@ function inPicksHtml(d) {
         <div class="rd-fing"><span class="rd-finl">상장 여부</span><div class="seg" role="group">${IN_LS.map(([v, t]) => `<button type="button" data-in-ls="${v}" class="${inS.ls === v ? 'on' : ''}" aria-pressed="${inS.ls === v}">${t}</button>`).join('')}</div></div></div>
       ${gps.length > 1 ? `<div class="in-gps" role="group" aria-label="구분">${[['', 0], ...gps].map(([v, n]) => `<button type="button" data-in-gp="${esc(v)}" class="${inS.gp === v ? 'on' : ''}" aria-pressed="${inS.gp === v}">${v ? `${esc(v)} <span>${n}</span>` : '전체'}</button>`).join('')}</div>` : ''}
       <div class="ipo-body" id="in-pbody">${inPicksBody(d)}</div></section>
-    ${d.watch.length ? `<section class="card in-watch"><div class="card-head"><h2>관찰</h2><span class="meta">${d.watch.length}곳</span></div><div class="card-body">${inTable(['회사', '관찰 이유'], d.watch.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.why ? esc(x.why) : IN_NA}</td></tr>`), ' in-tbl-1')}</div></section>` : ''}`;
+    ${d.watch.length ? `<section class="card in-watch"><div class="card-head"><h2>관찰</h2><span class="meta">${d.watch.length}곳</span></div><div class="card-body">${inTable(['회사', '관찰 이유'], d.watch.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.why ? `<div class="in-wt" title="${esc(x.why)}">${esc(x.why)}</div>` : IN_NA}</td></tr>`), ' in-tbl-1')}</div></section>` : ''}`;
 }
 async function renderIndPicks(host, key) {
   const root = await inMount(host, key, 'in-pk-root', 'industry/picks', inPicksHtml);
@@ -430,7 +432,8 @@ async function renderIndPicks(host, key) {
       const n = document.createElement('template'); n.innerHTML = inPickRow(key, x, +row.dataset.no || 1); row.replaceWith(n.content.firstElementChild);
       return;
     }
-    const row = t.closest('[data-in-rsn]')?.closest('.ipo-row'); if (!row) return; // 줄은 링크(팩트시트 새 창), 펼침은 '이유 보기'만
+    const wt = t.closest('.in-watch tr')?.querySelector('.in-wt'); if (wt) { wt.classList.toggle('on'); return; }
+    const row = t.closest('[data-in-rsn]')?.closest('.ipo-row'); if (!row) return; // 줄은 링크(팩트시트 새 창), 펼침은 '이유 보기'만(12/22 사용자)
     const id = row.dataset.id, x = data()?.picks.find((p) => inRef(key, p) === id); if (!x) return;
     if (inS.open.has(id)) inS.open.delete(id); else inS.open.add(id);
     viewSet('in.rsn', inS.open);
@@ -450,14 +453,17 @@ function indFocus(ref) {
 
 /* ---------- 경쟁사(12/22): rivals 칸. 이름, 기준 문구, 근거는 전부 자료에서(저장소가 공개) ---------- */
 const inRival = (d, name) => d?.rivals?.rows.find((r) => inKey(r.name) === inKey(name)) || null;
+// 경쟁사로 본 근거를 짧은 구분 값으로(글 전체는 펼친 칸). inRivalsHtml이 부름
+const inRvBy = (s) => (/대표님/.test(s) ? '대표님 지정' : /^증권신고서/.test(s) ? '증권신고서' : /^우리 판단/.test(s) ? '우리 판단' : '근거');
 function inRivalsHtml(d) {
   const rv = d?.rivals; if (!rv || !rv.rows.length) return inEmpty('자료 준비 중');
+  // 나누는 기준은 자료에 있어 읽은 뒤 화면 설명에 넣음
+  TAB_INFO['industry/rivals'].rows = [...(rv.basis.length ? [[rv.title || '나누는 기준', rv.basis]] : []), ...IN_RV_INFO];
   const kr = rv.rows.filter((r) => r.listed !== '해외'), lv = [...new Set(kr.map((r) => r.level))];
   const sets = [...lv.map((k) => [k, kr.filter((r) => r.level === k)]), ['해외', rv.rows.filter((r) => r.listed === '해외')]].filter(([, l]) => l.length);
-  const row = (r) => `<tr><td><b class="in-rv-n">${esc(r.name)}</b><span class="in-rv-s">${esc(r.listed)}</span></td><td data-l="겹치는 사업">${esc(r.areas.join(', '))}</td><td data-l="하는 일">${esc(r.what)}</td><td data-l="근거">${esc(r.why)}${inSrcHtml(r.sources)}</td><td data-l="우리 쪽 상태"${r.note ? '' : ' class="in-rv-x"'}>${r.note ? esc(r.note) : IN_NA}</td></tr>`;
+  const row = (r) => `<tr><td><b class="in-rv-n">${esc(r.name)}</b><span class="in-rv-s">${esc(r.listed)}</span></td><td class="in-rv-a">${esc(r.areas.join(', '))}</td><td class="in-rv-w"><span>${esc(r.what)}</span></td><td class="in-rv-y"><details><summary>${esc(inRvBy(r.why))}${inChev()}</summary><p>${esc(r.why)}</p>${inSrcHtml(r.sources)}</details></td><td class="in-rv-o${r.note ? '' : ' in-rv-x'}">${r.note ? esc(r.note) : IN_NA}</td></tr>`;
   const sum = sets.map(([k, l]) => `<span>${esc(k)} <b>${l.length}</b></span>`).join('') + (rv.asof ? `<span>${esc(inDay(rv.asof))} 기준</span>` : '');
   return `${inTop(sum, 'industry/rivals')}
-    ${rv.basis.length ? `<section class="card in-rv-b"><div class="card-head"><h2>${esc(rv.title || '경쟁사')}</h2></div><div class="card-body"><ul>${rv.basis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></section>` : ''}
     ${sets.map(([k, l]) => `<section class="card in-watch"><div class="card-head"><h2>${esc(k)}</h2><span class="meta">${l.length}곳</span></div><div class="card-body">${inTable(['회사', '겹치는 사업', '하는 일', '근거', '우리 쪽 상태'], l.map(row), ' in-tbl-rv')}</div></section>`).join('')}`;
 }
 async function renderIndRivals(host, key) { await inMount(host, key, 'in-rv-root', 'industry/rivals', inRivalsHtml); }
@@ -525,10 +531,11 @@ TAB_INFO['industry/picks'] = {
     ]],
   ],
 };
+const IN_RV_INFO = [['어떻게 보나', ['투자를 검토하기 전에 이해상충을 볼 회사 목록입니다. 근거를 누르면 자세한 내용과 출처가 펼쳐집니다.', '주목 기업에 같은 회사가 있으면 그 회사 줄에 겹침 표시가 붙습니다.']]];
 TAB_INFO['industry/rivals'] = {
   title: '경쟁사',
   asof: '자료 data/industry/<산업>.json rivals(매주 월요일 갱신 때 같이 확인)',
-  rows: [['어떻게 보나', ['투자를 검토하기 전에 이해상충을 볼 회사 목록입니다. 나누는 기준은 맨 위 칸에 있고, 근거 아래 출처를 누르면 원문이 열립니다.', '주목 기업에 같은 회사가 있으면 회사 이름 옆에 겹침 표시가 붙습니다.']]],
+  rows: IN_RV_INFO,
 };
 TAB_INFO['industry/news'] = {
   title: '동향',

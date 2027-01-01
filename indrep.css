@@ -58,6 +58,7 @@
 .ir-tb td { padding: 10px var(--sp-4) 10px 0; border-bottom: 1px solid var(--row); color: var(--ink); text-align: left; vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
 .ir-tb tr:last-child td { border-bottom: 0; }
 .ir-tb td:first-child { font-weight: 600; }
+.ir-tb :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--card); } /* 옆으로 밀어도 첫 열은 남음 */
 .ir-tb tr.hl td { background: var(--primary-soft); }
 .ir-mk { font-size: var(--fs-lg); font-weight: 700; }
 .ir-mk.o { color: var(--primary); } .ir-mk.t { color: var(--text3); } .ir-mk.x { color: var(--danger); }
