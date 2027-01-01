@@ -60,6 +60,7 @@
 .ct-dt[open] summary .i { transform: rotate(90deg); }
 .ct-pre { max-height: 280px; margin: 0 0 var(--sp-3); padding: 0; overflow-y: auto; list-style: none; }
 .ct-pre li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-1) 0; font-size: var(--fs-base); line-height: var(--lh-md); }
+.ct-pre li.ct-bk { grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; }
 .ct-pre b { font-weight: 600; overflow-wrap: anywhere; }
 .ct-pre span { color: var(--text2); overflow-wrap: anywhere; }
 .ct-shs { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 0 var(--sp-6); margin: 0 0 var(--sp-3); padding: 0; list-style: none; }

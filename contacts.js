@@ -42,33 +42,35 @@ const ctNm = (s) => ctStr(s).replace(/\s+/g, '').toLowerCase();
 /* ---------- 자동 분류 ---------- */
 const CT_PE_CO = /프라이빗에쿼티|사모투자|에쿼티|privateequity|equity|mbk|한앤컴퍼니|한앤코|hahn&?co|vig파트너스|vigpartners|스틱인베스트먼트|jkl|글랜우드|스카이레이크|어펄마|kkr|칼라일|carlyle|블랙스톤|blackstone|베인캐피탈|baincapital|tpg|cvc캐피탈|cvccapital|어피니티|affinity|유니슨캐피탈|큐캐피탈|케이스톤|웰투시|노앤파트너스|루하프|도미누스|오케스트라|센트로이드|키스톤|크레센도|프랙시스|아크앤파트너스|h&q|유니버스인베스트먼트|스페이스인베스트먼트/;
 const CT_IPO_DEPT = /ipo|ecm|기업금융|(^|[^비])상장|기업공개|공모|주식발행|대표주관|equitycapitalmarket/i;
+// 자산운용, 투자자문, 투자일임사인지(사용자 2027-01-01 "자산운용사는 LP 아님"). 은행, 보험, 공제회 이름이 앞에 붙은 운용사를 거른다. '공제회 자산운용본부'처럼 부서가 붙은 이름과 성장금융, 한국벤처투자는 아님
+const ctAm = (c) => /자산운용(?!(사업|전략|기획|지원)?(본부|부문|부$|\d*부$|팀|실|그룹))|투자운용(?!(사업|전략|기획|지원)?(본부|부문|부$|\d*부$|팀|실|그룹))|투신운용|투자신탁|투자자문|투자일임|assetmanagement/.test(c) && !/성장금융|한국벤처투자/.test(c);
 // 회사, 부서, 직함으로 분류 하나를 고른다. 위에서부터 먼저 맞는 것
 function ctCat(p, org) {
-  const c = ctCo(p.company).replace(/&/g, ''), cRaw = ctStr(p.company).toLowerCase().replace(/\s+/g, ''), job = `${ctStr(p.dept)} ${ctStr(p.title)}`;
+  const c = ctCo(p.company).replace(/&/g, ''), cRaw = ctStr(p.company).toLowerCase().replace(/\s+/g, ''), job = `${ctStr(p.dept)} ${ctStr(p.title)}`, am = ctAm(c);
   if (!c) return 'etc';
   const sec = org?.group === 'ipo' || (/증권|securities/.test(c) && !/증권(금융|신문|방송|거래소|연구|선물위|예탁|박물관|경제)/.test(c)) || /(신한|하나)금융투자$|미래에셋대우|골드만삭스|goldmansachs|모건스탠리|morganstanley|jp모간|jpmorgan|크레디트스위스|creditsuisse/.test(c);
   if (sec) return CT_IPO_DEPT.test(job.replace(/\s+/g, ' ')) || CT_IPO_DEPT.test(cRaw.replace(/^.*?증권/, '')) ? 'ipo' : 'sec';
   if (/회계법인|법무법인|법률사무소|세무|감정평가|감정원|특허법인|특허법률|노무법인|관세법인|법무사|변호사|회계사|김앤장|kimchang|pwc|kpmg|deloitte|딜로이트|어니스트앤영|lawfirm|accounting|llp$/.test(c) || /^ey(한영)?$/.test(c)) return 'pro';
   if (/신문|일보|뉴스|방송|미디어데일리|매거진|매일경제|한국경제$|머니투데이|이데일리|서울경제|아시아경제|파이낸셜|더벨|thebell|기자/.test(c) || /기자$/.test(ctStr(p.title))) return 'etc';
   if (/한국은행|은행연합회|금융위원회|금융감독원|거래소|금융투자협회|예탁결제원|벤처캐피탈협회|벤처기업협회|생명보험협회|손해보험협회/.test(c)) return 'gov';
-  if (org?.group === 'lp' || /한국벤처투자|모태펀드|성장금융|성장펀드/.test(c)) return 'lp';
+  if (!am && (org?.group === 'lp' || /한국벤처투자|모태펀드|성장금융|성장펀드/.test(c))) return 'lp';
   if (CT_PE_CO.test(c) || CT_PE_CO.test(cRaw) || /(^|[^a-z])pe$/.test(cRaw) || (!/은행|보험|생명|화재|캐피탈|공제회/.test(c) && /(^|[^a-z])pe([^a-z]|$)|사모투자|프라이빗|바이아웃/i.test(job) && /투자|인베스트|파트너스|자산운용|캐피탈|invest|partners|capital/.test(c))) return 'pe';
   if (/벤처투자|벤처스|벤처캐피|벤처파트너|ventures?|인베스트|invest|창업투자|창투|기술투자|투자파트너스|액셀러레이|엑셀러레이|accelerator|인큐베이|신기술금융/.test(c)) return 'vc';
-  if (/국민연금|연금공단|사학연금|공무원연금|공제회|공제조합|새마을금고|신협|농협|수협|은행|금융지주|금융그룹|생명(?!과학|공학|연구|윤리|자원|의료|나눔)|화재|손해보험|손보$|보험|캐피탈|카드$|증권금융|우정사업본부|한국투자공사|교직원|신용보증기금|기술보증기금|무역보험|bank$|insurance/.test(c)) return 'lp';
+  if (!am && /국민연금|연금공단|사학연금|공무원연금|공제회|공제조합|새마을금고|신협|농협|수협|은행|금융지주|금융그룹|생명(?!과학|공학|연구|윤리|자원|의료|나눔)|화재|손해보험|손보$|보험|캐피탈|카드$|증권금융|우정사업본부|한국투자공사|교직원|신용보증기금|기술보증기금|무역보험|bank$|insurance/.test(c)) return 'lp';
   if (/파트너스|partners|capital/.test(c) && /심사역|투자|파트너|invest|partner|운용/i.test(job)) return 'vc';
   if (/(기획재정|산업통상자원|산업통상|중소벤처기업|과학기술정보통신|국토교통|국방|보건복지|환경|외교|통일|행정안전|고용노동|해양수산|농림축산식품|문화체육관광|교육|법무)부|위원회|진흥원|공단|공사$|협회|연구원|연구소$|시청|도청|구청|군청|[가-힣]{2,}청$|테크노파크|혁신센터|대학교|대학원|재단|국회|대사관|법원|코트라|kotra|학회|university|항공우주청/.test(c)) return 'gov';
-  if (/자산운용|투자신탁|투자자문|투자일임|assetmanagement/.test(c)) return 'etc';
+  if (am) return 'etc';
   return 'corp';
 }
 
 /* ---------- 기관 맞추기 ---------- */
-// 회사 이름으로 기관을 찾는다: 이름이 같으면 그 기관, 아니면 이름으로 시작하는 기관 가운데 가장 긴 것
+// 회사 이름으로 기관을 찾는다: 이름이 같으면 그 기관, 아니면 이름으로 시작하는 기관 가운데 가장 긴 것. 계열 운용사는 모회사 기관에 붙이지 않는다
 function ctOrgFind(company, orgs) {
   const c = ctCo(company); if (!c || !orgs?.length) return null;
-  let best = null, len = 0;
+  const am = ctAm(c); let best = null, len = 0;
   for (const o of orgs) for (const n of o._n || (o._n = [o.name, ...(Array.isArray(o.alias) ? o.alias : [])].map(ctCo).filter(Boolean))) {
     if (n === c) return o;
-    if (n.length >= 4 && n.length > len && c.startsWith(n)) { best = o; len = n.length; }
+    if (n.length >= 4 && n.length > len && c.startsWith(n) && (!am || ctAm(n))) { best = o; len = n.length; }
   }
   return best;
 }
@@ -79,28 +81,44 @@ function ctSame(p, r) {
   const eq = (a, b) => !!a && a === b;
   const em = eq(ctStr(p.email).toLowerCase(), ctStr(r.email).toLowerCase()), mo = eq(ctDig(p.mobile), ctDig(r.mobile));
   const names = [p.name, p.edited?.name].filter(Boolean).map(ctNm), rn = ctNm(r.name);
-  if (names.includes(rn)) return em || mo || [p.company, p.edited?.company, ...(p.prev || []).map((x) => x.company)].some((c) => eq(ctCo(c), ctCo(r.company)));
+  const bare = (x) => !x.email && !x.mobile && !ctCo(x.company); // 이름만 있는 명함끼리
+  if (names.includes(rn)) return em || mo || (bare(p) && bare(r)) || [p.company, p.edited?.company, ...(p.prev || []).map((x) => x.company)].some((c) => eq(ctCo(c), ctCo(r.company)));
   const ko = (s) => /[가-힣]/.test(s);
   return ko(rn) && names.some(ko) ? em && mo : em || mo;
 }
-/* d(contacts.json 모양)에 rows([{이름 등 CT_F, cardAt, memo}])를 합친다. d를 바로 고치고 {added, updated, same, skip, news, changes}를 돌려준다.
+// 지운 사람(사용자 2027-01-01 "계속 빠져 있게"): contacts.json의 gone에 같은 사람인지 맞춰 볼 값만 남긴다. 모양은 ctSame이 보는 사람과 같다. 공유 파일에는 넣지 않는다
+function ctGone(p, at) {
+  const g = { id: p.id, name: p.name, at }; for (const f of ['company', 'email', 'mobile']) if (p[f]) g[f] = p[f];
+  const pv = (p.prev || []).filter((x) => x.company).map((x) => ({ company: x.company })), ed = {}; for (const f of ['name', 'company']) if (p.edited?.[f]) ed[f] = p.edited[f];
+  if (pv.length) g.prev = pv; if (Object.keys(ed).length) g.edited = ed;
+  return g;
+}
+const ctDel = (d, p, at) => { d.people = d.people.filter((x) => x.id !== p.id); d.gone = [...d.gone.filter((g) => g.id !== p.id), ctGone(p, at)]; };
+const ctUndel = (d, p) => { d.gone = d.gone.filter((g) => g.id !== p.id); if (!d.people.some((x) => x.id === p.id)) d.people.push(structuredClone(p)); };
+const ctFree = (d, x) => { d.gone = d.gone.filter((g) => !ctSame(g, x)); }; // 직접 추가한 사람은 제외를 푼다
+/* d(contacts.json 모양)에 rows([{이름 등 CT_F, cardAt, memo}])를 합친다. d를 바로 고치고 {added, updated, same, skip, news, changes, gone}을 돌려준다.
+   지운 사람(d.gone)과 같은 사람이면 넣지 않고 gone에 [{ids, r}]로 알린다. back(되살릴 gone id)에 든 사람은 제외를 풀고 넣는다.
    빈 값은 기존 값을 지우지 않는다. 웍스에서 고친 칸(edited), 사용자가 정한 분류(catBy user), 메모, 공유 표시는 지킨다.
    회사가 바뀌면 옛 회사와 그 부서, 직함, 전화, 주소를 prev로 옮긴다 */
-function ctMerge(d, rows, { src = 'remember', orgs = [], now = new Date().toISOString(), id = uid } = {}) {
+function ctMerge(d, rows, { src = 'remember', orgs = [], now = new Date().toISOString(), id = uid, back = null } = {}) {
   const key = (p) => JSON.stringify([...CT_F.map((f) => p[f] || ''), p.cardAt || '', p.cat, (p.prev || []).map((x) => ctCo(x.company))]);
-  const ix = { e: new Map(), m: new Map(), n: new Map() };
+  const mk = () => ({ e: new Map(), m: new Map(), n: new Map() }), ix = mk(), gx = mk();
   const put = (m, k, p) => { if (!k) return; const a = m.get(k); if (!a) m.set(k, [p]); else if (!a.includes(p)) a.push(p); };
-  const add = (p) => { put(ix.e, ctStr(p.email).toLowerCase(), p); put(ix.m, ctDig(p.mobile), p); [p.name, p.edited?.name].forEach((n) => put(ix.n, ctNm(n), p)); };
-  d.people.forEach(add);
+  const add = (p, x = ix) => { put(x.e, ctStr(p.email).toLowerCase(), p); put(x.m, ctDig(p.mobile), p); [p.name, p.edited?.name].forEach((n) => put(x.n, ctNm(n), p)); };
+  const near = (x, r) => [r.email && x.e.get(r.email.toLowerCase()), r.mobile && x.m.get(ctDig(r.mobile)), x.n.get(ctNm(r.name))];
+  d.people.forEach((p) => add(p));
+  if (back?.size) d.gone = d.gone.filter((g) => !back.has(g.id));
+  (d.gone || []).forEach((g) => add(g, gx)); const gone = [];
   const before = new Map(), fresh = new Set(), seen = new Set(); let skip = 0;
   const list = rows.map((r) => { const x = { cardAt: ctDate(r.cardAt), memo: ctStr(r.memo) }; CT_F.forEach((f) => { x[f] = ['mobile', 'tel', 'fax'].includes(f) ? ctPhone(r[f]) : ctStr(r[f]); }); return x; })
     .sort((a, b) => a.cardAt.localeCompare(b.cardAt)); // 같은 사람의 명함이 둘이면 나중 것이 남게
   for (const r of list) {
     if (!r.name) { skip++; continue; }
     if (!r.mobile && /^01/.test(ctDig(r.tel))) { r.mobile = r.tel; r.tel = ''; }
-    const hit = [ix.e.get(r.email.toLowerCase()), ix.m.get(ctDig(r.mobile)), ix.n.get(ctNm(r.name))].map((a, i) => (i === 0 && !r.email) || (i === 1 && !r.mobile) ? null : a?.find((p) => ctSame(p, r))).find(Boolean);
-    let p = hit;
+    let p = near(ix, r).map((a) => (a || []).find((x) => ctSame(x, r))).find(Boolean);
     if (!p) {
+      const ids = new Set(near(gx, r).flatMap((a) => (a || []).filter((g) => ctSame(g, r)).map((g) => g.id)));
+      if (ids.size) { const o = gone.find((x) => [...ids].some((i) => x.ids.has(i))); if (o) { ids.forEach((i) => o.ids.add(i)); o.r = r; } else gone.push({ ids, r }); continue; }
       p = { id: id(), src: CT_SRC.includes(src) ? src : 'remember', cat: 'etc', catBy: 'auto', memo: r.memo, cardAt: r.cardAt };
       CT_F.forEach((f) => { p[f] = r[f]; });
       d.people.push(p); fresh.add(p);
@@ -132,7 +150,7 @@ function ctMerge(d, rows, { src = 'remember', orgs = [], now = new Date().toISOS
   }
   const ups = [...before].filter(([p, [k]]) => key(p) !== k);
   fresh.forEach((p) => { p.updatedAt = now; }); ups.forEach(([p]) => { p.updatedAt = now; });
-  return { added: fresh.size, updated: ups.length, same: seen.size - fresh.size - ups.length, skip, news: [...fresh], changes: ups.map(([p, [, co]]) => ({ p, from: ctCo(co) !== ctCo(p.company) ? co : '' })) };
+  return { added: fresh.size, updated: ups.length, same: seen.size - fresh.size - ups.length, skip, gone, news: [...fresh], changes: ups.map(([p, [, co]]) => ({ p, from: ctCo(co) !== ctCo(p.company) ? co : '' })) };
 }
 
 /* ---------- 파일 읽기: 엑셀, CSV, VCF → 행 ---------- */
@@ -241,7 +259,8 @@ function ctNorm(j) {
   const d = j && typeof j === 'object' && !Array.isArray(j) ? j : {};
   d.v = 1; d.imports = Array.isArray(d.imports) ? d.imports : []; d.share = { ...CT_SHARE0, ...(d.share || {}) };
   d.people = (Array.isArray(d.people) ? d.people : []).filter((p) => p && p.id && p.name);
-  d.people.forEach((p) => { if (!CT_NAME[p.cat]) p.cat = 'etc'; });
+  d.people.forEach((p) => { if (!CT_NAME[p.cat]) p.cat = 'etc'; if (p.cat === 'lp' && p.catBy === 'auto' && ctAm(ctCo(p.company))) p.cat = ctCat(p); }); // 예전 규칙으로 LP가 된 운용사. 직접 고른 LP는 그대로
+  d.gone = (Array.isArray(d.gone) ? d.gone : []).filter((g) => g && g.id && g.name);
   return d;
 }
 
@@ -454,9 +473,9 @@ function ctOpen(id) {
     el.querySelector('[data-a="edit"]').onclick = () => { ctMemoFlush(); close(); setTimeout(() => ctEdit(id), 60); };
     el.querySelector('[data-a="del"]').onclick = () => {
       if (CT.memo?.id === id) ctMemoFlush();
-      const keep = structuredClone(ctById(id)); close();
-      ctCommit((d) => { d.people = d.people.filter((x) => x.id !== id); }); ctDraw();
-      toast(`${keep.name}님을 지웠습니다`, { action: '되돌리기', onAction: () => { ctCommit((d) => { if (!d.people.some((x) => x.id === id)) d.people.push(structuredClone(keep)); }); ctDraw(); } });
+      const keep = structuredClone(ctById(id)), at = new Date().toISOString(); close();
+      ctCommit((d) => ctDel(d, keep, at)); ctDraw();
+      toast(`${keep.name}님을 지웠습니다`, { action: '되돌리기', onAction: () => { ctCommit((d) => ctUndel(d, keep)); ctDraw(); } });
     };
   }, 'wide');
 }
@@ -480,7 +499,7 @@ function ctEdit(id) {
       const at = new Date().toISOString(), nid = id || uid(), user = !!f.elements.cat.value, keepPrev = p?.prev ? [...f.querySelectorAll('[name=prev]')].filter((c) => c.checked).map((c) => p.prev[+c.value]) : null;
       ctCommit((d) => {
         let q = d.people.find((y) => y.id === nid);
-        if (!q) { if (id) return; q = { id: nid, src: 'manual', memo: '' }; d.people.push(q); }
+        if (!q) { if (id) return; q = { id: nid, src: 'manual', memo: '' }; d.people.push(q); ctFree(d, x); }
         else {
           if (keepPrev) q.prev = keepPrev.map((y) => ({ ...y }));
           if (q.company && x.company && ctCo(q.company) !== ctCo(x.company) && !(q.prev || []).some((y) => ctCo(y.company) === ctCo(q.company))) (q.prev ||= []).unshift({ company: q.company, dept: q.dept || '', title: q.title || '', tel: q.tel || '', fax: q.fax || '', addr: q.addr || '', until: q.cardAt || '' });
@@ -542,20 +561,34 @@ async function ctImport(file) {
   let rows;
   try { if (!CT.at) await ctLoad(); if (CT.err) throw new Error(CT.err); rows = await ctReadFile(file); } catch (e) { toast(e.message, { error: true }); return; }
   ctMemoFlush();
-  const d = structuredClone(CT.d || ctNorm({})), r = ctMerge(d, rows, { orgs: CT.org }), N = (n) => n.toLocaleString('ko-KR');
+  const N = (n) => n.toLocaleString('ko-KR'), back = new Set(), share = { ...(CT.d || ctNorm({})).share }; let d, r;
+  const calc = () => { d = structuredClone(CT.d || ctNorm({})); d.share = share; r = ctMerge(d, rows, { orgs: CT.org, back }); };
+  calc(); const gone = r.gone, out = (x) => [...x.ids].some((i) => !back.has(i)), goneT = () => `지운 사람 ${N(gone.filter(out).length)}명 제외`; // 목록은 처음 것 그대로 두어 되살린 사람을 다시 뺄 수 있게
   const li = (p, sub) => `<li><b>${esc(p.name)}</b><span>${sub}</span></li>`;
-  const list = (t, a, key) => (a.length ? `<details class="ct-dt"><summary>${t} ${N(a.length)}명${ico('right', 'sm')}</summary><ul class="ct-pre">${moreList(key, a, (x) => x, { sig: uid(), n: 50 })}</ul></details>` : '');
-  openSheet(`<h3>가져오기 미리보기</h3><div class="ct-sum"><div><span>새 사람</span><b>${N(r.added)}명</b></div><div><span>바뀐 사람</span><b>${N(r.updated)}명</b></div><div><span>그대로</span><b>${N(r.same)}명</b></div>${r.skip ? `<div><span>이름 없음</span><b>${N(r.skip)}건</b></div>` : ''}</div>
-    ${list('새 사람', r.news.map((p) => li(p, esc([p.company, CT_NAME[p.cat]].filter(Boolean).join(', ')))), 'ctNews')}${list('바뀐 사람', r.changes.map(({ p, from }) => li(p, esc(from ? `${from}에서 ${p.company}` : p.company || ''))), 'ctChg')}
-    <h4 class="ct-h">대표님 두 분께 공유</h4>${ctShareHTML(d)}
+  const list = (t, a, key, open) => (a.length ? `<details class="ct-dt" data-dt="${key}" ${open ? 'open' : ''}><summary><span>${t}</span>${ico('right', 'sm')}</summary><ul class="ct-pre">${moreList(key, a, (x) => x, { sig: uid(), n: 50 })}</ul></details>` : '');
+  openSheet(`<h3>가져오기 미리보기</h3><div class="ct-sum" data-b="sum"></div><div data-b="ls"></div>
+    ${list(goneT(), gone.map((x, i) => `<li class="ct-bk"><b>${esc(x.r.name)}</b><span>${esc(x.r.company)}</span><button type="button" class="btn sm" data-bk="${i}">되살리기</button></li>`), 'ctGone')}
+    <h4 class="ct-h">대표님 두 분께 공유</h4><div data-b="sh"></div>
     <div class="ev-actions"><span class="sp"></span><button type="button" class="btn grey" data-a="no">취소</button><button type="button" class="btn primary" data-a="ok">저장</button></div>`, (el, close) => {
-    ctShareBind(el, d);
+    const box = (k) => el.querySelector(`[data-b="${k}"]`), tile = (t, n, u = '명') => `<div><span>${t}</span><b>${N(n)}${u}</b></div>`;
+    const draw = () => {
+      const open = (k) => !!el.querySelector(`[data-dt="${k}"]`)?.open, oN = open('ctNews'), oC = open('ctChg');
+      box('sum').innerHTML = tile('새 사람', r.added) + tile('바뀐 사람', r.updated) + tile('그대로', r.same) + (gone.length ? tile('지운 사람 제외', gone.filter(out).length) : '') + (r.skip ? tile('이름 없음', r.skip, '건') : '');
+      box('ls').innerHTML = list(`새 사람 ${N(r.news.length)}명`, r.news.map((p) => li(p, esc([p.company, CT_NAME[p.cat]].filter(Boolean).join(', ')))), 'ctNews', oN) + list(`바뀐 사람 ${N(r.changes.length)}명`, r.changes.map(({ p, from }) => li(p, esc(from ? `${from}에서 ${p.company}` : p.company || ''))), 'ctChg', oC);
+      box('sh').innerHTML = ctShareHTML(d); ctShareBind(box('sh'), d);
+    };
+    draw();
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-bk]'); if (!b) return;
+      const x = gone[+b.dataset.bk], on = out(x); x.ids.forEach((i) => back[on ? 'add' : 'delete'](i));
+      b.textContent = on ? '다시 제외' : '되살리기'; el.querySelector('[data-dt="ctGone"] summary span').textContent = goneT(); calc(); draw();
+    });
     el.querySelector('[data-a="no"]').onclick = () => close();
     el.querySelector('[data-a="ok"]').onclick = async () => {
-      const at = new Date().toISOString(), share = { ...d.share };
+      const at = new Date().toISOString(), { added, updated } = r;
       close();
-      const p = ctCommit((x) => { ctMerge(x, rows, { orgs: CT.org, now: at }); x.share = { ...share }; x.imports = [...x.imports.filter((i) => i.at !== at), { at, file: file.name, rows: rows.length, added: r.added, updated: r.updated }].slice(-50); });
-      ctDraw(); if (await p) toast(`새 사람 ${N(r.added)}명, 바뀐 사람 ${N(r.updated)}명을 저장했습니다`);
+      const p = ctCommit((x) => { ctMerge(x, rows, { orgs: CT.org, now: at, back }); x.share = { ...share }; x.imports = [...x.imports.filter((i) => i.at !== at), { at, file: file.name, rows: rows.length, added, updated }].slice(-50); });
+      ctDraw(); if (await p) toast(`새 사람 ${N(added)}명, 바뀐 사람 ${N(updated)}명을 저장했습니다`);
     };
   }, 'wide');
 }
@@ -574,7 +607,7 @@ document.addEventListener('more:add', (e) => { if (e.detail?.key === 'contacts')
 matchMedia('(max-width: 760px)').addEventListener('change', () => { if (document.body.dataset.route === 'contacts') ctListDraw(); });
 
 TAB_INFO.contacts = { title: '연락처', rows: [
-  ['합치는 기준', ['이메일이 같으면 같은 사람, 다음은 휴대폰, 다음은 이름과 회사', '직접 고친 값과 분류, 메모는 다시 가져와도 그대로', '회사가 바뀌면 전 회사로 남김']],
-  ['분류', ['증권사 IPO: 증권사이면서 부서나 직함에 IPO, ECM, 기업금융, 상장, 공모가 있는 사람', '증권사 기타: 그 밖의 증권사. 부서가 빈 명함 포함', 'LP: 연기금, 공제회, 은행, 보험, 캐피탈, 모태펀드, 성장금융']],
-  ['공유', ['대표님 두 분께는 공유를 켠 분류의 사람만 보임', '메모와 전 회사는 공유하지 않음']],
+  ['합치는 기준', ['이메일이 같으면 같은 사람, 다음은 휴대폰, 다음은 이름과 회사', '직접 고친 값과 분류, 메모는 다시 가져와도 그대로', '회사가 바뀌면 전 회사로 남김', '지운 사람은 다시 가져와도 빠지고, 미리보기에서 되살리거나 직접 추가하면 다시 들어옴']],
+  ['분류', ['증권사 IPO: 증권사이면서 부서나 직함에 IPO, ECM, 기업금융, 상장, 공모가 있는 사람', '증권사 기타: 그 밖의 증권사. 부서가 빈 명함 포함', 'LP: 연기금, 공제회, 은행, 보험, 캐피탈, 모태펀드, 성장금융', '기타: 자산운용사, 투자자문사, 언론']],
+  ['공유', ['대표님 두 분께는 공유를 켠 분류의 사람만 보임', '메모, 전 회사, 지운 사람 기록은 공유하지 않음']],
 ] };
