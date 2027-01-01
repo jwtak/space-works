@@ -224,6 +224,8 @@
 /* 글자: 축은 연하게, 값과 줄 이름은 진하게. 선과 겹치는 글자는 바탕색 테두리로 띄움 */
 .v3c text { font-size: var(--fs-xs); fill: var(--text3); font-variant-numeric: tabular-nums; }
 .v3c .v, .v3c .rl { fill: var(--ink); }
+.v3c .vb { fill: var(--card); }
+.v3c.v3c-ff .mk { stroke-width: 2; }
 .v3c .v, .v3c .ml { paint-order: stroke; stroke: var(--card); stroke-width: 3; stroke-linejoin: round; }
 .v3c .v .sub, .v3c .rn { fill: var(--text3); }
 .v3c .ml { fill: var(--ck, var(--c, var(--text2))); font-weight: 600; }

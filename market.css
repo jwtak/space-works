@@ -1,3 +1,5 @@
+/* 막대 색(2027-01-01): 흰 바탕 대비 3 이상. --bar 강조하지 않은 막대, --bar-g 비교용 회색 막대. 강조는 --primary */
+:root { --bar: #5F8FF0; --bar-g: #8A94A3; }
 /* 시장동향 — 표·차트 카드. 상승 빨강 / 하락 파랑(국내 관행) */
 .mk { --mk-up: var(--danger); --mk-dn: var(--primary); display: flex; flex-direction: column; gap: 16px; }
 .mk .up { color: var(--mk-up); font-weight: 600; }
@@ -211,7 +213,7 @@
 a.mk-hd:hover { color: var(--primary); }
 .mk-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: end; height: 140px; padding-top: 4px; }
 .mk-bars .b { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
-.mk-bars i { display: block; width: 100%; max-width: 28px; min-height: 2px; background: var(--t-blue-i); border-radius: var(--r-xs) var(--r-xs) 0 0; }
+.mk-bars i { display: block; width: 100%; max-width: 28px; min-height: 2px; background: var(--bar); border-radius: var(--r-xs) var(--r-xs) 0 0; }
 .mk-bars .b:last-child i { background: var(--primary); }
 .mk-bars .v { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .mk-bars .l { font-size: var(--fs-xs); color: var(--text3); }
@@ -259,7 +261,7 @@ a.mk-hd:hover { color: var(--primary); }
 
 /* Pre-IPO › 공모가 산정 멀티플 (blk_val.js) — 표는 market.css .mk-tbl 그대로(균등 폭·왼쪽 정렬·머리글 띠 없음) */
 .vl-dist .mk-bars { grid-template-columns: repeat(7, minmax(0, 1fr)); height: 120px; }
-.vl-dist .mk-bars .b:last-child i { background: var(--t-blue-i); }
+.vl-dist .mk-bars .b:last-child i { background: var(--bar); }
 .vl-tbl a.vl-co { color: inherit; text-decoration: none; }
 .vl-tbl a.vl-co:hover b { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .vl-tbl td.vl-peers { color: var(--text2); }

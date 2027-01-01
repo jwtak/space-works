@@ -39,15 +39,15 @@ button.vc-hr:hover { background: var(--hover); }
 .vc-hr .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); color: var(--ink); }
 .vc-hr .l em { display: inline-block; width: 22px; font-style: normal; color: var(--text3); font-variant-numeric: tabular-nums; }
 .vc-hr .bar { height: 10px; border-radius: var(--r-xs); background: var(--row); overflow: hidden; }
-.vc-hr .bar i { display: block; height: 100%; min-width: 2px; background: var(--t-blue-i); border-radius: var(--r-xs); }
-.vc-hb > .vc-hr:first-child .bar i, .vc-hr.on .bar i { background: var(--primary); }
+.vc-hr .bar i { display: block; height: 100%; min-width: 2px; background: var(--bar); border-radius: var(--r-xs); }
+.vc-hr.on .bar i { background: var(--primary); }
 .vc-hr .v { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; min-width: 112px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vc-hr .v b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); }
 .vc-hr .v small { min-width: 36px; text-align: right; font-size: var(--fs-md); color: var(--text3); }
 .vc-hr.on .l, .vc-hr.on .v b { color: var(--primary); }
 
 /* 월별 막대: 고른 달만 진하게, 글자 14 */
-.vc-bars .b:last-child i { background: var(--t-blue-i); }
+.vc-bars .b:last-child i { background: var(--bar); }
 .vc-bars .b.on i { background: var(--primary); }
 #mk-host .vc-bars .v, #mk-host .vc-bars .l { font-size: var(--fs-md); }
 .vc-bars .b.on .l { color: var(--ink); font-weight: 600; }

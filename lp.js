@@ -55,7 +55,7 @@ function lpNorm(raw) {
   const t = raw.trends && typeof raw.trends === 'object' ? raw.trends : {};
   const sectors = lpArr(t.sectors).map((s) => {
     const by = s.byYear && typeof s.byYear === 'object' ? Object.fromEntries(Object.entries(s.byYear).filter(([k]) => /^\d{4}$/.test(k)).map(([k, v]) => [k, lpNum(v)])) : {};
-    return { sector: lpStr(s.sector), l1: lpStr(s.l1), n: lpNum(s.n), amt: lpNum(s.amt), by, dir: lpDir(s.dir), dirTxt: lpStr(s.dir), why: lpStr(s.why) };
+    return { sector: lpStr(s.sector), l1: lpStr(s.l1), n: lpNum(s.n), amt: lpNum(s.amt), by, dir: lpDir(s.dir), dirTxt: /^flat$/i.test(lpStr(s.dir)) ? '비슷' : lpStr(s.dir), why: lpStr(s.why) };
   }).filter((s) => s.sector);
   deals.forEach((x) => { if (!x.l1) x.l1 = sectors.find((s) => s.sector === x.sector)?.l1 || ''; }); // 투자 건에 대분류가 비면 섹터 표에서
   const lines = (Array.isArray(t.lines) ? t.lines : []).map(lpStr).filter(Boolean);
@@ -118,7 +118,8 @@ function lpSectors() {
 /* ---------- 표시 형식 ---------- */
 const LP_NA = '<span class="muted">–</span>';
 const lpDt = (s) => (s.length === 10 ? yymd(s) : s.length === 7 ? `${s.slice(0, 4)}.${s.slice(5)}` : s);
-const lpAmt = (v) => (v == null ? '' : Math.abs(v) >= 10000 ? `${(v / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}조` : `${v.toLocaleString('ko-KR', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 })}억`);
+// 금액 글자. 자료의 0은 '금액 미상'이라(투자 건 금액이 모두 빈 섹터만 합계가 0) 빈 값과 같이 다룸
+const lpAmt = (v) => (!v ? '' : Math.abs(v) >= 10000 ? `${(v / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}조` : `${v.toLocaleString('ko-KR', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 })}억`);
 const lpN = (v) => (v == null ? '' : v.toLocaleString('ko-KR'));
 const lpDirHtml = (s) => (s.dir === 'up' ? `<span class="up">${esc(s.dirTxt && !/^(up|\+)$/i.test(s.dirTxt) ? s.dirTxt : '늘어남')}</span>` : s.dir === 'dn' ? `<span class="dn">${esc(s.dirTxt && !/^(down|-)$/i.test(s.dirTxt) ? s.dirTxt : '줄어듦')}</span>` : s.dirTxt ? `<span class="muted">${esc(s.dirTxt)}</span>` : '');
 const lpChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', 'sm')}</span>`;
@@ -164,7 +165,7 @@ function lpSecHtml() {
   return lpSecHead(ys) + groups.map((g) => {
     const list = rows.filter((s) => (s.l1 || '기타') === g);
     const n = list.reduce((a, s) => a + (s.n || 0), 0), amt = list.some((s) => s.amt != null) ? list.reduce((a, s) => a + (s.amt || 0), 0) : null;
-    return `<div class="lp-gh"><b>${esc(g)}</b><span>${lpN(n)}건${amt != null ? `, ${lpAmt(amt)}` : ''}</span></div>${list.map((s) => lpSecRow(s, ys)).join('')}`;
+    return `<div class="lp-gh"><b>${esc(g)}</b><span>${lpN(n)}건${amt ? `, ${lpAmt(amt)}` : ''}</span></div>${list.map((s) => lpSecRow(s, ys)).join('')}`;
   }).join('');
 }
 
@@ -180,7 +181,7 @@ function lpRow(x) {
       ${lpCell('lp-n-dt', '날짜', x.date ? lpDt(x.date) : '')}
       ${lpCell('lp-n-rg', '지역', esc(x.reg))}
       ${lpCell('lp-n-ty', '방식', esc(x.type))}
-      ${lpCell('lp-n-amt', '금액', x.amt != null ? `<b>${lpAmt(x.amt)}</b>` : '')}
+      ${lpCell('lp-n-amt', '금액', x.amt ? `<b>${lpAmt(x.amt)}</b>` : '')}
       <div class="lp-c-pt">${x.partner ? esc(x.partner) : LP_NA}</div>
       <div class="lp-c-src">${lpSrc1(x) || LP_NA}</div>
       <div class="lp-chev">${lpChev()}</div>
@@ -257,7 +258,7 @@ async function lpXlsx() {
   const cntBy = new Map(); d.deals.forEach((x) => { const c = cntBy.get(x.lp) || { n: 0, u: 0 }; c.n += 1; if (!x.listed) c.u += 1; cntBy.set(x.lp, c); });
   await xoSave('LP 동향', [
     { name: '섹터', cols: [{ h: '대분류', w: 12 }, { h: '섹터', w: 26 }, { h: '건수', w: 8, t: 'n' }, { h: '금액(억)', w: 12, t: 'n' }, ...ys.map((y) => ({ h: `${y} 건수`, w: 10, t: 'n' })), { h: '방향', w: 10 }, { h: '이유', w: 60 }],
-      rows: secs.map((s) => [s.l1, s.sector, s.n, s.amt, ...ys.map((y) => s.by[y] ?? null), s.dirTxt || (s.dir === 'up' ? '늘어남' : s.dir === 'dn' ? '줄어듦' : ''), s.why]) },
+      rows: secs.map((s) => [s.l1, s.sector, s.n, s.amt || null, ...ys.map((y) => s.by[y] ?? null), s.dirTxt || (s.dir === 'up' ? '늘어남' : s.dir === 'dn' ? '줄어듦' : ''), s.why]) },
     { name: '투자 건', cols: [{ h: '날짜', w: 11, t: 'd' }, { h: '기관', w: 18 }, { h: '자산', w: 32 }, { h: '대분류', w: 10 }, { h: '섹터', w: 20 }, { h: '지역', w: 8 }, { h: '국가', w: 10 }, { h: '상장', w: 8 },
       { h: '방식', w: 14 }, { h: '금액(억)', w: 12, t: 'n' }, { h: '파트너', w: 24 }, { h: '메모', w: 50 }, ...xoSrcCols(dn)],
       rows: d.deals.map((x) => [x.date, x.lp, x.asset, x.l1, x.sector, x.reg, x.country, x.listed ? '상장' : '비상장', x.type, x.amt, x.partner, x.note, ...xoSrcVals(x.src.filter((n) => n.u).map(lk), dn)]) },

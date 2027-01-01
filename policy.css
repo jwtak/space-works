@@ -41,9 +41,9 @@
 .pol-c i { display: block; flex: 1 1 0; max-width: 28px; min-height: 2px; border-radius: var(--r-xs) var(--r-xs) 0 0; }
 .pol-yr .pol-c { height: auto; padding: 4px 4px 0; font-size: var(--fs-md); color: var(--text3); font-variant-numeric: tabular-nums; }
 .pol-yr .pol-c.hot { color: var(--t-amber-c); font-weight: 600; border-radius: 0 0 var(--r-xs) var(--r-xs); }
-.k-act { background: var(--primary); }
-.k-bud { background: var(--t-blue-i); }
-.k-plan { background: repeating-linear-gradient(135deg, var(--primary) 0 2px, var(--t-blue-i) 2px 6px); }
+.k-act { background: var(--primary-hover); }
+.k-bud { background: var(--bar); }
+.k-plan { background: repeating-linear-gradient(135deg, var(--primary) 0 2px, var(--primary-soft) 2px 6px); }
 .pol-lg i { width: 12px; height: 12px; border-radius: var(--r-xs); }
 .pol-more { margin-top: 12px; }
 .pol-tbl .pol-tv + .pol-tv { margin-top: 4px; }

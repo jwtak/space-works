@@ -361,7 +361,7 @@ function v3ChkSteps(x, k) {
   return [...new Set(out.filter((n) => n >= 1))];
 }
 /* n단계 머리에 보여 줄 점검(주의, 오류). 같은 문장은 한 번만 */
-const v3StepChk = (x, n) => [...new Set((x.res.checks || []).filter((k) => k.level !== 'info' && v3ChkSteps(x, k).includes(n)).map((k) => k.text))];
+const v3StepChk = (x, n) => [...new Set((x.res.checks || []).filter((k) => k.level !== 'info' && v3ChkSteps(x, k).includes(n)).map((k) => v3yTx(k.text)))];
 function v3Stat(x) {
   if (x._stat) return x._stat;
   const st = (x.res.map || []).map((m) => m.status || 'todo');
@@ -971,7 +971,8 @@ function v3cFootball(o) {
     if (r.ok) {
       const xa = X(r.a), xb = Math.max(X(r.b), xa + 2);
       shapes += `<rect x="${v3cR(xa)}" y="${cy - 7}" width="${v3cR(xb - xa)}" height="14" rx="3" class="rg ${cls}"><title>${esc(tip)}</title></rect>`;
-      texts += v3cText(xa - 6, cy + 4, fmt(r.a), 'v', 'end') + v3cText(xb + 6, cy + 4, fmt(r.b), 'v');
+      const wa = tv(fmt(r.a)) + 4, wb = tv(fmt(r.b)) + 4; // 값 글자 뒤 바탕: 현재가, 목표주가 선이 숫자를 가로지르지 않게
+      texts += `<rect x="${v3cR(xa - 4 - wa)}" y="${cy - 9}" width="${v3cR(wa)}" height="18" class="vb"/><rect x="${v3cR(xb + 4)}" y="${cy - 9}" width="${v3cR(wb)}" height="18" class="vb"/>${v3cText(xa - 6, cy + 4, fmt(r.a), 'v', 'end')}${v3cText(xb + 6, cy + 4, fmt(r.b), 'v')}`;
     }
     if (v3cOk(r.mid)) shapes += `<rect x="${v3cR(X(r.mid) - 1.5)}" y="${cy - 10}" width="3" height="20" rx="1.5" class="md ${cls}"><title>${esc(`${lab} 중간 ${fmt(r.mid)}`)}</title></rect>`;
   });
@@ -1075,7 +1076,7 @@ const V3R_TIP = {
   hc_rnd: '부서 표의 R&D 부서를 인원 합계에 넣을지 여부',
   share_years: '감가상각비, 무형자산상각비, 인건비의 판관비 몫 기본값에 쓰는 과거 기간',
   resid_cost: '줄 합에 잡히지 않는 체계 차이 매출에 붙이는 원가. 기타 잔여 원가율이 없으면 전사 원가율을 씁니다.',
-  freight_class: '입력을 만들 때 정해지는 분류라 여기서는 바꿀 수 없습니다. 바꾸려면 파이썬에서 입력을 다시 받아야 합니다.',
+  freight_class: '입력을 만들 때 정해지는 분류라 여기서는 바꿀 수 없습니다. 바꾸려면 모델 입력을 다시 만들어야 합니다.',
 };
 /* 엔진이 낸 글(가정 꼴 form, 평균에 실제로 넣은 해 avg): 다시 계산한 결과가 먼저이고 엔진을 끈 화면은 사례의 notes */
 const v3rNotes = (x) => x.res.notes ?? x.c.notes ?? {};
@@ -1745,7 +1746,7 @@ function v3oStepReinv(x, c) {
   // 운전자본. 회전일수와 비율이 사례 입력에 모두 들어 있으면 기준 스위치는 값을 바꾸지 못함
   const nk = ['dso', 'dio', 'dpo', 'oca_pct', 'ocl_pct'].filter((k) => R[`CTL.a.${k}`]), lock = nk.length && nk.every((k) => v3oGiven(x, k)) ? '사례 입력에 지정된 값 사용' : '';
   const na = ['avg3', 'avg5', 'median5'].includes(x.sw.nwc_avg) ? x.sw.nwc_avg : 'last';
-  const ne = x.I.nwc_excl, ld = x.I.loan_dep, RO = '입력을 만들 때 정해지는 분류라 여기서는 바꿀 수 없습니다. 바꾸려면 파이썬에서 입력을 다시 받아야 합니다.';
+  const ne = x.I.nwc_excl, ld = x.I.loan_dep, RO = '입력을 만들 때 정해지는 분류라 여기서는 바꿀 수 없습니다. 바꾸려면 모델 입력을 다시 만들어야 합니다.';
   const nopt = v3oOpt(`<span>가정 기준</span>${v3oSw(x, 'sw.nwc_avg', [['last', '직전 결산', lock], ['avg3', '3년 평균', lock], ['avg5', '5년 평균', lock], ['median5', '5년 중앙값', lock]], na)}`,
     `<span>잔액</span>${v3oSw(x, 'sw.nwc_basis', [['eop', '기말', lock], ['avg', '기초와 기말 평균', lock]], x.sw.nwc_basis === 'avg' ? 'avg' : 'eop')}`,
     v3oHas(ne?.cl) && `<span>${esc((ne.names || []).join(', ') || '당기법인세부채, 미지급배당금')}</span><span class="v3o-res" title="${RO}">${(ne.class || x.sw.taxpay_class) === 'nwc' ? '운전자본에 둠' : '운전자본에서 뺌'}</span>`,
@@ -3076,19 +3077,25 @@ v3On('click', '[data-v3y-adjdel]', (el, x) => {
 });
 v3On('click', '[data-v3y-adjadd]', (el, x) => { const arr = v3yAdjCur(x.c); arr.push({ year: x.tl.hist[x.tl.H - 1], account: 'rev', amount: 0, why: '' }); v3SetOv(x.c, 'i.adj', arr); return true; });
 
+/* 점검과 더 필요한 것의 글: 엔진과 사례 글에 섞인 내부 이름을 업무 말로 바꿔 보임(글 원본은 그대로). 점검 탭, 입력 단계의 주의 글이 부름 */
+const V3Y_TXT = [[/톡신 미국 줄을 market_share 드라이버로 바꿀/g, '톡신 미국 매출을 점유율 방식으로 바꿀'], [/market_share 드라이버/g, '점유율 방식'], [/그대로 넣은 manual\b/g, '그대로 넣은 값'],
+  [/capex\.exp에 연도별로 추가/g, '증설 투자에 연도별로 추가'], [/rdetail ppe_roll, intan_roll로 넣어 waterfall 방식 가능/g, '변동표 방식으로 계산 가능'], [/rdetail에 아직 없음/g, '아직 받지 못함'],
+  [/컨센서스 FY1을 data_overrides로 바꿔 와이즈리포트 기관 수\((.+?)\)를 cons\.n에 넣지 않음/g, '올해 컨센서스를 직접 입력한 값으로 바꿔, 와이즈리포트 기관 수($1)는 쓰지 않음'], [/data_overrides/g, '직접 입력한 값'], [/cons\.n\b/g, '추정 기관 수'],
+  [/기본값 20y_geo (\d*\.?\d+)/g, (m, v) => `기본값 20년 기하평균 ${v3Pct(+v, 2)}`], [/와이즈리포트 cF\d+ 값/g, '와이즈리포트 값'], [/\((rev|cogs|sga|ebit|ebt|ni)\)/g, (m, k) => `(${V3Y_ACC[k]})`], [/(비용|판촉)가 (?=전년)/g, '$1이 '], [/파이썬/g, '원본 계산']];
+const v3yTx = (t) => V3Y_TXT.reduce((s, [a, b]) => s.replace(a, b), String(t ?? ''));
 v3Tab('chk', (x, c) => {
   const ck = x.res.checks || [], ver = v3Ver(c), cnt = (lv) => ck.filter((k) => k.level === lv).length, nb = ver ? ver.bad.length : 0;
   const tl = c.timeline || {}, colName = (id, col) => {
     const T = v3Lab(x, id).cols, ys = T === 'one' ? [] : [...(T === 'hist+fc' ? tl.hist || [] : []), ...(tl.fc || []).map((y) => `${y}E`), ...(T === 'dcf' ? [...(tl.fade || []).map((y) => `${y}E`), '종료연도'] : [])];
     return ys[col] ?? '';
   };
-  const verText = !ver ? '엔진 없이 파이썬 값만 표시' : ver.err ? `대조 실패: ${esc(ver.err)}` : nb ? `처음 값 ${v3Num(ver.n)}칸 가운데 ${v3Num(nb)}칸이 파이썬 결과와 다름` : `처음 값 ${v3Num(ver.n)}칸이 파이썬 결과와 같음`;
+  const verText = !ver ? '저장된 계산 값을 표시' : ver.err ? `검증 실패: ${esc(ver.err)}` : nb ? `처음 값 ${v3Num(ver.n)}칸 가운데 ${v3Num(nb)}칸이 원본 계산과 다름` : `처음 값 ${v3Num(ver.n)}칸이 원본 계산과 같음`;
   const sum = `<div class="v3y-cs"><div><span>오류</span><b class="${cnt('err') ? 'bad' : ''}">${cnt('err')}</b></div><div><span>주의</span><b>${cnt('warn')}</b></div><div><span>참고</span><b>${cnt('info')}</b></div>
-    <div class="tx"><span>파이썬 대조</span><b class="${nb || ver?.err ? 'bad' : ''}">${verText}</b></div><div><span>다시 계산</span><b>${v3Ok(x.res.ms) ? `${Math.round(x.res.ms)}ms` : '-'}</b></div></div>`;
-  const bad = ver && nb && !ver.err ? `<h3 class="v3-h3">파이썬과 다른 칸</h3><div class="mk-scroll"><table class="mk-tbl v3-t"><thead><tr><th class="st">행</th><th class="tx">시나리오</th><th class="tx">열</th><th>화면 값</th><th>파이썬 값</th></tr></thead><tbody>${ver.bad.slice(0, 50).map((b) => { const L = v3Lab(x, b.id); return `<tr><td class="st" title="${esc(b.id)}">${esc(v3yName(x, b.id))}</td><td class="tx">${esc(b.S || '')}</td><td class="tx">${esc(colName(b.id, b.col))}</td><td>${v3Fmt(b.js, L.fmt, 4)}</td><td>${v3Fmt(b.py, L.fmt, 4)}</td></tr>`; }).join('')}</tbody></table></div>${nb > 50 ? `<p class="v3y-more">그 밖에 ${v3Num(nb - 50)}칸이 더 있습니다.</p>` : ''}` : '';
+    <div class="tx"><span>계산 검증</span><b class="${nb || ver?.err ? 'bad' : ''}">${verText}</b></div><div><span>다시 계산</span><b>${v3Ok(x.res.ms) ? `${Math.round(x.res.ms)}ms` : '-'}</b></div></div>`;
+  const bad = ver && nb && !ver.err ? `<h3 class="v3-h3">원본 계산과 다른 칸</h3><div class="mk-scroll"><table class="mk-tbl v3-t"><thead><tr><th class="st">행</th><th class="tx">시나리오</th><th class="tx">열</th><th>화면 값</th><th>원본 값</th></tr></thead><tbody>${ver.bad.slice(0, 50).map((b) => { const L = v3Lab(x, b.id); return `<tr><td class="st" title="${esc(b.id)}">${esc(v3yName(x, b.id))}</td><td class="tx">${esc(b.S || '')}</td><td class="tx">${esc(colName(b.id, b.col))}</td><td>${v3Fmt(b.js, L.fmt, 4)}</td><td>${v3Fmt(b.py, L.fmt, 4)}</td></tr>`; }).join('')}</tbody></table></div>${nb > 50 ? `<p class="v3y-more">그 밖에 ${v3Num(nb - 50)}칸이 더 있습니다.</p>` : ''}` : '';
   const first = {}; ck.forEach((k, i) => { first[k.id] ??= i; });
   const ord = ['err', 'warn', 'info'], sorted = ck.map((k, i) => ({ k, i })).sort((a, b) => ord.indexOf(a.k.level) - ord.indexOf(b.k.level) || first[a.k.id] - first[b.k.id] || a.i - b.i).map((y) => y.k);
-  const list = sorted.length ? `<ul class="v3y-cl">${sorted.map((k, i) => { const [nm, cls] = V3Y_LV[k.level] || V3Y_LV.info; return `<li class="${i && sorted[i - 1].level !== k.level ? 'gap' : ''}"><span class="chip v3y-lv ${cls}">${nm}</span><p>${esc(k.text)}</p></li>`; }).join('')}</ul>` : '<div class="empty">점검할 것이 없습니다.</div>';
+  const list = sorted.length ? `<ul class="v3y-cl">${sorted.map((k, i) => { const [nm, cls] = V3Y_LV[k.level] || V3Y_LV.info; return `<li class="${i && sorted[i - 1].level !== k.level ? 'gap' : ''}"><span class="chip v3y-lv ${cls}">${nm}</span><p>${esc(v3yTx(k.text))}</p></li>`; }).join('')}</ul>` : '<div class="empty">점검할 것이 없습니다.</div>';
   const ovs = Object.entries(x.st.ov);
   const ovT = ovs.length ? `<div class="mk-scroll"><table class="mk-tbl v3-t v3y-ov"><thead><tr><th class="st">항목</th><th>처음 값</th><th>바꾼 값</th><th></th></tr></thead><tbody>${ovs.map(([k, e]) => { const [n, was, now] = v3yOv(x, k, e); return `<tr><td class="st">${esc(n)}</td><td>${esc(was)}</td><td class="now">${esc(now)}</td><td><button class="btn ghost sm" type="button" data-v3y-undo="${esc(k)}">되돌리기</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">바꾼 입력이 없습니다.</div>';
   const oo = x.I.one_offs || [];
@@ -3097,7 +3104,7 @@ v3Tab('chk', (x, c) => {
   return v3Sec('점검', '', sum + bad + list, 'v3y-chk')
     + v3Sec('바꾼 입력', ovs.length ? `<span class="meta">${ovs.length}건</span>` : '', ovT)
     + v3Sec('보정과 일회성 항목', '<span class="meta">단위 억원</span>', v3yAdj(x) + ooT)
-    + (todo.length ? v3Sec('리서치가 더 필요한 것', `<span class="meta">${todo.length}건</span>`, `<ul class="v3y-todo">${todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`) : '');
+    + (todo.length ? v3Sec('리서치가 더 필요한 것', `<span class="meta">${todo.length}건</span>`, `<ul class="v3y-todo">${todo.map((t) => `<li>${esc(v3yTx(t))}</li>`).join('')}</ul>`) : '');
 });
 v3On('click', '[data-v3y-undo]', (el, x) => { delete v3St(x.c).ov[el.dataset.v3yUndo]; return true; });
 
@@ -3632,7 +3639,7 @@ function v3qFf(x) {
   const rows = U ? ff.map((r) => ({ label: nar ? r.short : r.label, lo: r.lo, hi: r.hi, cls: r.cls, mid: r.mid, note: v3Ok(r.mid) ? `Base ${v3Num(r.mid)}` : '' })) : ff.map((r) => { const [cls, short] = V3Q_FF[r.kind] || ['s5', r.label]; return { label: nar ? short : r.label, lo: r.lo, hi: r.hi, cls, mid: v3Ok(mids[r.kind]) ? mids[r.kind] : undefined,
     note: v3Ok(mids[r.kind]) ? `Base ${v3Num(mids[r.kind])}` : r.kind === 'broker' && nb ? `${nb}곳` : r.kind === 'typ' ? (/\((.+)\)$/.exec(v3DcfName(x)) || [])[1] || '' : '' }; });
   const cov = v3qCover(x);
-  const marks = [v3Ok(close) ? { x: close, label: `${x.pxL} ${v3Num(close)}`, cls: 's5', dash: true } : null, v3Ok(tgt) ? { x: tgt, label: `${U ? tg.lab : '목표주가'} ${v3Num(tgt)}`, cls: 's1', dash: true } : null];
+  const marks = [v3Ok(close) ? { x: close, label: `${x.pxL} ${v3Num(close)}`, cls: 's5' } : null, v3Ok(tgt) ? { x: tgt, label: `${U ? tg.lab : '목표주가'} ${v3Num(tgt)}`, cls: 's1' } : null];
   const tbl = `<div class="mk-scroll"><table class="mk-tbl v3-t v3q-ft"><thead><tr><th class="st">구분</th><th>최저</th><th>최고</th>${v3Ok(close) ? `<th>${esc(x.pxL)} 대비</th>` : ''}</tr></thead>
     <tbody>${ff.map((r) => `<tr><td class="st">${esc(r.label)}</td><td>${v3Num(r.lo)}</td><td>${v3Num(r.hi)}</td>${!v3Ok(close) ? '' : `<td>${r.lo === r.hi ? v3Up(v3qUpOf(r.lo, close)) || '-' : `${v3Up(v3qUpOf(r.lo, close)) || '-'}～${v3Up(v3qUpOf(r.hi, close)) || '-'}`}</td>`}</tr>`).join('')}</tbody></table></div>`;
   return v3Sec('풋볼필드', '<span class="meta">단위 원</span>', `<div data-o="q-ff">${v3cFootball({ w, rows, marks, fmt: (v) => v3Num(v) })}${tbl}${cov ? `<p class="v3q-note v3q-cov"><span class="v3q-tip" title="${esc(cov.tip)}">${cov.text}</span></p>` : ''}</div>`);
@@ -3659,7 +3666,7 @@ function v3qMc(x) {
   const rows = [['평균', won(m.mean), up(m.mean)], ['중앙값', won(m.median), up(m.median)], ['25～75%', ...rng(m.p25, m.p75)], ['5～95%', ...rng(m.p5, m.p95)],
     ...(v3Ok(m.p_up0) || !v3Unl(x.t) ? [[`${x.pxL}보다 높을 확률`, v3Pct(m.p_up0), '']] : []), ...(v3Ok(m.p_up15) || !v3Unl(x.t) ? [[`${v3Num(th * 100)}% 넘게 오를 확률`, v3Pct(m.p_up15), '']] : []), ['시행 횟수', v3Ok(m.n) ? `${v3Num(m.n)}회` : '-', ''], ['시드', v3Ok(m.seed) ? String(m.seed) : '-', '']];
   const tbl = `<div class="mk-scroll"><table class="mk-tbl v3-t v3q-mt"><thead><tr><th class="st">항목</th><th>값</th>${v3Ok(close) ? `<th>${esc(x.pxL)} 대비</th>` : ''}</tr></thead><tbody>${rows.map(([k, v, u]) => `<tr><td class="st">${k}</td><td>${v}</td>${v3Ok(close) ? `<td>${u}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
-  const note = Object.keys(x.st.ov).length > 0 ? '<p class="v3q-note warn">처음 값으로 계산한 분포입니다. 바꾼 입력은 파이썬에서 다시 계산해야 반영됩니다.</p>' : '';
+  const note = Object.keys(x.st.ov).length > 0 ? '<p class="v3q-note warn">처음 값으로 계산한 분포입니다. 바꾼 입력은 모델을 다시 돌려야 반영됩니다.</p>' : '';
   const ck = v3qMcChk(x);
   return v3Sec('주당 가치 분포', `<span class="meta">Base${cut ? `, 비유동성 할인 ${v3Num(dl * 100)}% 반영` : ''}, 단위 원</span>`, `${note}<div class="v3q-mc"><div>${chart}</div>${tbl}</div>${ck ? `<div class="v3q-mck">${ck}</div>` : ''}`);
 }
@@ -3681,8 +3688,8 @@ v3Rep('mc', '몬테카를로', v3qMc);
 const V3T_NAME = { financial: '금융', loss: '적자', holding: '지주', private: '비상장' };
 const V3T_P = { financial: 'TYP.fin.', loss: 'TYP.loss.', holding: 'TYP.hold.', private: 'TYP.priv.' };
 const V3T_LV = { err: ['오류', 'red'], warn: ['주의', 'warn'], info: ['참고', ''] };
-const V3T_PY = '처음 값으로 계산한 결과입니다. 바꾼 입력은 파이썬에서 다시 계산해야 반영됩니다.';
-const V3T_RE = '바꾼 입력으로 다시 계산한 값입니다. 목표주가 결합에는 파이썬에서 다시 계산해야 반영됩니다.';
+const V3T_PY = '처음 값으로 계산한 결과입니다. 바꾼 입력은 모델을 다시 돌려야 반영됩니다.';
+const V3T_RE = '바꾼 입력으로 다시 계산한 값입니다. 목표주가 결합에는 모델을 다시 돌려야 반영됩니다.';
 const v3tArr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 const v3tN = (v) => (Array.isArray(v) ? (v.length ? v[0] : null) : v ?? null);
 const v3tNum = (v) => (v == null || v === '' || typeof v === 'boolean' || !Number.isFinite(+v) ? null : +v);
@@ -3918,7 +3925,7 @@ function v3tYTable(k, rows, ys, first) {
   return v3tWide(k.x, first, ys.map((y) => ({ h: esc(String(y)) })), rs);
 }
 /* 파이썬만 계산하는 표 아래 안내: 바꾼 입력이 있을 때만 */
-const v3tPyOnly = (k) => (k.chg ? '<p class="v3t-note">이 표는 처음 값으로 계산한 결과입니다. 바꾼 입력은 파이썬에서 다시 계산해야 반영됩니다.</p>' : '');
+const v3tPyOnly = (k) => (k.chg ? '<p class="v3t-note">이 표는 처음 값으로 계산한 결과입니다. 바꾼 입력은 모델을 다시 돌려야 반영됩니다.</p>' : '');
 
 // ===== 금융 =====
 const V3T_ALT = { 'rim_tv.persist': 'RIM 지속계수', 'rim_tv.gordon': 'RIM 영구성장', 'rim_tv.pbr': 'RIM 목표 PBR', 'rim_tv.blend': 'RIM 혼합', 'ddm_stage.two': 'DDM 2단계', 'ddm_stage.gordon': 'DDM 고든', 'ddm_stage.three': 'DDM 3단계', 'ddm_stage.h': 'DDM H 모형', pbr_fair: '적정 PBR' };
@@ -4108,7 +4115,7 @@ function v3tPriv(x, c, k) {
   const rhoIn = on('tb_on') && x.sw.beta_mode === 'manual' ? v3F('상관계수 ρ', v3tIn(x, 'i.typ.private.rho', pi0.rho ?? v3tN(T.rows?.['TYP.priv.rho']), { fmt: 'num', d: 4, lab: '상관계수', dis }, 'rho')) : '';
   const purpose = sm.purpose || x.sw.purpose, mb = (sub.alt || []).find((a) => a?.key === 'market_beta');
   const ro = `<dl class="va-kv v3t-kv">${v3tKv('비교기업 R² 평균', `${v3Num(n('r2_avg'), 4)}${n('r2_n') != null ? `<small>${v3Num(n('r2_n'))}곳</small>` : ''}`)}${sm.tb_mode === 'partial' ? v3tKv('매수자 분산 정도', v3Num(n('buyer_div'), 2)) : ''}</dl>`;
-  const bwarn = x.ov['i.beta.manual'] != null ? v3tWarn('총베타를 바꾸면 시가총액 반복 계산은 파이썬에서 다시 해야 반영됩니다.') : '';
+  const bwarn = x.ov['i.beta.manual'] != null ? v3tWarn('총베타를 바꾸면 시가총액 반복 계산은 모델을 다시 돌려야 반영됩니다.') : '';
   const calc = v3tCalc([['', '바텀업 시장 베타', v3Num(n('beta_bu'), 2)], ['', '하한 적용 시장 베타', v3Num(n('beta_mkt'), 2), '', n('beta_floor') != null ? `하한 ${v3Num(n('beta_floor'), 2)}` : ''],
     ['×', '베타 배수', v3X(n('tb_factor'), 2), '', rhoIn ? '' : `ρ ${v3Num(n('rho'), 4)}`]],
   [['=', '총베타', v3Num(n('beta'), 2), 'k big'], ['', '안정기 베타', v3Num(n('beta_s'), 2)], ['', '자기자본비용', v3Pct(v3V(x, 'WACC.ke', 0, 'Base'), 2), '', 'DCF Base'],
@@ -4268,7 +4275,7 @@ function v3lTop(x, L) {
   const r = L.returns || {}, att = L.attribution || {}, e = L.entry || {}, stake = v3Ok(e.stake) ? e.stake : 1;
   const gap = L.input?.close_gap, stub = gap && v3Ok(gap.frac) ? 1 - gap.frac : 0; // 첫해가 종결일 뒤 기간뿐이면 그만큼 보유 기간이 짧음
   const hold = v3Ok(r.exit_year) && v3Ok(L.base_year) ? r.exit_year - L.base_year - stub : null;
-  const note = Object.keys(x.st.ov).length > 0 ? '<p class="v3l-note">처음 값으로 계산한 결과입니다. 바꾼 입력은 파이썬에서 다시 계산해야 반영됩니다.</p>' : '';
+  const note = Object.keys(x.st.ov).length > 0 ? '<p class="v3l-note">처음 값으로 계산한 결과입니다. 바꾼 입력은 모델을 다시 돌려야 반영됩니다.</p>' : '';
   const top = `<div class="v3l-top"><div class="v3l-irr"><span>IRR</span><b>${v3Pct(r.irr, 1)}</b></div>
     <dl class="va-kv">${v3lKv('MoM', v3X(r.mom))}${v3lKv('사모펀드 출자', v3Eok(r.equity))}${v3lKv('회수 연도', v3Ok(r.exit_year) ? `${r.exit_year}년${v3Ok(hold) ? `<small>${v3Num(hold, stub > 1e-9 ? 1 : 0)}년 보유</small>` : ''}` : '-')}${v3Ok(att.gain) ? v3lKv('가치 증가', v3Eok(att.gain)) : ''}</dl></div>`;
   const ex = v3lCalc([['회수 연도 EBITDA', v3Eok(r.exit_ebitda), '', '', v3Ok(r.exit_year) ? `${r.exit_year}E` : ''], ['회수 EV/EBITDA', v3X(r.exit_mult), '', '×'], ['회수 기업가치', v3Eok(r.exit_ev), 'sum', '='],
@@ -4483,7 +4490,7 @@ function v3lAdj(x, L) {
 // ===== LBO 점검 =====
 function v3lChk(x, L) {
   const ord = ['err', 'warn', 'info'], ck = (L.checks || []).filter((k) => k && k.text).map((k, i) => ({ k, i })).sort((a, b) => (ord.indexOf(a.k.level) + 1 || 9) - (ord.indexOf(b.k.level) + 1 || 9) || a.i - b.i).map((y) => y.k);
-  const list = ck.length ? `<ul class="v3l-cl">${ck.map((k) => { const [nm, cls] = V3L_LV[k.level] || V3L_LV.info; return `<li><span class="chip v3l-lv ${cls}">${nm}</span><p>${esc(k.text)}</p></li>`; }).join('')}</ul>` : '<div class="empty">점검할 것이 없습니다.</div>';
+  const list = ck.length ? `<ul class="v3l-cl">${ck.map((k) => { const [nm, cls] = V3L_LV[k.level] || V3L_LV.info; return `<li><span class="chip v3l-lv ${cls}">${nm}</span><p>${esc(v3yTx(k.text))}</p></li>`; }).join('')}</ul>` : '<div class="empty">점검할 것이 없습니다.</div>';
   return v3Sec('LBO 점검', ck.length ? `<span class="meta">${ck.length}건</span>` : '', list);
 }
 
@@ -4577,14 +4584,14 @@ function v3Info(c) {
     '화면 흐름: Valley AI 「DCF 실전형」. 시트 구조: The Modellers 201, 301 모델. 계산 원본과 설계서: 05. 딜소싱 > _자동화 > 가치평가 > v3, MODEL_SPEC.md',
   ];
   const rows = [
-    ['이 화면', '매출을 사업부와 지역 줄마다 따로 추정하고, 비용과 재투자, 차입과 세금을 스케줄로 이어 손익계산서, 재무상태표, 현금흐름표를 함께 만든 뒤 FCFF를 WACC로 할인해 주당 내재 가치를 구합니다. Valley AI 「DCF 실전형」의 단계별 입력 흐름에 The Modellers 엑셀 모델의 시트 구조를 얹었습니다. 파이썬 엔진, 엑셀 수식, 이 화면이 같은 식으로 계산하며, 처음 값은 화면이 다시 계산한 결과를 파이썬 결과와 칸마다 대조합니다.'],
+    ['이 화면', '매출을 사업부와 지역 줄마다 따로 추정하고, 비용과 재투자, 차입과 세금을 스케줄로 이어 손익계산서, 재무상태표, 현금흐름표를 함께 만든 뒤 FCFF를 WACC로 할인해 주당 내재 가치를 구합니다. Valley AI 「DCF 실전형」의 단계별 입력 흐름에 The Modellers 엑셀 모델의 시트 구조를 얹었습니다. 원본 모델, 엑셀 수식, 이 화면이 같은 식으로 계산하며, 처음 값은 화면이 다시 계산한 결과를 원본 계산과 칸마다 대조합니다.'],
     ['화면 구성', { table: [['영역', '내용'],
       ['머리', '회사 이름 아래에 기준일과 기본 정보(설립, 상장, 임직원, 대표이사, 본사. 마우스를 올리면 출처, 수집하지 못한 값은 확인 불가). 목표주가, DCF 가중평균(유형별 기업은 유형별 가치, 사업부별 합산을 목표주가에 쓰면 합산 가중평균), 상대가치, 현재가. 프리셋, 명시 기간, 전환 기간, 시나리오, 입력 적용 단추와 처음 값으로 단추'],
       ['가치 산정 흐름', '연도별 FCFF와 현재가치, 종료가치, 할인율, 영업가치에서 주당 내재 가치까지. 카드를 누르면 그 값을 정하는 입력 단계로 이동'],
       ['입력', 'DCF 맵 15단계. 단계마다 가정 입력 칸, 근거, 참고 차트'],
       ['연도별 상세', '과거와 추정 연도를 한 표로. 매출, 비용, 3대 재무제표, 스케줄, FCFF, 할인을 묶음별로 접고 폄'],
       ['보고서', '요약, 상세, 민감도, 시나리오, 리버스, 풋볼필드, 몬테카를로. 회사 유형이 일반이 아니면 유형별, LBO를 켠 사례는 LBO 화면이 더 붙음'],
-      ['점검', '점검 결과, 파이썬 대조, 바꾼 입력, 보정 항목 편집과 일회성 항목, 더 필요한 리서치']] }],
+      ['점검', '점검 결과, 계산 검증, 바꾼 입력, 보정 항목 편집과 일회성 항목, 더 필요한 리서치']] }],
     ['입력 15단계', { table: [['묶음', '단계', '정하는 것'],
       ['내러티브', '1 매출액', '사업부와 지역 줄별 드라이버, 시나리오별 성장률이나 금액, 근거'],
       ['', '2 매출원가', '원가 방식과 원가율'],
@@ -4607,9 +4614,9 @@ function v3Info(c) {
       '시나리오 Bull, Base, Bear. 입력 적용이 「고른 시나리오」면 연도별 가정 칸이 고른 시나리오만, 「세 시나리오」면 세 시나리오의 그 해 값을 같은 값으로 고침. 다른 해 값과 시나리오 사이 차이는 그대로',
       '입력 탭과 연도별 상세의 연한 파란 칸. 바꾼 칸은 진한 파란 바탕이 되고, 칸을 비우면 처음 값으로 돌아감',
       '「처음 값으로」 단추는 바꾼 입력을 모두 되돌림. 점검 탭의 바꾼 입력 목록에서는 한 줄씩 되돌림',
-      '입력하는 동안 화면이 바로 다시 계산함. 몬테카를로, 다른 가정 표, LBO, 유형별 가치 가운데 화면에서 다시 낼 수 없는 값은 파이썬에서만 계산해 처음 값 그대로이며 그 화면에 안내가 뜸',
+      '입력하는 동안 화면이 바로 다시 계산함. 몬테카를로, 다른 가정 표, LBO, 유형별 가치 가운데 화면에서 다시 낼 수 없는 값은 처음 값 그대로이며 그 화면에 안내가 뜸',
       '「입력 내려받기」는 바꾼 입력을 case_v3_override.json 파일로 저장함. 05. 딜소싱 > _자동화 > 가치평가 폴더에서 python -m v3.run run <사례> --override case_v3_override.json 을 돌리면 엑셀까지 다시 만듦',
-      '「엑셀 받기」는 파이썬이 만든 모델 엑셀. 화면에서 바꾼 값은 들어 있지 않음. 요약 시트에 평가 방법(DCF와 상대가치 비중), 기본 정보(설립일, 본사, 임직원 수, 대표이사, 결산월, 상장일, 홈페이지), 차트 3개가 있고 매출, 비용, 재무제표 시트 오른쪽에 과거와 추정 CAGR, 가정 시트 시나리오 표 메모 열에 가정 근거가 있음']],
+      '「엑셀 받기」는 원본 모델 엑셀. 화면에서 바꾼 값은 들어 있지 않음. 요약 시트에 평가 방법(DCF와 상대가치 비중), 기본 정보(설립일, 본사, 임직원 수, 대표이사, 결산월, 상장일, 홈페이지), 차트 3개가 있고 매출, 비용, 재무제표 시트 오른쪽에 과거와 추정 CAGR, 가정 시트 시나리오 표 메모 열에 가정 근거가 있음']],
     ...(set ? [['이 사례의 설정', { table: set }]] : []),
     ['매출 추정', [
       '매출 합계 = 줄별 매출의 합. 줄을 어떻게 나누고 어떤 드라이버를 쓸지는 회사마다 리서치가 정함',
@@ -4714,7 +4721,7 @@ function v3Info(c) {
       '이중 변수 표: WACC × 영구성장률, WACC × 종료연도 영업이익률, 셋째 표는 전환 기간이 있으면 WACC × 전환 기간 성장률 가산, 없으면 WACC × 명시 기간 매출 성장률 가산(모든 매출 줄에 같은 폭). 5 × 5이며 가운데 칸이 지금 값',
       '다른 모형 민감도: 배당할인모형은 자기자본비용 × 영구성장률, 잔여이익모형은 자기자본비용 × 마지막 해 ROE',
       '변수별 영향의 WACC 줄 이름에 마우스를 올리면 영구성장률과 견준 1%p당 영향(엔진이 계산한 비율)이 보임',
-      '요약의 「다른 가정」 표는 파이썬이 처음 값으로 계산한 결과. 그 아래 FCFE 순차입, 배당할인모형 단계 단추 옆 값은 지금 입력으로 다시 계산한 Base 주당 가치',
+      '요약의 「다른 가정」 표는 처음 값으로 계산한 결과. 그 아래 FCFE 순차입, 배당할인모형 단계 단추 옆 값은 지금 입력으로 다시 계산한 Base 주당 가치',
       'WACC를 움직이면 명시 기간과 안정기 WACC가 같은 폭으로 움직임',
       '토네이도: 변수 하나만 정한 폭으로 올리고 내렸을 때의 주당 가치',
       '이중 변수 표 색: 가운데 칸보다 높으면 빨강, 낮으면 파랑, 차이가 클수록 진하게. 칸에 마우스를 올리면 현재가 대비. Base 기준이며 그 밖의 입력은 지금 값']],
@@ -4746,7 +4753,7 @@ function v3Info(c) {
       '적자 기업의 재투자 경로는 엔진에 넘긴 투하자본과 회전율. 시나리오마다 목표 이익률이 다르면 시나리오별 가치를 따로 보여 주며 엔진 본 계산은 Base 목표 하나를 씀',
       '지주사 자회사 가운데 DART 타법인 출자 현황으로 채운 줄은 「자동 초안」으로 표시. 과열 기준(PER, PBR)을 넘는 자회사는 표 아래에 따로 표시',
       '전환 기간, 혼합 가중치, 재투자 방식, 과열 기준은 사례 입력에서 정해져 화면에서는 읽기만 함. 연도 열이 많은 표는 화면 폭에 맞춰 여러 표로 나뉨',
-      '화면에 보이는 재료로 다시 낼 수 있는 값(할인율, 단계별 할인, NAV 합 등)은 입력하면 바로 바뀌고, 그 밖의 값은 파이썬에서 다시 계산해야 바뀜. 결합 목표주가에 쓰이는 유형별 가치는 파이썬 값']],
+      '화면에 보이는 재료로 다시 낼 수 있는 값(할인율, 단계별 할인, NAV 합 등)은 입력하면 바로 바뀌고, 그 밖의 값은 모델을 다시 돌려야 바뀜. 결합 목표주가에 쓰이는 유형별 가치는 처음 값']],
     ['LBO', [
       'LBO를 켠 사례에서만 보임. 진입 가격, 조달과 사용, 트랜치별 차입 구성, 연도별 차입 상환과 현금 스윕, 신용 지표, 회수 가치, IRR과 MoM, 수익 분해, 민감도, 조달 시나리오 1에서 5, 조정 재무상태표, LBO 점검',
       '영업 가정(매출, 영업이익, 감가상각, CAPEX, 운전자본, 세율)은 엔진 Base 값을 씀. 법인세는 차입 구조에 맞춰 따로 계산',
@@ -4755,17 +4762,17 @@ function v3Info(c) {
       '민감도는 인수 프리미엄과 회수 배수를 움직인 IRR, MoM 표. 가운데 칸이 지금 가정',
       '최근 12개월 진입, 기존 차입 승계, 금리 하한, 임의 상환 비율, 인수가격 배분, 참여자별 수익은 그 선택지를 켠 사례에서만 보임',
       '인수가격 배분: 초과 인수가에서 식별 무형자산을 빼고 이연법인세부채를 더한 값이 영업권. 내용연수 0은 상각하지 않는 자산',
-      '참여자별 수익: 선순위, 메자닌, 재무적 투자자 묶음과 트랜치별 IRR, MoM. 꺼진 사례는 거래 가정의 「참여자별 수익」을 「계산」으로 바꿔 입력을 내려받아 파이썬에서 다시 계산',
+      '참여자별 수익: 선순위, 메자닌, 재무적 투자자 묶음과 트랜치별 IRR, MoM. 꺼진 사례는 거래 가정의 「참여자별 수익」을 「계산」으로 바꿔 입력을 내려받아 모델을 다시 돌림',
       '신용 지표의 이자보상배율 경고선과 안정 구간, 조달 시나리오의 차입 비중 주의선은 사례 입력 값. 줄 이름과 열 머리에 마우스를 올리면 보임',
       '「가정 근거 펴기」에서 거래 가정의 근거와 계산 방식을 봄. 밑줄 친 칸 이름에 마우스를 올려도 같은 글이 보임',
       '거래 종결일이 결산일과 다르고 종결일 간격을 반영한 사례: 첫 추정 연도는 종결일 뒤 기간만 반영해 연도 머리에 그 기간이 붙고, 보유 기간은 소수로 표시. 진입 표에 결산 순차입금과 종결일까지 달라진 금액이 나옴',
-      '파이썬에서만 계산함. 거래 가정 칸을 바꾸면 입력 내려받기 파일에 실리고, 파이썬을 다시 돌려야 결과가 바뀜']],
+      '거래 가정 칸을 바꾸면 입력 내려받기 파일에 실리고, 모델을 다시 돌려야 결과가 바뀜']],
     ['몬테카를로', [
       '매출 줄별 시작 성장률과 종료연도 이익률은 Bear, Base, Bull을 꼭짓점으로 한 삼각분포, WACC와 영구성장률은 정규분포에서 뽑아 주당 가치를 반복 계산함',
       `시행 ${v3Ok(sw('mc_n')) ? v3Num(sw('mc_n')) : '10,000'}회, WACC 표준편차 ${pct(sw('mc_wacc_sd'), 1) || '1.0%'}p, 영구성장률 표준편차 ${pct(sw('mc_g_sd'), 1) || '0.5%'}p. WACC와 영구성장률 차이가 1%p 미만인 표본은 다시 뽑음`,
       '결과: 평균, 중앙값, 25%에서 75% 구간, 5%에서 95% 구간, 현재가보다 15% 넘게 오를 확률',
-      '화면 아래 글은 파이썬이 분포를 만들 때 남긴 점검',
-      '파이썬에서만 계산함. 화면에서 가정을 바꿔도 분포는 처음 값 그대로이며, 입력 내려받기 파일로 파이썬을 다시 돌려야 바뀜']],
+      '화면 아래 글은 분포를 만들 때 남긴 점검',
+      '화면에서 가정을 바꿔도 분포는 처음 값 그대로이며, 입력 내려받기 파일로 모델을 다시 돌려야 바뀜']],
     ['연도별 상세 읽는 법', [
       '열은 과거 연도, 명시 기간, 전환 기간, 종료연도, 과거 CAGR, 추정 CAGR 순서. CAGR은 모델이 계산한 줄만 보이며 과거는 직전 실적까지 최대 5년, 추정은 직전 실적에서 명시 마지막 해까지',
       'FCFF 묶음의 과거 열은 최근 3년 실적으로 구한 참고 값',
@@ -4780,7 +4787,7 @@ function v3Info(c) {
       '오류: 계산을 믿을 수 없는 상태. 대차 불일치, 영구성장률이 할인율 이상, 가중치 합이 100%가 아님 등',
       '주의: 계산은 되지만 가정을 다시 볼 것. 컨센서스와 10% 넘는 차이, 과거 범위를 벗어난 이익률, 직접 입력한 WACC 등',
       '참고: 적용된 규칙과 자료의 한계. 베타 하한 적용, 회귀 베타 통계, 희석 반영 내역 등',
-      '파이썬 대조: 처음 값으로 화면이 다시 계산한 모든 칸을 파이썬 결과와 견줌. 다른 칸이 있으면 탭 이름에 오류로 세고 목록을 보여 줌',
+      '계산 검증: 처음 값으로 화면이 다시 계산한 모든 칸을 원본 계산과 견줌. 다른 칸이 있으면 탭 이름에 오류로 세고 목록을 보여 줌',
       '바꾼 입력: 처음 값과 바꾼 값. 줄마다 되돌릴 수 있음',
       '보정: 과거 연도의 일회성 금액을 계정(매출, 매출원가, 판관비, 영업이익)별로 넣고 고치고 지움. 금액은 실적에 더할 값이며 영업이익 보정은 판관비에서 뺌. 과거 연도 항목만 정상화 실적과 평균에 들어가고 추정 연도 항목은 참고로만 남음. 근거가 비면 오류',
       'DCF 맵의 주황 표시는 그 단계에 확인할 점검이 있다는 뜻. 끝값 하나만 준 가정의 점검은 그 가정이 속한 단계에 걸림']],

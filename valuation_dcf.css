@@ -118,10 +118,10 @@
 .dcf-rres div:first-child span, .dcf-rres div:first-child b { color: #fff; }
 .dcf-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 8px; font-size: var(--fs-md); color: var(--text2); }
 .dcf-leg span::before { content: ''; display: inline-block; margin-right: 6px; vertical-align: 1px; }
-.dcf-leg .b::before { width: 12px; height: 10px; border-radius: var(--r-xs); background: #C7D7FB; }
+.dcf-leg .b::before { width: 12px; height: 10px; border-radius: var(--r-xs); background: var(--bar); }
 .dcf-leg .p::before { width: 16px; height: 3px; border-radius: var(--r-full); background: var(--primary); vertical-align: 3px; }
 .dcf-leg .c::before { width: 16px; height: 0; border-top: 2px dashed #D97706; vertical-align: 3px; }
-.dcf-rc .hb { fill: #C7D7FB; }
+.dcf-rc .hb { fill: var(--bar); }
 .dcf-rc path.p { fill: none; stroke: var(--primary); stroke-width: 2.2; }
 .dcf-rc circle.p { fill: var(--primary); stroke: #fff; stroke-width: 1.5; }
 .dcf-rc path.c { fill: none; stroke: #D97706; stroke-width: 2; stroke-dasharray: 5 4; }
