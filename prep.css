@@ -208,7 +208,10 @@
   .pr-top > .deal-sub { flex: 1 1 100%; }
   .pr-top > .seg { margin: 4px 0 0 16px; }
   .pr-top > .tools { flex: 1 1 auto; margin: 0; padding: 4px 16px 0; }
-  .pr-top > .tools > .chip { margin-right: auto; }
+  .pr-top > .tools { min-width: 0; }
+  .pr-top > .tools > .chip { flex: 0 1 auto; min-width: 0; display: inline-flex; margin-right: auto; white-space: nowrap; }
+  .pr-ev { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 이름이 길면 이름만 줄이고 날짜와 D-day는 남김 */
+  .pr-dir span { display: none; } /* 폰은 폴더 그림만 */
   .pr-top > .tools:not(:has(*)) { display: none; }
   /* 요약: 이름과 숫자 한 줄, 막대 한 줄. 직함은 길게 눌러 보는 대신 PC에서 */
   .pr-sum { gap: 8px; }

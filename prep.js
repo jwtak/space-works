@@ -301,12 +301,12 @@ function prXlLoad(L) {
 }
 const prStChip = (s) => (s ? `<span class="chip ${/요청|진행|대기/.test(s) ? 'line' : /완료|보유/.test(s) ? 'green' : /필요/.test(s) ? 'amber' : 'line'}">${esc(s)}</span>` : '');
 function prXlHtml() {
-  // 열 폭(2027-01-01): 짧은 값 열은 정한 폭, 글이 긴 준비 방법과 필요사항은 남는 폭을 나눠 가짐(0). 옆으로 밀지 않고 한 화면에
-  const W = [[/^no/i, 60], [/담당/, 84], [/제출 ?서류/, 184], [/준비 ?방법/, 0], [/비고/, 140], [/필요사항/, 0], [/완료/, 104], [/날인/, 140]];
+  // 열 폭(2027-01-01): 짧은 값 열은 정한 폭, 글이 가장 긴 필요사항이 남는 폭(0, 적어도 290). 요청사항 칸을 닫으면 한 화면에 다 보임
+  const W = [[/^no/i, 56], [/담당/, 76], [/제출 ?서류/, 172], [/준비 ?방법/, 170], [/비고/, 120], [/필요사항/, 0], [/완료/, 96], [/날인/, 140]];
   // 보는 순서: 상태를 먼저(번호, 제출 서류, 완료 여부, 남은 날인, 필요사항), 나머지는 엑셀 순서대로 뒤에
   const O = [/^no/i, /제출 ?서류/, /완료/, /날인/, /필요사항/], rk = (n) => { const i = O.findIndex((re) => re.test(n)); return i < 0 ? 9 : i; };
   const cols = [...PX.cols].sort((a, b) => rk(a.n) - rk(b.n) || a.c - b.c);
-  const w = (n) => (W.find(([re]) => re.test(n)) || [, 140])[1], sum = cols.reduce((a, x) => a + (w(x.n) || 190), 0);
+  const w = (n) => (W.find(([re]) => re.test(n)) || [, 140])[1], sum = cols.reduce((a, x) => a + (w(x.n) || 290), 0);
   const cell = (x, o) => (x.c === PX.cs ? prStChip(o[x.c]) : `<div class="pr-xc">${esc(o[x.c] || '')}</div>`);
   return PX.secs.map((s) => `<section class="card pr-sec"><div class="card-head"><h2>${esc(s.title)}</h2><span class="pr-dn">${s.rows.length}건</span></div>
       <div class="pr-scroll"><table class="pr-x pr-xl" style="min-width:${sum}px"><colgroup>${cols.map((x) => `<col${w(x.n) ? ` style="width:${w(x.n)}px"` : ''}>`).join('')}</colgroup>
@@ -428,8 +428,8 @@ function prDraw() {
   const view = L.byDate && fv === 'list' ? `<div class="${L.xlsx || L.fileDir ? 'seg' : 'deal-sub'} pr-view" role="group" aria-label="보기">${[['date', '날짜별'], ['doc', '서류별']].map(([k, l]) => `<button type="button" data-view="${k}" class="${(byDay ? 'date' : 'doc') === k ? 'on' : ''}" aria-pressed="${(byDay ? 'date' : 'doc') === k}">${l}</button>`).join('')}</div>` : '';
   // 위 한 줄(2027-01-01): 왼쪽은 보기, 오른쪽은 D-day와 도구. GP 등록 탭 바로 아래에 보기 단추가 오게
   root.innerHTML = `<div class="pr-top">${prFvBar(L, fv)}${view}<div class="tools">
-      ${L.date ? `<span class="chip ${dd < 0 ? '' : dd <= 14 ? 'red' : 'blue'}">${esc(L.event || '')} ${prMD(L.date)}${dd > 0 ? ` D-${dd}` : dd === 0 ? ' 오늘' : ''}</span>` : ''}
-      ${fv === 'list' ? `<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>` : ''}${L.folder ? `<a class="btn sm" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
+      ${L.date ? `<span class="chip ${dd < 0 ? '' : dd <= 14 ? 'red' : 'blue'}"><span class="pr-ev">${esc(L.event || '')}</span>&nbsp;${prMD(L.date)}${dd > 0 ? ` D-${dd}` : dd === 0 ? ' 오늘' : ''}</span>` : ''}
+      ${fv === 'list' ? `<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>` : ''}${L.folder ? `<a class="btn sm pr-dir" aria-label="서류 폴더" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
     ${fv === 'list' ? sum + secs : fv === 'left' ? sum + prLeftHtml(L) : prFvBody(L, fv)}
     ${L.src && fv === 'list' ? `<div class="pr-src">목록 근거: ${esc(L.src)}</div>` : ''}`;
   prFvWire(root, L, fv);
