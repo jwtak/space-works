@@ -154,6 +154,7 @@ if (document.body) toastEl(); else document.addEventListener('DOMContentLoaded',
 // 오류 문구: Graph 오류면 그 요청을 오류 기록에 남기고, 영어 원문이면 한국어로 바꾼다(graph.js ERRLOG)
 function errShow(msg) {
   if (typeof ERRLOG !== 'object') return msg;
+  if (authHash(location.hash)) return ERRLOG.shown(msg, '로그인'); // 주소에 로그인 코드가 있을 때
   const r = (location.hash || '#home').slice(1).split(/[/?]/)[0];
   const a = document.querySelector(`#nav a[data-r="${r}"]`) || document.querySelector(`#nav a[href="#${r}"]`);
   const name = a ? [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : '';
@@ -659,6 +660,8 @@ function accountMenu() {
     <ul class="menu">
       <li><a href="#deals" data-close>${ico('ticket')}딜소싱</a></li>
       <li><a href="#programs" data-close>${ico('box')}프로그램</a></li>
+      ${$('#deal-link') ? `<li><button type="button" id="m-link">${ico('link')}이 화면 링크 복사</button></li>` : ''}
+      ${PAGE.querySelector('.deal-jump') ? `<li><a href="#deals/fund" data-close>${ico('file')}출자사업</a></li>` : ''}
       <li><button type="button" id="m-guide">${ico('flag')}사용 안내</button></li>
       <li><button type="button" id="m-errlog">${ico('alert')}오류 기록${typeof ERRLOG === 'object' && ERRLOG.list().length ? `<span class="cnt" style="margin-left:auto">${ERRLOG.list().length}</span>` : ''}</button></li>
       ${typeof pushMenuItem === 'function' ? pushMenuItem() : ''}
@@ -669,6 +672,7 @@ function accountMenu() {
     el.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', close));
     el.querySelector('#m-refresh').onclick = async () => { close(); CALC = {}; await load(); render(); toast('최신 내용으로 바꿨습니다'); };
     el.querySelector('#m-logout').onclick = () => G.logout();
+    el.querySelector('#m-link')?.addEventListener('click', () => { close(); $('#deal-link')?.click(); }); // 폰은 제목 줄을 숨기므로 여기서(2027-01-01)
     el.querySelector('#m-req').onclick = () => { close(); if (typeof rqOpen === 'function') rqOpen(); };
     el.querySelector('#m-guide').onclick = () => { close(); setTimeout(() => gdOpen(true), 150); };
     el.querySelector('#m-errlog').onclick = () => { close(); setTimeout(errLogOpen, 150); };
@@ -1187,7 +1191,7 @@ function renderDeals() {
   // 딜소싱 → 펀드·출자 출자사업(분야 전체) 바로가기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시", 메뉴 구조는 그대로)
   // 링크 복사(12/28 사용자 "바로 링크 공유할 수 있게"): 지금 탭 주소. 기술성장기업과 소비재는 고른 산업, 조건, 검색어까지(tgt.js tgLink)
   const share = `<button type="button" class="btn ghost sm" id="deal-link" title="지금 보는 화면을 바로 여는 링크">${ico('link', 'sm')}링크 복사</button>`;
-  const jump = page !== 'deals' ? `<div class="tools tools-link">${share}</div>` : `<div class="tools">${share}<button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" title="펀드·출자 출자사업">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>`;
+  const jump = page !== 'deals' ? `<div class="tools tools-link">${share}</div>` : `<div class="tools tools-link">${share}<button type="button" class="btn ghost sm deal-jump" data-dt="#deals/fund" title="펀드·출자 출자사업">${ico('file', 'sm')}출자사업${ico('right', 'sm')}</button></div>`;
   PAGE.innerHTML = `<div class="page-head"><h1>${CRUMB[page]}</h1>${jump}</div>${segs}<div id="deal-host" class="deal-${k}"></div>`;
   PAGE.querySelectorAll('[data-dt]').forEach((b) => b.addEventListener('click', () => {
     if (!b.classList.contains('on')) location.hash = b.dataset.dt;
@@ -1231,8 +1235,21 @@ function mfApply() {
     t.setAttribute('aria-expanded', open); t.classList.toggle('on', open);
     const ctl = [...hide, ...secs].map((x) => (x.id ||= `mf-${uid()}`)).join(' '); if (t.getAttribute('aria-controls') !== ctl) t.setAttribute('aria-controls', ctl);
     pri.classList.toggle('mf-closed', !open); secs.forEach((x) => x.classList.toggle('mf-closed', !open));
+    mfPick(pri, open ? [] : [...hide, ...secs.filter((x) => !x.classList.contains('rd-finf'))]);
   });
 }
+// 접은 동안 고른 조건을 칩으로 보인다(2027-01-01, mfApply가 부름). 누르면 그 조건을 첫 항목으로 되돌림. .rd-finf 묶음은 filt.js 칩(.ff-on)이 그대로 보인다
+function mfPick(pri, els) {
+  const segs = els.flatMap((el) => (el.matches('.seg') ? [el] : [...el.querySelectorAll('.seg:not(.ff-mode)')])), sels = els.flatMap((el) => (el.matches('select') ? [el] : [...el.querySelectorAll('select')]));
+  const on = [...segs.map((g) => { const b = [...g.querySelectorAll('button')], i = b.findIndex((x) => x.classList.contains('on')); return i > 0 && { t: b[i].textContent.trim(), off: () => b[0].click() }; }),
+    ...sels.map((x) => { const t = x.options[x.selectedIndex]?.text || ''; return x.selectedIndex > 0 && !/순$/.test(t) && { t, off: () => { x.selectedIndex = 0; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } }; })].filter(Boolean);
+  let w = pri.querySelector(':scope > .mf-pick'); const sig = on.map((x) => x.t).join('|');
+  if (!on.length) { w?.remove(); return; }
+  if (!w) { w = document.createElement('div'); w.className = 'mf-pick'; pri.append(w); }
+  w._on = on; if (w.dataset.sig === sig) return;
+  w.dataset.sig = sig; w.innerHTML = on.map((x, i) => `<button type="button" class="ff-chip" data-mf-off="${i}" aria-label="${esc(x.t)} 풀기">${esc(x.t)}<span aria-hidden="true">×</span></button>`).join('');
+}
+PAGE.addEventListener('click', (e) => { const b = e.target.closest('[data-mf-off]'); if (b) b.parentElement._on?.[+b.dataset.mfOff]?.off(); });
 /* 키보드·화면낭독기 공통 처리(2026-11-26 규격 점검 4절). 화면마다 고치지 않고 그린 뒤 한 번에 붙인다.
    - 클릭으로만 열리던 줄(li.click, 표 tr.row, 기록 목록, 달력 일정)에 tabindex와 Enter·Space(data-kb 표시한 것만, 원래 키 처리가 있는 줄은 건드리지 않음)
    - 글자 없이 title만 있는 아이콘 단추·링크에 같은 이름의 aria-label
@@ -2615,7 +2632,7 @@ async function start() {
   try {
     if (!(await G.init())) {
       // 받은 링크(#files/… 등)로 들어왔는데 로그인이 필요하면, 로그인 뒤 그 화면으로 돌아오게 기억해 둔다
-      if (location.hash.length > 1 && !/^#(code|state|error)=/.test(location.hash)) try { sessionStorage.setItem('worksNext', location.hash); } catch { /* 못 기억하면 대시보드로 */ }
+      if (location.hash.length > 1 && !authHash(location.hash)) try { sessionStorage.setItem('worksNext', location.hash); } catch { /* 못 기억하면 대시보드로 */ }
       return loginScreen(G.wrongAccount ? `${G.wrongAccount} 계정으로는 열 수 없습니다` : '');
     }
     try { const nx = sessionStorage.getItem('worksNext'); if (nx) { sessionStorage.removeItem('worksNext'); if (!location.hash || location.hash === '#home') history.replaceState(null, '', nx); } } catch { /* 없으면 그대로 */ }

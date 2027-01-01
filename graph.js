@@ -144,7 +144,7 @@ const G = {
     b.querySelector('button').onclick = async () => {
       try { if (typeof flushNote === 'function') await flushNote(); } catch { /* 저장 못 해도 로그인은 진행 */ }
       // 로그인하고 오면 주소의 #가 비니, 보던 화면(받은 폴더 링크 등)을 기억해 두고 app.js start()가 되돌린다(2026-12-02)
-      if (location.hash.length > 1) try { sessionStorage.setItem('worksNext', location.hash); } catch { /* 못 기억하면 대시보드로 */ }
+      if (location.hash.length > 1 && !authHash(location.hash)) try { sessionStorage.setItem('worksNext', location.hash); } catch { /* 못 기억하면 대시보드로 */ }
       // 사명 변경 전에 로그인한 계정은 저장된 주소가 @spaceinve.com이고, 그 주소로는 이제 로그인이 안 된다(11/13 확인). 새 주소를 채워 연다
       const u = G.account?.username || '';
       if (/@spaceinve\.com$/i.test(u)) MS.acquireTokenRedirect({ scopes: CFG.scopes, loginHint: u.replace(/@spaceinve\.com$/i, '@universeinvest.co.kr') });
@@ -221,6 +221,8 @@ const G = {
    2026-11-23 메일 담당이 Graph로 만든 답장 초안 두 개 중 하나를 지운 사이 웍스에서 그 초안을 열어 'The specified object was not found in the store., …'(ErrorItemNotFound)가
    영어 그대로 토스트에 떴다. 화면에는 한국어 한 줄만, 영어 원문·코드·요청 경로는 이 기기 localStorage에 최근 50건(메뉴 '오류 기록'에서 보기·복사).
    요청 경로는 쿼리 값·메일 주소를 빼고 긴 id는 끝 8자만 남긴다. 메일 본문·받는 사람은 남기지 않는다. */
+// 로그인하고 돌아온 주소(#code=…&state=… 등)인지. 이 주소에는 로그인 코드가 들어 있어 기록하거나 기억하지 않는다(app.js errShow, start와 아래 worksNext, ERRLOG.list)
+const authHash = (h) => /^#?(code|state|session_state|client_info|id_token|access_token|error|error_description|error_uri|correlation_id)=/.test(String(h || ''));
 const ERRLOG = {
   KEY: 'works.errlog', MAX: 50,
   recent: [], // 방금 난 Graph 오류(토스트 문구와 짝지어 기록)
@@ -290,7 +292,15 @@ const ERRLOG = {
     ERRLOG.recent.unshift({ at: Date.now(), err, method, url, rid: rid || '', act: ERRLOG.act(method, url, body) });
     ERRLOG.recent.length = Math.min(ERRLOG.recent.length, 20);
   },
-  list() { try { const v = JSON.parse(localStorage.getItem(ERRLOG.KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } },
+  // 화면 이름 자리에 로그인 주소가 들어간 옛 기록은 읽을 때 '로그인'으로 바꿔 다시 저장한다(2027-01-01)
+  list() {
+    try {
+      const v = JSON.parse(localStorage.getItem(ERRLOG.KEY) || '[]'); if (!Array.isArray(v)) return [];
+      const old = v.filter((x) => authHash(x?.screen));
+      if (old.length) { old.forEach((x) => { x.screen = '로그인'; }); localStorage.setItem(ERRLOG.KEY, JSON.stringify(v)); }
+      return v;
+    } catch { return []; }
+  },
   add(x) { try { localStorage.setItem(ERRLOG.KEY, JSON.stringify([x, ...ERRLOG.list()].slice(0, ERRLOG.MAX))); } catch { /* 못 남겨도 화면은 그대로 */ } },
   clear() { try { localStorage.removeItem(ERRLOG.KEY); } catch { /* 없음 */ } },
   // 토스트 문구를 받아 화면에 띄울 문구를 돌려준다. 방금 난 Graph 오류와 같은 문구면 그 요청을, 한글이 없는 영어 문구면 원문을 기록하고 한국어로 바꾼다

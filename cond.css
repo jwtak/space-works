@@ -19,6 +19,7 @@
 .cd-q input::placeholder { color: var(--ph); }
 .cd-q:focus-within { border-color: var(--primary); background: var(--card); box-shadow: var(--focus-ring); }
 .cd-srt { flex: none; }
+.cd-tgl { display: none; }
 /* 표 머리와 목록 위의 회사 수. 거르면 파란색 */
 .cd-n { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .cd-n.on { color: var(--primary); }
@@ -52,8 +53,15 @@
 .cd-clr:hover { background: var(--fill2); }
 
 @media (max-width: 760px) {
-  /* 검색과 정렬 한 줄, 조건 단추는 그 아래 한 줄로 옆으로 민다 */
+  /* 검색, 필터, 정렬 한 줄. 조건 단추는 접어 두고(2027-01-01) 고른 것만 아래 한 줄로 보인다. '필터'를 누르면 모두 펴지고 줄을 바꿔 다 보인다 */
   .cd-bar { padding: 8px 16px 12px; }
+  .cd-tgl { display: inline-flex; flex: none; align-items: center; gap: 6px; height: var(--h-lg); padding: 0 12px; border: 0; border-radius: var(--r); background: var(--fill); color: var(--ink); font: inherit; font-size: var(--fs-base); font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .cd-tgl[hidden] { display: none; }
+  .cd-tgl[aria-expanded="true"] { background: var(--fill2); }
+  .cd-tgl b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--primary); color: #fff; font-size: var(--fs-xs); font-weight: 700; }
+  .cd-bar:not(.open) .cd-set > .cd-b:not(.on) { display: none; }
+  .cd-bar:not(.open) .cd-set:not(:has(> .on, > .cd-rst)) { display: none; }
+  .cd-bar.open .cd-set { flex-wrap: wrap; overflow: visible; }
   .cd-end { order: -1; flex: 1 1 100%; }
   .cd-q { flex: 1 1 0; height: var(--h-lg); }
   .cd-q input { font-size: var(--fs-lg); }
@@ -64,6 +72,7 @@
   .cd-cnt { display: block; padding: 12px 16px 0; }
   .cd-wrap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: rgba(17, 24, 39, .45); overscroll-behavior: contain; }
   .cd-pan { position: static; width: 100%; max-height: 80dvh; padding: 24px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; box-shadow: none; }
+  .cd-b, .cd-rst, .cd-clr { font-size: var(--fs-base); }
   .cd-o { height: 48px; font-size: var(--fs-lg); }
   .cd-c { font-size: var(--fs-base); }
   .cd-num { height: 48px; font-size: var(--fs-lg); }

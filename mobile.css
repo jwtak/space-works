@@ -1,9 +1,17 @@
 /* 폰(≤760px) 공통 정리 — 맨 마지막에 읽는다. 화면별 css보다 우선하도록 #page를 앞에 붙인다.
    딜소싱·시장 화면의 위쪽 요약 줄(.ipo-top)과 필터(.ipo-filter): app.js mfApply()가 붙이는 mf-* 클래스를 쓴다 */
 @media (max-width: 760px) {
+  /* 폰 글자(2027-01-01): 핵심 숫자 22, 제목 17, 목록 이름과 입력칸 16, 본문 15, 보조 14. 13은 폰에서 14로 */
+  :root { --fs-sm: 14px; --fs-4xl: 22px; --lh-4xl: 30px; }
+  #page .ipo-row .ipo-ttl { font-size: var(--fs-lg); }
+
   /* 요약 줄: 숫자는 왼쪽, 화면 설명·엑셀·새로고침은 글자 없이 아이콘만 오른쪽 */
-  #page .ipo-page > .ipo-top { flex-wrap: nowrap; align-items: flex-start; gap: 2px; margin: 4px 16px 12px; row-gap: 0; }
-  #page .ipo-page > .ipo-top .ipo-sumrow { flex: 1 1 auto; min-width: 0; gap: 2px 12px; font-size: var(--fs-md); line-height: 20px; padding-top: 8px; }
+  #page .ipo-page > .ipo-top { flex-wrap: nowrap; align-items: flex-start; gap: 2px; margin: 0 16px 4px; row-gap: 0; }
+  #page .ipo-page > .ipo-top .ipo-sumrow { flex: 1 1 auto; min-width: 0; gap: 2px 12px; font-size: var(--fs-md); line-height: 20px; padding: 8px 0; }
+  /* 요약은 한 줄, 넘치면 옆으로 민다(2027-01-01). 전환 묶음이 든 줄은 그대로 */
+  #page .ipo-page > .ipo-top .ipo-sumrow:not(:has(> .seg)) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  #page .ipo-page > .ipo-top .ipo-sumrow:not(:has(> .seg))::-webkit-scrollbar { display: none; }
+  #page .ipo-page > .ipo-top .ipo-sumrow:not(:has(> .seg)) > * { flex: none; white-space: nowrap; }
   #page .ipo-page > .ipo-top > .btn:not(.primary) { flex: none; width: 36px; height: 36px; padding: 0; justify-content: center; font-size: 0; gap: 0; margin-left: 0; }
   #page .ipo-page > .ipo-top > .btn:not(.primary):first-of-type { margin-left: auto; }
   #page .ipo-page > .ipo-top > .btn:not(.primary) .i { width: 18px; height: 18px; }
@@ -29,11 +37,17 @@
   #page .ipo-filter.mf-sec .seg button.on,
   #page .ipo-filter.mf-pri > .seg.mf-x button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 
+  /* 접은 동안 고른 조건 칩(app.js mfPick, filt.js .ff-on) */
+  #page .mf-pick { order: 7; flex: 0 0 calc(100% + 32px); display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  #page .mf-pick::-webkit-scrollbar { display: none; }
+  #page .ipo-page .ipo-filter.mf-sec.mf-closed:has(> .ff-on:not(.ff-none)) { display: flex; }
+  #page .ipo-page .ipo-filter.mf-sec.mf-closed > :not(.ff-on) { display: none; }
+
   /* 펼쳤을 때만: 정렬 상자·나머지 묶음, 이어지는 추가 필터 줄 */
   #page .ipo-page .ipo-filter.mf-pri.mf-closed > .mf-x,
-  #page .ipo-page .ipo-filter.mf-sec.mf-closed { display: none; }
+  #page .ipo-page .ipo-filter.mf-sec.mf-closed:not(:has(> .ff-on:not(.ff-none))) { display: none; }
   #page .ipo-filter.mf-pri > .mf-x { order: 6; }
-  #page .ipo-filter.mf-pri > select.mf-x { flex: 1 1 100%; width: 100%; max-width: none; height: 40px; margin: 0; }
+  #page .ipo-filter.mf-pri > select.mf-x { flex: 1 1 calc(50% - 8px); width: 0; min-width: 0; max-width: none; height: 44px; margin: 0; }
   #page .ipo-filter.mf-pri > .seg.mf-x { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; }
   #page .ipo-filter.mf-sec { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 0 16px 16px; border-bottom: 1px solid var(--line); }
   #page .ipo-filter.mf-pri:not(.mf-closed) { border-bottom: 0; }

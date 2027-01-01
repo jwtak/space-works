@@ -62,9 +62,14 @@ function cdSetHtml(id) {
   const c = CD[id], s = c.v();
   return c.defs.map((d) => cdBtn(id, d, cdGet(d, s))).join('') + (cdOn(c) ? `<button type="button" class="cd-rst" data-cd-rst="${esc(id)}">초기화</button>` : '');
 }
+// 폰(2027-01-01): 조건 단추는 접어 두고 검색 칸 옆 '필터' 단추로 편다. 접혀 있어도 고른 조건 단추와 초기화는 보인다(cond.css). 펼침은 이 창에서만 기억
+const CD_OPEN = new Set();
+const cdOnN = (c) => c.defs.filter((d) => cdFace(d, cdGet(d, c.v()))).length;
+const cdTglIn = (id) => { const n = cdOnN(CD[id]); return `필터${n ? `<b>${n}</b>` : ''}`; };
+const cdTgl = (id) => `<button type="button" class="cd-tgl" data-cd-tgl="${esc(id)}" aria-expanded="${CD_OPEN.has(id)}"${CD[id].defs.length ? '' : ' hidden'}>${cdTglIn(id)}</button>`;
 const cdSortHtml = (id) => { const d = CD[id].sort; return d ? cdBtn(id, d, cdGet(d, CD[id].v()), true) : ''; };
 // 조건 줄 전체. 검색 칸은 화면이 준 id로 그리고 입력 처리도 화면이 한다. end는 정렬 뒤에 붙일 것(행사 새로고침)
-const cdBar = (id, q, end = '') => `<div class="cd-bar" data-cd-bar="${esc(id)}"><div class="cd-set" role="group" aria-label="조건">${cdSetHtml(id)}</div><div class="cd-end"><label class="cd-q">${ico('search', 'sm')}<input type="search" id="${q.id}" placeholder="${esc(q.ph)}" value="${esc(q.v)}" autocomplete="off" aria-label="검색"></label><span class="cd-srt">${cdSortHtml(id)}</span>${end}</div></div>`;
+const cdBar = (id, q, end = '') => `<div class="cd-bar${CD_OPEN.has(id) ? ' open' : ''}" data-cd-bar="${esc(id)}"><div class="cd-set" role="group" aria-label="조건">${cdSetHtml(id)}</div><div class="cd-end"><label class="cd-q">${ico('search', 'sm')}<input type="search" id="${q.id}" placeholder="${esc(q.ph)}" value="${esc(q.v)}" autocomplete="off" aria-label="검색"></label>${cdTgl(id)}<span class="cd-srt">${cdSortHtml(id)}</span>${end}</div></div>`;
 // 늘 보이는 분류 줄(CD[id].row): 이름과 그 분류를 골랐을 때의 결과 수. 첫 단추는 전체
 function cdRowIn(id) {
   const c = CD[id], d = c.row, l = cdVals(d, cdGet(d, c.v()));
@@ -86,6 +91,7 @@ function cdDraw(id) {
   const b = document.querySelector(`[data-cd-bar="${id}"]`); if (!b) return;
   const f = b.contains(document.activeElement) ? document.activeElement.dataset.cd : '';
   b.querySelector('.cd-set').innerHTML = cdSetHtml(id); b.querySelector('.cd-srt').innerHTML = cdSortHtml(id);
+  const tg = b.querySelector('.cd-tgl'); if (tg) { tg.innerHTML = cdTglIn(id); tg.hidden = !CD[id].defs.length; }
   if (f) b.querySelector(`[data-cd="${f}"]`)?.focus({ preventScroll: true });
   if (CD_P.id === id) { cdFill(); cdPlace(); }
 }
@@ -162,6 +168,8 @@ function cdNumPut(inp, close) {
 
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest?.('[data-cd]'); if (b) { const i = b.dataset.cd.lastIndexOf(':'); cdOpen(b.dataset.cd.slice(0, i), b.dataset.cd.slice(i + 1)); return; }
+  const tg = ev.target.closest?.('[data-cd-tgl]');
+  if (tg) { const id = tg.dataset.cdTgl, on = !CD_OPEN.has(id); if (on) CD_OPEN.add(id); else CD_OPEN.delete(id); tg.setAttribute('aria-expanded', on); tg.closest('.cd-bar').classList.toggle('open', on); return; }
   const r = ev.target.closest?.('[data-cd-rst]');
   if (r) { const id = r.dataset.cdRst; cdReset(id); if (!CD[id].self) cdDraw(id); CD[id].apply(); document.querySelector(`[data-cd-bar="${id}"] .cd-b`)?.focus({ preventScroll: true }); return; }
   const w = ev.target.closest?.('[data-cd-rv]');

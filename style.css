@@ -578,7 +578,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .topbar .me .avatar { width: 34px; height: 34px; font-size: var(--fs-base); }
 
   .scroll { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .page { padding: 12px 0 24px; }
+  .page { padding: 8px 0 24px; }
   .page-head { flex-wrap: wrap; margin: 0 16px 12px; }
   .page-head h1 { display: none; }
   .page-head:not(:has(.tools)), .page-head:has(> .tools-link) { display: none; }
@@ -595,7 +595,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .tabbar {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-    background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line);
+    background: var(--card); border-top: 1px solid var(--line);
   }
   .tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #8A9099; font-size: var(--fs-md); line-height: 16px; font-weight: 500; letter-spacing: 0; }
   .tabbar a svg.i { width: 24px; height: 24px; stroke-width: 1.8; }
@@ -710,7 +710,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .tm-card .editor .bar { padding: 0 16px; }
   .tm-dd, .tm-done > summary, .tm-dl li { padding-left: 16px; padding-right: 16px; }
 
-  .input, .select, textarea { font-size: var(--fs-xl); } /* iOS 확대 방지 */
+  .input, .select, textarea { font-size: var(--fs-lg); } /* 16 아래로 내리면 iOS가 화면을 확대함 */
 
   /* 폰 가독성·터치(11/15, 12/06 높임): 공통 버튼·입력 높이 44(손가락 영역), 작은 버튼 40, 흐린 글자 대비 */
   .input, .select { height: var(--h-lg); }
@@ -942,21 +942,25 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .gp-host .page-head h1 { display: none; }
 /* 폰: 하위 단추도 같은 모양, 손가락 높이 44. 넘칠 때만(app.js segFit → .ovf) 옆으로 밀기 + 가장자리 흐림 */
 @media (max-width: 760px) {
-  .deal-sub { margin: 0 0 12px; padding: 0 16px; scroll-padding-inline: 16px; }
-  .deal-sub > button { height: var(--h-lg); padding: 0 11px; }
+  /* 둘째 줄부터 보이는 높이 36, 위아래 4씩 더 눌림(2027-01-01 첫 내용을 위로) */
+  .deal-sub { margin: 0 0 4px; padding: 4px 16px; scroll-padding-inline: 16px; }
+  .deal-sub > button { position: relative; height: var(--h-md); padding: 0 11px; }
+  .deal-sub > button::after { content: ''; position: absolute; inset: -4px 0; }
   .deal-sub.ovf { padding-right: 40px; scroll-padding-inline: 16px 40px;
     -webkit-mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent); }
-  .sub-row { display: block; margin: 0 0 12px; }
-  .sub-row > .seg { display: flex; margin: 8px 16px 0; }
-  .sub-row > .seg button { flex: 1 1 auto; height: calc(var(--h-lg) - 2px); padding: 0 8px; }
+  .sub-row { display: block; margin: 0 0 8px; }
+  .sub-row > .seg { display: flex; margin: 4px 16px 0; }
+  .sub-row > .seg button { flex: 1 1 auto; height: var(--h-md); padding: 0 8px; }
 }
 @media (max-width: 374px) { .deal-sub > button { font-size: var(--fs-base); } }
 @media (max-width: 760px) {
-  .deal-seg { display: flex; margin: 4px 16px 12px; }
-  .deal-seg button { flex: 1; justify-content: center; height: var(--h-lg); padding: 0 12px; font-size: var(--fs-lg); white-space: nowrap; }
+  .deal-seg { display: flex; margin: 0 16px 8px; }
+  .deal-seg button { position: relative; flex: 1; justify-content: center; height: 40px; padding: 0 12px; font-size: var(--fs-base); white-space: nowrap; }
+  .deal-seg button::after { content: ''; position: absolute; inset: -4px 0; }
+  .deal-seg:has(+ .deal-sub), .deal-seg:has(+ .sub-row) { margin-bottom: 4px; }
   .deal-seg button svg.i { width: 18px; height: 18px; }
 }
-@media (max-width: 400px) { .deal-seg button { gap: 6px; padding: 0 4px; font-size: var(--fs-lg); } }
+@media (max-width: 400px) { .deal-seg button { gap: 6px; padding: 0 4px; } }
 @media (max-width: 480px) { .deal-seg:has(> :nth-child(5)) button svg.i { display: none; } } /* 12/22 딜소싱 묶음 다섯(세컨더리 추가): 폰에서는 글자만 */
 @media (max-width: 374px) { .deal-seg button { font-size: var(--fs-base); } }
 /* 탭이 많을 때(5개 이상 — 딜소싱 묶음 4개·시장동향 3개는 해당 없음): 이름은 늘 한 줄. PC는 자리가 모자라면 탭마다 좌우 여백을 22→12px까지 똑같이 줄이고,
