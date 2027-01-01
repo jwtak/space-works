@@ -1501,7 +1501,8 @@ function rdSummary(tab) {
       : er ? [['매출 100억 이상 흑자', n((x) => x.ok)]]
       : co ? [['같은 라운드', n((x) => x.same)]]
       : it.some((x) => x.pre) ? [['Pre-IPO 후보', n((x) => x.pre)]] : []),
-    bids: () => [['적합도 상', n((x) => x.fit === '상')], ['자문사', d.advisors.length]],
+    // 아래 '적합도 상' 묶음과 같은 수: 입찰 마감, 관심 없음, 컨택한 곳으로 내려간 딜은 빼고 셈(2027-01-01)
+    bids: () => [['적합도 상', n((x) => x.fit === '상' && !rdBidsShut(x) && !rdIsSkip('bids', x.id) && !rdLowSt(rdSt(rdKey('bids', x.id))))], ['자문사', d.advisors.length]],
   }[tab]();
   const done = (gp ? rdGpAll() : [...it, ...mn]).filter((x) => rdSt(rdKey(tab, x.id)) !== '미접촉').length;
   // 실패한 출처만 이름으로. 분류(Claude 단계)는 출처가 아니라 뺀다(sheets.py와 같은 기준), '출처 · 운용사' 같은 세부 출처는 앞 이름으로 묶고, 실패 원문은 싣지 않는다

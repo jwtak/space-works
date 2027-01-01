@@ -64,7 +64,7 @@
   .cd-bar:not(.open) .cd-set:not(:has(> .on, > .cd-rst)) { display: none; }
   .cd-bar.open .cd-set { flex-wrap: wrap; overflow: visible; }
   .cd-end { order: -1; flex: 1 1 100%; }
-  .cd-q { flex: 1 1 0; height: var(--h-lg); }
+  .cd-q { flex: 1 1 0; min-width: 0; height: var(--h-lg); } /* 줄에 단추가 많아도 왼쪽으로 넘치지 않게 */
   .cd-q input { font-size: var(--fs-lg); }
   .cd-b.cd-sort { height: var(--h-lg); }
   .cd-set { display: flex; flex: 0 0 calc(100% + 32px); gap: 8px; margin: -4px -16px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -91,4 +91,11 @@
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
   .cd-pan { animation: cd-up .2s ease-out; }
   @keyframes cd-up { from { transform: translateY(32px); opacity: 0; } }
+}
+/* 360 안팎: 검색 줄 단추 사이를 좁혀 검색 안내 글이 다 보이게(행사) */
+@media (max-width: 380px) {
+  .cd-end { gap: 4px; }
+  .cd-q { gap: 4px; padding: 0 8px; }
+  .cd-tgl { padding: 0 8px; }
+  .cd-b.cd-sort { padding: 0 4px; }
 }
