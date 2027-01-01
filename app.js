@@ -266,6 +266,7 @@ function meChrome() {
   document.querySelectorAll('.nav [data-r="card"]').forEach((a) => { a.hidden = !(typeof ckAllowed === 'function' && ckAllowed()); }); // 법인카드는 탁지원, 유선열 계정만(12/27)
   document.querySelectorAll('.nav [data-r="seal"]').forEach((a) => { a.hidden = !(typeof slAllowed === 'function' && slAllowed()); }); // 전자서명도 세 분 계정만
   document.querySelectorAll('.nav [data-r="room"]').forEach((a) => { a.hidden = !(typeof roomAllowed === 'function' && roomAllowed()); }); // 회의실(room.js ROOM_OPEN)
+  document.querySelectorAll('.nav [data-r="contacts"]').forEach((a) => { a.hidden = !(typeof ctAllowed === 'function' && ctAllowed()); }); // 연락처는 세 분 계정만(contacts.js, 대표님은 공유된 사람 보기만)
   // 개발 묶음: 프로그램과 홈페이지는 탁지원 계정만(12/14), 로고는 대표님 두 분도(12/28). 보일 메뉴가 없는 계정은 묶음째 숨김
   const lg = typeof lgAllowed === 'function' && lgAllowed();
   document.querySelectorAll('.nav [data-grp="dev"]').forEach((x) => { x.hidden = !G.isOwner && !lg; });
@@ -717,7 +718,7 @@ function infoOpen(k) {
 }
 const infoBtn = (k) => (TAB_INFO[k] ? `<button class="btn ghost info-btn" type="button" data-info="${esc(k)}" aria-label="화면 설명">${ico('info', 'sm')}<span class="info-txt">화면 설명</span></button>` : '');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) infoOpen(b.dataset.info); });
-const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', funds: '펀드·출자', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', industry: '산업 리서치', market: '시장동향', valuation: '가치평가', aftercare: '사후관리', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', card: '법인카드', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지', logo: '로고' };
+const CRUMB = { home: '대시보드', todos: '할 일', calendar: '일정', mail: '메일', contacts: '연락처', funds: '펀드·출자', news: '딜 뉴스', deals: '딜소싱', pipeline: '파이프라인', industry: '산업 리서치', market: '시장동향', valuation: '가치평가', aftercare: '사후관리', weekly: '주간회의', files: '공용 폴더', gp: 'GP 등록', corp: '법인 설립', fss: '금감원 면담', comp: '컴플 및 법률', seal: '전자서명', room: '회의실', cash: '자금', card: '법인카드', notes: '업무일지·회의록', programs: '프로그램', homepage: '홈페이지', logo: '로고' };
 function render() {
   if (!S) return; // 로그인·데이터 읽기 전 hashchange
   if (typeof spView !== 'undefined') spView = ''; // 스페이스테크 › 상장·딜의 우주 거르기는 그 화면에서만(space.js)
@@ -755,6 +756,7 @@ function render() {
   if (r.startsWith('seal/')) r = 'seal'; // 전자서명 > 결재함·날인 대장·내 도장, #seal/<요청 번호>는 그 요청을 연다(seal.js)
   if (r === 'seal' && !(typeof slAllowed === 'function' && slAllowed())) r = 'home'; // 세 분 계정만(seal.js SL_USERS)
   if (r === 'gp') { r = gpLast(); history.replaceState(null, '', `#${r}`); } // 사이드바 GP 등록 → 이 창에서 마지막으로 본 탭(처음은 법인 설립)
+  if (r === 'contacts' && !(typeof ctAllowed === 'function' && ctAllowed())) r = 'home'; // 연락처(contacts.js)
   if (r.startsWith('room/')) r = 'room'; // #room/g-ok: Google 연결에서 돌아옴(room.js)
   if (r === 'room' && !(typeof roomAllowed === 'function' && roomAllowed())) r = 'home';
   for (const k of ['files', 'weekly']) if (r === k || r.startsWith(`${k}/`)) { try { ui.filesPath = decodeURIComponent(r.slice(k.length + 1)); } catch { ui.filesPath = ''; } r = k; } // #files/00. 전체 공유/01. 명함 → 공용 폴더의 그 폴더
@@ -770,7 +772,7 @@ function render() {
   { let g = document.querySelector(`#nav a[data-r="${navR}"]`); while (g && !g.matches('.grp')) g = g.previousElementSibling || g.parentElement.closest('#nav > *'); const c = $('.crumb > span'); if (c) c.textContent = g?.textContent.trim() || '개인업무'; } // 사이드바 묶음 이름
   if (!isMobile()) document.querySelector(`#nav a[data-r="${navR}"]`)?.scrollIntoView({ block: 'nearest' }); // 낮은 화면에서 고른 메뉴가 가려지지 않게
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
-  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, funds: renderDeals, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), aftercare: () => (typeof renderAftercare === 'function' ? renderAftercare() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage, logo: renderLogo }[r] || renderHome)();
+  ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, funds: renderDeals, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), aftercare: () => (typeof renderAftercare === 'function' ? renderAftercare() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), contacts: () => renderContacts(), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage, logo: renderLogo }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
   PAGE.querySelectorAll(SEG_MORE).forEach(segFit);
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
@@ -969,6 +971,7 @@ function renderHomeMobile() {
   const prog = S.programs.items.filter((p) => ['설계', '개발 중'].includes(p.status)).length;
   const menu = [
     ['#mail', 'mail', '메일', '<i class="mh-n" data-hb="mail" hidden></i>'],
+    ...(typeof ctAllowed === 'function' && ctAllowed() ? [['#contacts', 'user', '연락처', '']] : []),
     ['#calendar', 'cal', '일정', '<i class="mh-n" data-hb="cal" hidden></i>'],
     ...(typeof roomAllowed === 'function' && roomAllowed() ? [['#room', 'door', '회의실', '']] : []),
     ['#todos', 'check', '할 일', '<i class="mh-n" data-hb="todos" hidden></i>'],

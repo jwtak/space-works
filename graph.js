@@ -68,6 +68,7 @@ const CFG = {
       'data/sell_pe.json': '012DPUXZVYOE7HTET53RCZRKZXWR2URQEP', // 딜소싱 › 세컨더리 › 펀드 만기 › PE 앵글(2026-11-25, 12/22 매물에서 옮김)
       'data/co_invest.json': '012DPUXZUHICPPQBLA5FG25CBCHVIH2LGS', // 펀드 만기 › 공동 투자, 투자 라운드 '주요 투자사 n'(2026-11-25)
       'data/sell_early.json': '012DPUXZTW7PG7QAM6ENCLWUFY5N7X3YMV', // 펀드 만기 › 조기 신호, 운용사별(2026-12-24, 딜레이더 sell_early.py가 같은 경로 덮어쓰기)
+      'data/contacts_team.json': '012DPUXZQKQPEDHFZBVBCKUYAIIKMTHHK2', 'data/contacts_org.json': '012DPUXZS755BTXF4LKBA3SP7OIWVCV24O', // 연락처: 두 분께 보이는 사람, 기관 대표번호(2027-01-01). 명함 전부가 든 contacts.json은 공유하지 않아 여기 넣지 않음
       'data/logo.json': '012DPUXZRZL7SX2SSJ3RG3CZKBWKBSUPRF', // 개발 › 로고(2026-12-28, 09. 어드민\로고\make_works.py가 같은 경로 덮어쓰기)
       'data/secondary.json': '012DPUXZVVA5PYVJ45KBBKRR5NX5J37TPQ', // 딜소싱 › 세컨더리 › 세컨더리 펀드(2026-12-22, 딜레이더 secondary.py가 같은 경로 덮어쓰기)
       'data/fund_rules.json': '012DPUXZSS2N2UX4ZS7NELC5GCTCTJQ63K', 'data/aftercare.json': '012DPUXZSSRUQVHMUT2ZC3FUOS5EIUCCKF', 'data/aftercare_book.json': '012DPUXZVM22SGTDOVQBHIZODJK3GEWAZT', // 펀드·출자 › 펀드 규정, 사후관리(2026-12-30, market\rules_push.py가 같은 경로 덮어쓰기)
