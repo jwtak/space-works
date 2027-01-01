@@ -40,6 +40,7 @@
 
 @container (max-width: 900px) {
   .fc-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
+  .fc-page #fc-view { flex: 1 1 100%; }
   .fc-page .ipo-head { display: none; }
   .fc-page .ipo-cols, .fc-page .ipo-cols.fc-plan, .fc-page .ipo-cols.fc-scan, .fc-page .ipo-cols.fc-call-c, .fc-page .ipo-cols.fc-sp-c { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .fc-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
