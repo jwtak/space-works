@@ -6,7 +6,7 @@
                 accts[[코드, 이름]], cards[카드 별칭], lim{ 이름: [[시작 월, 월 한도]] }, rule{ title, asof, rows }('사용 규정' 단추, TAB_INFO 모양. 저장소가 공개라 문구를 자료에만 둠), at(마지막 확인) }. 내역이 들어오기 전에 직접 적은 건은 카드, 금액, 날짜(하루 차이까지)로 짝을 맞춤(cards.py).
    영수증 파일은 팀 파일함 '03. 자금 관리/01. 월별 지출 증빙/YYYY-MM'에 'YYMMDD_법인카드 영수증_상호(금액원)'으로 둠(slPut). 아마란스에는 올리지 않음 */
 const CK_TOP = ['복리후생비', '접대비', '여비교통비', '회의비', '소모품비', '사무용품비', '도서인쇄비', '통신비', '지급수수료'];
-const CK = { mon: '', gmon: '', card: '', err: '', rf: false }; // mon 개인 내역, gmon 공용카드 대장
+const CK = { card: '', err: '', rf: false, op: new Set() }; // op 펼친 지난달(표 + 'YYYY-MM')
 const CK_CO = '공용', CK_WHO = ['탁지원', '유선열', '배청준'];
 const CK_RC = '03. 자금 관리/01. 월별 지출 증빙';
 const ckRcLink = (r, i, n) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${n > 1 ? `보기 ${i + 1}` : '보기'}</a>`;
@@ -38,22 +38,23 @@ function ckRule() {
 }
 
 // 자금 › 법인카드에서 공용카드는 대장(결의서, 사용자까지), 개인 카드는 사용 내역으로 나눔(2026-12-28 사용자 "공용카드 대장이 있어야 하는 느낌"). led = 공용카드 대장
-function ckTable(L, all, mine, ed, led) {
-  const d = ckD(), mons = [...new Set(all.map((x) => csYm(x.date)))].sort().reverse(), main = mine || led;
-  const body = L.map((x) => {
+// 표에는 이번 달만 펼치고 지난달은 '26년 12월' 한 줄로 접음(2027-01-01 사용자). 접힌 달에 적을 것이 남으면 그 줄에 표시
+function ckTable(A, mine, ed, led) {
+  const d = ckD(), main = mine || led, ym = csThisYm(), L = [...A].sort((a, b) => `${b.date}${b.time || ''}`.localeCompare(`${a.date}${a.time || ''}`)), now = L.filter((x) => csYm(x.date) >= ym), n = led ? 9 : mine ? 7 : 8;
+  const rows = (R) => R.map((x) => {
     const [st, c] = ckSt(x), rc = x.rc || [];
     return `<tr class="${ed ? 'row' : ''}"${ed ? ` data-kedit="${esc(x.id)}"` : ''}>${csTd('사용일', `<span class="cs-n">${yymd(x.date)}</span>`)}${main ? '' : csTd('카드', esc(x.card || ''))}${csTd('사용처', esc(x.store || ''))}${led ? csTd('용도', esc(x.use || '')) : ''}${csTd('금액', `<span class="cs-n">${csWon(x.amt)}</span>`)}${csTd('계정과목', esc(x.acctNm || ''))}${led ? `${csTd('지출결의서', x.req ? `<a href="#seal/${esc(x.req)}">${esc(x.rt || x.req)}</a>` : '<span class="cs-sub">없음</span>')}${csTd('사용자', esc(x.who || ''))}` : csTd('용도', esc(x.use || ''))}${csTd('영수증', rc.map((r, i) => ckRcLink(r, i, rc.length)).join(' '))}${csTd('상태', `<span class="chip ${c}">${st}</span>`)}</tr>`;
   }).join('');
+  const body = (rows(now) || `<tr><td colspan="${n}"><span class="cs-sub">이번 달 사용 내역 없음</span></td></tr>`) + [...new Set(L.map((x) => csYm(x.date)))].filter((m) => m < ym).map((m) => {
+    const R = L.filter((x) => csYm(x.date) === m), k = `${led ? 'g' : mine ? 'm' : 'p'}${m}`, on = CK.op.has(k), t = R.filter((x) => !x.docu && !ckFull(x)).length;
+    return `<tr class="row ck-mrow" data-kfold="${k}" aria-expanded="${on}"><td colspan="${n}"><button type="button" class="cs-tog" aria-expanded="${on}">${m.slice(2, 4)}년 ${Number(m.slice(5))}월</button><span class="cs-sub">${R.length}건, ${csWon(ckSum(R))}원</span>${t ? `<span class="chip amber">적을 것 ${t}건</span>` : ''}</td></tr>${on ? rows(R) : ''}`;
+  }).join('');
   const pick = (k, now, opts, any, name) => (opts.length > 1 ? `<select class="select sm" ${k} aria-label="${name}"><option value="">${any}</option>${opts.map(([v, t]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : '');
-  const sel = `${main ? '' : pick('data-kcard', CK.card, ckSee().filter((c) => c !== CK_CO).map((c) => [c, c]), '전체 카드', '카드')}${pick(led ? 'data-kgmon' : 'data-kmon', led ? CK.gmon : CK.mon, mons.map((m) => [m, csYmTxt(m)]), '전체 기간', '월')}`;
+  const sel = `${main ? '' : pick('data-kcard', CK.card, ckSee().filter((c) => c !== CK_CO).map((c) => [c, c]), '전체 카드', '카드')}`;
   const heads = led ? '<th>사용일</th><th class="ck-w1">사용처</th><th class="ck-w2">용도</th><th>금액</th><th>계정과목</th><th class="ck-w3">지출결의서</th><th>사용자</th><th>영수증</th>' : `<th>사용일</th>${mine ? '' : '<th>카드</th>'}<th class="ck-w1">사용처</th><th>금액</th><th>계정과목</th><th class="ck-w2">용도</th><th>영수증</th>`;
-  return `<section class="card ck-card"><div class="card-head"><h2>${led ? '공용카드 대장' : mine ? '사용 내역' : '개인 카드 사용 내역'}<span class="n">${L.length}</span></h2><div class="act">${main && d.at ? `<span class="cs-unit">아마란스 확인 ${yymd(d.at)} ${esc(d.at.slice(11, 16))}</span>` : ''}<span class="cs-unit">단위: 원</span>${sel}${main && d.rule ? '<button type="button" class="btn sm" data-krule>사용 규정</button>' : ''}${main && ckAllowed() ? `<button type="button" class="btn sm" data-kref${CK.rf ? ' disabled' : ''}>${ico('refresh', 'sm')}${CK.rf ? '받는 중…' : '새로고침'}</button>` : ''}${ed ? `<button type="button" class="btn ${main ? 'primary ' : ''}sm" data-kadd="${led ? CK_CO : ''}">${ico('plus', 'sm')}사용 내역 추가</button>` : ''}</div></div>
-    ${L.length ? `<table class="tbl cs-tbl ck-tbl${led ? ' ck-led' : ''}"><thead><tr>${heads}<th class="chip-col">상태</th></tr></thead><tbody>${body}</tbody></table>` : '<div class="empty">카드 사용 내역 없음</div>'}</section>`;
+  return `<section class="card ck-card"><div class="card-head"><h2>${led ? '공용카드 대장' : mine ? '사용 내역' : '개인 카드 사용 내역'}<span class="n">${now.length}</span></h2><div class="act">${main && d.at ? `<span class="cs-unit">아마란스 확인 ${yymd(d.at)} ${esc(d.at.slice(11, 16))}</span>` : ''}<span class="cs-unit">단위: 원</span>${sel}${main && d.rule ? '<button type="button" class="btn sm" data-krule>사용 규정</button>' : ''}${main && ckAllowed() ? `<button type="button" class="btn sm" data-kref${CK.rf ? ' disabled' : ''}>${ico('refresh', 'sm')}${CK.rf ? '받는 중…' : '새로고침'}</button>` : ''}${ed ? `<button type="button" class="btn ${main ? 'primary ' : ''}sm" data-kadd="${led ? CK_CO : ''}">${ico('plus', 'sm')}사용 내역 추가</button>` : ''}</div></div>
+    ${L.length ? `<table class="tbl cs-tbl cs-fold ck-tbl${led ? ' ck-led' : ''}"><thead><tr>${heads}<th class="chip-col">상태</th></tr></thead><tbody>${body}</tbody></table>` : '<div class="empty">카드 사용 내역 없음</div>'}</section>`;
 }
-const ckPick = (all, k = 'mon') => {
-  if (!all.some((x) => csYm(x.date) === CK[k])) CK[k] = '';
-  return all.filter((x) => !CK[k] || csYm(x.date) === CK[k]).sort((a, b) => `${b.date}${b.time || ''}`.localeCompare(`${a.date}${a.time || ''}`));
-};
 // 처음 쓴 달부터 이번 달까지, 최근 달이 위
 const ckMons = (all) => { const now = csThisYm(), out = []; for (let m = all.map((x) => csYm(x.date)).sort()[0] || now; m <= now; m = csYmAdd(m, 1)) out.unshift(m); return out; };
 const ckTodoTile = (all) => { const t = all.filter((x) => !x.docu && !ckFull(x)); return csTile('적을 것', csV(t.length, '건'), 'amber', t.length ? `${csWon(ckSum(t))}원` : ''); };
@@ -64,7 +65,7 @@ const ckMonCard = (heads, rows) => `<section class="card ck-card"><div class="ca
 function ckMineHTML() {
   const me = ckMe(), ym = csThisYm(), all = ckD().items.filter((x) => x.card === me), of = (m) => all.filter((x) => csYm(x.date) === m), now = of(ym), use = ckUse(now), lim = ckLim(me, ym);
   const tiles = `<div class="tiles cs-tiles">${csTile('이번 달 사용', csV(ckSum(now)), 'blue', `${now.length}건`)}${lim ? csTile('남은 한도', csV(lim - use), lim < use ? 'red' : 'green', `식사와 접대 ${csWon(use)}원`) : ''}${ckTodoTile(all)}</div>`;
-  return `${tiles}${ckTable(ckPick(all), all, true, true)}${ckMonCard(['월', '건수', '사용', '식사와 접대', '월 한도', '남은 한도'], ckMons(all).map((m) => { const u = ckUse(of(m)), l = ckLim(me, m); return [csYmTxt(m), `${of(m).length}건`, csWon(ckSum(of(m))), csWon(u), l ? csWon(l) : '', l ? ckLeft(l - u) : '']; }))}`;
+  return `${tiles}${ckTable(all, true, true)}${ckMonCard(['월', '건수', '사용', '식사와 접대', '월 한도', '남은 한도'], ckMons(all).map((m) => { const u = ckUse(of(m)), l = ckLim(me, m); return [csYmTxt(m), `${of(m).length}건`, csWon(ckSum(of(m))), csWon(u), l ? csWon(l) : '', l ? ckLeft(l - u) : '']; }))}`;
 }
 /* 자금 › 법인카드: 공용카드 대장, 개인 카드 사용 내역, 월별 사용(대표님은 보기만). 공용만 보이는 계정은 합계도 뺌(개인 사용액이 역산됨) */
 function csCardHTML() {
@@ -72,7 +73,7 @@ function csCardHTML() {
   if (CK.card === CK_CO || !cards.includes(CK.card)) CK.card = '';
   const tiles = `<div class="tiles cs-tiles">${one ? '' : csTile('이번 달 전체', csV(ckSum(of(ym))), 'blue', `${of(ym).length}건`)}${cards.map((c) => { const u = ckUse(of(ym, c)), l = ckLim(c, ym); return csTile(one ? `이번 달 ${c}` : c, csV(ckSum(of(ym, c))), l && l < u ? 'red' : 'violet', l ? `남은 한도 ${csWon(l - u)}원` : ''); }).join('')}${ckTodoTile(all)}</div>`;
   const co = all.filter((x) => x.card === CK_CO), own = all.filter((x) => x.card !== CK_CO && (!CK.card || x.card === CK.card));
-  return `${tiles}${ckTable(ckPick(co, 'gmon'), co, false, !csRO(), true)}${one ? '' : ckTable(ckPick(own), own, false, !csRO())}${ckMonCard(['월', ...cards.map(esc), ...(one ? [] : ['합계'])], ckMons(all).map((m) => [csYmTxt(m), ...cards.map((c) => csWon(ckSum(of(m, c)))), ...(one ? [] : [csWon(ckSum(of(m)))])]))}`;
+  return `${tiles}${ckTable(co, false, !csRO(), true)}${one ? '' : ckTable(own, false, !csRO())}${ckMonCard(['월', ...cards.map(esc), ...(one ? [] : ['합계'])], ckMons(all).map((m) => [csYmTxt(m), ...cards.map((c) => csWon(ckSum(of(m, c)))), ...(one ? [] : [csWon(ckSum(of(m)))])]))}`;
 }
 function renderCard(host) {
   host.innerHTML = '<div id="ck-root"><div class="page-head"><h1>법인카드</h1></div><div id="ck-body"></div></div>';
@@ -206,6 +207,11 @@ function ckEdit(id, card) {
 }
 
 document.addEventListener('click', (e) => { if (e.target.closest('#ck-root [data-krule], #cs-root [data-krule]')) ckRule(); });
+document.addEventListener('click', (e) => {
+  const k = e.target.closest('#ck-root [data-kfold], #cs-root [data-kfold]')?.dataset.kfold; if (!k) return;
+  if (!CK.op.delete(k)) CK.op.add(k);
+  csDraw(); document.querySelector(`[data-kfold="${k}"] button`)?.focus({ preventScroll: true });
+});
 document.addEventListener('click', (e) => { if (e.target.closest('#ck-root [data-kref], #cs-root [data-kref]') && ckAllowed()) ckRefresh(); });
 document.addEventListener('click', (e) => {
   if (ckOn() ? !ckAllowed() || !e.target.closest('#ck-root') : !csOn() || csRO() || csTab() !== 'card' || !e.target.closest('#cs-root')) return;
@@ -214,7 +220,5 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest('[data-kedit]'); if (r) ckEdit(r.dataset.kedit);
 });
 document.addEventListener('change', (e) => {
-  if (!e.target.matches('#cs-root [data-kmon], #ck-root [data-kmon], #cs-root [data-kgmon], #cs-root [data-kcard]')) return;
-  if (e.target.matches('[data-kcard]')) CK.card = e.target.value; else if (e.target.matches('[data-kgmon]')) CK.gmon = e.target.value; else CK.mon = e.target.value;
-  csDraw();
+  if (e.target.matches('#cs-root [data-kcard]')) { CK.card = e.target.value; csDraw(); }
 });
