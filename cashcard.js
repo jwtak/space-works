@@ -86,7 +86,7 @@ function ckDraw() {
   if (y != null) $('.scroll').scrollTop = y;
 }
 
-/* 새로고침(2026-12-27 사용자 "새로고침 누르면 아마란스 자료수집 직접 돌려"): 요청 파일을 남기면 회사 PC(cash-bal\watch.py)가 카드사 내역을 아마란스로 받아 이 화면 자료에 넣고 상태 파일에 결과를 적음. 1분쯤 걸림 */
+/* 새로고침(2026-12-27 사용자 "새로고침 누르면 아마란스 자료수집 직접 돌려"): 요청 파일을 남기면 회사 PC(cash-bal\watch.py)가 카드사 내역을 아마란스로 받아 이 화면 자료에 넣고 상태 파일에 결과를 적음. 30초쯤 걸림 */
 const CK_REQ = '팀/_웍스/법인카드/새로고침 요청.json', CK_RST = '팀/_웍스/법인카드/새로고침 상태.json';
 const ckRst = async () => { try { return JSON.parse((await STORE.readText(CK_RST)).text || '{}') || {}; } catch { return {}; } };
 async function ckRefresh() {
@@ -101,7 +101,7 @@ async function ckRefresh() {
     }
     let s;
     for (;;) {
-      await new Promise((r) => setTimeout(r, 3000));
+      await new Promise((r) => setTimeout(r, 1500));
       s = await ckRst();
       if (s.st !== 'run' && s.id && s.id !== was) break; // 다른 분이 같이 눌렀으면 그 결과를 씀
       if (s.st !== 'run' && Date.now() - t0 > 45000) throw new Error('회사 PC가 응답하지 않습니다. PC가 켜지면 이어서 받습니다');
