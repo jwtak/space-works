@@ -114,7 +114,7 @@
 .lt-row.open td { background: var(--primary-soft); border-bottom-color: transparent; }
 .lt-row:hover td.st b, .lt-row.open td.st b { color: var(--primary); }
 .mk-tbl td.lt-dcell { padding: 0 12px 16px; white-space: normal; overflow: visible; background: var(--primary-soft); }
-.lt-gps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: 24px; }
+.lt-gps { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: 24px; }
 #mk-host .lt-gps > .more-wrap { grid-column: 1 / -1; }
 .lt-more { margin-top: 4px; font-size: var(--fs-md); }
 .lt-more summary { width: fit-content; padding: 4px 0; color: var(--text3); cursor: pointer; }
@@ -122,7 +122,7 @@
 .lt-src + .lt-src { margin-top: var(--sp-2); }
 .lt-lines b { margin-right: 4px; }
 .lt-gps b { font-weight: 500; color: var(--ink); }
-.lt-gps span { margin-left: 8px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.lt-gps span { margin-left: 8px; white-space: nowrap; color: var(--text3); font-variant-numeric: tabular-nums; }
 .lt-t, .lt-sel { table-layout: fixed; width: 100%; }
 .mk-tbl.lt-first td.st, .mk-tbl.lt-first td.lt-sc { white-space: normal; }
 .lt-t td.wrap { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-overflow: clip; }

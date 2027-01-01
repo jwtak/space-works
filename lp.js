@@ -402,7 +402,7 @@ function ltOrgDetail(x) {
   const ys = Object.entries(x.by).sort((a, b) => a[0].localeCompare(b[0]));
   const kv = [lpKv('출자사업', x.calls == null ? '' : `${x.calls}건`), lpKv('함께 낸 사업', x.joint ? `${x.joint}건` : ''), lpKv('첫 펀드와 신생', x.newGp ? `${x.newGp}건` : ''), lpKv('분야', ltTop(x.areas, 9).map(([k, n]) => `${esc(k)} ${n}건`).join(', '))].join('');
   return `<div class="ipo-two-col"><div class="ipo-stack">${ys.length ? lpBox('연도별 선정', vcBars(ys.map(([k, n], i) => [k, n, i === ys.length - 1]), { unit: '건', n: Math.max(5, ys.length) })) : ''}${kv ? lpBox('출자', kv) : ''}</div>
-    <div class="ipo-stack">${x.gps.length ? lpBox('뽑은 운용사', `<div class="lt-gps" role="list">${moreList(`lt-g:${x.org}`, x.gps, (g) => `<div role="listitem"><b>${esc(g.gp)}</b>${g.n != null ? `<span>${g.n}건</span>` : ''}${g.last ? `<span>${ltDt(g.last)}</span>` : ''}</div>`, { n: 30 })}</div>`, `${x.gps.length}곳`) : ''}</div></div>`;
+    <div class="ipo-stack">${x.gps.length ? lpBox('뽑은 운용사', `<div class="lt-gps" role="list">${moreList(`lt-g:${x.org}`, x.gps, (g) => `<div role="listitem"><b>${esc(g.gp)}</b>${g.n != null ? `<span>${g.n}건</span>` : ''}${g.last ? `<span class="lt-pc">${ltDt(g.last)}</span>` : ''}</div>`, { n: 30 })}</div>`, `${x.gps.length}곳`) : ''}</div></div>`;
 }
 function ltOrgs(d) {
   let h = '';
