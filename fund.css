@@ -1,17 +1,37 @@
 /* 딜소싱 › 출자사업(fund.js). 목록·펼친 행은 ipo.css, 보기 전환은 pe.css(.pe-grp·.pe-gn), 필터 줄은 radar.css·filt.css.
    표는 열 간격 고르게, 왼쪽 정렬, 머리글과 값 시작선 일치. 간격 4·8·12·16. */
 .fc-page { container-type: inline-size; }
-/* 공고 목록: 출자기관 | 사업명 | 분야 | 규모 | 접수 시기 | PEF | Co-GP | 상태 | 펼침. 사업명 칸 안의 기관 줄과 둘째 줄은 좁을 때만.
-   글 칸(기관, 사업명, 분야, 규모)은 넓게, 짧은 값 네 칸(접수 시기, PEF, Co-GP, 상태)은 같은 좁은 폭(12/08 가독성 점검: 사업명이 세 줄로 꺾이고 '불가' 칸끼리 멀었음) */
-.fc-page .ipo-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) repeat(4, minmax(0, 0.75fr)) 16px; }
+/* 표 셋(2027-01-01 개편): 이름 칸만 넓게, 값 칸은 같은 폭, 출자기관은 이름 아래 줄.
+   분야별(fc-part-c): 공고와 분야 | 공고일 | 접수 마감 | 출자액 | 결성 목표 | PEF | Co-GP. 공고 줄 아래 분야 줄(fc-leaf)을 들여 씀
+   공고별(fc-call-c): 공고 | 분야 | 공고일 | 접수 마감 | 출자 규모 | PEF | Co-GP. 우주·방산(fc-sp-c): 사업 | 분야 | 공고일 | 접수 시기 | 출자액 | PEF | Co-GP | 상태 */
+.fc-page .ipo-cols { grid-template-columns: minmax(0, 3.2fr) repeat(6, minmax(0, 1fr)) 16px; }
+.fc-page .ipo-cols.fc-call-c { grid-template-columns: minmax(0, 3fr) minmax(0, 1.6fr) repeat(5, minmax(0, 1fr)) 16px; }
+.fc-page .ipo-cols.fc-sp-c { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.6fr) repeat(6, minmax(0, 1fr)) 16px; }
 .fc-page .ipo-cols.fc-plan { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
-.fc-page .ipo-cols.fc-part-c { grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) repeat(6, minmax(0, .8fr)) 16px; } /* 분야별(12/29): 이름과 투자 대상만 넓게, 값 여섯 칸 같은 폭 */
-.fc-page .fc-pt-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
-.fc-page .ipo-row[data-pid] .rd-pair > span { white-space: normal; min-width: 0; }
+.fc-page .fc-pt-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; white-space: normal; }
 .fc-due { color: var(--primary); font-weight: 600; }
+.fc-dd { display: block; font-size: var(--fs-md); font-weight: 600; color: var(--primary); white-space: nowrap; }
+.rd-fs-tag.fc-new { background: var(--t-green); color: var(--t-green-c); }
+.fc-page .rd-grp.fc-g-on { background: var(--primary-soft); }
+.fc-page .rd-grp.fc-g-on b { color: var(--primary); }
+.fc-page .ipo-row.fc-off:not(.open) .ipo-ttl { color: var(--text2); font-weight: 500; }
+.fc-page .ipo-row.fc-leaf { border-top: 0; }
+.fc-page .ipo-row.fc-leaf:not(.open) > .ipo-line { padding-top: var(--sp-1); padding-bottom: var(--sp-2); }
+.fc-page .ipo-row.fc-leaf > .ipo-line > .ipo-c-name { padding-left: var(--sp-5); }
+.fc-page .ipo-row.fc-leaf .ipo-ttl { font-weight: 500; }
+.fc-page .ipo-row.fc-tree:not(.open) > .ipo-line { padding-bottom: var(--sp-2); }
+/* 카드 위 한 줄: 보기 고르기, 갱신일, 화면 설명, 엑셀, 새로고침 */
+.fc-page .fc-top { flex-wrap: wrap; margin-bottom: var(--sp-4); }
+.fc-views button { white-space: nowrap; }
+.fc-views b { margin-left: var(--sp-1); font-weight: 500; color: var(--text3); font-variant-numeric: tabular-nums; }
+.fc-views button.on b { color: inherit; }
+.fc-asof { font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
+.fc-n { font-size: var(--fs-md); color: var(--text3); white-space: nowrap; }
+.fc-n:empty { display: none; }
+#page .fc-page .ipo-filter.ff.ff-shut { display: none; } /* 고른 조건 수는 '필터' 단추에. 목록이 첫 화면에서 바로 보이게 */
 .fc-page .ipo-cols.fc-scan { grid-template-columns: 88px minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr); }
-.fc-page .fc-org, .fc-page .rd-pair { display: none; }
-.fc-page .ipo-head.ipo-cols:not(.fc-plan):not(.fc-scan):not(.fc-hist):not(.fc-part-c) > div:nth-child(8) { padding-left: var(--sp-2); } /* 상태 머리글을 칩 안 글자 시작선에(칩 좌우 8) */
+.fc-page .fc-plan .fc-org, .fc-page .rd-pair { display: none; }
+.fc-page .ipo-head > .fc-h-chip { padding-left: var(--sp-2); } /* 상태 머리글을 칩 안 글자 시작선에(칩 좌우 8) */
 .fc-page .fc-gp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; color: var(--text2); } /* 완료된 공고는 선정 GP를 사업명 아래 한 줄로(12/1 사용자 "어디가 선정됐는지 보고 싶은데") */
 .fc-yn.on { color: var(--t-green-c); font-weight: 500; }
 .fc-yn.off { color: var(--text3); }
@@ -20,14 +40,15 @@
 
 @container (max-width: 900px) {
   .fc-page .ipo-top { flex-wrap: wrap; row-gap: 4px; }
-  .fc-page .ipo-sumrow { flex: 1 1 100%; }
   .fc-page .ipo-head { display: none; }
-  .fc-page .ipo-cols, .fc-page .ipo-cols.fc-plan, .fc-page .ipo-cols.fc-scan, .fc-page .ipo-cols.fc-part-c { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .fc-page .ipo-cols, .fc-page .ipo-cols.fc-plan, .fc-page .ipo-cols.fc-scan, .fc-page .ipo-cols.fc-call-c, .fc-page .ipo-cols.fc-sp-c { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .fc-page .ipo-line > .ipo-c-name { grid-column: 1; grid-row: 1; display: block; font-size: inherit; color: inherit; }
   .fc-page .ipo-line > .rd-mh { display: none; }
   .fc-page .ipo-line.fc-scan > div:first-child { display: none; }
   .fc-page .ipo-line > .ipo-c-st { display: flex; grid-column: 2; grid-row: 1; }
-  .fc-page .fc-org { display: block; margin-top: 2px; }
+  .fc-page .ipo-row:not(.rd-static) .ipo-c-name > .ipo-sub.fc-org, .fc-page .fc-plan .fc-org { display: block; margin-top: 2px; }
+  .fc-page .ipo-row .ipo-c-name > .ipo-sub.fc-pt-t, .fc-page .ipo-row .ipo-c-name > .ipo-sub.fc-gp { display: -webkit-box; }
+  .fc-dd { display: inline; margin-left: var(--sp-1); }
   .fc-page .rd-pair { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
 }
 
@@ -220,3 +241,33 @@
 /* 딜소싱 머리 줄의 출자사업 바로가기(app.js renderDeals, 12/17). 폰은 오른쪽 끝 */
 .deal-jump svg.i:last-child { margin-left: -2px; }
 @media (max-width: 760px) { .page-head .tools:has(> .deal-jump) { justify-content: flex-end; } }
+
+/* 우주·방산 분석(2027-01-01): 숫자 네 칸과 접힌 장(style.css .ac-r), 펼친 칸은 indrep.css */
+.fc-an { margin-bottom: var(--sp-6); container-type: inline-size; }
+.fc-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); padding: var(--sp-2) 24px var(--sp-4); }
+.fc-kpi > div { display: flex; flex-direction: column; min-width: 0; }
+.fc-kpi .l { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 500; color: var(--text3); }
+.fc-kpi b { font-size: var(--fs-3xl); line-height: var(--lh-3xl); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fc-kpi .s { margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); word-break: keep-all; }
+.fc-secs { padding: 0 24px var(--sp-2); border-top: 1px solid var(--line); }
+.fc-secs .ac-r > summary small { margin-top: 2px; word-break: keep-all; }
+.fc-secs .ac-b { padding: 0 0 var(--sp-4); background: none; }
+.fc-srcs { margin: 0; padding: 0; list-style: none; }
+.fc-srcs li { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); padding: var(--sp-2) 0; font-size: var(--fs-md); line-height: var(--lh-md); border-bottom: 1px solid var(--row); }
+.fc-srcs li:last-child { border-bottom: 0; }
+@container (max-width: 760px) {
+  .fc-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-2) 16px var(--sp-4); }
+  .fc-secs { padding: 0 16px var(--sp-2); }
+}
+@media (max-width: 760px) {
+  #page #fc-root > .fc-top { flex-wrap: wrap; align-items: center; justify-content: flex-end; row-gap: 4px; margin-bottom: 4px; }
+  #page #fc-root > .fc-top .fc-asof { margin-right: auto; }
+  #page #fc-root > .fc-top > .btn.ghost:not(.primary) { min-width: 44px; height: 44px; }
+  .fc-page #fc-view { flex: 1 1 100%; min-width: 0; }
+  #page #fc-root .ipo-filter .seg.mf-main button { height: 44px; }
+  .fc-page .fc-views { display: flex; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .fc-page .fc-views::-webkit-scrollbar { display: none; }
+  .fc-page .fc-views button { flex: 1 0 auto; height: 44px; padding: 0 12px; }
+}
+/* 조건을 못 읽은 분야는 공고 칸만 한 단으로 */
+.fc-page .ipo-two-col.fc-one { grid-template-columns: minmax(0, 1fr); }

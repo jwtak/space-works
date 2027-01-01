@@ -107,7 +107,9 @@ document.addEventListener('change', (ev) => {
    PC 접기(2026-12-06 사용자 "웍스가 답답하고 안 읽힌다"): 묶음이 줄마다 쌓여 목록이 화면 아래로 밀렸다(투자 라운드 406px).
    기본은 접어서 '필터' 단추와 고른 칩 한 줄만, 단추로 펼친다. 펼친 상태는 이 기기에 남겨 모든 화면에 같이 쓴다(11/24 "필터는 항상 다 볼 수 있게"였던 사람은 한 번 펼치면 계속 펼친 채) */
 const FF_OPEN_KEY = 'works.ff.open';
-const ffOpen = () => { try { return localStorage.getItem(FF_OPEN_KEY) === '1'; } catch { return false; } };
+// 묶음 상자에 data-ff-key가 있으면(출자사업) 그 화면만 따로 기억, 처음은 접힘(2027-01-01)
+const ffKey = (box) => (box?.dataset.ffKey ? `${FF_OPEN_KEY}.${box.dataset.ffKey}` : FF_OPEN_KEY);
+const ffOpen = (box) => { try { return localStorage.getItem(ffKey(box)) === '1'; } catch { return false; } };
 function ffApply() {
   document.querySelectorAll('#page .ipo-filter.rd-finf').forEach((box) => {
     const groups = [...box.querySelectorAll(':scope > .rd-fing')];
@@ -119,7 +121,7 @@ function ffApply() {
     const on = groups.flatMap((g) => (g.classList.contains('ff-rg')
       ? (g.dataset.ffOn ? [[g.dataset.ffOn, `rg:${g.dataset.ffId}:${g.dataset.ffK}`]] : [])
       : ffOn(g).map((b) => [`${ffLabel(g)} ${ffBtnName(b)}`, `bt:${ffLabel(g)}:${ffBtnName(b)}`])));
-    const open = ffOpen();
+    const open = ffOpen(box);
     if (box.classList.contains('ff-shut') === open) box.classList.toggle('ff-shut', !open);
     // '필터' 단추(PC만, 폰은 app.js 시트): 바로 위 검색 줄이 있으면 검색 칸 옆에, 없으면 묶음 상자 맨 앞에. 접으면 묶음을 숨기고 고른 칩만 남긴다
     const pri = box.previousElementSibling?.matches('.ipo-filter:not(.rd-finf)') ? box.previousElementSibling : null;
@@ -166,7 +168,8 @@ function ffClear(c) {
 }
 
 document.addEventListener('click', (ev) => {
-  if (ev.target.closest?.('[data-ff-tg]')) { ev.stopPropagation(); try { localStorage.setItem(FF_OPEN_KEY, ffOpen() ? '0' : '1'); } catch { /* 기억 못 해도 된다 */ } ffApply(); return; }
+  const tg = ev.target.closest?.('[data-ff-tg]');
+  if (tg) { ev.stopPropagation(); const bx = document.getElementById(tg.getAttribute('aria-controls')); try { localStorage.setItem(ffKey(bx), ffOpen(bx) ? '0' : '1'); } catch { /* 기억 못 해도 된다 */ } ffApply(); return; }
   const t = ev.target, box = t.closest?.('.ipo-filter.rd-finf'); if (!box) return;
   const sb = t.closest('[data-ff-sp]');
   if (sb) { ev.stopPropagation(); const g = sb.closest('.ff-rg'); ffSet(g.dataset.ffId, 'sp', sb.dataset.ffSp, true); return; }

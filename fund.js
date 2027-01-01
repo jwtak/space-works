@@ -1,7 +1,9 @@
 /* UNIVERSE WORKS — 투자업무 › 펀드·출자 › 출자사업(#deals/fund, 12/06 딜소싱에서 스페이스테크로, 12/29 사이드바 펀드·출자로 옮김) (2026-11-25 사용자 요청: 우주항공 펀드 출자 공고 트래커를 '타깃' 오른쪽 탭으로)
    자료: data/fund_calls.json(04. 펀드 결성\_자동화\fund_calls.py가 트래커 엑셀을 바꿔 올림, 수동 실행. --scan이면 fund_scan.py 원천 8곳 최근 공고도 실음).
    근거는 04. 펀드 결성\우주항공 펀드 출자 리서치 노트.md. 이 화면은 읽기만.
-   보기 넷: 공고 목록(기본 다가오는 접수순) | 2027 일정 | 새 공고(원천 게시판에서 받은 최근 공고, 선정 결과 제외) | 선정 이력(11/25 사용자 "어떤 출자기관의 어떤 사업을 어떤 곳이 가져갔고, LP한테 나눠줬다면 어느 GP가 했는지").
+   화면 둘(2027-01-01 사용자 "언제 나온 공고인지가 안 보임, 깔끔하지 않음, 스페이스 쪽은 별도 카테고리 하나 줘서 분석도"): 출자사업(#deals/fund, scr fund) = 원천 게시판의 최근 1년 공고 전부, 우주·방산(#deals/fspace, scr sp) = 위 분석(data/fund_space.json을 indrep.js로) + 아래 트래커 공고.
+   상태(fcS)는 하나를 화면마다 바꿔 끼운다(fcScr, 저장 키 fund와 fund_sp).
+   보기: 공고 | 새 공고(원천 게시판에서 받은 최근 공고, 선정 결과 제외) | 2027 일정 | 선정 이력 | Co-GP(제안 대상과 첫 블라인드 사례). 선정 이력은(11/25 사용자 "어떤 출자기관의 어떤 사업을 어떤 곳이 가져갔고, LP한테 나눠줬다면 어느 GP가 했는지").
    선정 이력: 자료 hist(한 줄에 선정 1건, 엑셀 '우주항공 출자사업 선정 이력 (날짜).xlsx'). 출자기관 › 사업 › 회차로 묶어 회차마다 접고(머리줄을 누르면 펼침), 모펀드 경유 건은 상위 운용기관 줄 아래 자펀드 GP를 들여씀.
    반자동(11/25 사용자 "반자동으로 ㄱㄱ"): fund_sel.py가 선정 결과 공고 첨부 표에서 뽑은 줄은 auto(확인 전). 화면에서 확인, 고쳐서 확정, 제외를 누르면
    data/fund_hist_marks.json(세 분 편집 공유, [{id, st: '확인'|'제외', fix: {gp, cogp, field, amt, size, kind}, by, at}])에 id별로 남기고, 읽을 때 원래 줄에 얹는다(fcApplyMarks).
@@ -12,22 +14,23 @@
 
 const FC_FILE = 'data/fund_calls.json';
 const FC_TTL = 5 * 60000;
-const FC_VIEWS = [['list', '공고 목록'], ['plan', '2027 일정'], ['scan', '새 공고'], ['hist', '선정 이력']];
+const FC_SP_FILE = 'data/fund_space.json'; // 우주·방산 출자사업 분석(04. 펀드 결성\_자동화\fund_space.py). 없으면 분석 칸만 숨김
+const FC_VIEWS = { fund: [['list', '공고'], ['scan', '새 공고'], ['plan', '2027 일정'], ['hist', '선정 이력'], ['cogp', 'Co-GP']], sp: [['list', '공고'], ['plan', '2027 일정'], ['hist', '선정 이력']] };
+const FC_ORD = { fund: [['due', '접수 마감순'], ['new', '최신 공고순']], sp: [['due', '접수 시기순'], ['new', '최신 공고순']] }; // 이름이 '순'으로 끝나야 폰 필터 단추 숫자에 안 셈
 const FC_HROUTE = [['', '전체'], ['직접', '직접 위탁'], ['모펀드', '모펀드 경유'], ['매칭', '매칭'], ['프로젝트', '프로젝트']];
 const FC_HORD = [['date', '최신 발표순'], ['org', '출자기관순']]; // 이름이 '순'으로 끝나야 폰 필터 단추 숫자에 안 셈(app.js mfApply)
 const FC_ST = [['', '전체'], ['예정', '예정'], ['수시', '수시'], ['완료', '완료'], ['확인 불가', '확인 불가'], ['해당 없음', '해당 없음']];
 const FC_YN = [['', '전체'], ['가능', '가능'], ['불가', '불가'], ['확인 필요', '확인 필요']];
 const FC_PATH = [['', '전체'], ['go', '우리 길 있음'], ['watch', '관찰'], ['none', '참고·해당 없음']];
 const FC_GO = /직접|Co-GP|프로젝트|매칭|공동투자/;
-const FC_KEYS = ['view', 'q', 'st', 'pef', 'cogp', 'path', 'hq', 'horg', 'hroute', 'hkind', 'hsp', 'hchk', 'hord', 'biz', 'bizName', 'hgrp', 'hstg', 'fld', 'cst', 'grp'];
-/* 분야 보기(12/17 배청준 대표님 "출자사업 중 CO-GP로 할 만한 것 주시"): 우주·방산 = 트래커 엑셀(items), 전체 = 원천 게시판의 올해 출자 공고 전부(calls, fund_elig.py가 공고문 자격 문장으로 PEF, Co-GP 판정) */
-const FC_FLD = [['all', '전체'], ['sp', '우주·방산']]; // 기본은 전체(12/29 스페이스테크에서 나오며 바꿈)
+const FC_KEYS = ['view', 'q', 'st', 'pef', 'cogp', 'path', 'hq', 'horg', 'hroute', 'hkind', 'hsp', 'hchk', 'hord', 'biz', 'bizName', 'hgrp', 'hstg', 'cst', 'grp', 'ord'];
+/* 공고 자료 둘: 우주·방산 화면 = 트래커 엑셀(items, 공고일은 수집기 fund_post.py), 출자사업 화면 = 원천 게시판의 최근 1년 출자 공고 전부(calls, fund_elig.py가 공고문 자격 문장으로 PEF, Co-GP 판정) */
 // 전체 공고 묶음(12/29 사용자 '추천대로', VCroute 펀드 카드처럼): 분야별 = 공고 안 분야(리그)마다 한 줄(calls[].parts, fund_terms.py), 공고별 = 공고 한 건이 한 줄
 const FC_GRP = [['part', '분야별'], ['call', '공고별']];
 const FC_CST = [['', '전체'], ['open', '접수 중'], ['closed', '마감'], ['na', '마감일 확인 불가']];
 const FC_YN_CO = [['', '전체'], ['nox', '불가 제외'], ['가능', '가능'], ['불가', '불가'], ['확인 필요', '확인 필요']];
 const FC_COGP_DEF = 'nox'; // 공고 목록 Co-GP 기본 거르기 = 가능과 확인 필요(불가 제외). 되돌리려면 '' (전체)
-const FC_FV = 3; // 저장된 거르기 판. 저장 판이 다르면 Co-GP 거르기를 FC_COGP_DEF로 다시 맞춤(12/17 기본값을 바꾸며 2로), 3부터는 분야를 전체로, 위 두 칸은 접힘으로 한 번 맞춤(12/29)
+const FC_FV = 4; // 저장된 거르기 판. 저장 판이 다르면 Co-GP 거르기를 기본값으로 다시 맞춤(12/17 2로), 4부터는 Co-GP 카드 둘을 따로 보기로 옮겨 펼쳐 둠(2027-01-01)
 const fcCoHit = (v, f) => !f || (f === 'nox' ? v !== '불가' : v === f);
 // 선정 이력 묶음(12/08 사용자 "조금 더 디테일하게"): 회차(기본) | 사업 | 연도 | 운용사(선정 횟수, 최근 선정 시기)
 const FC_HGRP = [['', '회차별'], ['biz', '사업별'], ['year', '연도별'], ['gp', '운용사별']];
@@ -36,19 +39,20 @@ const FC_MARKS = 'fund_hist_marks';
 const FC_HCHK = [['', '전체'], ['wait', '확인 전'], ['ok', '확인됨'], ['drop', '제외']];
 const FC_FIX = [['gp', '선정 GP'], ['cogp', 'Co-GP'], ['field', '분야·리그'], ['amt', '출자 약정(억)'], ['size', '결성 목표(억)'], ['kind', '운용사 유형']];
 
-const fcS = (() => {
-  const v = viewGet('fund', null) || {};
-  const s = { view: 'list', q: '', st: '', pef: '', cogp: FC_COGP_DEF, path: '', fld: 'all', cst: '', grp: 'part', cases: null, csFold: viewGet('fund_csfold', false) === true, csOpen: new Set(), csx: new Set(viewGet('fund_csx', [])), hq: '', horg: '', hroute: '', hkind: '', hsp: '', hchk: '', hord: 'date', hgrp: '', hstg: '', marks: { items: [], version: null }, edit: '', biz: '', bizName: '', data: null, at: 0, loading: null, host: null, open: new Set(), hopen: new Set(viewGet('fund_hopen', [])), hclose: new Set(), hsig: '', err: '', cgMore: false, cgFold: viewGet('fund_cgfold', false) === true };
+// 화면마다 따로 기억하는 상태의 처음 값. 우주·방산은 선정 이력을 우주·방산 주목적만, Co-GP는 거르지 않음
+const fcDef = (scr) => ({ view: 'list', q: '', st: '', pef: '', cogp: scr === 'sp' ? '' : FC_COGP_DEF, path: '', cst: '', grp: 'part', ord: 'due', hq: '', horg: '', hroute: '', hkind: '', hsp: scr === 'sp' ? 'main' : '', hchk: '', hord: 'date', hgrp: '', hstg: '', biz: '', bizName: '' });
+const fcKey = (scr) => (scr === 'sp' ? 'fund_sp' : 'fund');
+const fcS = { scr: '', cases: null, sp: null, csFold: viewGet('fund_csfold', false) === true, csOpen: new Set(), csx: new Set(viewGet('fund_csx', [])), marks: { items: [], version: null }, edit: '', data: null, at: 0, loading: null, host: null, open: new Set(), hopen: new Set(viewGet('fund_hopen', [])), hclose: new Set(), hsig: '', err: '', cgMore: false, cgFold: viewGet('fund_cgfold', false) === true };
+// 화면 바꿔 끼우기: 출자사업(fund) 또는 우주·방산(sp)의 저장된 상태를 fcS에 얹는다. renderFund와 app.js dealDeepGo가 부름
+function fcScr(scr) {
+  if (fcS.scr === scr) return;
+  const v = viewGet(fcKey(scr), null) || {}, d = fcDef(scr), s = Object.assign(fcS, d, { scr, edit: '' });
   FC_KEYS.forEach((k) => { if (typeof v[k] === 'string') s[k] = v[k]; });
-  if (!FC_VIEWS.some(([k]) => k === s.view)) s.view = 'list';
-  if (!FC_HGRP.some(([k]) => k === s.hgrp)) s.hgrp = '';
-  if (!(v.fv >= 2)) s.cogp = FC_COGP_DEF;
-  if (v.fv !== FC_FV) { s.fld = 'all'; s.csFold = true; s.cgFold = true; } // 펀드·출자 메뉴를 열면 공고 목록이 먼저 보이게 위 두 칸은 접어 둠(누르면 펼침)
-  if (!FC_FLD.some(([k]) => k === s.fld)) s.fld = 'all';
-  if (!FC_GRP.some(([k]) => k === s.grp)) s.grp = 'part';
-  return s;
-})();
-const fcSave = () => { viewSet('fund', { ...Object.fromEntries(FC_KEYS.map((k) => [k, fcS[k]])), fv: FC_FV }); viewSet('fund_hopen', fcS.hopen); viewSet('fund_cgfold', fcS.cgFold); viewSet('fund_csfold', fcS.csFold); viewSet('fund_csx', fcS.csx); };
+  const ok = (k, l) => { if (!l.some(([x]) => x === s[k])) s[k] = d[k]; };
+  ok('view', FC_VIEWS[scr]); ok('hgrp', FC_HGRP); ok('grp', FC_GRP); ok('ord', FC_ORD[scr]);
+  if (v.fv !== FC_FV) { s.cogp = d.cogp; if (scr === 'fund') { s.csFold = false; s.cgFold = false; } }
+}
+const fcSave = () => { viewSet(fcKey(fcS.scr), { ...Object.fromEntries(FC_KEYS.map((k) => [k, fcS[k]])), fv: FC_FV }); viewSet('fund_hopen', fcS.hopen); viewSet('fund_cgfold', fcS.cgFold); viewSet('fund_csfold', fcS.csFold); viewSet('fund_csx', fcS.csx); };
 
 /* ---------- 엑셀 내려받기(출자사업과 우주 펀드 sfund.js 공용, 12/08) ----------
    서버에서 만든 파일(M&A 거래 ma.xlsx)이 아니라 브라우저에서 SheetJS(vendor/xlsx.full.min.js, cash.js csLoadXlsx)로 바로 만든다. 화면 자료와 확인 표시가 그대로 들어감.
@@ -137,6 +141,7 @@ function fcNorm(raw) {
   const items = fcArr(raw.items).map((x, i) => {
     const o = Object.fromEntries(['org', 'name', 'field', 'year', 'amt', 'size', 'gp', 'elig', 'next', 'st', 'key', 'doc', 'path', 'todo', 'pef', 'cogp'].map((k) => [k, fcStr(x[k])]));
     o.id = fcStr(x.id) || `fc${i}`; o.url = fcHttp(x.url); o.est = x.est === true;
+    o.post = /^\d{4}-\d{2}(-\d{2})?$/.test(fcStr(x.post)) ? fcStr(x.post) : ''; o.postNote = fcStr(x.postNote); o.postUrl = fcHttp(x.postUrl); // 공고일(원문 게시일, 못 찾은 것은 빈칸)
     o.q = [o.org, o.name, o.field, o.gp, o.elig, o.path, o.todo].join(' ').toLowerCase();
     return o;
   });
@@ -224,25 +229,27 @@ const fcPathOf = (x) => (FC_GO.test(x.path) ? 'go' : /관찰/.test(x.path) ? 'wa
 function fcList() {
   const s = fcS, q = s.q.trim().toLowerCase();
   return (s.data?.items || []).filter((x) => (!q || x.q.includes(q)) && (!s.st || x.st === s.st) && (!s.pef || x.pef === s.pef) && fcCoHit(x.cogp, s.cogp) && (!s.path || fcPathOf(x) === s.path))
-    .sort((a, b) => (FC_RANK[a.st] ?? 9) - (FC_RANK[b.st] ?? 9) || (a.st === '완료' ? (b.key || '').localeCompare(a.key || '') : (a.key || '9999').localeCompare(b.key || '9999')) || a.org.localeCompare(b.org, 'ko'));
+    .sort((a, b) => (s.ord === 'new' ? b.post.localeCompare(a.post) : 0) || (FC_RANK[a.st] ?? 9) - (FC_RANK[b.st] ?? 9) || (a.st === '완료' ? (b.key || '').localeCompare(a.key || '') : (a.key || '9999').localeCompare(b.key || '9999')) || a.org.localeCompare(b.org, 'ko'));
 }
 
 // 분야 전체 출자 공고: 상태는 오늘과 접수 마감일로(주 1회 수집 사이에도 바뀜). 접수 중(마감 빠른 순) → 마감일 확인 불가(최근 공고순) → 마감(최근 마감순)
 const fcToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const fcCallSt = (c) => (!c.due ? 'na' : c.due >= fcToday() ? 'open' : 'closed');
 const FC_CST_L = { open: '접수 중', closed: '마감', na: '마감일 확인 불가' };
+const FC_CRANK = { open: 0, na: 1, closed: 2 };
+// 접수 마감순(접수 중은 마감 빠른 순, 마감은 최근 마감순) 또는 최신 공고순
+const fcCallCmp = (a, b) => { const x = fcCallSt(a), y = fcCallSt(b); return (fcS.ord === 'new' ? 0 : FC_CRANK[x] - FC_CRANK[y] || (x === 'open' ? a.due.localeCompare(b.due) : x === 'closed' ? b.due.localeCompare(a.due) : 0)) || b.date.localeCompare(a.date); };
 function fcCallList() {
-  const s = fcS, q = s.q.trim().toLowerCase(), r = { open: 0, na: 1, closed: 2 };
-  return (s.data?.calls || []).filter((c) => (!q || c.q.includes(q)) && (!s.cst || fcCallSt(c) === s.cst) && (!s.pef || c.pef === s.pef) && fcCoHit(c.cogp, s.cogp))
-    .sort((a, b) => r[fcCallSt(a)] - r[fcCallSt(b)] || (fcCallSt(a) === 'open' ? a.due.localeCompare(b.due) : fcCallSt(a) === 'closed' ? b.due.localeCompare(a.due) : 0) || b.date.localeCompare(a.date));
+  const s = fcS, q = s.q.trim().toLowerCase();
+  return (s.data?.calls || []).filter((c) => (!q || c.q.includes(q)) && (!s.cst || fcCallSt(c) === s.cst) && (!s.pef || c.pef === s.pef) && fcCoHit(c.cogp, s.cogp)).sort(fcCallCmp);
 }
 
 // 분야별 줄: 조건을 못 읽은 공고는 공고 자체를 한 줄로 넣어 빠지지 않게 함
 function fcPartList() {
-  const s = fcS, q = s.q.trim().toLowerCase(), r = { open: 0, na: 1, closed: 2 };
+  const s = fcS, q = s.q.trim().toLowerCase();
   return (s.data?.calls || []).flatMap((c) => (c.parts.length ? c.parts : [{ id: `${c.id}#x`, c, name: c.fields || c.title, amt: c.amt, size: '', n: '', per: '', ratio: '', purpose: '', invest: '', life: '', form: '', pef: c.pef, cogp: c.cogp, q: c.q }]))
     .filter((t) => (!q || t.q.includes(q)) && (!s.cst || fcCallSt(t.c) === s.cst) && (!s.pef || t.pef === s.pef) && fcCoHit(t.cogp, s.cogp))
-    .sort((x, y) => { const a = x.c, b = y.c; return r[fcCallSt(a)] - r[fcCallSt(b)] || (fcCallSt(a) === 'open' ? a.due.localeCompare(b.due) : fcCallSt(a) === 'closed' ? b.due.localeCompare(a.due) : 0) || b.date.localeCompare(a.date); });
+    .sort((x, y) => fcCallCmp(x.c, y.c));
 }
 
 /* ---------- 그리기 ---------- */
@@ -254,18 +261,28 @@ const fcStChip = (x) => `<span class="pe-ds${x.st === '예정' || x.st === '수�
 const fcWhen = (x) => (x.st === '완료' ? (fcYm(x.key) ? `${fcYm(x.key)} 선정` : '') : x.st === '수시' ? '수시' : fcYm(x.key) ? `${fcYm(x.key)}${x.est ? ' 추정' : ''}` : '');
 const fcKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
 const fcChev = () => `<span class="ipo-chev" aria-hidden="true">${ico('right', 'sm')}</span>`;
-const FC_HEAD = '<div class="ipo-head ipo-cols"><div>출자기관</div><div>사업명</div><div>분야</div><div>규모</div><div>접수 시기</div><div>PEF</div><div>Co-GP</div><div>상태</div><div></div></div>';
+// 공고일 칸과 '새 공고' 표시(공고 뒤 14일), 접수 마감까지 남은 날
+const fcDays = (d) => Math.round((parse(d) - parse(fcToday())) / 864e5);
+const fcNew = (d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return ''; const n = -fcDays(d); return n >= 0 && n <= 14 ? '<span class="rd-fs-tag fc-new">새 공고</span>' : ''; };
+const fcDue = (c) => { if (!c.due) return FC_NA; const n = fcDays(c.due); return n < 0 ? `<span class="muted">${esc(yymd(c.due))}</span>` : `<span class="fc-due">${esc(yymd(c.due))}</span><span class="fc-dd">${n ? `D-${n}` : '오늘'}</span>`; };
+// 공고 이름: 앞 【선정공고】와 뒤 '위탁운용사 선정계획 공고'처럼 모든 줄에 되풀이되는 말을 뺀 것(원래 이름은 툴팁과 펼친 칸). 재공고와 변경 공고는 괄호로 남김
+function fcTtl(t) {
+  const s = t.replace(/\u200b/g, '').replace(/[「」『』]/g, ' ').replace(/^\s*(【[^】]*】|\[[^\]]*\])\s*/, '').replace(/^[[(]재공고[\])]\s*(.*)$/, '$1 (재공고)')
+    .replace(/\s*(?:출자사업\s*)?(?:위탁\s*)?(?:운용사\s*)?(\([^)]*\)\s*)?(?:수시모집|선정\s*계획|선정|계획)?\s*(변경|재)?\s*(?:공고|공모)(\s*\(재공고\))?\s*$/, (_, p, v, e) => `${p ? ` ${p.trim()}` : ''}${v ? ` (${v === '재' ? '재공고' : '변경'})` : ''}${e || ''}`).replace(/\s+/g, ' ').trim();
+  return s.length >= 4 ? s : t;
+}
+const FC_HEAD = '<div class="ipo-head ipo-cols fc-sp-c"><div>사업</div><div>분야</div><div>공고일</div><div>접수 시기</div><div>출자액</div><div>PEF</div><div>Co-GP</div><div class="fc-h-chip">상태</div><div></div></div>';
 
 function fcRow(x) {
-  const open = fcS.open.has(x.id), w = fcWhen(x);
-  return `<div class="ipo-row${open ? ' open' : ''}" data-id="${esc(x.id)}">
-    <div class="ipo-line ipo-cols">
-      <div class="rd-mh">${fcCell(x.org)}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name)}</button>${x.hn ? `<button type="button" class="fc-hl" data-fc-hist="${esc(x.id)}">선정 이력 ${x.hn}</button>` : ''}${x.st === '완료' && x.gp ? `<div class="ipo-sub fc-gp" title="${esc(x.gp)}">선정 ${esc(x.gp)}</div>` : ''}<div class="ipo-sub fc-org">${esc(x.org)}</div>
-        <div class="rd-pair"><span class="fc-w1">${w ? esc(w) : FC_NA}</span><span>PEF ${fcYn(x.pef)}</span><span>${fcStChip(x)}</span></div></div>
+  const open = fcS.open.has(x.id), w = fcWhen(x), off = x.st === '완료' || x.st === '해당 없음';
+  return `<div class="ipo-row${open ? ' open' : ''}${off ? ' fc-off' : ''}" data-id="${esc(x.id)}">
+    <div class="ipo-line ipo-cols fc-sp-c">
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.name)}</button><div class="ipo-sub fc-org">${esc(x.org)}${fcNew(x.post)}</div>${x.st === '완료' && x.gp ? `<div class="ipo-sub fc-gp" title="${esc(x.gp)}">선정 ${esc(x.gp)}</div>` : ''}
+        <div class="rd-pair">${x.post ? `<span>공고 ${esc(fcYmd(x.post))}</span>` : ''}${w ? `<span>접수 ${esc(w)}</span>` : ''}<span>PEF ${fcYn(x.pef)}</span><span>Co-GP ${fcYn(x.cogp)}</span><span>${fcStChip(x)}</span></div></div>
       <div class="rd-mh">${fcCell(x.field)}</div>
-      <div class="rd-mh">${fcCell(x.amt)}</div>
+      <div class="rd-mh">${x.post ? `<span${x.postNote ? ` title="${esc(x.postNote)}"` : ''}>${esc(fcYmd(x.post))}</span>` : FC_NA}</div>
       <div class="rd-mh">${w ? esc(w) : FC_NA}</div>
+      <div class="rd-mh">${fcCell(x.amt)}</div>
       <div class="rd-mh">${fcYn(x.pef)}</div>
       <div class="rd-mh">${fcYn(x.cogp)}</div>
       <div class="rd-mh">${fcStChip(x)}</div>
@@ -275,56 +292,60 @@ function fcRow(x) {
 function fcDetail(x) {
   const src = x.url ? `<a class="rd-link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60))}</a>` : x.doc ? `04. 펀드 결성\\원문\\${esc(x.doc)}` : '';
   const a = `${fcKv('출자기관', esc(x.org))}${fcKv('분야', esc(x.field))}${fcKv('연도', esc(x.year))}${fcKv('출자액', esc(x.amt))}${fcKv('펀드 결성액', esc(x.size))}${fcKv('선정 GP', esc(x.gp))}`;
-  const b = `${fcKv('지원 자격', esc(x.elig))}${fcKv('PEF', fcYn(x.pef))}${fcKv('Co-GP', fcYn(x.cogp))}${fcKv('다음 공고', esc(x.next))}${fcKv('우리 경로', esc(x.path))}${fcKv('준비할 것', esc(x.todo))}${fcKv('원문', src)}`;
+  const post = x.post ? `${x.postUrl ? fcLinkA(x.postUrl, fcYmd(x.post)) : esc(fcYmd(x.post))}${x.postNote ? ` <span class="muted">${esc(x.postNote)}</span>` : ''}` : '';
+  const b = `${fcKv('공고일', post)}${fcKv('지원 자격', esc(x.elig))}${fcKv('PEF', fcYn(x.pef))}${fcKv('Co-GP', fcYn(x.cogp))}${fcKv('다음 공고', esc(x.next))}${fcKv('우리 경로', esc(x.path))}${fcKv('준비할 것', esc(x.todo))}${fcKv('원문', src)}`;
   const box = (t, body) => (body ? `<section class="ipo-box"><div class="ipo-box-h">${t}</div><div class="ipo-box-b">${body}</div></section>` : '');
   const hl = x.hn ? `<div class="ipo-links"><button type="button" class="btn sm rd-fs" data-fc-hist="${esc(x.id)}">지난 선정 이력 ${x.hn}건 보기</button></div>` : '';
   return `<div class="ipo-detail">${hl}<div class="ipo-pane"><div class="ipo-two-col"><div class="ipo-stack">${box('사업', a)}</div><div class="ipo-stack">${box('자격과 일정', b)}</div></div></div></div>`;
 }
 
-// 분야 전체 공고 줄: 공고 목록과 같은 칸(출자기관 | 공고 | 분야 | 규모 | 접수 마감 | PEF | Co-GP | 상태)
-const FC_CHEAD = '<div class="ipo-head ipo-cols"><div>출자기관</div><div>공고</div><div>분야</div><div>규모</div><div>접수 마감</div><div>PEF</div><div>Co-GP</div><div>상태</div><div></div></div>';
+// 공고별 표: 공고(아래 출자기관) | 분야 | 공고일 | 접수 마감 | 출자 규모 | PEF | Co-GP
+const FC_CHEAD = '<div class="ipo-head ipo-cols fc-call-c"><div>공고</div><div>분야</div><div>공고일</div><div>접수 마감</div><div>출자 규모</div><div>PEF</div><div>Co-GP</div><div></div></div>';
 const fcCallChip = (c) => { const st = fcCallSt(c); return `<span class="pe-ds${st === 'open' ? ' on' : ''}">${st === 'na' ? '확인 불가' : FC_CST_L[st]}</span>`; };
 const fcLinkA = (u, t) => `<a class="rd-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+const fcTagHtml = (c) => c.tags.map((t) => `<span class="rd-fs-tag rd-sp">${esc(t)}</span>`).join('');
+const fcPairDue = (c) => `<span>공고 ${esc(yymd(c.date))}</span><span>${c.due ? `마감 ${fcDue(c)}` : '마감일 확인 불가'}</span>`;
+// 공고 한 줄. 분야별 보기에서는 나무꼴의 위 줄로 쓰고(분야가 하나면 그 분야 값까지 한 줄에), 분야가 여럿이면 결성 목표, PEF, Co-GP는 아래 분야 줄에만
 function fcCallRow(c) {
-  const open = fcS.open.has(c.id), due = c.due ? yymd(c.due) : '';
-  const tags = c.tags.map((t) => `<span class="rd-fs-tag rd-sp">${esc(t)}</span>`).join('');
-  return `<div class="ipo-row${open ? ' open' : ''}" data-cid="${esc(c.id)}">
-    <div class="ipo-line ipo-cols">
-      <div class="rd-mh">${fcCell(c.org)}</div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(c.title)}</button>${tags}<div class="ipo-sub">${esc(yymd(c.date))} 공고</div><div class="ipo-sub fc-org">${esc(c.org)}</div>
-        <div class="rd-pair"><span>${due ? `${esc(due)} 마감` : '마감일 확인 불가'}</span><span>PEF ${fcYn(c.pef)}</span><span>Co-GP ${fcYn(c.cogp)}</span></div></div>
-      <div class="rd-mh">${fcCell(c.fields)}</div>
-      <div class="rd-mh">${fcCell(c.amt)}</div>
-      <div class="rd-mh">${due ? esc(due) : FC_NA}</div>
-      <div class="rd-mh">${fcYn(c.pef)}</div>
-      <div class="rd-mh">${fcYn(c.cogp)}</div>
-      <div class="rd-mh">${fcCallChip(c)}</div>
+  const open = fcS.open.has(c.id), part = fcS.grp === 'part', one = part && c.parts.length < 2, t = c.parts[0], many = part && !one;
+  const amt = c.amt || (one && t ? fcPartAmt(t) : ''), pef = one && t ? t.pef : c.pef, co = one && t ? t.cogp : c.cogp, off = fcCallSt(c) === 'closed';
+  const sub = [c.org, one && t && !fcTtl(c.title).includes(t.name) ? t.name : ''].filter(Boolean).join(', ');
+  return `<div class="ipo-row${open ? ' open' : ''}${off ? ' fc-off' : ''}${many ? ' fc-tree' : ''}" data-cid="${esc(c.id)}">
+    <div class="ipo-line ipo-cols ${part ? 'fc-part-c' : 'fc-call-c'}">
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}" title="${esc(c.title)}">${esc(fcTtl(c.title))}</button><div class="ipo-sub fc-org">${esc(sub)}${fcNew(c.date)}${fcTagHtml(c)}</div>
+        <div class="rd-pair">${fcPairDue(c)}${amt ? `<span>출자 ${esc(amt)}</span>` : ''}${many ? '' : `<span>PEF ${fcYn(pef)}</span><span>Co-GP ${fcYn(co)}</span>`}</div></div>
+      ${part ? '' : `<div class="rd-mh">${fcCell(c.fields)}</div>`}
+      <div class="rd-mh">${esc(yymd(c.date))}</div>
+      <div class="rd-mh">${fcDue(c)}</div>
+      <div class="rd-mh">${fcCell(amt)}</div>
+      ${part ? `<div class="rd-mh">${many ? '' : fcCell(t?.size)}</div>` : ''}
+      <div class="rd-mh">${many ? '' : fcYn(pef)}</div>
+      <div class="rd-mh">${many ? '' : fcYn(co)}</div>
       <div class="ipo-c-st">${fcChev()}</div>
     </div>${open ? fcCallDetail(c) : ''}</div>`;
 }
 function fcCallDetail(c) {
   const box = (t, body) => (body ? `<section class="ipo-box"><div class="ipo-box-h">${t}</div><div class="ipo-box-b">${body}</div></section>` : '');
   const files = c.files.map((f) => fcLinkA(f.url, f.name || '첨부')).join('<br>');
-  const a = `${fcKv('출자기관', esc(c.org))}${fcKv('공고일', esc(yymd(c.date)))}${fcKv('분야', esc(c.fields))}${fcKv('출자 규모', esc(c.amt))}${fcKv('원천', esc(c.src))}${fcKv('원문', c.url ? fcLinkA(c.url, c.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)) : '')}${fcKv('첨부', files)}`;
+  const a = `${fcKv('공고', esc(c.title))}${fcKv('출자기관', esc(c.org))}${fcKv('공고일', esc(yymd(c.date)))}${fcKv('분야', esc(c.fields))}${fcKv('출자 규모', esc(c.amt))}${fcKv('원천', esc(c.src))}${fcKv('원문', c.url ? fcLinkA(c.url, c.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)) : '')}${fcKv('첨부', files)}`;
   const b = `${fcKv('지원 자격', esc(c.elig))}${fcKv('공고문', c.quote ? `<span class="fc-quote">${esc(c.quote)}</span>` : '')}${fcKv('PEF', fcYn(c.pef))}${fcKv('Co-GP', fcYn(c.cogp))}${fcKv('접수 마감', c.due ? esc(yymd(c.due)) : '')}`;
-  return `<div class="ipo-detail"><div class="ipo-pane"><div class="ipo-two-col"><div class="ipo-stack">${box('공고', a)}</div><div class="ipo-stack">${box('자격과 일정', b)}${box('분야별 조건', c.parts.map((t) => fcKv(esc(t.name), esc([t.amt && `출자 ${t.amt}`, t.size && `결성 목표 ${t.size}`, t.ratio && `주목적 ${t.ratio}`, t.invest && `투자기간 ${t.invest}`].filter(Boolean).join(', ')) || FC_NA)).join(''))}</div></div></div></div>`;
+  return `<div class="ipo-detail"><div class="ipo-pane"><div class="ipo-two-col"><div class="ipo-stack">${box('공고', a)}</div><div class="ipo-stack">${box('자격과 일정', b)}${box('분야별 조건', c.parts.map((t) => fcKv(esc(t.name), esc([t.amt && `출자 ${t.amt}`, t.size && `결성 목표 ${t.size}`, t.purpose && `투자 대상 ${t.purpose}`, t.ratio && `주목적 ${t.ratio}`, t.invest && `투자기간 ${t.invest}`].filter(Boolean).join(', ')) || FC_NA)).join(''))}</div></div></div></div>`;
 }
 // 분야 합계가 없고 조합당 출자액만 적힌 공고는 '조합당 350억'으로
 const fcPartAmt = (t) => { const m = t.amt ? null : /조합당 출자(?:액)?\s*((?:최대 |최소 )?[\d,.～]+억)/.exec(t.per); return t.amt || (m ? `조합당 ${m[1]}` : ''); };
-const FC_PHEAD = '<div class="ipo-head ipo-cols fc-part-c"><div>분야</div><div>주목적 투자 대상</div><div>출자액</div><div>결성 목표</div><div>주목적 비율</div><div>투자기간</div><div>PEF</div><div>접수 마감</div><div></div></div>';
+const FC_PHEAD = '<div class="ipo-head ipo-cols fc-part-c"><div>공고와 분야</div><div>공고일</div><div>접수 마감</div><div>출자액</div><div>결성 목표</div><div>PEF</div><div>Co-GP</div><div></div></div>';
+// 분야 줄(공고 줄 아래 들여 씀): 분야 이름과 주목적 투자 대상 한 줄. 비율, 투자기간, 조합 형태는 펼친 칸
 function fcPartRow(t) {
-  const c = t.c, open = fcS.open.has(t.id), st = fcCallSt(c), due = c.due ? yymd(c.due) : '';
-  return `<div class="ipo-row${open ? ' open' : ''}" data-pid="${esc(t.id)}">
+  const open = fcS.open.has(t.id);
+  return `<div class="ipo-row fc-leaf${open ? ' open' : ''}${fcCallSt(t.c) === 'closed' ? ' fc-off' : ''}" data-pid="${esc(t.id)}">
     <div class="ipo-line ipo-cols fc-part-c">
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(t.name)}</button><div class="ipo-sub fc-pt-t">${esc(c.org)}, ${esc(c.title.replace(/^【[^】]*】\s*/, ''))}</div>
-        <div class="rd-pair">${fcPartAmt(t) ? `<span>출자 ${esc(fcPartAmt(t))}</span>` : ''}${t.size ? `<span>결성 ${esc(t.size)}</span>` : ''}${t.ratio ? `<span>주목적 ${esc(t.ratio)}</span>` : ''}<span>${due ? `${esc(due)} 마감` : '마감일 확인 불가'}</span><span>PEF ${fcYn(t.pef)}</span></div></div>
-      <div class="rd-mh">${fcCell(t.purpose)}</div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(t.name)}</button>${t.purpose ? `<div class="ipo-sub fc-pt-t" title="${esc(t.purpose)}">${esc(t.purpose)}</div>` : ''}
+        <div class="rd-pair">${fcPartAmt(t) ? `<span>출자 ${esc(fcPartAmt(t))}</span>` : ''}${t.size ? `<span>결성 ${esc(t.size)}</span>` : ''}<span>PEF ${fcYn(t.pef)}</span><span>Co-GP ${fcYn(t.cogp)}</span></div></div>
+      <div class="rd-mh"></div><div class="rd-mh"></div>
       <div class="rd-mh">${fcCell(fcPartAmt(t))}</div>
       <div class="rd-mh">${fcCell(t.size)}</div>
-      <div class="rd-mh">${fcCell(t.ratio)}</div>
-      <div class="rd-mh">${fcCell(t.invest)}</div>
       <div class="rd-mh">${fcYn(t.pef)}</div>
-      <div class="rd-mh">${due ? `<span${st === 'open' ? ' class="fc-due"' : ' class="muted"'}>${esc(due)}</span>` : FC_NA}</div>
+      <div class="rd-mh">${fcYn(t.cogp)}</div>
       <div class="ipo-c-st">${fcChev()}</div>
     </div>${open ? fcPartDetail(t) : ''}</div>`;
 }
@@ -333,19 +354,26 @@ function fcPartDetail(t) {
   const a = `${fcKv('주목적 대상', esc(t.purpose))}${fcKv('주목적 비율', esc(t.ratio))}${fcKv('출자액', esc(t.amt))}${fcKv('결성 목표', esc(t.size))}${fcKv('선정 수', t.n ? `${esc(t.n)}${/\d$/.test(t.n) ? '곳' : ''}` : '')}${fcKv('조합당', esc(t.per))}${fcKv('투자기간', esc(t.invest))}${fcKv('존속기간', esc(t.life))}${fcKv('조합 형태', esc(t.form))}`;
   const files = c.files.map((f) => fcLinkA(f.url, f.name || '첨부')).join('<br>');
   const b = `${fcKv('공고', c.url ? fcLinkA(c.url, c.title) : esc(c.title))}${fcKv('출자기관', esc(c.org))}${fcKv('공고일', esc(yymd(c.date)))}${fcKv('접수 마감', c.due ? `${esc(yymd(c.due))} ${fcCallChip(c)}` : '확인 불가')}${fcKv('총 출자액', esc(c.amt))}${fcKv('지원 자격', esc(c.elig))}${fcKv('Co-GP', fcYn(t.cogp))}${fcKv('첨부', files)}`;
-  return `<div class="ipo-detail"><div class="ipo-pane"><div class="ipo-two-col"><div class="ipo-stack">${box('투자 조건', a)}</div><div class="ipo-stack">${box('공고와 자격', b)}</div></div></div></div>`;
+  return `<div class="ipo-detail"><div class="ipo-pane"><div class="ipo-two-col${a ? '' : ' fc-one'}">${a ? `<div class="ipo-stack">${box('투자 조건', a)}</div>` : ''}<div class="ipo-stack">${box('공고와 자격', b)}</div></div></div></div>`;
+}
+// 접수 마감순이면 접수 중, 마감일 확인 불가, 마감으로 묶음 머리를 넣는다
+function fcGrouped(calls, row) {
+  if (fcS.ord === 'new') return calls.map(row).join('');
+  const n = {}; calls.forEach((c) => { const k = fcCallSt(c); n[k] = (n[k] || 0) + 1; });
+  let at = '';
+  return calls.map((c) => { const k = fcCallSt(c), h = k === at ? '' : `<div class="rd-grp${k === 'open' ? ' fc-g-on' : ''}"><b>${FC_CST_L[k]}</b><span>${n[k]}건</span></div>`; at = k; return h + row(c); }).join('');
 }
 function fcPartBody() {
   const d = fcS.data;
-  if (!d?.hasCalls) return '<div class="empty">분야 전체 공고를 아직 받지 않았습니다.</div>';
-  const l = fcPartList();
-  return l.length ? FC_PHEAD + l.map(fcPartRow).join('') : '<div class="empty">조건에 맞는 분야가 없습니다.</div>';
+  if (!d?.hasCalls) return '<div class="empty">출자 공고를 아직 받지 않았습니다.</div>';
+  const m = new Map(); fcPartList().forEach((t) => { if (!m.has(t.c)) m.set(t.c, []); m.get(t.c).push(t); });
+  return m.size ? FC_PHEAD + fcGrouped([...m.keys()], (c) => fcCallRow(c) + (c.parts.length > 1 ? m.get(c).map(fcPartRow).join('') : '')) : '<div class="empty">조건에 맞는 분야가 없습니다.</div>';
 }
 function fcCallBody() {
   const d = fcS.data;
-  if (!d?.hasCalls) return '<div class="empty">분야 전체 공고를 아직 받지 않았습니다.</div>';
+  if (!d?.hasCalls) return '<div class="empty">출자 공고를 아직 받지 않았습니다.</div>';
   const l = fcCallList();
-  return l.length ? FC_CHEAD + l.map(fcCallRow).join('') : '<div class="empty">조건에 맞는 공고가 없습니다.</div>';
+  return l.length ? FC_CHEAD + fcGrouped(l, fcCallRow) : '<div class="empty">조건에 맞는 공고가 없습니다.</div>';
 }
 
 function fcPlanBody() {
@@ -362,9 +390,9 @@ function fcScanBody() {
   const q = fcS.q.trim().toLowerCase(), l = d.scan.filter((x) => !q || `${x.title} ${x.src} ${x.sector}`.toLowerCase().includes(q));
   const err = d.scanErr.length ? `<div class="fc-err">${d.scanErr.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
   if (!l.length) return `${err}<div class="empty">조건에 맞는 공고가 없습니다.</div>`;
-  return `${err}<div class="ipo-head ipo-cols fc-scan"><div>날짜</div><div>제목</div><div>원천</div><div>분야 말</div></div>${l.map((x) => `<div class="ipo-row rd-static"><div class="ipo-line ipo-cols fc-scan">
+  return `${err}<div class="ipo-head ipo-cols fc-scan"><div>공고일</div><div>제목</div><div>원천</div><div>관련 분야</div></div>${l.map((x) => `<div class="ipo-row rd-static"><div class="ipo-line ipo-cols fc-scan">
     <div>${x.date ? esc(yymd(x.date)) : FC_NA}</div>
-    <div class="ipo-c-name">${x.url ? `<a class="rd-link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : esc(x.title)}<div class="rd-pair"><span>${esc(x.src)}</span>${x.cat ? `<span>${esc(x.cat)}</span>` : ''}${x.sector ? `<span class="fc-hit">${esc(x.sector)}</span>` : ''}</div></div>
+    <div class="ipo-c-name">${x.url ? `<a class="rd-link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : esc(x.title)}${fcNew(x.date)}<div class="rd-pair">${x.date ? `<span>${esc(yymd(x.date))}</span>` : ''}<span>${esc(x.src)}</span>${x.cat ? `<span>${esc(x.cat)}</span>` : ''}${x.sector ? `<span class="fc-hit">${esc(x.sector)}</span>` : ''}</div></div>
     <div class="rd-mh">${fcCell([x.src, x.cat].filter(Boolean).join(', '))}</div><div class="rd-mh">${x.sector ? `<span class="fc-hit">${esc(x.sector)}</span>` : FC_NA}</div></div></div>`).join('')}`;
 }
 /* ---------- 선정 이력 ---------- */
@@ -535,6 +563,7 @@ function fcGpBlock(g) {
   if (!open) return `<div class="fc-hb">${head}</div>`;
   return `<div class="fc-hb open">${head}<div class="fc-hbody">${FC_GHEAD}${g.rows.map(fcGpRow).join('')}</div></div>`;
 }
+const fcWaitN = () => { const n = (fcS.data?.hist || []).filter((h) => h.chk === 'wait' && (fcS.scr !== 'sp' || fcSpMain(h))).length; return n ? `<span>확인 전 <b>${n}</b></span>` : ''; };
 function fcHistBody() {
   const d = fcS.data;
   const sel = d?.scanSel?.length ? `<details class="fc-sel"><summary>원천 게시판의 선정 결과 공고 ${d.scanSel.length}건</summary>${d.scanSel.map((x) => `<div class="fc-selr"><span>${x.date ? esc(yymd(x.date)) : ''}</span>${x.url ? `<a class="rd-link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : esc(x.title)}<span class="muted">${esc(x.src)}</span></div>`).join('')}</details>` : '';
@@ -548,7 +577,7 @@ function fcHistBody() {
   if (sig !== fcS.hsig) { fcS.hsig = sig; fcS.hclose.clear(); }
   fcS.hkeys = bs.map((b) => b.k);
   const all = bs.every((b) => fcHOpen(b.k));
-  const bar = `<div class="fc-hbar"><span>${FC_HGRP_L[g]} <b>${bs.length}</b></span><button type="button" class="btn sm ghost" data-fc-hall="${all ? 'close' : 'open'}">${all ? '모두 접기' : '모두 펼치기'}</button></div>`;
+  const bar = `<div class="fc-hbar"><span>${FC_HGRP_L[g]} <b>${bs.length}</b></span>${fcWaitN()}<button type="button" class="btn sm ghost" data-fc-hall="${all ? 'close' : 'open'}">${all ? '모두 접기' : '모두 펼치기'}</button></div>`;
   if (g) return err + man + bar + bs.map((b) => (g === 'gp' ? fcGpBlock(b) : fcGrpBlock(b, g))).join('') + sel;
   let org = '';
   return err + man + bar + bs.map((b) => { const oh = fcS.hord === 'org' && b.org !== org ? (org = b.org, `<div class="fc-org-h">${esc(b.org)}</div>`) : ''; return oh + fcHistBlock(b); }).join('') + sel;
@@ -701,32 +730,37 @@ function fcCaseHtml() {
 function fcBody() {
   if (fcS.err) return `<div class="empty">${esc(fcS.err)}</div>`;
   if (!fcS.data) return '<div class="empty">아직 올라온 출자사업 자료가 없습니다.</div>';
-  if (fcS.view === 'list' && fcS.fld === 'all') return fcS.grp === 'part' ? fcPartBody() : fcCallBody();
   if (fcS.view === 'plan') return fcPlanBody();
   if (fcS.view === 'scan') return fcScanBody();
   if (fcS.view === 'hist') return fcHistBody();
+  if (fcS.scr === 'fund') return fcS.grp === 'part' ? fcPartBody() : fcCallBody();
   const l = fcList();
   return l.length ? FC_HEAD + l.map(fcRow).join('') : '<div class="empty">조건에 맞는 공고가 없습니다.</div>';
 }
-function fcSummary() {
+// 보기마다 그 자료를 받은 날
+function fcAsof() {
   const d = fcS.data; if (!d) return '';
-  if (fcS.view === 'list' && fcS.fld === 'all') {
-    const c = d.calls, open = c.filter((x) => fcCallSt(x) === 'open');
-    return `${d.callsAt ? `<span>${esc(d.callsAt.slice(2, 10).replace(/-/g, '.'))} 갱신</span>` : ''}<span>올해 공고 <b>${c.length}</b></span>${fcS.grp === 'part' ? `<span>분야 <b>${c.reduce((a, x) => a + (x.parts.length || 1), 0)}</b></span>` : ''}<span>접수 중 <b>${open.length}</b></span><span>Co-GP 가능 <b>${c.filter((x) => x.cogp === '가능').length}</b></span><span>확인 필요 <b>${c.filter((x) => x.cogp === '확인 필요').length}</b></span>`;
-  }
-  const n = (st) => d.items.filter((x) => x.st === st).length, go = d.items.filter((x) => fcPathOf(x) === 'go' && x.st !== '완료').length;
-  return `${d.generated ? `<span>${yymd(d.generated)} 갱신</span>` : ''}<span>예정 <b>${n('예정')}</b></span><span>수시 <b>${n('수시')}</b></span><span>우리 길 있음 <b>${go}</b></span>${d.scanAt ? `<span>새 공고 ${esc(d.scanAt.slice(2, 10).replace(/-/g, '.'))} 확인</span>` : ''}${fcS.view === 'hist' && d.hist.length ? `<span>확인 전 <b>${d.hist.filter((h) => h.chk === 'wait').length}</b></span>${d.histAuto ? `<span>선정 결과 ${esc(d.histAuto.slice(2, 10).replace(/-/g, '.'))} 읽음</span>` : ''}` : ''}`;
+  const at = (fcS.view === 'scan' ? d.scanAt : fcS.view === 'hist' ? d.histAuto : fcS.view === 'list' && fcS.scr === 'fund' ? d.callsAt : '') || d.generated;
+  return at ? `${yymd(at.slice(0, 10))} 갱신` : '';
+}
+// 걸러진 건수: 전체보다 적을 때만 '89건 중 62건'
+function fcCount() {
+  const d = fcS.data; if (!d || fcS.view !== 'list') return '';
+  const all = fcS.scr === 'fund' ? d.calls.length : d.items.length, n = fcS.scr !== 'fund' ? fcList().length : fcS.grp === 'part' ? new Set(fcPartList().map((t) => t.c)).size : fcCallList().length;
+  return n < all ? `${all}건 중 ${n}건` : '';
 }
 const fcSeg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-${attr}="${esc(v)}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
+const fcSel1 = (id, label, opts, cur) => `<select class="select" id="${id}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const fcSegL = (attr, opts, cur, label) => fcSeg(attr, opts, cur).replace('<div class="seg">', `<div class="seg" role="group" aria-label="${label}">`);
+// 묶음 줄은 data-ff-key로 이 화면만 따로 접힘을 기억(filt.js ffOpen)
 function fcFilterHtml() {
-  const s = fcS, list = s.view === 'list';
-  const all = list && s.fld === 'all', ph = all ? '기관, 공고, 분야, 투자 대상으로 검색' : list ? '기관, 사업, 분야, GP로 검색' : '제목, 원천으로 검색';
-  const fld = list ? fcSeg('fc-fld', FC_FLD, s.fld).replace('<div class="seg">', '<div class="seg" role="group" aria-label="분야">') + (all ? fcSeg('fc-grp', FC_GRP, s.grp).replace('<div class="seg">', '<div class="seg" role="group" aria-label="묶음">') : '') : ''; // 분야는 첫 줄(폰에서도 늘 보임)
-  const search = `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="fc-q" type="search" placeholder="${ph}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>${fld}</div>`;
-  if (s.view === 'plan') return '';
+  const s = fcS, list = s.view === 'list', all = s.scr === 'fund';
+  if (s.view === 'plan' || s.view === 'cogp') return '';
   if (s.view === 'hist') return fcHistFilterHtml();
+  const ph = !list ? '제목, 원천으로 검색' : all ? '기관, 공고, 분야, 투자 대상으로 검색' : '기관, 사업, 분야, GP로 검색';
+  const search = `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="fc-q" type="search" placeholder="${ph}" value="${esc(s.q)}" autocomplete="off" aria-label="검색"></div>${list ? `${all ? fcSegL('fc-grp', FC_GRP, s.grp, '묶음') : ''}<span class="fc-n" id="fc-n">${fcCount()}</span>${fcSel1('fc-ord', '정렬', FC_ORD[s.scr], s.ord)}` : ''}</div>`;
   if (!list) return search;
-  return `${search}<div class="ipo-filter rd-finf"><div class="rd-fing"><span class="rd-finl">상태</span>${all ? fcSeg('fc-cst', FC_CST, s.cst) : fcSeg('fc-st', FC_ST, s.st)}</div>
+  return `${search}<div class="ipo-filter rd-finf" data-ff-key="fund"><div class="rd-fing"><span class="rd-finl">상태</span>${all ? fcSeg('fc-cst', FC_CST, s.cst) : fcSeg('fc-st', FC_ST, s.st)}</div>
     <div class="rd-fing"><span class="rd-finl">PEF</span>${fcSeg('fc-pef', FC_YN, s.pef)}</div>
     <div class="rd-fing"><span class="rd-finl">Co-GP</span>${fcSeg('fc-cogp', FC_YN_CO, s.cogp)}</div>
     ${all ? '' : `<div class="rd-fing"><span class="rd-finl">우리 경로</span>${fcSeg('fc-path', FC_PATH, s.path)}</div>`}</div>`;
@@ -738,21 +772,21 @@ function fcHistFilterHtml() {
   if (s.horg && !orgs.includes(s.horg)) orgs.push(s.horg);
   const stg = fcStgOpts(h);
   if (s.hstg && !stg.some(([v]) => v === s.hstg)) s.hstg = '';
-  const sel = (id, label, opts, cur) => `<select class="select" id="${id}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   return `<div class="ipo-filter"><div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="fc-hq" type="search" placeholder="GP, 운용기관, 사업으로 검색" value="${esc(s.hq)}" autocomplete="off" aria-label="검색"></div>
-      ${fcSeg('fc-hgrp', FC_HGRP, s.hgrp).replace('<div class="seg">', '<div class="seg" role="group" aria-label="묶음">')}
-      ${sel('fc-horg', '출자기관', [['', '출자기관 전체'], ...orgs.map((o) => [o, `${o} ${h.filter((x) => x.org === o).length}`])], s.horg)}${s.hgrp ? '' : sel('fc-hord', '정렬', FC_HORD, s.hord)}</div>
-    <div class="ipo-filter rd-finf">${s.biz ? `<div class="rd-fing"><span class="rd-finl">사업</span>${fcSeg('fc-biz', [['', '전체'], [s.biz, s.bizName || '고른 사업']], s.biz)}</div>` : ''}
+      ${fcSegL('fc-hgrp', FC_HGRP, s.hgrp, '묶음')}${s.scr === 'sp' ? fcSegL('fc-hsp', [['main', '우주·방산 주목적'], ['1', '일부 포함까지']], s.hsp, '관련') : ''}
+      ${fcSel1('fc-horg', '출자기관', [['', '출자기관 전체'], ...orgs.map((o) => [o, `${o} ${h.filter((x) => x.org === o).length}`])], s.horg)}${s.hgrp ? '' : fcSel1('fc-hord', '정렬', FC_HORD, s.hord)}</div>
+    <div class="ipo-filter rd-finf" data-ff-key="fund">${s.biz ? `<div class="rd-fing"><span class="rd-finl">사업</span>${fcSeg('fc-biz', [['', '전체'], [s.biz, s.bizName || '고른 사업']], s.biz)}</div>` : ''}
       <div class="rd-fing"><span class="rd-finl">경로</span>${fcSeg('fc-hroute', FC_HROUTE, s.hroute)}</div>
       ${kinds.length ? `<div class="rd-fing"><span class="rd-finl">운용사 유형</span>${fcSeg('fc-hkind', [['', '전체'], ...kinds.map((k) => [k, k])], s.hkind)}</div>` : ''}
-      <div class="rd-fing"><span class="rd-finl">우주·방산</span>${fcSeg('fc-hsp', [['', '전체'], ['main', '우주·방산 주목적'], ['1', '일부 포함까지']], s.hsp)}</div>
+      ${s.scr === 'sp' ? '' : `<div class="rd-fing"><span class="rd-finl">우주·방산</span>${fcSeg('fc-hsp', [['', '전체'], ['main', '우주·방산 주목적'], ['1', '일부 포함까지']], s.hsp)}</div>`}
       ${stg.length ? `<div class="rd-fing"><span class="rd-finl">단계</span>${fcSeg('fc-hstg', [['', '전체'], ...stg], s.hstg)}</div>` : ''}
       ${h.some((x) => x.auto) ? `<div class="rd-fing"><span class="rd-finl">확인 상태</span>${fcSeg('fc-hchk', FC_HCHK, s.hchk)}</div>` : ''}</div>`;
 }
+// 카드 위 한 줄: 보기 고르기(건수), 갱신일, 화면 설명, 엑셀, 새로고침(2027-01-01 숫자 타일과 요약 줄을 이 줄 하나로)
 function fcViewHtml() {
-  const d = fcS.data;
-  const n = { list: fcS.fld === 'all' ? (d?.hasCalls ? d.calls.length : null) : d?.items.length, plan: d?.plan.length, scan: d?.hasScan ? d.scan.length : null, hist: d?.hist.filter((h) => h.chk !== 'drop').length || null };
-  return `<div class="sp-vt" role="tablist" style="--sp-vt-n:${FC_VIEWS.length}">${FC_VIEWS.map(([k, l]) => `<button type="button" role="tab" data-fc-view="${k}" class="${fcS.view === k ? 'on' : ''}" aria-selected="${fcS.view === k}"><span class="l">${l}</span><b class="v">${n[k] ?? '–'}</b></button>`).join('')}</div>`; // 보기 고르기 = 숫자 타일(space.css .sp-vt, 12/06)
+  const d = fcS.data, sp = fcS.scr === 'sp', on = (h) => h.chk !== 'drop' && (!sp || fcSpMain(h));
+  const n = { list: sp ? d?.items.length : d?.hasCalls ? d.calls.length : null, plan: d?.plan.length, scan: d?.hasScan ? d.scan.length : null, hist: d?.hist.filter(on).length || null };
+  return `<div class="seg fc-views" role="tablist" aria-label="보기">${FC_VIEWS[fcS.scr].map(([k, l]) => `<button type="button" role="tab" data-fc-view="${k}" class="${fcS.view === k ? 'on' : ''}" aria-selected="${fcS.view === k}">${l}${n[k] == null ? '' : `<b>${n[k].toLocaleString('ko-KR')}</b>`}</button>`).join('')}</div>`;
 }
 // 다시 그린 뒤 포커스 되돌리기: 누르던 요소를 id, data-* 값(없으면 class)으로 새 화면에서 찾는다
 const fcFKey = (root) => {
@@ -768,8 +802,10 @@ function fcDraw(full) {
   const h = fcS.host; if (!h || !h.isConnected) return;
   const fk = fcFKey(h);
   const keep = fcS.edit ? [...h.querySelectorAll('.fc-editing [data-fc-fx]')].map((i) => [i.dataset.fcFx, i.value]) : []; // 고치는 중에 다른 곳을 눌러 다시 그려도 쓰던 값 유지
-  if (full) { h.querySelector('#fc-filter').innerHTML = fcFilterHtml(); h.querySelector('#fc-view').innerHTML = fcViewHtml(); h.querySelector('#fc-cg').innerHTML = fcCgHtml(); h.querySelector('#fc-case').innerHTML = fcCaseHtml(); }
-  h.querySelector('#fc-sum').innerHTML = fcSummary();
+  const co = fcS.view === 'cogp';
+  if (full) { h.querySelector('#fc-filter').innerHTML = fcFilterHtml(); h.querySelector('#fc-view').innerHTML = fcViewHtml(); h.querySelector('#fc-card').hidden = co; h.querySelector('#fc-co').hidden = !co; h.querySelector('#fc-cg').innerHTML = co ? fcCgHtml() : ''; h.querySelector('#fc-case').innerHTML = co ? fcCaseHtml() : ''; }
+  h.querySelector('#fc-asof').textContent = fcAsof();
+  const cn = h.querySelector('#fc-n'); if (cn) cn.textContent = fcCount();
   h.querySelector('#fc-body').innerHTML = fcBody();
   if (keep.length) keep.forEach(([k, v]) => { const i = h.querySelector(`.fc-editing [data-fc-fx="${k}"]`); if (i) i.value = v; });
   fcFBack(h, fk);
@@ -793,17 +829,18 @@ function fcBind(root) {
     if (hb) { // 공고 목록 → 그 사업의 지난 선정 이력
       const x = fcS.data?.items.find((y) => y.id === hb.dataset.fcHist); if (!x) return;
       Object.assign(fcS, { view: 'hist', biz: x.biz, bizName: x.name.replace(/\s*\d+\s*(호|차년도|차|기)$/, ''), hq: '', horg: '', hroute: '', hkind: '', hsp: '' });
-      fcDraw(true); root.scrollIntoView({ block: 'start' }); return;
+      fcDraw(true); root.querySelector('#fc-view').scrollIntoView({ block: 'start' }); return;
     }
-    const fb = t.closest('[data-fc-st], [data-fc-pef], [data-fc-cogp], [data-fc-path], [data-fc-hroute], [data-fc-hkind], [data-fc-hsp], [data-fc-hchk], [data-fc-biz], [data-fc-hgrp], [data-fc-hstg], [data-fc-fld], [data-fc-cst], [data-fc-grp]');
+    const fb = t.closest('[data-fc-st], [data-fc-pef], [data-fc-cogp], [data-fc-path], [data-fc-hroute], [data-fc-hkind], [data-fc-hsp], [data-fc-hchk], [data-fc-biz], [data-fc-hgrp], [data-fc-hstg], [data-fc-cst], [data-fc-grp]');
     if (fb) {
-      const k = ['st', 'pef', 'cogp', 'path', 'hroute', 'hkind', 'hsp', 'hchk', 'biz', 'hgrp', 'hstg', 'fld', 'cst', 'grp'].find((y) => `fc${y[0].toUpperCase()}${y.slice(1)}` in fb.dataset);
+      const k = ['st', 'pef', 'cogp', 'path', 'hroute', 'hkind', 'hsp', 'hchk', 'biz', 'hgrp', 'hstg', 'cst', 'grp'].find((y) => `fc${y[0].toUpperCase()}${y.slice(1)}` in fb.dataset);
       fcS[k] = fb.dataset[`fc${k[0].toUpperCase()}${k.slice(1)}`];
       root.querySelectorAll(`[data-fc-${k}]`).forEach((b) => { b.classList.toggle('on', b === fb); b.setAttribute('aria-pressed', b === fb); });
-      fcDraw(k === 'biz' || k === 'hgrp' || k === 'fld'); return; // 묶음을 바꾸면 정렬 상자를 넣고 빼려고 필터 줄도 다시
+      if (k === 'biz' && !fcS.biz && fcS.scr === 'sp') fcS.hsp = 'main';
+      fcDraw(k === 'biz' || k === 'hgrp'); return; // 묶음을 바꾸면 정렬 상자를 넣고 빼려고 필터 줄도 다시
     }
     const pq = t.closest('[data-fc-hq]');
-    if (pq) { fcS.hq = pq.dataset.fcHq; fcS.biz = ''; fcDraw(true); fcS.host?.querySelector('#fc-root')?.scrollIntoView({ block: 'start' }); return; } // 상위 운용기관 이름 → 그 이름이 GP·상위 운용기관으로 나온 이력 모두
+    if (pq) { fcS.hq = pq.dataset.fcHq; fcS.biz = ''; fcDraw(true); fcS.host?.querySelector('#fc-view')?.scrollIntoView({ block: 'start' }); return; } // 상위 운용기관 이름 → 그 이름이 GP·상위 운용기관으로 나온 이력 모두
     const hb2 = t.closest('[data-fc-hb]');
     if (hb2) { const k = hb2.dataset.fcHb; if (fcHOpen(k)) { fcS.hopen.delete(k); fcS.hclose.add(k); } else { fcS.hopen.add(k); fcS.hclose.delete(k); } fcDraw(); return; }
     const ha = t.closest('[data-fc-hall]');
@@ -842,6 +879,7 @@ function fcBind(root) {
   root.addEventListener('compositionend', (ev) => { if (ev.target.id === 'fc-q' || ev.target.id === 'fc-hq') qGo(); });
   root.addEventListener('input', (ev) => { if (ev.target.matches?.('[data-fc-fx][aria-invalid]')) fcFxErr(ev.target, false); });
   root.addEventListener('change', (ev) => {
+    if (ev.target.id === 'fc-ord') { fcS.ord = ev.target.value === 'new' ? 'new' : 'due'; fcDraw(); }
     if (ev.target.id === 'fc-horg') { fcS.horg = ev.target.value; fcDraw(); }
     if (ev.target.id === 'fc-hord') { fcS.hord = ev.target.value === 'org' ? 'org' : 'date'; fcDraw(); }
   });
@@ -893,24 +931,24 @@ async function fcXlsx() {
   await fcLoad();
   const d = fcS.data; if (!d) throw new Error('아직 올라온 출자사업 자료가 없습니다');
   const sv = Object.fromEntries(FC_KEYS.map((k) => [k, fcS[k]]));
-  FC_KEYS.filter((k) => !['view', 'hord', 'hgrp', 'fld', 'grp'].includes(k)).forEach((k) => { fcS[k] = ''; });
+  FC_KEYS.filter((k) => !['view', 'hord', 'hgrp', 'grp', 'ord'].includes(k)).forEach((k) => { fcS[k] = ''; });
   let items, hist, calls, parts;
   try { items = fcList(); hist = fcHistList(); calls = fcCallList(); parts = fcPartList(); } finally { Object.assign(fcS, sv); }
   hist = hist.slice().sort((a, b) => b.date.localeCompare(a.date) || a.org.localeCompare(b.org, 'ko') || a.name.localeCompare(b.name, 'ko') || a.round.localeCompare(b.round, 'ko'));
   const stg = hist.some((h) => h.stage || h.fieldCnt);
   const sheets = [
-    { name: '공고 목록', cols: [{ h: '출자기관', w: 24 }, { h: '사업명', w: 32 }, { h: '분야', w: 18 }, { h: '연도', w: 8, t: 'd' }, { h: '출자액(억)', w: 12, t: 'n' }, { h: '출자액 원문', w: 28 }, { h: '펀드 결성액(억)', w: 14, t: 'n' }, { h: '결성액 원문', w: 28 },
+    { name: '우주·방산 공고', cols: [{ h: '공고일', w: 11, t: 'd' }, { h: '공고일 기준', w: 24 }, { h: '출자기관', w: 24 }, { h: '사업명', w: 32 }, { h: '분야', w: 18 }, { h: '연도', w: 8, t: 'd' }, { h: '출자액(억)', w: 12, t: 'n' }, { h: '출자액 원문', w: 28 }, { h: '펀드 결성액(억)', w: 14, t: 'n' }, { h: '결성액 원문', w: 28 },
       { h: '선정 GP', w: 28 }, { h: '지원 자격', w: 48 }, { h: 'PEF', w: 10 }, { h: 'Co-GP', w: 10 }, { h: '상태', w: 10 }, { h: '접수 시기', w: 11, t: 'd' }, { h: '추정', w: 6 }, { h: '다음 공고', w: 24 }, { h: '우리 경로', w: 18 }, { h: '준비할 것', w: 36 }, { h: '지난 선정 이력(건)', w: 12, t: 'n' }, { h: '원문', w: 36, t: 'u' }],
-      rows: items.map((x) => [x.org, x.name, x.field, x.year, fcEokOf(x.amt), x.amt, fcEokOf(x.size), x.size, x.gp, x.elig, x.pef, x.cogp, x.st, x.key, x.est ? '추정' : '', x.next, x.path, x.todo, x.hn || null,
+      rows: items.map((x) => [x.post, x.postNote, x.org, x.name, x.field, x.year, fcEokOf(x.amt), x.amt, fcEokOf(x.size), x.size, x.gp, x.elig, x.pef, x.cogp, x.st, x.key, x.est ? '추정' : '', x.next, x.path, x.todo, x.hn || null,
         x.url ? { text: x.url.replace(/^https?:\/\/(www\.)?/, ''), url: x.url } : x.doc ? `04. 펀드 결성\\원문\\${x.doc}` : '']) },
     ...(d.hasCalls ? [{ name: '전체 출자 공고', cols: [{ h: '공고일', w: 11, t: 'd' }, { h: '출자기관', w: 22 }, { h: '공고', w: 60, t: 'u' }, { h: '분야', w: 28 }, { h: '출자 규모', w: 14 }, { h: '접수 마감', w: 11, t: 'd' }, { h: '상태', w: 12 },
       { h: 'PEF', w: 10 }, { h: 'Co-GP', w: 10 }, { h: '지원 자격', w: 48 }, { h: '공고문 근거', w: 60 }, { h: '우주·방산·딥테크', w: 14 }, { h: '원천', w: 24 }],
       rows: calls.map((c) => [c.date, c.org, { text: c.title, url: c.url }, c.fields, c.amt, c.due, FC_CST_L[fcCallSt(c)], c.pef, c.cogp, c.elig, c.quote, c.tags.join(', '), c.src]) },
-    { name: '분야별 투자 조건', cols: [{ h: '접수 마감', w: 11, t: 'd' }, { h: '상태', w: 12 }, { h: '출자기관', w: 22 }, { h: '공고', w: 50, t: 'u' }, { h: '분야', w: 24 }, { h: '주목적 투자 대상', w: 56 }, { h: '주목적 비율', w: 24 }, { h: '출자액', w: 14 }, { h: '결성 목표', w: 14 }, { h: '선정 수', w: 9 }, { h: '조합당', w: 32 }, { h: '투자기간', w: 16 }, { h: '존속기간', w: 16 }, { h: '조합 형태', w: 40 }, { h: 'PEF', w: 10 }, { h: 'Co-GP', w: 10 }],
-      rows: parts.map((t) => [t.c.due, FC_CST_L[fcCallSt(t.c)], t.c.org, { text: t.c.title, url: t.c.url }, t.name, t.purpose, t.ratio, fcPartAmt(t), t.size, t.n, t.per, t.invest, t.life, t.form, t.pef, t.cogp]) }] : []),
+    { name: '분야별 투자 조건', cols: [{ h: '공고일', w: 11, t: 'd' }, { h: '접수 마감', w: 11, t: 'd' }, { h: '상태', w: 12 }, { h: '출자기관', w: 22 }, { h: '공고', w: 50, t: 'u' }, { h: '분야', w: 24 }, { h: '주목적 투자 대상', w: 56 }, { h: '주목적 비율', w: 24 }, { h: '출자액', w: 14 }, { h: '결성 목표', w: 14 }, { h: '선정 수', w: 9 }, { h: '조합당', w: 32 }, { h: '투자기간', w: 16 }, { h: '존속기간', w: 16 }, { h: '조합 형태', w: 40 }, { h: 'PEF', w: 10 }, { h: 'Co-GP', w: 10 }],
+      rows: parts.map((t) => [t.c.date, t.c.due, FC_CST_L[fcCallSt(t.c)], t.c.org, { text: t.c.title, url: t.c.url }, t.name, t.purpose, t.ratio, fcPartAmt(t), t.size, t.n, t.per, t.invest, t.life, t.form, t.pef, t.cogp]) }] : []),
     { name: '2027 일정', cols: [{ h: '출자기관', w: 24 }, { h: '사업', w: 36 }, { h: '2027 예상 시기', w: 13, t: 'd' }, { h: '2027 예상 원문', w: 24 }, { h: '2026 실제', w: 13, t: 'd' }, { h: '우리 경로', w: 18 }],
       rows: d.plan.map((x) => [x.org, x.name, fcLead(x.exp), x.exp, x.prev, x.path]) },
-    { name: '새 공고', cols: [{ h: '날짜', w: 11, t: 'd' }, { h: '제목', w: 64, t: 'u' }, { h: '원천', w: 24 }, { h: '구분', w: 12 }, { h: '분야 말', w: 18 }],
+    { name: '새 공고', cols: [{ h: '공고일', w: 11, t: 'd' }, { h: '제목', w: 64, t: 'u' }, { h: '원천', w: 24 }, { h: '구분', w: 12 }, { h: '관련 분야', w: 18 }],
       rows: d.scan.map((x) => [x.date, { text: x.title, url: x.url }, x.src, x.cat, x.sector]) },
     { name: '선정 이력', cols: [{ h: '발표일', w: 11, t: 'd' }, { h: '출자기관', w: 24 }, { h: '사업', w: 34 }, { h: '회차', w: 14 }, { h: '분야·리그', w: 18 }, { h: '경로', w: 11 }, { h: '상위 운용기관', w: 18 }, { h: '선정 GP', w: 24 }, { h: 'Co-GP', w: 20 },
       { h: '출자 약정(억)', w: 12, t: 'n' }, { h: '결성 목표(억)', w: 12, t: 'n' }, { h: '운용사 유형', w: 11 }, { h: '우주·방산', w: 10 }, ...(stg ? [{ h: '단계', w: 11 }, { h: '탈락 단계', w: 10 }, { h: '분야 경쟁', w: 12 }] : []), { h: '자료', w: 16 }, { h: '확인 상태', w: 22 }, { h: '비고', w: 36 }, { h: '원문', w: 36, t: 'u' }],
@@ -931,46 +969,95 @@ async function fcXlsx() {
   await xoSave('우주항공 출자사업', sheets);
 }
 
-async function renderFund(host) {
-  fcS.host = host; fcS.err = '';
+/* ---------- 우주·방산 분석(data/fund_space.json) ----------
+   {asof, kpi: [{label, value, sub}], sections: [{id, title, sub, blocks}], sources: [{title, org, date, url}]}. 장마다 한 줄(제목과 결론)로 접어 두고 누르면 도표와 글이 펼쳐짐. 그리기는 indrep.js(산업보고서와 같은 형식) */
+async function fcSpRead() {
+  try {
+    const r = await STORE.readText(FC_SP_FILE); if (!r.text) return null;
+    const x = JSON.parse(r.text), sec = fcArr(x?.sections).filter((s) => Array.isArray(s.blocks) && s.blocks.length);
+    return sec.length ? { asof: fcStr(x.asof).slice(0, 10), kpi: fcArr(x.kpi), sec, src: fcArr(x.sources) } : null;
+  } catch { return null; } // 없거나 깨져도 아래 공고 목록은 그대로
+}
+function fcSpHtml(d) {
+  const ids = irPrep(d.sec);
+  if (!fcS.spAt) { fcS.spAt = 1; ACC.add(`fcsp:${fcStr(d.sec[0].id)}`); } // 처음에는 첫 장의 도표를 펼쳐 둠
+  const src = d.src.map((x) => `<li>${fcHttp(x.url) ? fcLinkA(fcHttp(x.url), fcStr(x.title)) : esc(fcStr(x.title))}<span class="muted">${esc([fcStr(x.org), fcStr(x.date)].filter(Boolean).join(', '))}</span></li>`).join('');
+  return `<section class="card fc-an"><div class="card-head"><h2>우주·방산 출자사업 분석</h2>${d.asof ? `<span class="meta">${esc(yymd(d.asof))} 기준</span>` : ''}</div>
+    ${d.kpi.length ? `<div class="fc-kpi">${d.kpi.map((k) => `<div><span class="l">${esc(fcStr(k.label))}</span><b>${esc(fcStr(k.value))}</b><span class="s">${esc(fcStr(k.sub))}</span></div>`).join('')}</div>` : ''}
+    <div class="fc-secs">${d.sec.map((s) => accRow(`fcsp:${fcStr(s.id)}`, `<b>${esc(fcStr(s.title))}</b>${s.sub ? `<small>${esc(fcStr(s.sub))}</small>` : ''}`, irSection({ ...s, sub: '' }, ids))).join('')}${src ? accRow('fcsp:src', `<b>출처</b><small>${d.src.length}건</small>`, `<ul class="fc-srcs">${src}</ul>`) : ''}</div></section>`;
+}
+async function fcSpDraw(host) {
+  fcS.sp = await fcSpRead();
+  const el = host.querySelector('#fc-an'); if (!el || fcS.host !== host || !fcS.sp || typeof irPrep !== 'function') return;
+  el.innerHTML = fcSpHtml(fcS.sp); irBind(el.firstElementChild);
+  el.addEventListener('click', (ev) => { // 접힌 장의 도표 번호를 누르면 그 장을 펼침
+    const g = ev.target.closest('[data-ir-go]'), f = g && el.querySelector(`#ir-f${g.dataset.irGo}`), dt = f?.closest('details'); if (dt && !dt.open) { dt.open = true; requestAnimationFrame(() => f.scrollIntoView({ behavior: 'smooth', block: 'center' })); }
+  });
+}
+
+async function renderFund(host, scr = 'fund') {
+  fcScr(scr); fcS.host = host; fcS.err = '';
   host.innerHTML = `<div class="ipo-page rd-page fc-page" id="fc-root">
-    <div id="fc-case"></div>
-    <div id="fc-cg"></div>
-    <div id="fc-view">${fcViewHtml()}</div>
-    <div class="ipo-top"><div class="ipo-sumrow" id="fc-sum"></div>${infoBtn('deals/fund')}
+    ${scr === 'sp' ? '<div id="fc-an"></div>' : ''}
+    <div class="ipo-top fc-top"><div id="fc-view">${fcViewHtml()}</div><span class="fc-asof" id="fc-asof"></span>${infoBtn(scr === 'sp' ? 'deals/fspace' : 'deals/fund')}
       <button class="btn ghost" type="button" id="fc-xlsx">${ico('file', 'sm')}엑셀 다운로드</button>
       <button class="btn ghost" type="button" id="fc-ref">${ico('refresh', 'sm')}새로고침</button></div>
-    <section class="card ipo-card"><div id="fc-filter">${fcFilterHtml()}</div><div class="ipo-body" id="fc-body"><div class="empty">불러오는 중…</div></div></section></div>`;
+    <section class="card ipo-card" id="fc-card"><div id="fc-filter">${fcFilterHtml()}</div><div class="ipo-body" id="fc-body"><div class="empty">불러오는 중…</div></div></section>
+    <div id="fc-co" hidden><div id="fc-cg"></div><div id="fc-case"></div></div></div>`;
   fcBind(host.querySelector('#fc-root'));
+  if (scr === 'sp') fcSpDraw(host);
   try { await fcLoad(); } catch (e) { fcS.err = e.message; }
   if (fcS.host === host && host.isConnected) fcDraw(true);
 }
+// 펀드·출자 › 우주·방산(#deals/fspace, app.js DEAL_SCREENS)
+const renderFundSpace = (host) => renderFund(host, 'sp');
 
+const FC_INFO_HIST = [
+  '선정 이력은 어느 출자기관의 어느 사업을 어느 GP가 가져갔는지 출자사업 회차별로 묶은 것입니다. 회차마다 접혀 있고, 누르면 선정된 GP가 펼쳐집니다. 모펀드를 거친 사업은 상위 운용기관 아래에 자펀드 GP가 들여써져 있습니다.',
+  'GP 이름으로 찾거나 공고에서 선정 이력을 눌러 들어오면 걸린 회차가 펼쳐진 채로 보입니다. 확인 상태를 확인 전으로 골랐을 때도 같습니다.',
+  '선정 이력은 회차별, 사업별, 연도별, 운용사별로 묶어 볼 수 있습니다. 운용사별은 선정 GP와 Co-GP를 같은 운용사로 모아 선정 횟수가 많은 순이고, 묶음 머리에 최근 선정일과 GP로 받은 출자 약정 합계가 있습니다.',
+  '단계 결과가 나온 사업은 GP 옆에 접수, 1차 통과, 서류 탈락, 본심 탈락, 최종 선정이 붙습니다. 서류심사 공지가 없던 사업의 탈락은 탈락으로만 나오고, 확인 전은 기사에 일부 명단만 나온 줄입니다. 분야 칸의 9→5→2는 그 분야의 접수, 서류 통과, 최종 선정 수입니다. 선정 횟수와 선정 GP 수는 최종 선정만 셉니다.',
+];
+const FC_INFO_XLSX = ['엑셀', [
+  '화면 필터와 상관없이 전체를 받습니다. 시트는 우주·방산 공고, 전체 출자 공고, 분야별 투자 조건, 2027 일정, 새 공고, 선정 이력, 운용사별, Co-GP 제안 대상, 수동 입력 필요입니다. 머리글에 자동 필터가 걸려 있어 엑셀에서 다시 거를 수 있습니다.',
+  '선정 이력에서 팀이 제외한 줄은 빠지고, 선정 결과 공고에서 자동으로 읽은 줄은 확인 상태 열에 확인 전, 확인, 고쳐서 확정으로 나옵니다.',
+]];
 TAB_INFO['deals/fund'] = {
   title: '출자사업',
-  asof: '트래커 04. 펀드 결성\\우주항공 출자사업 트래커 엑셀, 근거 같은 폴더 우주항공 펀드 출자 리서치 노트. 새 공고는 한국벤처투자, 한국성장금융, 산업은행, 국민성장펀드, 수출입은행, IBK, 금융위, 우주항공청, 방위사업청, 과기정통부 게시판. 분야 전체 공고는 출자 게시판과 교직원공제회, 행정공제회, 국민연금, 금융투자협회 공고 게시판(매주 월요일 갱신)',
+  asof: '한국벤처투자, 한국성장금융, 산업은행, 국민성장펀드, 수출입은행, IBK의 출자 게시판과 교직원공제회, 행정공제회, 국민연금, 금융투자협회 공고 게시판. 새 공고는 금융위, 우주항공청, 방위사업청, 과기정통부 게시판까지(매주 월요일 갱신)',
   rows: [
     ['무엇인가', [
-      '우주항공과 방산 쪽 펀드 출자사업(모태펀드, 국민성장펀드, 성장금융, 방사청, 과기정통부, 지역 모펀드, 공제회)을 한 목록으로 모은 것입니다.',
-      '분야를 전체로 바꾸면 출자기관과 공제회, 연기금 게시판에 올해 올라온 출자 공고 전부가 나옵니다. 여러 게시판에 같은 공고가 오르면 하나만 남깁니다. PEF와 Co-GP, 접수 마감, 분야, 규모는 공고문 첨부의 지원 자격 문장을 AI가 읽어 낸 값이고, 펼치면 근거 문장이 있습니다.',
-      '전체는 분야별과 공고별로 바꿔 볼 수 있습니다. 분야별은 공고 안의 분야나 리그마다 출자액, 결성 목표, 주목적 투자 대상과 비율, 투자기간을 한 줄로 보여 드립니다. 출자액은 출자기관이 내는 돈이고 결성 목표는 민간 자금까지 합친 펀드 크기입니다. 공고문에 없는 값은 비워 두었습니다.',
-      'Co-GP는 처음에 불가를 뺀 가능과 확인 필요만 보입니다.',
-      'PEF와 Co-GP는 공고의 지원 자격 문장에서 뽑았습니다. 벤처투자조합만 받는 사업은 기관전용 PEF GP인 우리가 GP로 들어갈 수 없어 불가로 나옵니다.',
+      '출자기관과 공제회, 연기금 게시판에 최근 1년 동안 올라온 출자 공고 전부입니다. 여러 게시판에 같은 공고가 오르면 하나만 남깁니다.',
+      '공고일은 원문이 게시판에 올라온 날입니다. 올라온 지 14일이 안 된 공고에는 새 공고가 붙습니다.',
+      'PEF와 Co-GP, 접수 마감, 분야, 규모는 공고문 첨부의 지원 자격 문장을 AI가 읽어 낸 값이고, 펼치면 근거 문장이 있습니다. 벤처투자조합만 받는 사업은 기관전용 PEF GP인 우리가 GP로 들어갈 수 없어 불가로 나옵니다.',
+      '출자액은 출자기관이 내는 돈이고 결성 목표는 민간 자금까지 합친 펀드 크기입니다. 공고문에 없는 값은 비워 두었습니다.',
+    ]],
+    ['어떻게 보나', [
+      '분야별은 공고 아래에 그 공고의 분야나 리그를 한 줄씩 들여 적은 것이고, 공고별은 공고만 한 줄씩입니다. 줄을 누르면 투자 대상과 비율, 투자기간, 첨부가 나옵니다.',
+      '정렬은 접수 마감순과 최신 공고순입니다. 접수 마감순은 접수 중, 마감일 확인 불가, 마감으로 나눠 보이고 마감된 공고는 흐리게 나옵니다.',
+      '필터를 누르면 상태, PEF, Co-GP로 거를 수 있습니다. Co-GP는 처음에 불가를 뺀 가능과 확인 필요만 보입니다.',
+      '새 공고는 원천 게시판에서 받은 최근 90일 공고(선정 결과 제외), 2027 일정은 출자기관별 예상 시기와 지난해 실제 시기입니다.',
+      'Co-GP 보기에는 제안 대상과 첫 블라인드 사례가 있습니다. 제안 대상은 최근 12개월 출자사업에서 떨어진 GP와 새로 선정된 신생 GP이고 우주, 방산, 딥테크 분야가 겹치는 GP가 먼저 나옵니다. 첫 블라인드 사례는 신생 운용사가 다른 운용사와 짝을 지어 첫 블라인드 펀드를 만든 사례입니다. 규모 옆 목표는 결성액이 아니라 목표나 최소 결성액이라는 뜻이고, 회색 줄은 비교용 단독 사례입니다. 전체 보기는 팀 파일함 _웍스/Co-GP 사례의 원문 노트 pdf를 엽니다.',
+      ...FC_INFO_HIST,
+    ]],
+    FC_INFO_XLSX,
+  ],
+};
+TAB_INFO['deals/fspace'] = {
+  title: '우주·방산 출자사업',
+  asof: '트래커 04. 펀드 결성\\우주항공 출자사업 트래커 엑셀, 근거 같은 폴더 우주항공 펀드 출자 리서치 노트',
+  rows: [
+    ['무엇인가', [
+      '위는 우주와 방산 출자사업 분석입니다. 출자 규모, 출자기관과 일정, 선정 운용사와 경쟁률, 출자 조건, 참여 경로 순이고 줄을 누르면 도표와 근거가 펼쳐집니다.',
+      '아래 공고는 우주항공과 방산 쪽 펀드 출자사업(모태펀드, 국민성장펀드, 성장금융, 방사청, 과기정통부, 지역 모펀드, 공제회)을 한 목록으로 모은 것입니다.',
+      '공고일은 게시판 게시일, 받아 둔 공고문, 기사로 확인한 날입니다. 공고가 아직 없거나 날짜를 확인하지 못한 사업은 비워 두었습니다. 여러 차수를 한 줄로 적은 사업은 가장 최근 공고일이고 기준은 펼친 칸에 있습니다.',
       '접수 시기 옆 추정은 지난해 일정으로 짐작한 값입니다.',
     ]],
     ['어떻게 보나', [
-      'Co-GP 첫 블라인드 사례는 신생 운용사가 다른 운용사와 짝을 지어 첫 블라인드 펀드를 만든 사례입니다. 공통점과 우리가 쓸 방법이 위에, 사례 표가 아래에 있고 머리줄을 누르면 접힙니다. 규모 옆 목표는 결성액이 아니라 목표나 최소 결성액이라는 뜻이고, 회색 줄은 비교용 단독 사례입니다. 전체 보기는 팀 파일함 _웍스/Co-GP 사례의 원문 노트 pdf를 엽니다.',
-      'Co-GP 제안 대상에는 최근 12개월 출자사업에서 떨어진 GP와 새로 선정된 신생 GP가 있습니다. 우주, 방산, 딥테크 분야가 겹치는 GP가 먼저 나오고, 탈락 GP는 열 곳까지 보인 뒤 더 보기로 펼칩니다. 머리줄을 누르면 카드가 접힙니다.',
-      '공고 목록은 다가오는 접수순(예정, 수시, 확인 불가, 완료 순)입니다. 우리 경로가 직접, Co-GP, 프로젝트, 매칭, 공동투자인 사업은 우리 길 있음으로 거를 수 있습니다.',
-      '분야 전체 공고는 접수 중(마감 빠른 순), 마감일 확인 불가, 마감 순입니다. 2027 일정은 출자기관별 예상 시기와 올해 실제 시기, 새 공고는 원천 게시판에서 받은 최근 90일 공고(선정 결과 제외)입니다.',
-      '선정 이력은 어느 출자기관의 어느 사업을 어느 GP가 가져갔는지 출자사업 회차별로 묶은 것입니다. 회차마다 접혀 있고, 누르면 선정된 GP가 펼쳐집니다. 모펀드를 거친 사업은 상위 운용기관 아래에 자펀드 GP가 들여써져 있습니다.',
-      'GP 이름으로 찾거나 공고 목록에서 선정 이력을 눌러 들어오면 걸린 회차가 펼쳐진 채로 보입니다. 확인 상태를 확인 전으로 골랐을 때도 같습니다.',
-      '선정 이력은 회차별, 사업별, 연도별, 운용사별로 묶어 볼 수 있습니다. 운용사별은 선정 GP와 Co-GP를 같은 운용사로 모아 선정 횟수가 많은 순이고, 묶음 머리에 최근 선정일과 GP로 받은 출자 약정 합계가 있습니다.',
-      '단계 결과가 나온 사업은 GP 옆에 접수, 1차 통과, 서류 탈락, 본심 탈락, 최종 선정이 붙습니다. 서류심사 공지가 없던 사업의 탈락은 탈락으로만 나오고, 확인 전은 기사에 일부 명단만 나온 줄입니다. 분야 칸의 9→5→2는 그 분야의 접수, 서류 통과, 최종 선정 수입니다. 선정 횟수와 선정 GP 수는 최종 선정만 셉니다.',
+      '공고는 접수 시기순(예정, 수시, 확인 불가, 완료 순)이고 최신 공고순으로 바꿀 수 있습니다. 필터에서 우리 경로가 직접, Co-GP, 프로젝트, 매칭, 공동투자인 사업을 우리 길 있음으로 거를 수 있습니다.',
+      '선정 이력은 우주나 방산이 주목적인 사업만 먼저 보이고, 일부 포함까지를 누르면 분야에 우주나 방산이 들어 있는 사업도 나옵니다.',
+      ...FC_INFO_HIST,
     ]],
-    ['엑셀', [
-      '화면 필터와 상관없이 전체를 받습니다. 시트는 공고 목록, 전체 출자 공고, 분야별 투자 조건, 2027 일정, 새 공고, 선정 이력, 운용사별, Co-GP 제안 대상, 수동 입력 필요입니다. 머리글에 자동 필터가 걸려 있어 엑셀에서 다시 거를 수 있습니다.',
-      '선정 이력에서 팀이 제외한 줄은 빠지고, 선정 결과 공고에서 자동으로 읽은 줄은 확인 상태 열에 확인 전, 확인, 고쳐서 확정으로 나옵니다.',
-    ]],
+    FC_INFO_XLSX,
   ],
 };

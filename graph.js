@@ -71,6 +71,7 @@ const CFG = {
       'data/logo.json': '012DPUXZRZL7SX2SSJ3RG3CZKBWKBSUPRF', // 개발 › 로고(2026-12-28, 09. 어드민\로고\make_works.py가 같은 경로 덮어쓰기)
       'data/secondary.json': '012DPUXZVVA5PYVJ45KBBKRR5NX5J37TPQ', // 딜소싱 › 세컨더리 › 세컨더리 펀드(2026-12-22, 딜레이더 secondary.py가 같은 경로 덮어쓰기)
       'data/fund_rules.json': '012DPUXZSS2N2UX4ZS7NELC5GCTCTJQ63K', 'data/aftercare.json': '012DPUXZSSRUQVHMUT2ZC3FUOS5EIUCCKF', 'data/aftercare_book.json': '012DPUXZVM22SGTDOVQBHIZODJK3GEWAZT', // 펀드·출자 › 펀드 규정, 사후관리(2026-12-30, market\rules_push.py가 같은 경로 덮어쓰기)
+      'data/fund_space.json': '012DPUXZX36QFJDZWEUBALSZ7PPCC763HG', // 펀드·출자 › 우주·방산 분석(2027-01-01)
       'data/funds_all.json': '012DPUXZTEX4YEHRLIX5HYTV44LGWOW4J3', // 펀드·출자 › 펀드 찾기(2026-12-29, 딜레이더 funds_all.py가 같은 경로 덮어쓰기)
       'data/algo_track.json': '012DPUXZQTFV6BRZDI3REI26ZR75Z4DJDE', // 시장동향 › 시장 지표 › 누적수익률 비교(2026-12-29, market\algo_track.py가 같은 경로 덮어쓰기)
     },
