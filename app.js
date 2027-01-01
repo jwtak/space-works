@@ -96,6 +96,12 @@ function openSheet(html, mount, cls = '') { // 아래에서 올라오는 패널(
   const sheet = wrap.querySelector('.sheet'), untrap = dlgTrap(sheet);
   const off = pushLayer(() => close(true), () => close(true));
   if (mount) mount(sheet, close);
+  // 닫기 단추(2027-01-01): 밀어도 오른쪽 위에 남는다. 제 닫기 단추가 있는 창(행사 날짜)은 뺌
+  if (!/\bev-sheet\b/.test(cls)) {
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'iconbtn sheet-x'; x.setAttribute('aria-label', '닫기');
+    x.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    x.addEventListener('click', () => close()); sheet.querySelector('.handle')?.after(x);
+  }
   kbFix(sheet);
   return close;
 }
@@ -697,7 +703,8 @@ function infoOpen(k) {
   const one = (t) => (t && t.table ? `<div class="info-tbl"><table><thead><tr>${t.table[0].map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.table.slice(1).map((r) => `<tr>${r.map((c, i) => `<td data-h="${esc(t.table[0][i] || '')}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p>${esc(t)}</p>`);
   const body = (t) => (Array.isArray(t) ? `<ul>${t.map((s) => (typeof s === 'string' ? `<li>${esc(s)}</li>` : `</ul>${one(s)}<ul>`)).join('')}</ul>`.replace(/<ul><\/ul>/g, '') : one(t));
   const main = `${x.asof ? `<div class="info-asof">${esc(x.asof)}</div>` : ''}<dl class="info-dl">${x.rows.map(([h, t]) => `<dt>${esc(h)}</dt><dd>${body(t)}</dd>`).join('')}</dl>`;
-  openSheet(`<div class="info-head"><h3>${esc(x.title)}</h3><button class="btn sm" type="button" data-info-win>${ico('ext', 'sm')}새 창에서 열기</button></div>${main}`, (el) => {
+  const sum = isMobile() ? PAGE.querySelector('.ipo-page.top-fold > .ipo-top .ipo-sumrow')?.innerHTML : ''; // 폰에서 접은 요약 숫자(mfTop)
+  openSheet(`<div class="info-head"><h3>${esc(x.title)}</h3><button class="btn sm" type="button" data-info-win aria-label="새 창에서 열기">${ico('ext', 'sm')}<span>새 창에서 열기</span></button></div>${sum ? `<div class="info-sum">${sum}</div>` : ''}${main}`, (el) => {
     // 새 창: 같은 내용을 웍스 글꼴·스타일만 입힌 HTML(blob)로 새 탭에 연다. 로그인·스크립트가 필요 없다
     el.querySelector('[data-info-win]').onclick = () => {
       const css = (f) => `<link rel="stylesheet" href="${esc(new URL(f, location.href).href)}">`;
@@ -763,6 +770,7 @@ function render() {
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
   ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, funds: renderDeals, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), aftercare: () => (typeof renderAftercare === 'function' ? renderAftercare() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage, logo: renderLogo }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
+  PAGE.querySelectorAll(SEG_MORE).forEach(segFit);
   segFit(PAGE.querySelector('.deal-sub')); // 하위 탭 줄(타깃 다섯 탭은 1100보다 좁으면 넘친다)
   if (typeof slBadge === 'function') slBadge(); // 전자서명 내 차례 숫자(5분 넘었으면 다시 읽음)
   if (typeof hbRoute === 'function') hbRoute(); // 처리할 숫자 칠하기와 다시 세기(home.js)
@@ -1235,19 +1243,41 @@ function mfApply() {
     t.setAttribute('aria-expanded', open); t.classList.toggle('on', open);
     const ctl = [...hide, ...secs].map((x) => (x.id ||= `mf-${uid()}`)).join(' '); if (t.getAttribute('aria-controls') !== ctl) t.setAttribute('aria-controls', ctl);
     pri.classList.toggle('mf-closed', !open); secs.forEach((x) => x.classList.toggle('mf-closed', !open));
-    mfPick(pri, open ? [] : [...hide, ...secs.filter((x) => !x.classList.contains('rd-finf'))]);
+    mfPick(pri, open ? [] : hide, open ? [] : secs);
   });
 }
-// 접은 동안 고른 조건을 칩으로 보인다(2027-01-01, mfApply가 부름). 누르면 그 조건을 첫 항목으로 되돌림. .rd-finf 묶음은 filt.js 칩(.ff-on)이 그대로 보인다
-function mfPick(pri, els) {
+// 접은 동안 고른 조건을 칩으로 보인다(2027-01-01, mfApply가 부름). 누르면 그 조건만 풀림. .rd-finf 묶음은 filt.js가 만든 칩(.ff-on)을 대신 누른다
+function mfPick(pri, hide, secs) {
+  const els = [...hide, ...secs.filter((x) => !x.classList.contains('rd-finf'))], ff = secs.flatMap((x) => [...x.querySelectorAll(':scope > .ff-on > .ff-chip')]);
   const segs = els.flatMap((el) => (el.matches('.seg') ? [el] : [...el.querySelectorAll('.seg:not(.ff-mode)')])), sels = els.flatMap((el) => (el.matches('select') ? [el] : [...el.querySelectorAll('select')]));
   const on = [...segs.map((g) => { const b = [...g.querySelectorAll('button')], i = b.findIndex((x) => x.classList.contains('on')); return i > 0 && { t: b[i].textContent.trim(), off: () => b[0].click() }; }),
-    ...sels.map((x) => { const t = x.options[x.selectedIndex]?.text || ''; return x.selectedIndex > 0 && !/순$/.test(t) && { t, off: () => { x.selectedIndex = 0; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } }; })].filter(Boolean);
+    ...sels.map((x) => { const t = x.options[x.selectedIndex]?.text || ''; return x.selectedIndex > 0 && !/순$/.test(t) && { t, off: () => { x.selectedIndex = 0; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } }; }),
+    ...ff.map((c) => ({ t: c.firstChild.textContent, off: () => c.click() }))].filter(Boolean);
   let w = pri.querySelector(':scope > .mf-pick'); const sig = on.map((x) => x.t).join('|');
   if (!on.length) { w?.remove(); return; }
   if (!w) { w = document.createElement('div'); w.className = 'mf-pick'; pri.append(w); }
   w._on = on; if (w.dataset.sig === sig) return;
   w.dataset.sig = sig; w.innerHTML = on.map((x, i) => `<button type="button" class="ff-chip" data-mf-off="${i}" aria-label="${esc(x.t)} 풀기">${esc(x.t)}<span aria-hidden="true">×</span></button>`).join('');
+}
+// 폰(2027-01-01): 분류 줄(.tg-indr)이 있는 화면은 요약 줄 숫자가 분류 줄과 '회사 N곳' 줄에 이미 있어 접고, 단추와 수집 시각, 확인 필요 표시만 '회사 N곳' 줄 오른쪽에 둔다.
+// 접은 숫자는 화면 설명 창 맨 위에 보인다(infoOpen). 화면을 다시 그릴 때마다 부른다(위 MutationObserver)
+function mfTop() {
+  PAGE.querySelectorAll('.ipo-page').forEach((pg) => {
+    const top = pg.querySelector(':scope > .ipo-top'), cnt = pg.querySelector('.cd-cnt');
+    const on = !!(top && cnt && pg.querySelector('.tg-indr')) && isMobile() && !top.querySelector('.ipo-sumrow button, .seg, .btn.primary');
+    if (pg.classList.contains('top-fold') !== on) pg.classList.toggle('top-fold', on);
+    let w = cnt?.querySelector(':scope > .cd-top');
+    if (!on) { w?.remove(); return; }
+    const at = [...top.querySelectorAll('.ipo-sumrow > span')].filter((x) => x.matches('.ipo-stale') || (!x.matches('.rd-page .ipo-gen') && /수집$|^기준일 |공시$/.test(x.textContent.trim())));
+    const bs = [...top.querySelectorAll(':scope > button')], sig = at.map((x) => x.outerHTML).join('') + bs.length;
+    if (w?._sig === sig) return;
+    if (!w) { w = document.createElement('span'); w.className = 'cd-top'; cnt.append(w); }
+    w._sig = sig; w.innerHTML = at.map((x) => `<span class="${x.matches('.ipo-stale') ? 'ipo-stale' : ''}">${esc(x.textContent)}</span>`).join('');
+    bs.forEach((b) => {
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'iconbtn'; c.setAttribute('aria-label', b.getAttribute('aria-label') || b.textContent.trim());
+      c.innerHTML = b.querySelector('svg')?.outerHTML || ''; c.addEventListener('click', () => b.click()); w.append(c);
+    });
+  });
 }
 PAGE.addEventListener('click', (e) => { const b = e.target.closest('[data-mf-off]'); if (b) b.parentElement._on?.[+b.dataset.mfOff]?.off(); });
 /* 키보드·화면낭독기 공통 처리(2026-11-26 규격 점검 4절). 화면마다 고치지 않고 그린 뒤 한 번에 붙인다.
@@ -1417,7 +1447,7 @@ new MutationObserver((recs) => { // 고르는 단추의 .on 이 다시 그리지
   gs.forEach(kbTabs);
 }).observe(document.body, { attributes: true, attributeFilter: ['class', 'aria-expanded'], subtree: true });
 let mfQ = 0;
-new MutationObserver(() => { if (!mfQ) mfQ = requestAnimationFrame(() => { mfQ = 0; mfApply(); kbFix(PAGE); }); }).observe(PAGE, { childList: true, subtree: true });
+new MutationObserver(() => { if (!mfQ) mfQ = requestAnimationFrame(() => { mfQ = 0; mfApply(); mfTop(); PAGE.querySelectorAll(SEG_MORE).forEach((g) => { if (!g._fit) segFit(g); }); kbFix(PAGE); }); }).observe(PAGE, { childList: true, subtree: true });
 PAGE.addEventListener('change', () => requestAnimationFrame(mfApply));
 
 /* 툴팁(2026-11-30 규격 점검 4절): 마우스는 브라우저 기본 title 그대로. 키보드로 포커스하거나 손가락으로 누른 곳의 title, 말줄임으로 잘린 글을 아래에 띄운다.
@@ -1511,6 +1541,7 @@ document.addEventListener('click', (e) => {
   document.dispatchEvent(new CustomEvent('more:add', { detail: { key, box } })); // 붙인 줄에 따로 할 일이 있는 화면용
 }, true);
 
+const SEG_MORE = '.tg-indr, .fc-views, .va-tabs'; // 화면 안에서 나중에 그려지는 줄. 아래 mfTop 옆에서 처음 보일 때 한 번 맞춘다
 function segFit(seg) {
   const on = seg?.querySelector('.on'); if (!on) return;
   const fit = () => { seg.classList.toggle('ovf', seg.scrollWidth > seg.clientWidth + 1); if (seg.scrollWidth > seg.clientWidth) seg.scrollLeft += on.getBoundingClientRect().left - seg.getBoundingClientRect().left - (seg.clientWidth - on.offsetWidth) / 2; };

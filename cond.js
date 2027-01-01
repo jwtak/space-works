@@ -81,7 +81,7 @@ function cdRowDraw(id) {
   const r = document.querySelector(`[data-cd-row="${id}"]`); if (!r) return;
   const f = r.contains(document.activeElement) ? document.activeElement.dataset.cdRv : null, h = cdRowIn(id);
   if (r.dataset.h === h) return;
-  r.innerHTML = h; r.dataset.h = h;
+  r.innerHTML = h; r.dataset.h = h; r._fit?.(); // 고른 분류가 가운데로(app.js segFit)
   if (f != null) [...r.children].find((b) => b.dataset.cdRv === f)?.focus({ preventScroll: true });
 }
 const cdAt = (id, f) => document.querySelector(`[data-cd="${id}:${f}"]`);

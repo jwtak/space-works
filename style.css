@@ -144,8 +144,10 @@ svg.i.lg { width: 22px; height: 22px; }
   .info-tbl td + td { margin-top: 6px; }
   .info-tbl tr:has(> :nth-child(3)) td + td[data-h]:not([data-h=""])::before { content: attr(data-h); display: block; font-size: var(--fs-md); line-height: 20px; font-weight: 500; color: var(--text3); }
   .sheet.info { padding-left: 16px; padding-right: 16px; }
-  .info-head { flex-wrap: wrap; }
   .info-dl dt { font-size: var(--fs-xl); }
+  .info-head .btn { width: 44px; height: 44px; margin: -9px 0 0; padding: 0; justify-content: center; border: 0; background: none; }
+  .info-head .btn span { display: none; }
+  .sheet.info h3 { font-size: var(--fs-xl); line-height: 26px; }
   .info-dl dd { font-size: var(--fs-lg); line-height: 24px; }
 }
 .topbar .right { margin-left: auto; display: flex; align-items: center; gap: 20px; color: var(--text2); }
@@ -532,6 +534,11 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .sheet:focus { outline: none; }
 .sheet .handle { width: 40px; height: 4px; border-radius: var(--r-full); background: #D9DCE1; margin: 4px auto 14px; }
 .sheet h3 { margin: 0 0 14px; font-size: var(--fs-xl); line-height: 26px; }
+/* 창 닫기 단추: 밀어도 오른쪽 위에 남는다(app.js openSheet) */
+.sheet .sheet-x { position: sticky; top: 0; float: right; z-index: 3; width: 44px; height: 44px; margin: -9px -12px -12px 8px; border-radius: var(--r-full); background: var(--card); }
+.sheet .sheet-x svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.info-sum { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; color: var(--text2); font-size: var(--fs-md); line-height: var(--lh-md); }
+.info-sum b { color: var(--ink); }
 .sheet .menu { list-style: none; margin: 0; padding: 0; }
 .sheet .menu li a, .sheet .menu li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 4px; border: 0; background: none; text-align: left; font-size: var(--fs-xl); color: var(--ink); text-decoration: none; cursor: pointer; border-radius: var(--r); }
 .sheet .menu li + li { border-top: 1px solid var(--row); }
@@ -555,7 +562,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .chips input { position: absolute; opacity: 0; pointer-events: none; }
 .chips label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 .fab { display: none; }
-@media (min-width: 761px) { .sheet-wrap { align-items: center; } .sheet { border-radius: var(--r-xl); padding-bottom: 20px; } .sheet .handle { display: none; } }
+@media (min-width: 761px) { .sheet-wrap { align-items: center; } .sheet { border-radius: var(--r-xl); padding-top: 24px; padding-bottom: 20px; } .sheet .handle { display: none; } .sheet .sheet-x { top: -9px; } }
 
 /* ---------- 휴대폰 (760px 이하): 하이웍스·더존 모바일 앱처럼 ---------- */
 .tabbar { display: none; }
@@ -584,6 +591,19 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .page-head:not(:has(.tools)), .page-head:has(> .tools-link) { display: none; }
   .page-head .tools { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; }
   .page-head .tools .btn, .page-head .tools .seg button { white-space: nowrap; }
+
+  /* 화면 설명과 새로고침만 있던 줄(2027-01-01): 위 띠 오른쪽, 아바타 왼쪽에 아이콘으로 */
+  .page-head .tools > .info-btn, .mk-hr > .info-btn, .page-head .tools > :is(#cal-ref, #cc-ref, #rm-ref) { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 60px; z-index: 20; width: 44px; height: 44px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+  .page-head .tools:has(> :is(#cal-ref, #cc-ref, #rm-ref)) > .info-btn { right: 104px; }
+  .page-head .tools > .info-btn span, .mk-hr > .info-btn span { display: none; }
+  .page-head .tools > .info-btn svg.i, .mk-hr > .info-btn svg.i, .page-head .tools > :is(#cal-ref, #cc-ref, #rm-ref) svg.i { width: 20px; height: 20px; }
+  .page-head .tools:not(:has(> :not(.info-btn, #cal-ref, #cc-ref, #rm-ref, [hidden]))) { width: 0; height: 0; }
+  .page-head:not(:has(.sub, .mk-upd:not(:empty), .chip)):not(:has(.tools > :not(.info-btn, #cal-ref, #cc-ref, #rm-ref, [hidden]))) { margin: 0; }
+
+  .page-head:has(> .mk-hr > .mk-upd:empty) { height: 0; margin: 0; }
+
+  /* 아래에서 올라오는 창의 저장 줄은 밀어도 아래에 남는다 */
+  .sheet :is(.ev-actions, .cs-foot, .ac-fact, .pp-cf-act, .fl-form-act, .rm-acts, .sl-foot) { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 2; margin-bottom: calc(-20px - env(safe-area-inset-bottom)); padding-top: 12px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); background: var(--card); }
 
   /* 일정 목록: 날짜는 위 한 줄, 일정은 시간 + 제목, 버튼은 제목 아래 */
   .cal-day { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 16px; }
@@ -621,7 +641,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 
   /* 홈: 순서 재배치 (인사·D-day → 달력 → 할 일 → 브리핑 → 기록) */
   .home { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-  .page:has(#todo-fab) { padding-bottom: 96px; }
+  .page:has(#todo-fab, .fab, .mail-fab) { padding-bottom: 96px; } /* 떠 있는 단추에 마지막 줄이 가리지 않게 */
   .home > .col { display: contents; }
   .home .sec-hello { order: 0; }
   .home .sec-month { order: 1; }
@@ -738,8 +758,6 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   /* 일정 목록: 위 도구 줄은 [월간|목록 · 새로고침] / [‹ 이번 주 ›] 두 줄, 'Outlook에서 열기'는 제목 시작선에 */
   .page-head .tools:has(#cal-prev) { justify-content: flex-start; column-gap: 4px; }
   .page-head .tools:has(#cal-prev) .seg { margin-right: auto; }
-  .page-head .tools:has(#cal-prev) #cal-ref { order: 1; }
-  .page-head .tools:has(#cal-prev)::after { content: ''; order: 2; flex: 0 0 100%; }
   .page-head .tools:has(#cal-prev) #cal-prev, .page-head .tools:has(#cal-prev) #cal-today, .page-head .tools:has(#cal-prev) #cal-next { order: 3; }
   .page-head .tools:has(#cal-prev) #cal-prev { margin-left: -10px; }
   .page-head:has(#cal-prev) .sub { font-size: var(--fs-base); color: var(--text2); font-variant-numeric: tabular-nums; }

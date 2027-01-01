@@ -38,14 +38,16 @@
   #page .ipo-filter.mf-pri > .seg.mf-x button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 
   /* 접은 동안 고른 조건 칩(app.js mfPick, filt.js .ff-on) */
-  #page .mf-pick { order: 7; flex: 0 0 calc(100% + 32px); display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  #page .mf-pick { order: 5; flex: 1 1 132px; min-width: 0; display: flex; gap: 8px; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
+  #page .ipo-filter.mf-pri:has(> .mf-pick)::before { content: ''; order: 4; flex: 0 0 100%; height: 0; } /* 상태 칩과 고른 조건은 검색 아래 한 줄에 */
+  #page .ipo-filter.mf-pri:has(> .mf-pick) { row-gap: 6px; }
+  #page .mf-pick .ff-chip { flex: none; height: 36px; }
+  #page .ipo-filter.mf-pri:has(> .mf-pick) > .seg.mf-main { flex: 0 0 auto; max-width: calc(100% + 32px); margin-right: 0; padding-right: 0; }
   #page .mf-pick::-webkit-scrollbar { display: none; }
-  #page .ipo-page .ipo-filter.mf-sec.mf-closed:has(> .ff-on:not(.ff-none)) { display: flex; }
-  #page .ipo-page .ipo-filter.mf-sec.mf-closed > :not(.ff-on) { display: none; }
 
   /* 펼쳤을 때만: 정렬 상자·나머지 묶음, 이어지는 추가 필터 줄 */
   #page .ipo-page .ipo-filter.mf-pri.mf-closed > .mf-x,
-  #page .ipo-page .ipo-filter.mf-sec.mf-closed:not(:has(> .ff-on:not(.ff-none))) { display: none; }
+  #page .ipo-page .ipo-filter.mf-sec.mf-closed { display: none; }
   #page .ipo-filter.mf-pri > .mf-x { order: 6; }
   #page .ipo-filter.mf-pri > select.mf-x { flex: 1 1 calc(50% - 8px); width: 0; min-width: 0; max-width: none; height: 44px; margin: 0; }
   #page .ipo-filter.mf-pri > .seg.mf-x { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; }
@@ -55,6 +57,30 @@
   #page .ipo-filter.mf-sec .rd-finl { width: 100%; font-size: var(--fs-md); font-weight: 600; color: var(--text2); }
   #page .ipo-filter.mf-sec .seg { display: flex; flex-wrap: wrap; gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; max-width: none; }
   #page .ipo-filter.mf-sec select { width: 100%; max-width: none; height: 40px; }
+
+  /* 누르는 자리 44(2027-01-01): 보이는 크기는 두고 둘레만 넓힌다 */
+  #page .ipo-page > .ipo-top > .btn:not(.primary), #page .ipo-row .ipo-ttl { position: relative; }
+  #page .ipo-page > .ipo-top > .btn:not(.primary)::after { content: ''; position: absolute; inset: -4px 0; }
+  #page .ipo-row .ipo-ttl::after { content: ''; position: absolute; inset: -11px 0; }
+  #page .ipo-row .ipo-st { min-height: 36px; }
+  .check { position: relative; }
+  .check::before { content: ''; position: absolute; inset: -11px; }
+  #page .mk-seg button { min-height: 40px; }
+
+  /* 옆으로 미는 줄: 더 있으면 끝을 흐림(app.js segFit) */
+  #page :is(.fc-views, .va-tabs).ovf { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+
+  /* 펼친 행 투자 이력 표: 한 건씩. 시기와 라운드 한 줄, 금액, 투자자, 출처 */
+  #page .fs-scroll:has(> .tgt-rounds) { overflow: visible; }
+  #page .tgt-rounds, #page .tgt-rounds tbody { display: block; width: 100%; min-width: 0; }
+  #page .tgt-rounds thead { display: none; }
+  #page .tgt-rounds tr { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--row); }
+  #page .tgt-rounds tr:last-child { border-bottom: 0; }
+  #page .tgt-rounds td { display: block; flex: 1 1 100%; width: auto; padding: 0; border: 0; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--text2); overflow-wrap: anywhere; }
+  #page .tgt-rounds td:nth-child(1) { flex: none; color: var(--text3); font-variant-numeric: tabular-nums; }
+  #page .tgt-rounds td:nth-child(2) { flex: 1 1 0; min-width: 0; color: var(--ink); font-weight: 600; }
+  #page .tgt-rounds td:nth-child(3) { color: var(--ink); }
+  #page .tgt-rounds td:nth-child(5) { font-size: var(--fs-md); color: var(--text3); }
 
   /* 요약 줄 안 전환 묶음(팩트시트 행사·요청한 회사 등): 한 줄 전체, 글자 꺾지 않기 */
   #page .ipo-page > .ipo-top .ipo-sumrow > .seg { flex: 1 1 100%; display: flex; }

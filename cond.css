@@ -23,6 +23,7 @@
 /* 표 머리와 목록 위의 회사 수. 거르면 파란색 */
 .cd-n { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .cd-n.on { color: var(--primary); }
+.cd-top { display: none; }
 .cd-cnt { display: none; padding: 12px 24px 0; color: var(--text3); font-size: var(--fs-md); font-weight: 600; }
 
 @container (max-width: 699px) { .cd-cnt { display: block; } } /* 머리글이 없는 폭 */
@@ -70,6 +71,14 @@
   .cd-set::-webkit-scrollbar { display: none; }
   .cd-set > .cd-b, .cd-set > .cd-rst { height: 40px; }
   .cd-cnt { display: block; padding: 12px 16px 0; }
+  /* 접은 요약 줄의 단추와 수집 시각(app.js mfTop) */
+  #page .top-fold > .ipo-top { display: none; }
+  #page .top-fold .cd-cnt { display: flex; align-items: center; min-height: 44px; padding: 0 4px 0 16px; }
+  #page .top-fold .cd-top { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; min-width: 0; margin-left: 12px; font-weight: 400; }
+  .cd-top > span { min-width: 0; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cd-top .ipo-stale { color: var(--danger); }
+  .cd-top .iconbtn { flex: none; width: 40px; height: 44px; }
+  .cd-top .iconbtn svg.i { width: 18px; height: 18px; }
   .cd-wrap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: rgba(17, 24, 39, .45); overscroll-behavior: contain; }
   .cd-pan { position: static; width: 100%; max-height: 80dvh; padding: 24px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; box-shadow: none; }
   .cd-b, .cd-rst, .cd-clr { font-size: var(--fs-base); }
