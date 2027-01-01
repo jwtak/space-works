@@ -157,7 +157,7 @@ function prCount(L) {
   return { per, co };
 }
 // 위쪽 카드의 숫자: 날인이 있는 목록이면 '서류 준비'와 '인감 날인' 두 줄, 없으면 전처럼 큰 숫자 하나
-const prNums = (x, seal) => (seal ? `<div class="pr-two">${[['서류 준비', x.done, x.n], ['인감 날인', x.sd, x.sn]].map(([t, d, n]) => `<div><span>${t}</span><b>${n ? `${d}/${n}` : '–'}</b>${prBar(d, n)}</div>`).join('')}</div>`
+const prNums = (x, seal) => (seal ? `<div class="pr-two">${[['서류<i> 준비</i>', x.done, x.n], ['<i>인감 </i>날인', x.sd, x.sn]].map(([t, d, n]) => `<div><span>${t}</span><b>${n ? `${d}/${n}` : '–'}</b>${prBar(d, n)}</div>`).join('')}</div>`
   : `<div class="pr-who-n"><b>${x.done}</b> / ${x.n}${x.n && x.done === x.n ? '<span class="chip green">완료</span>' : ''}</div>${prBar(x.done, x.n)}`);
 const prBar = (done, n) => `<span class="pr-bar"><i style="width:${n ? Math.round((done / n) * 100) : 0}%"></i></span>`;
 // 항목 날짜: 누르면 고치는 버튼. 날짜가 없거나 날짜별 보기(grp, 날짜는 묶음 제목에 있음)면 '날짜' 버튼(PC는 행에 올렸을 때만)
@@ -301,14 +301,15 @@ function prXlLoad(L) {
 }
 const prStChip = (s) => (s ? `<span class="chip ${/요청|진행|대기/.test(s) ? 'line' : /완료|보유/.test(s) ? 'green' : /필요/.test(s) ? 'amber' : 'line'}">${esc(s)}</span>` : '');
 function prXlHtml() {
-  const W = [[/^no/i, 72], [/담당/, 92], [/제출 ?서류/, 210], [/준비 ?방법/, 230], [/비고/, 170], [/필요사항/, 300], [/완료/, 118], [/날인/, 200]];
+  // 열 폭(2027-01-01): 짧은 값 열은 정한 폭, 글이 긴 준비 방법과 필요사항은 남는 폭을 나눠 가짐(0). 옆으로 밀지 않고 한 화면에
+  const W = [[/^no/i, 60], [/담당/, 84], [/제출 ?서류/, 184], [/준비 ?방법/, 0], [/비고/, 140], [/필요사항/, 0], [/완료/, 104], [/날인/, 140]];
   // 보는 순서: 상태를 먼저(번호, 제출 서류, 완료 여부, 남은 날인, 필요사항), 나머지는 엑셀 순서대로 뒤에
   const O = [/^no/i, /제출 ?서류/, /완료/, /날인/, /필요사항/], rk = (n) => { const i = O.findIndex((re) => re.test(n)); return i < 0 ? 9 : i; };
   const cols = [...PX.cols].sort((a, b) => rk(a.n) - rk(b.n) || a.c - b.c);
-  const w = (n) => (W.find(([re]) => re.test(n)) || [, 140])[1], sum = cols.reduce((a, x) => a + w(x.n), 0);
-  const cell = (x, o) => (x.c === PX.cs ? prStChip(o[x.c]) : esc(o[x.c] || ''));
+  const w = (n) => (W.find(([re]) => re.test(n)) || [, 140])[1], sum = cols.reduce((a, x) => a + (w(x.n) || 190), 0);
+  const cell = (x, o) => (x.c === PX.cs ? prStChip(o[x.c]) : `<div class="pr-xc">${esc(o[x.c] || '')}</div>`);
   return PX.secs.map((s) => `<section class="card pr-sec"><div class="card-head"><h2>${esc(s.title)}</h2><span class="pr-dn">${s.rows.length}건</span></div>
-      <div class="pr-scroll"><table class="pr-x" style="min-width:${sum}px"><colgroup>${cols.map((x) => `<col style="width:${w(x.n)}px">`).join('')}</colgroup>
+      <div class="pr-scroll"><table class="pr-x pr-xl" style="min-width:${sum}px"><colgroup>${cols.map((x) => `<col${w(x.n) ? ` style="width:${w(x.n)}px"` : ''}>`).join('')}</colgroup>
         <thead><tr>${cols.map((x) => `<th>${esc(x.n)}</th>`).join('')}</tr></thead>
         <tbody>${s.rows.map((o) => `<tr>${cols.map((x) => `<td>${cell(x, o)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('')
     + (PX.etc.length ? `<section class="card pr-sec"><div class="card-head"><h2>표 아래 메모</h2></div><ul class="pr-xe">${PX.etc.map((a) => `<li>${a.map((t) => `<span>${esc(t)}</span>`).join('')}</li>`).join('')}</ul></section>` : '');
@@ -348,7 +349,7 @@ function prLeftRows(L) {
 function prLeftHtml(L) {
   const { miss, seal } = prLeftRows(L), ad = (a) => PR.d.state[a.id]?.s === 'done', asks = [...(L.asks || [])].sort((a, b) => ad(a) - ad(b));
   const card = (t, cnt, heads, rows, none) => `<section class="card pr-sec"><div class="card-head"><h2>${t}</h2><span class="pr-dn">${cnt}건</span></div>${rows.length ? `
-      <div class="pr-scroll"><table class="pr-x pr-xf pr-lf"><colgroup><col style="width:88px"><col style="width:30%"><col style="width:132px"><col><col style="width:92px"></colgroup>
+      <div class="pr-scroll"><table class="pr-x pr-xf pr-lf"><colgroup><col style="width:72px"><col style="width:30%"><col style="width:120px"><col><col style="width:80px"></colgroup>
         <thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<div class="empty">${none}</div>`}</section>`;
   const tr = (r) => `<tr><td>${prNo(r.it)}</td><td class="pr-lt">${esc(r.it.title)}</td><td>${esc(r.who || '미정')}</td><td>${esc(r.now)}</td><td>${r.btn}</td></tr>`;
   return card('아직 없는 서류', miss.length, ['번호', '서류', '담당', '지금 상태', '준비'], miss.map(tr), '모두 준비됨')
@@ -420,16 +421,20 @@ function prDraw() {
     }
     return `<section class="card pr-sec">
       <div class="card-head"><h2>${esc(sec.title)}</h2>${sec.note ? `<span class="meta">${esc(sec.note)}</span>` : ''}${sec.folder ? `<a class="btn sm act" href="${esc(prFolder(sec.folder))}">${ico('folder', 'sm')}<span>${esc(sec.folderLabel || '회사 서류 폴더')}</span></a>` : ''}</div>
-      ${two ? '<div class="pr-twh"><span>서류 준비</span><span>인감 날인</span><span>서류</span><span>담당</span></div>' : ''}<ul class="pr-co">${items.map((it) => prCoLi(L, it, me, false, two)).join('')}</ul>
+      ${two ? '<div class="pr-twh"><span><i>서류 </i>준비</span><span><i>인감 </i>날인</span><span>서류</span><span>담당</span></div>' : ''}<ul class="pr-co">${items.map((it) => prCoLi(L, it, me, false, two)).join('')}</ul>
     </section>`;
   }).join('');
   if (hide && !/class="card pr-sec/.test(secs)) secs += '<section class="card pr-sec"><div class="empty">남은 서류 없음</div></section>';
-  root.innerHTML = `<div class="page-head"><h1>${esc(L.title)}</h1>
+  const view = L.byDate && fv === 'list' ? `<div class="${L.xlsx || L.fileDir ? 'seg' : 'deal-sub'} pr-view" role="group" aria-label="보기">${[['date', '날짜별'], ['doc', '서류별']].map(([k, l]) => `<button type="button" data-view="${k}" class="${(byDay ? 'date' : 'doc') === k ? 'on' : ''}" aria-pressed="${(byDay ? 'date' : 'doc') === k}">${l}</button>`).join('')}</div>` : '';
+  // 위 한 줄(2027-01-01): 왼쪽은 보기, 오른쪽은 D-day와 도구. GP 등록 탭 바로 아래에 보기 단추가 오게
+  root.innerHTML = `<div class="pr-top">${prFvBar(L, fv)}${view}<div class="tools">
       ${L.date ? `<span class="chip ${dd < 0 ? '' : dd <= 14 ? 'red' : 'blue'}">${esc(L.event || '')} ${prMD(L.date)}${dd > 0 ? ` D-${dd}` : dd === 0 ? ' 오늘' : ''}</span>` : ''}
-      <div class="tools">${L.byDate ? `<div class="seg pr-view" role="group" aria-label="보기">${[['date', '날짜별'], ['doc', '서류별']].map(([k, l]) => `<button type="button" data-view="${k}" class="${(byDay ? 'date' : 'doc') === k ? 'on' : ''}" aria-pressed="${(byDay ? 'date' : 'doc') === k}">${l}</button>`).join('')}</div>` : ''}${fv === 'list' ? `<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>` : ''}${L.folder ? `<a class="btn sm" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
-    ${prFvBar(L, fv)}${fv === 'list' ? sum + secs : fv === 'left' ? sum + prLeftHtml(L) : prFvBody(L, fv)}
+      ${fv === 'list' ? `<button type="button" class="btn sm pr-hide" data-hide aria-pressed="${hide}">완료 숨기기</button>` : ''}${L.folder ? `<a class="btn sm" href="${esc(prFolder(L.folder))}">${ico('folder', 'sm')}<span>서류 폴더</span></a>` : ''}</div></div>
+    ${fv === 'list' ? sum + secs : fv === 'left' ? sum + prLeftHtml(L) : prFvBody(L, fv)}
     ${L.src && fv === 'list' ? `<div class="pr-src">목록 근거: ${esc(L.src)}</div>` : ''}`;
   prFvWire(root, L, fv);
+  root.querySelectorAll('.pr-top > .deal-sub').forEach(segFit);
+  root.querySelectorAll('.pr-xl tbody tr').forEach((tr) => tr.addEventListener('click', () => { if (isMobile() && !String(getSelection())) tr.classList.toggle('open'); })); // 폰: 네 줄로 줄인 칸을 눌러 모두 보기
 
   root.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { prViewSet(key, b.dataset.view); prDraw(); }));
   $('[data-hide]', root)?.addEventListener('click', () => { viewSet(`prep.hide.${key}`, !hide); prDraw(); $('[data-hide]', root)?.focus({ preventScroll: true }); });
