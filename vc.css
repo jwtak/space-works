@@ -50,6 +50,10 @@ button.vc-hr:hover { background: var(--hover); }
 .vc-bars .b:last-child i { background: var(--bar); }
 .vc-bars .b.on i { background: var(--primary); }
 #mk-host .vc-bars .v, #mk-host .vc-bars .l { font-size: var(--fs-md); }
+#mk-host .vc-bars .v, #mk-host .vc-bars .l { line-height: 20px; white-space: nowrap; text-align: center; }
+.vc-bars i { flex: none; }
+.vc-bars .b.brk { position: relative; } /* 기준이 바뀐 해: 왼쪽에 점선 */
+.vc-bars .b.brk::before { content: ''; position: absolute; left: -4px; top: 0; bottom: 20px; border-left: 1px dashed var(--text3); }
 .vc-bars .b.on .l { color: var(--ink); font-weight: 600; }
 
 /* 누적 추이 선: 축 글자 14, 오른쪽 축 칸을 '10,961억'이 들어가게 */

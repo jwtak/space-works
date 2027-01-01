@@ -167,21 +167,24 @@ const vcYoy = (cur, ly) => (ly == null || !ly ? null : ((cur - ly) / Math.abs(ly
 /* ---------- 조각 ---------- */
 // 가로 막대: items [{k, label, title, amt, cnt}]. pick이 있으면 누르면 그 항목으로 거르는 버튼
 const vcJo = (v) => (Math.abs(v) >= 10000 ? `${(v / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}조` : `${vcAmt(v)}억`); // 누적 그래프 눈금과 값(1조부터 조 단위)
-function vcHbars(items, { pick = '', on = '', empty = '조건에 맞는 투자사가 없습니다.' } = {}) {
+// 순위 번호는 num, 오른쪽 두 글자는 val(항목) => [굵은 글자, 작은 글자]로 바꿀 수 있다(lp.js 분야별)
+function vcHbars(items, { pick = '', on = '', num = !pick, val = null, empty = '조건에 맞는 투자사가 없습니다.' } = {}) {
   if (!items.length) return `<div class="empty">${empty}</div>`;
   const mx = Math.max(1e-9, ...items.map((x) => x.amt)), all = items.reduce((s, x) => s + Math.max(0, x.amt), 0);
   return `<div class="vc-hb">${items.map((x, i) => {
-    const inner = `<span class="l"${x.title ? ` title="${esc(x.title)}"` : ''}>${pick ? '' : `<em>${i + 1}</em>`}${esc(x.label)}</span><span class="bar"><i style="width:${Math.max(0, (x.amt / mx) * 100).toFixed(1)}%"></i></span><span class="v"><b>${vcAmt(x.amt)}억</b><small>${pick ? vcShare(x.amt, all) : `${x.cnt.toLocaleString('ko-KR')}건`}</small></span>`;
+    const [vb, vs] = val ? val(x) : [`${vcAmt(x.amt)}억`, pick ? vcShare(x.amt, all) : `${x.cnt.toLocaleString('ko-KR')}건`];
+    const inner = `<span class="l"${x.title ? ` title="${esc(x.title)}"` : ''}>${num ? `<em>${i + 1}</em>` : ''}${esc(x.label)}</span><span class="bar"><i style="width:${Math.max(0, (x.amt / mx) * 100).toFixed(1)}%"></i></span><span class="v"><b>${vb}</b><small>${vs}</small></span>`;
     return pick
       ? `<button type="button" class="vc-hr${on === x.k ? ' on' : ''}" data-vc-pick="${pick}" data-v="${esc(x.k)}" aria-pressed="${on === x.k}" title="${esc(`${x.title || x.label} ${vcAmt(x.amt)}억, ${x.cnt.toLocaleString('ko-KR')}건`)}">${inner}</button>`
       : `<div class="vc-hr">${inner}</div>`;
   }).join('')}</div>`;
 }
 
-// 월별 막대(market.js mk-bars 모양). rows [[라벨, 값, 고른 달?]]
-function vcBars(rows) {
-  const mx = Math.max(1e-9, ...rows.map((r) => r[1]));
-  return `<div class="mk-bars vc-bars">${rows.map(([l, v, on]) => `<div class="b${on ? ' on' : ''}" title="${esc(`${l} ${vcAmt(v)}억`)}"><span class="v">${vcAmt(v)}</span><i style="height:${Math.max(0, Math.round((v / mx) * 100))}%"></i><span class="l">${esc(l)}</span></div>`).join('')}</div>`;
+// 월별 막대(market.js mk-bars 모양). rows [[라벨, 값, 고른 달?]]. unit은 값의 단위, n은 열 수(처음 12). 높이는 값과 이름 글자 자리(52px)를 뺀 칸에서 재어 비율이 그대로 보임
+function vcBars(rows, { unit = '억', n = 0 } = {}) {
+  const mx = Math.max(1e-9, ...rows.map((r) => r[1])), two = rows.some((r) => r[0].includes(' ')); // 이름에 빈칸이 있으면 두 줄(24년 1Q), 해는 바뀔 때만
+  const nm = (l, i) => { if (!two) return esc(l); const [a, b] = l.split(' '); return `${i && rows[i - 1][0].split(' ')[0] === a ? '&nbsp;' : esc(a)}<br>${esc(b)}`; };
+  return `<div class="mk-bars vc-bars"${n ? ` style="grid-template-columns:repeat(${n}, minmax(0, 1fr))${two ? ';height:164px' : ''}"` : ''}>${rows.map(([l, v, on, brk], i) => `<div class="b${on ? ' on' : ''}${brk ? ' brk' : ''}" title="${esc(`${l} ${vcAmt(v)}${unit}`)}"><span class="v">${vcAmt(v)}</span><i style="height:calc((100% - ${two ? 72 : 52}px) * ${Math.max(0, v / mx).toFixed(3)})"></i><span class="l">${nm(l, i)}</span></div>`).join('')}</div>`;
 }
 
 /* ---------- 합계 ---------- */
