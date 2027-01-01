@@ -24,7 +24,7 @@
 .scf-line { padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
 .scf-line:hover { background: var(--hover); }
 .ipo-row.open > .scf-line { padding: 12px 11px; background: var(--primary-soft); } /* 펼친 행 상자(바깥 12 + 선 1)만큼 좌우 24에서 뺌, lp.css와 같음 */
-.ipo-row.open > .scf-line .pe-ds { background: var(--card); }
+.scf-n-kd .pe-ds { padding: 0; background: none; } /* 머리글과 시작선을 맞추려고 구분은 글자만(2027-01-01) */
 .scf-line > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .scf-line .ipo-ttl { font-size: inherit; line-height: inherit; color: var(--ink); text-align: left; }
 .scf-line:hover .ipo-ttl, .ipo-row.open > .scf-line .ipo-ttl { color: var(--primary); }
