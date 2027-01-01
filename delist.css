@@ -2,7 +2,7 @@
    표 숫자 칸은 오른쪽 정렬(사용자 지정, 신규상장 주요 손익표와 같은 예외), 머리글 글자 끝 = 값 끝. 표는 상자 안에서만 옆으로 밀리고 기업명 칸은 고정. */
 
 .dl-page { --dl-z: var(--hover); }
-.dl-neg { color: var(--danger); }
+.dl-neg { color: var(--primary); } /* 손실과 내림은 파랑 */
 .dl-ok { color: var(--primary); font-weight: 600; }
 
 /* 배지: 앵글 CB 파랑·바이아웃 보라, 상태 빨강(관리·정지·잠식)·주황(투자조합·탈락 사유)·초록(양호) */
@@ -16,7 +16,14 @@
 
 /* AI 추천 */
 .dl-ai { margin-bottom: var(--sp-4); padding: var(--sp-6) var(--pad-card); }
-.dl-ai-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.dl-ai-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; margin-bottom: 4px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.dl-ai-head .ttl { flex: none; }
+.dl-ai-head .nms { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dl-ai-head svg { flex: none; margin-left: auto; color: var(--text3); }
+.dl-ai-head[aria-expanded="true"] svg { transform: rotate(90deg); }
+.dl-ai.fold { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
+.dl-ai.fold .dl-ai-head { margin-bottom: 0; }
+.dl-pkm { margin: var(--sp-2) 0; }
 .dl-ai-head .ttl { font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 700; }
 .dl-ai-head .meta { font-size: var(--fs-md); color: var(--text3); }
 .dl-ai-head .meta.ipo-stale { color: var(--danger); }
@@ -158,7 +165,10 @@
 
 /* 폰: 넓은 표 대신 회사 카드 목록(delist.js dlRowM), AI 추천은 위아래로 쌓고 두 곳만 먼저 */
 @media (max-width: 760px) {
-  .dl-ai { margin-bottom: 0; padding: 16px; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 8px solid var(--row); }
+  .dl-ai { margin-bottom: 0; padding: 12px 16px; border-radius: 0; border-left: 0; border-right: 0; }
+  .dl-ai.fold { padding-top: 0; padding-bottom: 0; }
+  .dl-ai-head { min-height: var(--h-lg); }
+  .dl-pkm { width: 100%; height: var(--h-lg); }
   .dl-ai-head .ttl { font-size: var(--fs-xl); }
   .dl-pkb ul.th { margin: 8px 0 12px; font-size: var(--fs-base); line-height: var(--lh-base); color: var(--ink); }
   .dl-pkb ul.th li + li { margin-top: 6px; }
@@ -179,20 +189,17 @@
   .dl-tbl, .dl-tbl tbody { display: block; }
   .dl-tbl thead { display: none; }
   .dl-tbl tr { display: block; }
-  .dl-tbl tbody tr.dl-tr td.dl-mc { display: block; padding: 16px; white-space: normal; background: var(--card); }
+  .dl-tbl tbody tr.dl-tr td.dl-mc { display: block; padding: 12px 16px; white-space: normal; background: var(--card); }
   .dl-tbl tbody tr.dl-tr.open td.dl-mc { background: var(--primary-soft); }
   .dl-m1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-  .dl-m1 .dl-ttl { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+  .dl-m1 .dl-ttl { font-size: var(--fs-lg); line-height: 24px; }
   .dl-tbl .dl-m1 .dl-cd { margin-left: 0; font-size: var(--fs-md); }
-  .dl-m2 { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
-  .dl-mg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 12px; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--row); font-variant-numeric: tabular-nums; }
-  .dl-mg > div { min-width: 0; }
-  .dl-mg dt { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dl-mg dd { margin: 2px 0 0; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); white-space: nowrap; }
-  .dl-mg dd .dl-neg { color: var(--danger); }
-  .dl-mb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .dl-mb:empty { display: none; }
-  .dl-mb .dl-bdg { margin: 0; font-size: var(--fs-md); }
+  .dl-m2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+  .dl-mg { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 4px 0 0; font-size: var(--fs-md); line-height: var(--lh-md); font-variant-numeric: tabular-nums; }
+  .dl-mg > div { display: flex; gap: 4px; white-space: nowrap; }
+  .dl-mg dt { color: var(--text3); }
+  .dl-mg dd { margin: 0; color: var(--ink); }
+  .dl-m2 .dl-bdg { margin: 0; padding: 0 8px; line-height: 22px; }
 
   .dl-tbl tr.dl-xrow > td { display: block; }
   .dl-tbl tr.dl-fvtr > td { display: block; }

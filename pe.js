@@ -337,7 +337,7 @@ function peHeirRow(x) {
   const rs = x.reasons.join(', ');
   // 통과·근접 필터가 걸려 있으면 판정은 행마다 되풀이하지 않는다
   const pass = s.f === 'all' ? `<div class="ipo-sub"${!x.pass && rs ? ` title="${esc(rs)}"` : ''}>${x.pass ? '통과' : '근접'}</div>` : '';
-  const mg = peMg([['매출', f ? peEok(f.rev) : PE_NA], ['OPM', x.opm != null ? peDn(x.opm, pePct(x.opm)) : PE_NA]]);
+  const mg = tgPr([['', x.score != null ? `${peFmt(x.score, 0)}점${s.f === 'all' ? (x.pass ? ' 통과' : ' 근접') : ''}` : ''], ['매출', f ? peEok(f.rev) : ''], ['OPM', x.opm != null ? peDn(x.opm, pePct(x.opm)) : ''], ['업력', x.years != null ? `${x.years}년` : '']]);
   return `<div class="ipo-row${open ? ' open' : ''}${peDoneCls(st)}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
       <div>${x.score != null ? `${peFmt(x.score, 0)}점` : PE_NA}${pass}</div>
@@ -355,7 +355,10 @@ function peHeirRow(x) {
 const PE_DUP_HEAD = '<div class="ipo-head ipo-cols"><div>날짜</div><div>자회사</div><div class="pe-h-chip">딜 상태</div><div class="rd-c2">모회사</div><div>최근 신호</div><div class="rd-c2">최근 매출</div><div class="rd-h-st">컨택 상태</div></div>';
 
 // 신호 글 앞에 종류가 또 붙어 있으면('상장 추진 · [더벨]…') 떼고 보인다 — 종류는 날짜 칸 아래에 있다
-const peSgText = (sg) => (sg?.text ? (sg.type ? sg.text.replace(new RegExp(`^${sg.type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·:|/-]\\s*`), '') : sg.text) : '');
+const peSgRaw = (sg) => (sg?.text ? (sg.type ? sg.text.replace(new RegExp(`^${sg.type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·:|/-]\\s*`), '') : sg.text) : '');
+// 목록에 보일 신호 글: 팀 시트에서 온 것은 딜 상태 칩과 같은 말이라 비우고, 앞머리 언론사 대괄호([더벨] 등)는 뗀다. 펼친 칸 신호 표는 원문 그대로
+const peSgText = (sg) => { const t = peSgRaw(sg); return /^팀 시트 딜 상태/.test(t) ? '' : t.replace(/^(\[[^\]]{1,20}\]\s*)+(?=\S)/, ''); };
+const peSgKind = (sg) => (sg?.type === '팀 엑셀' ? '팀 리스트' : sg?.type || '');
 
 function peDupRow(x) {
   const s = peS.dup, open = s.open.has(x.id), st = peSt(x.key), sg = x.signals[0], f = x.last, p = x.parent, sgt = peSgText(sg);
@@ -364,8 +367,8 @@ function peDupRow(x) {
   const pn = p.name ? `${peNm(p.name)}${p.pct != null ? ` ${pePct(p.pct)}` : ''}` : '';
   return `<div class="ipo-row${open ? ' open' : ''}${peDoneCls(st)}" data-id="${esc(x.id)}">
     <div class="ipo-line ipo-cols">
-      <div>${peMd(x.lastDay) || PE_NA}<div class="ipo-sub">${esc(sg?.type || '')}</div></div>
-      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${peNm(x.name)}</button>${nchip}${s.team ? '' : peTeam(x)}<div class="ipo-sub pe-biz">${esc(x.biz)}</div>${pn ? `<div class="ipo-sub rd-alt">${pn}</div>` : ''}${sgt ? `<div class="pe-msig">${esc(sgt)}</div>` : ''}${pn ? peMg([['모회사', p.name ? peNm(p.name) : PE_NA], ['지분율', p.pct != null ? pePct(p.pct) : PE_NA]]) : ''}</div>
+      <div>${peMd(x.lastDay) || PE_NA}<div class="ipo-sub">${esc(peSgKind(sg))}</div></div>
+      <div class="ipo-c-name"><button type="button" class="ipo-ttl" aria-expanded="${open}">${peNm(x.name)}</button>${nchip}${s.team ? '' : peTeam(x)}<div class="ipo-sub pe-biz">${esc(x.biz)}</div>${pn ? `<div class="ipo-sub rd-alt">${pn}</div>` : ''}${sgt ? `<div class="pe-msig">${esc(sgt)}</div>` : ''}${tgPr([['', `${peMd(x.lastDay) || ''}${sg?.type ? ` ${esc(peSgKind(sg))}` : ''}`.trim()], ['모회사', pn]])}</div>
       <div class="rd-mh">${peDs(x)}</div>
       <div class="rd-mh rd-c2">${p.name ? peNm(p.name) : PE_NA}<div class="ipo-sub">${p.pct != null ? `지분 ${pePct(p.pct)}` : ''}</div></div>
       <div class="rd-mh">${sgt ? `<div class="rd-clamp">${esc(sgt)}</div>` : PE_NA}</div>
@@ -442,7 +445,7 @@ function peDupDetail(x) {
   // 신호는 최근 PE_SIG_N건만 보이고 나머지는 '나머지 n건 보기'로 펼친다(뉴스가 수십 건인 회사가 있다)
   const more = x.signals.length - PE_SIG_N;
   const sigs = x.signals.length ? `<table class="ipo-tbl pe-tbl-s"><thead><tr><th>날짜</th><th>종류</th><th>내용</th></tr></thead><tbody>${x.signals.map((s, i) => `<tr${i >= PE_SIG_N ? ' class="pe-more"' : ''}>
-    <td>${esc(s.date) || '–'}</td><td>${esc(s.type) || '–'}</td><td>${s.url ? `<a class="rd-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.text || s.type)}</a>` : esc(s.text)}</td></tr>`).join('')}</tbody></table>${more > 0 ? `<button type="button" class="btn sm pe-morebtn" data-pe-more>나머지 ${more}건 보기</button>` : ''}` : PE_NONE;
+    <td>${esc(s.date) || '–'}</td><td>${esc(peSgKind(s)) || '–'}</td><td>${s.url ? `<a class="rd-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.text || s.type)}</a>` : esc((s.text || '').replace(/^팀 시트 딜 상태\s*★?\s*/, ''))}</td></tr>`).join('')}</tbody></table>${more > 0 ? `<button type="button" class="btn sm pe-morebtn" data-pe-more>나머지 ${more}건 보기</button>` : ''}` : PE_NONE;
   const news = x.news.length ? `<table class="ipo-tbl rd-tbl-n"><thead><tr><th>날짜</th><th>기사</th><th>매체</th></tr></thead><tbody>${x.news.map((n) => `<tr>
     <td>${esc(n.date) || '–'}</td><td>${n.url ? `<a class="rd-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>` : esc(n.title)}</td><td>${esc(n.src)}</td></tr>`).join('')}</tbody></table>` : PE_NONE;
   return `<div class="ipo-detail">${peDhead(x, x.biz)}
@@ -465,12 +468,13 @@ function peSummary() {
   const done = n((x) => peSt(x.key) !== '미접촉');
   const pg = d.heir.progress;
   const parts = peS.grp === 'heir'
-    ? [pg.universe != null && pg.parsed != null ? `<span>감사보고서 ${peFmt(pg.parsed, 0)}/${peFmt(pg.universe, 0)}곳 확인</span>` : '', `<span>통과 <b>${n((x) => x.pass)}</b></span>`, `<span>근접 <b>${n((x) => !x.pass)}</b></span>`]
+    ? [`<span>통과 <b>${n((x) => x.pass)}</b></span>`, `<span>근접 <b>${n((x) => !x.pass)}</b></span>`]
     : [`<span>${it.length}곳</span>`, `<span>살아 있는 딜 <b>${n((x) => x.sg !== 'end')}</b></span>`, `<span>실제 매물 <b>${n((x) => x.sg === 'sale')}</b></span>`,
       peS.dup.big ? '' : `<span>대기업집단 제외 <b>${d.dup.items.length - all.length}</b></span>`];
   // ok로 시작하지 않는 출처만 이름으로(값은 마우스를 올리면)
   const bad = Object.entries(d.sources).filter(([, v]) => !/^ok/i.test(peStr(v))).map(([k, v]) => `<span class="ipo-stale" title="${esc(peStr(v))}">${esc(k)} 확인 필요</span>`);
-  return `${t ? `<span class="${g && Date.now() - g > 36 * 3600000 ? 'ipo-stale' : ''}">${t} 수집</span>` : ''}${parts.join('')}<span>팀 리스트 <b>${n((x) => x.team)}</b></span><span>컨택 <b>${done}</b></span>${bad.join('')}`;
+  const at = peS.grp === 'heir' && pg.universe != null && pg.parsed != null ? ` title="감사보고서 ${peFmt(pg.parsed, 0)}/${peFmt(pg.universe, 0)}곳 확인"` : '';
+  return `${t ? `<span class="${g && Date.now() - g > 36 * 3600000 ? 'ipo-stale' : ''}"${at}>${t} 수집</span>` : ''}${parts.join('')}<span>팀 리스트 <b>${n((x) => x.team)}</b></span><span>컨택 <b>${done}</b></span>${bad.join('')}`;
 }
 
 const peSeg = (attr, opts, cur, cls = 'seg') => `<div class="${cls}">${opts.map(([k, l]) => `<button type="button" data-${attr}="${esc(k)}" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k}">${esc(l)}</button>`).join('')}</div>`;

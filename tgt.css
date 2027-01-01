@@ -134,15 +134,3 @@
   .tg-wkd { padding-left: 16px; }
   .tg-wkd .btn { width: 100%; height: var(--h-lg); }
 }
-
-/* 펼친 칸 투자 라운드: 폰은 시기, 라운드, 금액 한 줄에 투자자와 출처를 아랫줄로 */
-@media (max-width: 760px) {
-  .ipo-tbl.tgt-rounds, .ipo-tbl.tgt-rounds tbody { display: block; min-width: 0; width: 100%; }
-  .ipo-tbl.tgt-rounds thead { display: none; }
-  .ipo-tbl.tgt-rounds tr { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 8px 0; border-bottom: 1px solid var(--row); }
-  .ipo-tbl.tgt-rounds tr:first-child { padding-top: 0; }
-  .ipo-tbl.tgt-rounds tr:last-child { padding-bottom: 0; border-bottom: 0; }
-  .ipo-tbl.tgt-rounds td { width: auto; padding: 0; border: 0; overflow-wrap: anywhere; }
-  .ipo-tbl.tgt-rounds td:nth-child(2), .ipo-tbl.tgt-rounds td:nth-child(3) { font-weight: 600; }
-  .ipo-tbl.tgt-rounds td:nth-child(n + 4) { flex: 1 1 100%; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-md); }
-}

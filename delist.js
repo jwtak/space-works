@@ -220,9 +220,8 @@ function dlRowM(x, i, off = false) {
   const showSb = !(dlS.good && x.pass && sb1.includes('b-ok')); // '좋은 기업만'이 켜져 있으면 '양호'는 되풀이라 뺀다
   return `<tr class="dl-tr dl-mr${open ? ' open' : ''}${off ? ' dl-fvoff' : ''}" data-id="${esc(x.code)}" data-n="${i}" tabindex="0" aria-expanded="${open}"><td class="dl-mc" colspan="${DL_COLS}">
     <div class="dl-m1"><span class="dl-ttl">${dlNm(x.name)}</span><span class="dl-cd">${esc(x.code)}</span></div>
-    ${x.stage ? `<div class="dl-m2"><span class="dl-s${x.stage}">${x.stage}단계</span><span>${esc(dlStageName(x.stage))}</span>${dlExBadge(x)}</div>` : ''}
+    <div class="dl-m2">${x.stage ? `<span class="dl-s${x.stage}">${x.stage}단계</span><span>${esc(dlStageName(x.stage))}</span>${dlExBadge(x)}` : ''}${ang}${showSb && sb !== DL_NA ? sb1 : ''}</div>
     <dl class="dl-mg">${kv('시총', dlME(x.mcap, 1))}${kv(`${dlNextY()} 부족분`, x.gapNext != null && x.gapNext > 0 ? dlME(x.gapNext, 1) : DL_NA)}${kv('PBR', x.pbr != null ? dlPbr(x.pbr) : DL_NA)}</dl>
-    <div class="dl-mb">${ang}${showSb && sb !== DL_NA ? sb1 : ''}</div>
   </td></tr>${open ? `<tr class="dl-xrow" data-x="${esc(x.code)}"><td colspan="${DL_COLS}"><div class="dl-xin">${dlDetail(x)}</div></td></tr>` : ''}`;
 }
 // 폰 정렬(표 머리글이 없으므로): 값 = 정렬 칸|작은 순
@@ -314,12 +313,16 @@ function dlPipe(x) {
 const dlKm = (s) => (s ? dlKg(String(s).split(/\s+\/\s+/).filter(Boolean).map((t) => { const m = t.match(/^(.*\S)\s+([-+]?[\d.,]+\S*)$/); return m ? [esc(m[1]), esc(m[2])] : ['', esc(t)]; })) : '');
 const dlPickBody = (k) => `<ul class="th">${k.thesis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
   + `<div class="km">${dlKm(k.km)}</div><div class="st">${esc(k.structure)}</div><div class="rk">${k.risks ? `⚠ ${esc(k.risks)}` : ''}</div>`;
+// AI 추천을 접어 둘지: 한 번 누른 뒤에는 그대로 기억(dlPicks, dlBind)
+const dlPkFold = () => viewGet('dl.pkf', dlMob()) === true;
 function dlPicks() {
   const d = dlS.data, p = d?.picks;
   if (!p || (!p.items.length && !d.hist.length)) return '';
   // 관심 없음으로 표시한 회사 카드는 맨 뒤로 보내고 흐리게
   const [pkKeep, pkSkip] = dlFv(p.items, (k) => (k.code ? `delist:${k.code}` : null)), items = [...pkKeep, ...pkSkip];
   // 회사마다 한 줄(이름, 투자 방식, 짧은 근거)만, 근거와 구조, 위험은 누르면(12/29)
+  // 폰은 표가 먼저 보이게 처음에는 접고 제목 줄에 이름만(기술성장기업 주간 추천과 같게), 펴면 세 곳과 더 보기
+  const fold = dlPkFold(), N = 3, rest = items.length - N;
   const row = (k) => {
     const x = d.byCode.get(k.code), why = k.short || (k.thesis[0] || '').replace(/^직전 추천 유지,\s*/, '');
     return accRow(`dl:${k.code || k.name}`, `<small><span class="nm">${dlNm(k.name || x?.name || k.code)}</span>${k.angle ? dlAngBadges(k.angle) : ''}</small><b>${esc(why)}</b>`,
@@ -329,8 +332,9 @@ function dlPicks() {
       <div class="h-run">${esc(dlTime(hh.at, false) || hh.at)}${hh.summary ? `<span class="h-sum">${esc(hh.summary)}</span>` : ''}</div>
       ${hh.items.map((k) => `<div class="h-pick"><div class="h-nm"><b>${dlNm(k.name)}</b>${k.code ? `<span class="cd">${esc(k.code)}</span>` : ''}${k.angle ? dlAngBadges(k.angle) : ''}</div>${k.thesis.length ? `<ul>${k.thesis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`).join('')}`).join('')}</details>` : '';
   const t = dlTime(p.at, false);
-  return `<section class="card dl-ai"><div class="dl-ai-head"><span class="ttl">AI 추천</span>${t ? `<span class="meta${p.stale ? ' ipo-stale' : ''}"${p.stale ? ' title="오늘 선정 실패, 직전 추천"' : ''}>${esc(t)}</span>` : ''}</div>
-    ${items.map(row).join('')}${p.summary ? accRow('dl:sum', `<small>총평</small><b>${esc(p.title || '이번 명단을 고른 기준')}</b>`, `<p>${esc(p.summary)}</p>`) : ''}${hist}</section>`;
+  const names = items.map((k) => dlNm(k.name || d.byCode.get(k.code)?.name || k.code)).join(', ');
+  return `<section class="card dl-ai${fold ? ' fold' : ''}"><button type="button" class="dl-ai-head" data-dl-pkf aria-expanded="${!fold}"><span class="ttl">AI 추천 ${items.length}곳</span>${fold ? `<span class="meta nms">${names}</span>` : t ? `<span class="meta${p.stale ? ' ipo-stale' : ''}"${p.stale ? ' title="오늘 선정 실패, 직전 추천"' : ''}>${esc(t)}</span>` : ''}${ico('right', 'sm')}</button>
+    ${fold ? '' : `${(dlS.pkAll ? items : items.slice(0, N)).map(row).join('')}${rest > 0 && !dlS.pkAll ? `<button type="button" class="btn sm dl-pkm" data-dl-pkall>${rest}곳${p.summary ? '과 총평' : ''} 더 보기</button>` : ''}${p.summary && (rest <= 0 || dlS.pkAll) ? accRow('dl:sum', `<small>총평</small><b>${esc(p.title || '이번 명단을 고른 기준')}</b>`, `<p>${esc(p.summary)}</p>`) : ''}${hist}`}</section>`;
 }
 
 /* ---------- 요약 줄·조건 줄 ---------- */
@@ -488,6 +492,8 @@ function dlBind(root) {
       return;
     }
     if (t.closest('#dl-xls')) { dlCsv(); return; }
+    const pf = t.closest('[data-dl-pkf], [data-dl-pkall]');
+    if (pf) { if (pf.matches('[data-dl-pkall]')) dlS.pkAll = true; else viewSet('dl.pkf', !dlPkFold()); dlDraw(); root.querySelector('[data-dl-pkf]')?.focus({ preventScroll: true }); return; }
     const pb = t.closest('[data-dl-pipe]'); if (pb) { dlPipeAdd(pb); return; }
     const go = t.closest('[data-dl-go]'); if (go) { dlGo(go.dataset.dlGo); return; }
     const th = t.closest('th[data-k]');

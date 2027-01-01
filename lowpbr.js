@@ -98,15 +98,14 @@ function lbTh(k, label, cls = '') {
 // 값 칸 여덟은 같은 폭, 회사·투자 방식·상태만 넓게(colgroup, delist.css .lb-tbl)
 const lbHead = () => `<colgroup><col class="c-no"><col class="c-nm"><col span="7"><col class="c-way"><col class="c-st"></colgroup><thead><tr>
   <th class="dl-no">번호</th>${lbTh('name', '회사', 'stick dl-nm')}${lbTh('market', '시장')}${lbTh('pbr', 'PBR')}${lbTh('mcap', '시총(억)')}${lbTh('nc', '순현금/시총')}
-  ${lbTh('opm', '영업이익률')}${lbTh('hold', '최대주주')}${lbTh('score', '점수')}${lbTh('ways', '투자 방식')}${lbTh('st', '상태')}</tr></thead>`;
+  ${lbTh('opm', '영업이익률')}${lbTh('hold', '최대주주')}${lbTh('score', '점수')}${lbTh('ways', '투자 방식', 'dl-bh')}${lbTh('st', '상태', 'dl-bh')}</tr></thead>`;
 
 function lbRowM(x, i, off) {
   const open = lbS.open.has(x.code), kv = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   return `<tr class="dl-tr dl-mr${open ? ' open' : ''}${off ? ' dl-fvoff' : ''}" data-id="${esc(x.code)}" data-n="${i}" tabindex="0" aria-expanded="${open}"><td class="dl-mc" colspan="${LB_COLS}">
-    <div class="dl-m1"><span class="dl-ttl">${dlNm(x.name)}</span><span class="dl-cd">${esc(x.code)}</span></div>
-    <div class="dl-m2"><span>${esc(x.market)}</span>${x.sector ? `<span>${esc(x.sector)}</span>` : ''}${x.score != null ? `<span>점수 ${dlFmt(x.score, 0)}</span>` : ''}</div>
+    <div class="dl-m1"><span class="dl-ttl">${dlNm(x.name)}</span><span class="dl-cd">${esc(x.code)}</span>${x.market ? `<span class="dl-cd">${esc(x.market)}</span>` : ''}</div>
+    <div class="dl-m2">${x.score != null ? `<span>점수 ${dlFmt(x.score, 0)}</span>` : ''}${lbWayB(x)}${x.status || x.krx || !x.pass ? lbStBadges(x) : ''}</div>
     <dl class="dl-mg">${kv('PBR', x.pbr != null ? dlPbr(x.pbr) : DL_NA)}${kv('시총', dlME(x.mcap, 1))}${kv('순현금/시총', lbPct(x.ncMcap))}</dl>
-    <div class="dl-mb">${lbWayB(x)}${x.status || x.krx || !x.pass ? lbStBadges(x) : ''}</div>
   </td></tr>${open ? `<tr class="dl-xrow" data-x="${esc(x.code)}"><td colspan="${LB_COLS}"><div class="dl-xin">${lbDetail(x)}</div></td></tr>` : ''}`;
 }
 const LB_MSORT = [['score|0', '점수순'], ['pbr|1', 'PBR 낮은 순'], ['nc|0', '순현금/시총 큰 순'], ['mcap|0', '시총 큰 순'], ['mcap|1', '시총 작은 순'], ['opm|0', '영업이익률 높은 순'], ['hold|0', '최대주주 지분 큰 순'], ['name|1', '이름순']];

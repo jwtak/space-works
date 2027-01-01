@@ -21,7 +21,7 @@
 .pe-mg > div { min-width: 0; }
 .pe-mg dt { font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); white-space: nowrap; }
 .pe-mg dd { margin: 2px 0 0; font-size: var(--fs-base); line-height: var(--lh-base); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ipo-line .pe-mg, .pe-msig { display: none; }
+.pe-msig { display: none; }
 /* 신호 칸: 한 줄에 하나씩 두 줄까지 */
 .pe-sigl span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 주주 상자: 표 아래 개인 합계·같은 성·모회사 */
@@ -57,7 +57,8 @@
   @container (max-width: 699px) {
     .pe-heir .ipo-cols { grid-template-columns: minmax(0, 1fr) auto; }
     .pe-page .pe-nchip { display: inline-flex; }
-    .pe-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
+    .pe-page .ipo-line .tg-pr { display: flex; }
+    .pe-page .ipo-line > div:nth-child(1) { display: none; }
     .pe-page .pe-msig { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
     .pe-page .pe-biz { display: none; }
     .pe-page .ipo-tbl.pe-tbl-s, .pe-page .ipo-tbl.pe-tbl-s tbody { display: block; }
@@ -93,8 +94,14 @@
   .pe-grp .seg::-webkit-scrollbar { display: none; }
   .pe-grp .seg button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
   .pe-page .pe-nchip { display: inline-flex; }
-  .pe-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
-  .pe-page .pe-msig { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
+  /* 한 건 = 이름(+ 컨택 상태) / 업종이나 최근 신호 한 줄 / 점수, 매출처럼 짧은 값 한 줄 */
+  .pe-page .ipo-line .tg-pr { display: flex; }
+  .pe-page .ipo-line > div:nth-child(1), .pe-page .ipo-c-name > .rd-alt { display: none; }
+  .pe-page .ipo-line > .ipo-c-name { grid-column: 1 / -1; grid-row: 1; }
+  .pe-page .ipo-line > .ipo-c-st { grid-column: 2; grid-row: 1; align-self: start; }
+  .pe-page .ipo-c-name > .ipo-ttl { max-width: calc(100% - 112px); }
+  .pe-page .ipo-c-name > .ipo-sub { max-width: calc(100% - 112px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); }
+  .pe-page .pe-msig { display: block; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
   .pe-page .ipo-c-name > .pe-biz { display: none; }
   /* 신호 표는 폰에서 내용 한 줄 + 날짜·종류 한 줄 목록으로 */
   .ipo-tbl.pe-tbl-s, .ipo-tbl.pe-tbl-s tbody { display: block; }
