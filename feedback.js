@@ -18,7 +18,7 @@ const RQ_HINT = {
 const rqS = { items: [], etag: null, at: 0, scope: 'all', showDone: false, open: null, reply: null, replyDraft: '', edit: null, editDraft: '', busy: false, loaded: false, gen: 0 };
 const rqUrl = () => `/drives/${CFG.teamDrive}/root:/${RQ_PATH.split('/').map(encodeURIComponent).join('/')}:`;
 const rqPage = () => (document.body.dataset.route || 'home');
-const RQ_MQ = '(min-width: 761px)'; // PC = 붙여 두기
+const RQ_MQ = '(min-width: 1680px)'; // 이 폭부터 본문 옆에 붙여 두기. 761～1679는 본문 위에 겹쳐 뜨는 서랍(본문 폭이 줄지 않음), 폰은 화면 전체(2027-01-01)
 const RQ_MQL = matchMedia(RQ_MQ); // 변수에 잡아 둬야 폭 변화 알림이 사라지지 않는다
 const rqWide = () => RQ_MQL.matches;
 const rqWhen = (s) => { const d = new Date(s); return isNaN(d) ? '' : `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -124,7 +124,7 @@ function rqDraw() {
   const open = list.filter((x) => x.status !== 'done'), done = list.filter((x) => x.status === 'done');
   const draft = $('#rq-t')?.value || '';
   box.innerHTML = `<div class="rq-hd"><h2>요청사항</h2>
-      <div class="rq-seg">${[['all', '전체'], ['page', CRUMB[page] || '이 화면']].map(([k, t]) => `<button type="button" data-scope="${k}" class="${rqS.scope === k ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
+      <div class="seg rq-seg">${[['all', '전체'], ['page', CRUMB[page] || '이 화면']].map(([k, t]) => `<button type="button" data-scope="${k}" class="${rqS.scope === k ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
       <button type="button" class="iconbtn rq-x" data-rqx aria-label="닫기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <form class="rq-new" id="rq-new"><textarea class="area" id="rq-t" rows="3" aria-label="요청사항" placeholder="${esc(RQ_HINT[page] || '예: 이런 기능이 있으면 좋겠습니다')}" required>${esc(draft)}</textarea>
       <div class="rq-act"><button class="btn sm primary" ${rqS.busy ? 'disabled' : ''}>등록</button></div></form>
@@ -229,7 +229,7 @@ let rqOff = null;
 function rqOpen() {
   const box = $('#req'); if (!box) return;
   if (box.hidden) { rqS.scope = 'all'; rqS.showDone = false; } // 새로 열 때만 처음 상태로
-  box.hidden = false; document.body.classList.add('req-on'); rqAlignSoon(); rqBtn(true);
+  box.hidden = false; document.body.classList.add('req-on'); rqBtn(true);
   if (rqWide()) { try { localStorage.setItem('reqDock2', '1'); } catch { /* 기억 못 해도 됨 */ } } else if (!rqOff) rqOff = pushLayer(() => { rqOff = null; rqClose(true); }, () => { rqOff = null; rqClose(true); });
   rqDraw();
   if (Date.now() - rqS.at > 20000 && !rqS.busy) rqLoad().then((ok) => { if (!ok) return; rqCount(); if (!rqDrafting()) rqDraw(); }).catch(() => {});
@@ -246,17 +246,6 @@ function rqToggle() { $('#req')?.hidden ? rqOpen() : rqClose(); }
 const rqDock = () => { try { return localStorage.getItem('reqDock2') === '1'; } catch { return false; } };
 const rqBtn = (on) => { const b = $('#req-btn'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); } };
 
-// 박스 위쪽 선을 그 화면 첫 본문 카드(공용 폴더 목록, 딜소싱 필터 카드 등)의 위쪽 선에 맞춘다
-function rqAlign() {
-  const box = $('#req'), pg = $('#page');
-  if (!box || box.hidden || !pg || !rqWide()) return;
-  const c = [...pg.querySelectorAll('.card')].find((e) => e.getClientRects().length);
-  const top = c ? Math.round(c.getBoundingClientRect().top - pg.getBoundingClientRect().top) : 78;
-  if (box.style.marginTop !== `${top}px`) box.style.marginTop = `${top}px`;
-}
-let rqAlignQ = 0;
-const rqAlignSoon = () => { cancelAnimationFrame(rqAlignQ); rqAlignQ = requestAnimationFrame(rqAlign); };
-
 // 앱 시작 후(로그인·데이터 읽은 뒤) app.js load()가 부른다
 async function rqInit() {
   const box = $('#req');
@@ -272,8 +261,8 @@ async function rqInit() {
     } else if (!box.hidden) rqClose(true);
   });
   window.addEventListener('hashchange', () => { rqS.reply = null; rqS.replyDraft = ''; rqS.edit = null; rqS.editDraft = ''; rqDraw(); });
-  new MutationObserver(rqAlignSoon).observe($('#page'), { childList: true, subtree: true }); // 화면이 그려질 때마다 위치 맞춤
-  addEventListener('resize', rqAlignSoon); rqAlignSoon();
+  // 서랍: 다른 창이 없을 때 Esc로 닫기
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !box.hidden && !rqWide() && !document.querySelector('.sheet-wrap, .cd-pan')) rqClose(); });
   setInterval(() => {
     if (document.hidden || rqS.busy || document.activeElement?.closest?.('#req')) return;
     rqLoad().then((ok) => { if (!ok) return; rqCount(); if (!rqDrafting()) rqDraw(); }).catch(() => {});

@@ -767,6 +767,8 @@ function render() {
   if (r !== 'notes') document.body.classList.remove('note-open');
   if (cur?.dirty && r !== (cur.name === TM_NAME ? 'todos' : 'notes')) flushNote(); // 업무일지·할 일 메모를 쓰다 다른 메뉴로 가도 저장
   $('#crumb').textContent = CRUMB[navR];
+  { let g = document.querySelector(`#nav a[data-r="${navR}"]`); while (g && !g.matches('.grp')) g = g.previousElementSibling || g.parentElement.closest('#nav > *'); const c = $('.crumb > span'); if (c) c.textContent = g?.textContent.trim() || '개인업무'; } // 사이드바 묶음 이름
+  if (!isMobile()) document.querySelector(`#nav a[data-r="${navR}"]`)?.scrollIntoView({ block: 'nearest' }); // 낮은 화면에서 고른 메뉴가 가려지지 않게
   document.title = r === 'home' ? 'UNIVERSE WORKS' : `${CRUMB[r]} - UNIVERSE WORKS`; // 창 이름도 화면 이름으로
   ({ home: renderHome, todos: renderTodos, calendar: renderCalendar, mail: renderMail, funds: renderDeals, news: renderDeals, deals: renderDeals, pipeline: renderDeals, industry: renderDeals, market: () => (typeof renderMarket === 'function' ? renderMarket() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), valuation: () => (typeof renderValuation === 'function' ? renderValuation() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), aftercare: () => (typeof renderAftercare === 'function' ? renderAftercare() : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), weekly: () => renderFiles(PAGE, 'weekly'), files: () => (typeof renderFiles === 'function' ? renderFiles(PAGE) : (PAGE.innerHTML = '<div class="card"><div class="empty">준비 중</div></div>')), corp: () => renderGp('corp'), fss: () => renderGp('fss'), comp: () => renderGp('comp'), seal: () => renderSeal(PAGE), room: () => (typeof renderRoom === 'function' ? renderRoom(PAGE) : renderHome()), cash: () => renderCash(PAGE), card: () => renderCard(PAGE), programs: renderPrograms, notes: renderNotes, homepage: renderHomepage, logo: renderLogo }[r] || renderHome)();
   segFit(PAGE.querySelector('.deal-seg')); // 딜소싱·시장동향 탭 줄
@@ -777,7 +779,7 @@ function render() {
 }
 /* GP 등록(12/14 사용자 "추천대로", 사이드바가 PC 화면 높이를 넘어서): 법인 설립(#corp), 금감원 면담(#fss), 컴플 및 법률(#comp)을 탭 하나로 묶음.
    주소는 그대로 살려 즐겨찾기와 알림 메일 링크가 그대로 열리고, 탭을 누르면 그 주소로 옮겨 뒤로 가기도 된다. 세 화면 모두 모든 계정에 열려 있음 */
-const GP_TABS = [['corp', '법인 설립', 'home'], ['fss', '금감원 면담', 'flag'], ['comp', '컴플 및 법률', 'alert']];
+const GP_TABS = [['corp', '법인 설립', 'home'], ['fss', '금감원 면담', 'flag'], ['comp', '컴플 및 법률', 'scale']];
 const gpLast = () => { const k = viewGet('gp.tab', 'corp'); return GP_TABS.some(([t]) => t === k) ? k : 'corp'; };
 function renderGp(k) {
   viewSet('gp.tab', k);
@@ -2313,10 +2315,10 @@ function renderPrograms() {
   PAGE.innerHTML = `
     <div class="page-head"><h1>프로그램</h1>
       <div class="tools"><button class="btn primary" id="p-new">${ico('plus', 'sm')}새 프로그램</button></div></div>
+    <div class="deal-sub" role="group" aria-label="상태">${Object.entries(groups).map(([k, [lbl, f]]) => `<button data-ptab="${k}" class="${ui.progTab === k ? 'on' : ''}">${lbl}<span class="n">${S.programs.items.filter(f).length}</span></button>`).join('')}</div>
     <div class="${sel ? 'split' : ''}"><section class="card" style="overflow:hidden">
-    <div class="tabs">${Object.entries(groups).map(([k, [lbl, f]]) => `<button data-ptab="${k}" class="${ui.progTab === k ? 'on' : ''}">${lbl}<span class="n">${S.programs.items.filter(f).length}</span></button>`).join('')}</div>
-      <table class="tbl">
-        <colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup>
+      <table class="tbl pg-tbl">
+        <colgroup><col><col class="pg-st"><col class="pg-loc"><col class="pg-md"></colgroup>
         <thead><tr><th>이름</th><th class="chip-col">상태</th><th>위치</th><th>수정</th></tr></thead>
         <tbody>${items.map((p) => `<tr class="row ${p.id === ui.progSel ? 'sel' : ''}" data-p="${p.id}">
           <td><div class="name">${esc(p.name)}</div><div class="desc">${esc(p.desc)}</div></td><td>${badge(p.status)}</td>
@@ -2357,7 +2359,7 @@ function renderPrograms() {
 function renderHomepage() {
   ui.hpView ||= viewGet('hpView', 'pc');
   PAGE.innerHTML = `<div class="page-head"><h1>홈페이지</h1><span class="hp-when" id="hp-when"></span>
-      <div class="tools"><div class="hp-seg" role="tablist">${[['pc', 'PC'], ['m', '모바일']].map(([k, t]) => `<button type="button" role="tab" data-hpv="${k}" aria-selected="${ui.hpView === k}" class="${ui.hpView === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="tools"><div class="seg hp-seg" role="tablist">${[['pc', 'PC'], ['m', '모바일']].map(([k, t]) => `<button type="button" role="tab" data-hpv="${k}" aria-selected="${ui.hpView === k}" class="${ui.hpView === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <a class="btn" href="hp/" target="_blank" rel="noopener">${ico('ext', 'sm')}새 창</a></div></div>
     <div class="card hp-card ${ui.hpView === 'm' ? 'm' : ''}">${navigator.serviceWorker?.controller ? '<iframe class="hp-frame" src="hp/" title="홈페이지 미리보기"></iframe>' : '<div class="empty">한 번 새로 고침한 뒤 다시 열어 주세요.</div>'}</div>`;
   PAGE.querySelectorAll('[data-hpv]').forEach((b) => b.addEventListener('click', () => { ui.hpView = b.dataset.hpv; viewSet('hpView', ui.hpView); renderHomepage(); }));
