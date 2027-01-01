@@ -31,7 +31,8 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
     '다음 할 일 날짜가 7일 안이거나 지난 딜은 대시보드 홈 카드에도 뜹니다.',
     '발굴, 검토 단계 딜은 하루 두 번 컨택 플랜이 자동으로 만들어집니다. 딜 화면의 컨택 플랜 묶음에 키맨, 연락 루트, 메일 초안, 전화 순서가 보입니다.',
     '단계는 목록의 단계 칸을 눌러 바꿉니다. 드롭이나 완료로 바꾼 딜은 목록에서 빠지고 위의 드롭, 완료 칸에서 볼 수 있습니다.',
-    '회사를 누르면 그 딜 화면이 브라우저 새 탭으로 열립니다. 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료가 위에서 아래로 이어집니다.',
+    '회사를 누르면 그 딜 화면이 브라우저 새 탭으로 열립니다. 진행, 팩트시트, 검토 노트, 컨택 플랜, 딜 노트, 자료가 위에서 아래로 이어집니다.',
+    '진행 중 목록은 많이 진행된 단계부터 묶여 있습니다. 회사 이름 아래 날짜는 마지막으로 기록하거나 고친 날입니다.',
     '검토 노트, 딜 노트, 자료는 공용 폴더 06. 진행중인 딜 안의 딜 폴더 하나에 모입니다.',
     '주간회의 진행중인 딜은 01. 진행중인 딜 폴더에 \'번호. 회사명(분류)\'로 있습니다. 분류는 M&A, Pre-IPO, Growth Cap 셋이고, 번호는 주간회의 순서입니다. 주간회의에 아직 없는 딜은 00. 발굴 단계 폴더에 올린 순서 번호로, 그만 본 딜은 99. DROP 폴더에 번호 없이 있습니다.',
     '딜 폴더 번호와 자리는 매주 화요일 오후 1시에 자동으로 정리됩니다.',
@@ -43,7 +44,7 @@ TAB_INFO['deals/pipeline'] = { title: '파이프라인', rows: [
   ]],
   ['그래서 할 일', [
     '소개받은 딜은 \'새 딜\'로 바로 넣습니다.',
-    '미팅·실사가 끝날 때마다 단계와 다음 할 일 날짜를 고칩니다.',
+    '미팅·실사가 끝날 때마다 단계와 다음 할 일 날짜를 고칩니다. 날짜와 할 일은 다음 연락 칸을 눌러 바로 고치고, 나머지는 딜 화면 진행 묶음의 \'정보 고치기\'에서 고칩니다.',
     '메일을 보내거나 전화한 뒤에는 목록의 컨택 칸에서 골라 주세요. 메일과 전화는 다음 연락일과 다음 할 일이 채워지고, 남긴 메모는 메모 칸에 보입니다. 다음 할 일은 딜 화면의 진행 묶음에 있습니다.',
     '\'전화할 곳\'을 누르면 전화할 회사와 번호, 찾을 부서가 한 목록으로 나옵니다.',
     '직접 만들고 싶으시면 \'프롬프트 복사\'를 눌러 Claude나 ChatGPT에 붙여 넣으세요. 회사 공용 프롬프트는 공용 폴더 05. 딜소싱의 \'컨택 플랜 프롬프트\'이고, 고치면 자동 작성에도 반영됩니다.',
@@ -68,7 +69,7 @@ const ppS = {
   cls: [...PP_TYPES, PP_NOCLS].includes(PP_VIEW.cls) ? PP_VIEW.cls : '', // 분류 칩('' = 전체)
   focus: null, field: null, ime: false, redraw: false,
   view: PP_VIEW.view === 'call' ? 'call' : 'list', // 'call' = 전화할 곳 목록
-  cp: null, cpAt: 0, cpLoading: null, cpErr: '', cpCo: {}, cpMore: new Set(), cpDraft: {}, cpBusy: new Set(), // 컨택 플랜(fs.json)
+  cp: null, cpAt: 0, cpLoading: null, cpErr: '', cpCo: {}, cpMore: new Set(), cpDraft: {}, cpBusy: new Set(), cpMail: new Set(), edit: new Set(), // 컨택 플랜(fs.json)
 };
 const ppViewSave = () => viewSet('pp', { q: ppS.q, stage: ppS.stage, sort: ppS.sort, view: ppS.view, cls: ppS.cls });
 
@@ -124,6 +125,16 @@ const ppNext = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x.next || '') ? x.next : '');
 function ppNextHTML(x, nx = ppNext(x)) {
   if (nx) { const [rel, c] = ppRel(nx); return [`<span class="pp-d">${ppMd(nx)}</span><div class="ipo-sub">${rel}</div>`, c ? ` ${c}` : '']; }
   return String(x.action || '').startsWith('멈춤') ? ['<span class="pp-d">멈춤</span>', ' none'] : [ppDash, ' none'];
+}
+// 목록과 딜 화면의 '다음 연락' 칸: 누르면 날짜와 할 일을 고치는 창(ppNextSheet). 비었으면 흐린 '날짜 정하기'
+function ppNextCell(x) {
+  const [h, c] = ppNextHTML(x), set = h !== ppDash;
+  return `<div class="pp-c-next${set ? c.replace(' none', '') : ''}"><button type="button" class="pp-nx${set ? '' : ' pp-nx0'}" data-pp-nx aria-label="${esc(x.name)} 다음 연락">${set ? h : '날짜 정하기'}</button></div>`;
+}
+// 목록 회사 칸의 마지막 기록일: 컨택 기록과 딜을 고친 날 가운데 늦은 날
+function ppLastDay(x) {
+  const d = [ppClLast(x)[0]?.d, String(x.at || '').slice(0, 10)].filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')).sort().pop();
+  return d ? `${diffDays(today(), d) < 300 ? md(d) : yymd(d)} 기록` : '';
 }
 const ppFind = (id) => ppS.items.find((x) => ppOk(x) && x.id === id);
 
@@ -324,9 +335,10 @@ function ppClLast(x) {
   return r || [null, -1];
 }
 // 목록 메모 칸에서 쓰기: 마지막 기록의 메모를 쓰거나 고친다. 기록이 없는 딜이면 오늘 '기타' 기록으로 남긴다
-function ppMemoSheet(id) {
+function ppMemoSheet(id, at) {
   const x = ppFind(id); if (!x || typeof openSheet !== 'function') return;
-  const [l, n] = ppClLast(x);
+  const [l, n] = at == null ? ppClLast(x) : [ppCl(x)[at] || null, at]; // at: 딜 화면 컨택 기록에서 고른 기록
+  if (at != null && !l) return;
   const what = l ? `${mdw(l.d)} ${PP_CL[l.k] || l.k || ''}${l.co && l.co !== x.name ? ` (${l.co})` : ''} 기록에 붙는 메모` : `오늘 기타 기록으로 남는 메모`;
   openSheet(`<h3>메모</h3><p class="pp-cf-name">${esc(x.name)}<br><span class="muted">${esc(what)}</span></p>
     <textarea class="area pp-clmemo" maxlength="300" placeholder="메모" aria-label="메모">${esc(l?.memo || '')}</textarea>
@@ -344,12 +356,28 @@ function ppMemoSheet(id) {
   }, 'pp-sheet');
 }
 
+// 다음 연락 칸에서 날짜와 할 일을 바로 고치는 창
+function ppNextSheet(id) {
+  const x = ppFind(id); if (!x || typeof openSheet !== 'function') return;
+  openSheet(`<h3>다음 연락</h3><p class="pp-cf-name">${esc(x.name)}</p>
+    <div class="pp-nxf"><div class="field"><label for="pp-nx-d">다음 연락일</label><input class="input" type="date" id="pp-nx-d" value="${ppNext(x)}"></div>
+    <div class="field"><label for="pp-nx-a">다음 할 일</label><input class="input" id="pp-nx-a" maxlength="200" autocomplete="off" value="${esc(x.action || '')}"></div></div>
+    <div class="pp-cf-act"><button type="button" class="btn grey" data-cancel>취소</button><button type="button" class="btn primary" data-ok>저장</button></div>`, (el, close) => {
+    const d = el.querySelector('#pp-nx-d'), a = el.querySelector('#pp-nx-a');
+    setTimeout(() => d.focus(), 50);
+    el.querySelector('[data-cancel]').onclick = close;
+    el.querySelector('[data-ok]').onclick = () => {
+      const v = typeof fixYmd === 'function' ? fixYmd(d.value) : d.value;
+      const p = { next: /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '', action: a.value.trim() };
+      ppSet(id, p); ppFormSync(id, p); close();
+    };
+  }, 'pp-sheet');
+}
+
 function ppLine(x) {
-  const nx = ppNext(x);
-  const [next, cls] = ppNextHTML(x, nx);
   return `<div class="pp-line pp-cols">
-    <div class="pp-c-next${cls}">${next}</div>
-    <div class="pp-c-name"><a class="ipo-ttl pp-go" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}">${esc(x.name)}</a><div class="ipo-sub">${esc(ppCls(x))}</div></div>
+    ${ppNextCell(x)}
+    <div class="pp-c-name"><a class="ipo-ttl pp-go" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}">${esc(x.name)}</a><div class="ipo-sub"><span>${esc(ppCls(x))}</span><span>${ppLastDay(x)}</span></div></div>
     <div class="pp-c-st">${ppStSel(x)}</div>
     <div class="pp-c-src">${x.src ? esc(x.src) : ppDash}${x.introducer ? `<div class="ipo-sub">${esc(x.introducer)}</div>` : ''}</div>
     <div class="pp-c-own">${x.owner ? esc(x.owner) : ppDash}</div>
@@ -365,14 +393,21 @@ function ppRow(x) {
   return `<div class="ipo-row pp-row" data-id="${esc(x.id)}">${ppLine(x)}</div>`;
 }
 
-// 진행 묶음: 딜 정보 칸(컨택 플랜은 따로 묶음)
+// 진행 묶음의 읽는 칸: 다음 할 일과 메모(날짜, 담당, 단계, 컨택은 위 카드에)
+const ppRunView = (x) => `${ppKv('다음 할 일', esc(x.action || ''))}${ppKv('메모', esc(x.note || ''))}`;
+// 진행 묶음: 읽는 칸과 '정보 고치기'로 여닫는 입력 칸. 입력 칸은 접혀 있어도 화면에 남아 저장과 맞춤(ppCommit, ppFormSync)이 그대로 돈다
 function ppRunInner(x) {
+  const open = ppS.edit.has(x.id);
+  return `<div class="pp-runv"${open ? ' hidden' : ''}>${ppRunView(x)}</div>${ppRunForm(x, open)}
+    <button type="button" class="btn sm pp-edit" data-pp-edit aria-expanded="${open}">${open ? '접기' : '정보 고치기'}</button>`;
+}
+function ppRunForm(x, open) {
   const fid = (f) => esc(`pp-${x.id}-${f}`);
   const fld = (f, label, ctl, cls = '') => `<div class="field${cls}"><label for="${fid(f)}">${label}</label>${ctl}</div>`;
   const inp = (f, max) => `<input class="input" id="${fid(f)}" data-pp-f="${f}" value="${esc(x[f] || '')}" maxlength="${max}" autocomplete="off">`;
   const sel = (f, list, blank) => `<select class="select" id="${fid(f)}" data-pp-f="${f}">${ppOpts(list, x[f], blank)}</select>`;
   ppKindsEl();
-  return `<div class="pp-form">
+  return `<div class="pp-form"${open ? '' : ' hidden'}>
       ${fld('next', '다음 연락일', `<input class="input" type="date" id="${fid('next')}" data-pp-f="next" value="${ppNext(x)}">`)}
       ${fld('action', '다음 할 일', inp('action', 200), ' w2')}
       ${fld('owner', '담당', sel('owner', ppPeople(), '선택'))}
@@ -767,7 +802,15 @@ function ppCallScript(x, c) {
 /* 그리기 */
 const ppBox = (t, body, sub = '') => `<section class="ipo-box"><div class="ipo-box-h">${t}${sub ? `<span class="muted">${sub}</span>` : ''}</div><div class="ipo-box-b">${body}</div></section>`;
 const ppKv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
-const ppTel = (t) => (t ? `<a class="ipo-tel pp-tel" href="tel:${esc(t.replace(/[^\d+]/g, ''))}">${esc(t)}</a>` : '');
+// 전화번호 칸에 설명 문장이 든 자료가 있어, 번호로 시작하는 값만 전화 링크로
+const ppTelHead = (t) => String(t || '').match(/^\s*[+(]?\d[\d\s).-]{6,}\d/)?.[0] || '';
+const ppTelNo = (t) => ppTelHead(t).replace(/[^\d+]/g, '');
+// 번호 뒤 설명은 링크 밖 회색으로. short(전화할 곳 목록)면 확인 안 된 번호라는 것만
+function ppTel(t, short) {
+  const h = ppTelHead(t); if (!h) return '';
+  const rest = String(t).slice(h.length).trim(), sub = short ? (/확인|추정/.test(rest) ? '확인 필요' : '') : rest;
+  return `<a class="ipo-tel pp-tel" href="tel:${esc(ppTelNo(t))}"${short && rest ? ` title="${esc(t)}"` : ''}>${esc(h.trim())}</a>${sub ? ` <span class="muted">${esc(sub)}</span>` : ''}`;
+}
 const ppUl = (a, tag = 'ul') => `<${tag} class="ipo-${tag}">${a.map((v) => `<li>${/^https?:\/\/\S+$/.test(v) ? `<a class="ipo-a pp-src" href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v)}</li>`).join('')}</${tag}>`;
 const PP_NONE = '<p class="ipo-p muted">없음</p>';
 const ppCpKey = (id, co) => `${id}\n${co}`;
@@ -796,20 +839,22 @@ function ppCpCompany(x, c) {
   const key = ppCpKey(x.id, c.co), mine = !!x.owner && ppMe() === x.owner, busy = ppS.cpBusy.has(key), link = ppS.cpDraft[key];
   const hint = mine ? '' : x.owner ? `담당(${esc(x.owner)})이 열면 초안을 만들 수 있습니다` : '담당을 정하면 초안을 만들 수 있습니다';
   const chk = c.chk ? `<p class="pp-cp-chk">점검 필요: ${esc(c.chk.join(', ') || '사유 없음')}</p>` : '';
-  const mail = ppBox('메일', `${chk}${ppKv('받는 사람', c.mail.to ? esc(c.mail.to) : '<span class="muted">공식 메일 확인 불가</span>')}${ppKv('제목', esc(ppSubject(c)))}
+  const sent = ppSent(x, c.co), mOpen = !sent || ppS.cpMail.has(key); // 보낸 기록(컨택 기록 '메일 보냄')이 있으면 본문은 접어 둔다
+  const mBtn = sent ? `<button type="button" class="btn sm" data-cp-mail aria-expanded="${mOpen}">${mOpen ? '접기' : '본문 보기'}</button>` : '';
+  const mail = ppBox('메일', !mOpen ? mBtn : `${chk}${ppKv('받는 사람', c.mail.to ? esc(c.mail.to) : '<span class="muted">공식 메일 확인 불가</span>')}${ppKv('제목', esc(ppSubject(c)))}
       <div class="pp-cp-mail">${esc(ppMailText(x, c))}</div>
       <div class="pp-cp-act"><button type="button" class="btn sm primary" data-cp-draft${mine && !busy ? '' : ' disabled'}>${busy ? '만드는 중…' : 'Outlook 초안 만들기'}</button>
         <button type="button" class="btn sm" data-cp-copy>본문 복사</button>${link ? `<a class="ipo-a" href="${esc(link)}" target="_blank" rel="noopener">임시 보관함에서 열기${ico('ext', 'sm')}</a>` : ''}</div>
-      ${hint ? `<p class="pp-cp-hint">${hint}</p>` : ''}`);
+      ${hint ? `<p class="pp-cp-hint">${hint}</p>` : ''}${mBtn ? `<div class="pp-cp-act">${mBtn}</div>` : ''}`, sent ? `${esc(mdw(sent.d))} 보냄` : '');
   const calls = c.calls.length ? `<ul class="pp-cp-calls">${c.calls.map((k) => `<li>
-        <div class="pp-cp-tl">${ppTel(k.tel) || '<span class="muted">번호 확인 불가</span>'}${k.when ? `<span class="chip">${esc(k.when)}</span>` : ''}</div>
+        <div class="pp-cp-tl">${ppTel(k.tel) || `<span class="muted">${esc(k.tel || '번호 확인 불가')}</span>`}${k.when ? `<span class="chip">${esc(k.when)}</span>` : ''}</div>
         ${k.ask ? `<div><span class="muted">찾을 곳</span> ${esc(k.ask)}</div>` : ''}${k.note ? `<div class="muted">${esc(k.note)}</div>` : ''}</li>`).join('')}</ul>
       <div class="pp-cp-k">통화 스크립트</div><p class="pp-cp-script">${esc(ppCallScript(x, c))}</p>` : PP_NONE;
   const logs = ppCl(x).map((l, n) => [l, n]).filter(([l]) => !l.co || l.co === c.co).reverse();
   const log = ppBox('컨택 기록', `<div class="pp-cp-logbtn">${Object.entries(PP_CL).map(([k, l]) => `<button type="button" class="btn sm" data-cp-log="${k}">${l}</button>`).join('')}</div>
       ${logs.length ? `<ul class="pp-cp-log">${logs.map(([l, n]) => `<li><span class="d">${/^\d{4}-\d{2}-\d{2}$/.test(l.d || '') ? esc(mdw(l.d)) : ''}</span><span>${esc(PP_CL[l.k] || l.k || '')}</span><span class="muted">${esc(l.by || '')}</span>
-        <input class="input pp-cp-memo" data-cp-memo="${n}" value="${esc(l.memo || '')}" placeholder="메모" maxlength="300" autocomplete="off" aria-label="기록 메모">
-        <button type="button" class="btn ghost sm pp-cp-unlog" data-cp-unlog="${n}" aria-label="이 기록 지우기">${ico('trash', 'sm')}</button></li>`).join('')}</ul>` : ''}`);
+        <button type="button" class="btn ghost sm pp-cp-unlog" data-cp-unlog="${n}" aria-label="이 기록 지우기">${ico('trash', 'sm')}</button>
+        <button type="button" class="pp-cp-memo${l.memo ? '' : ' none'}" data-cp-memo="${n}">${l.memo ? esc(l.memo) : '+ 메모 추가'}</button></li>`).join('')}</ul>` : ''}`);
   const routes = c.routes.length ? ppBox('루트 맵', `<table class="ipo-tbl pp-cp-routes"><thead><tr><th>순위</th><th>루트</th><th>대상</th><th>채널</th><th>활용 방법</th></tr></thead><tbody>${c.routes.map((r) => `<tr>
       <td class="rk">${r.rank ? `${esc(r.rank)}순위` : ''}</td><td data-k="루트">${esc(ppStr(r.kind))}</td><td data-k="대상">${esc(ppStr(r.target))}</td><td data-k="채널">${esc(ppStr(r.channel))}</td><td data-k="활용">${esc(ppStr(r.how))}</td></tr>`).join('')}</tbody></table>`, `${c.routes.length}곳`) : '';
   const more = ppS.cpMore.has(x.id);
@@ -820,7 +865,7 @@ function ppCpCompany(x, c) {
       <div class="ipo-two-col">${ppBox('접근 포인트', point || PP_NONE)}${ppBox('기존 투자자와 주소', etc || PP_NONE)}</div>
       ${c.sources.length ? ppBox('출처', ppUl(c.sources)) : ''}` : '';
   return `<div class="pp-cp-co ipo-stack" data-cp-id="${esc(x.id)}" data-cp-c="${esc(c.co)}">
-    <div class="ipo-two-col">${mail}<div class="ipo-stack">${ppBox('전화', calls)}${log}</div></div>
+    ${mOpen ? `<div class="ipo-two-col">${mail}<div class="ipo-stack">${ppBox('전화', calls)}${log}</div></div>` : `<div class="ipo-two-col"><div class="ipo-stack">${log}${mail}</div>${ppBox('전화', calls)}</div>`}
     ${routes}
     <button type="button" class="btn sm pp-cp-more" data-cp-more aria-expanded="${more}">${more ? '접기' : '자세히'}${ico('right', 'sm')}</button>
     ${detail}</div>`;
@@ -871,10 +916,9 @@ function ppCpLog(id, co, k) {
   ppSet(id, p);
   ppFormSync(id, p);
   ppCpPaint(id);
-  ppS.host?.querySelector(`.pp-cp-co[data-cp-id="${CSS.escape(id)}"] [data-cp-memo="${p.cl.length - 1}"]`)?.focus({ preventScroll: true });
   toast(`기록했습니다${p.next ? `. 다음 연락일 ${mdw(p.next)}` : p.action?.startsWith('멈춤') ? '. 연락 멈춤' : ''}`);
 }
-// 목록 칩에서 고른 기록: 기록한 뒤 메모 창(건너뛰어도 기록은 남는다)
+// 목록 칩과 딜 화면 단추에서 고른 기록: 기록한 뒤 메모 창(건너뛰어도 기록은 남는다)
 function ppClQuick(id, co, k) {
   ppCpLog(id, co, k);
   const x = ppFind(id); if (!x || typeof openSheet !== 'function') return;
@@ -888,7 +932,7 @@ function ppClQuick(id, co, k) {
     el.querySelector('[data-ok]').onclick = () => { ppCpMemo(id, n, ta.value.trim()); ppCpPaint(id); close(); };
   }, 'pp-sheet');
 }
-// 기록 메모: 칸을 벗어나거나 Enter 때 저장(목록 '컨택' 칸도 같이 바뀐다)
+// 기록 메모 저장(메모 창 ppMemoSheet, ppClQuick에서. 목록 '컨택' 칸도 같이 바뀐다)
 function ppCpMemo(id, n, v) {
   const x = ppFind(id); if (!x) return;
   const cl = ppCl(x); if (!cl[n] || String(cl[n].memo || '') === v) return;
@@ -1006,18 +1050,23 @@ function ppCallN() {
 const PP_KHEAD = `<div class="ipo-head pp-kcols"><div class="pp-k-next">다음 연락</div><div class="pp-k-name">회사</div><div class="pp-k-own">담당</div><div class="pp-k-tel">번호</div>
   <div class="pp-k-ask">누구 찾기</div><div class="pp-k-when">언제</div><div class="pp-k-last">마지막 기록</div><div class="pp-k-act"></div></div>`;
 
+// 지금 차례인 전화 한 곳: 번호가 있는 곳만 번호마다 한 번, 전화한 횟수만큼 다음 차례로. 나머지는 딜 화면 컨택 플랜에
+function ppCallNow(x, c) {
+  const seen = new Set(), no = c.calls.filter((k) => { const t = ppTelNo(k.tel); return t && !seen.has(t) && seen.add(t); }), a = no.length ? no : c.calls.slice(0, 1);
+  const done = ppCl(x).filter((l) => l.k === 'call' && (!l.co || l.co === c.co)).length;
+  return [a[Math.min(done, a.length - 1)], a.length - 1];
+}
 function ppCallRow({ x, c, last }) {
   const nx = ppNext(x);
   const [next, cls] = ppNextHTML(x, nx);
-  const col = (f) => c.calls.map((k) => `<div>${f(k) || ppDash}</div>`).join('');
-  const asks = c.calls.some((k) => k.ask), whens = c.calls.some((k) => k.when);
+  const [k, rest] = ppCallNow(x, c);
   return `<div class="pp-call pp-kcols" data-cp-id="${esc(x.id)}" data-cp-c="${esc(c.co)}">
     <div class="pp-k-next pp-c-next${cls}">${next}</div>
     <div class="pp-k-name"><a class="ipo-ttl" href="${ppSoloHref(x.id)}" target="_blank" rel="noopener">${esc(c.co)}</a>${c.co !== x.name ? `<div class="ipo-sub">${esc(x.name)}</div>` : ''}</div>
     <div class="pp-k-own${x.owner ? '' : ' none'}">${x.owner ? esc(x.owner) : ppDash}</div>
-    <div class="pp-k-tel">${col((k) => `${ppTel(k.tel)}${k.ask || k.when ? `<span class="pp-k-sub">${k.ask ? `<span>${esc(k.ask)}</span>` : ''}${k.when ? `<span class="w">${esc(k.when)}</span>` : ''}</span>` : ''}`)}</div>
-    <div class="pp-k-ask${asks ? '' : ' none'}">${col((k) => esc(k.ask))}</div>
-    <div class="pp-k-when${whens ? '' : ' none'}">${col((k) => esc(k.when))}</div>
+    <div class="pp-k-tel">${ppTel(k.tel, true) || `<span class="muted" title="${esc(k.tel || '')}">번호 없음</span>`}${rest ? `<div class="ipo-sub">외 ${rest}곳</div>` : ''}${k.ask || k.when ? `<span class="pp-k-sub">${k.ask ? `<span>${esc(k.ask)}</span>` : ''}${k.when ? `<span class="w">${esc(k.when)}</span>` : ''}</span>` : ''}</div>
+    <div class="pp-k-ask${k.ask ? '' : ' none'}">${k.ask ? esc(k.ask) : ppDash}</div>
+    <div class="pp-k-when${k.when ? '' : ' none'}">${k.when ? esc(k.when) : ppDash}</div>
     <div class="pp-k-last${last ? '' : ' none'}">${last ? `${esc(PP_CL_S[last.k] || '')} ${esc(md(last.d))}` : ppDash}</div>
     <div class="pp-k-act"><button type="button" class="btn sm" data-cp-log="call">전화함</button></div>
   </div>`;
@@ -1037,7 +1086,7 @@ function ppSummary() {
   const live = ppS.items.filter((x) => ppOk(x) && ppLive(x));
   const week = live.filter((x) => ppNext(x) && ppNext(x) >= td && ppNext(x) <= end).length;
   const over = live.filter((x) => ppNext(x) && ppNext(x) < td).length;
-  return `<span>진행 중 <b>${live.length}</b></span><span>이번 주 연락 <b>${week}</b></span><span${over ? ' class="pp-over"' : ''}>연락일 지남 <b>${over}</b></span>`;
+  return `<span>진행 중 <b>${live.length}</b></span><span>이번 주 연락 <b>${week}</b></span><span class="${over ? 'pp-over' : 'pp-zero'}">연락일 지남 <b>${over}</b></span>`;
 }
 
 function ppBody() {
@@ -1045,7 +1094,9 @@ function ppBody() {
   if (!ppS.items.some(ppOk)) return '<div class="empty">아직 등록된 딜이 없습니다.</div>';
   const list = ppList();
   if (!list.length) return '<div class="empty">조건에 맞는 딜이 없습니다.</div>';
-  return PP_HEAD + list.map(ppRow).join('');
+  if (ppS.stage !== 'live') return PP_HEAD + list.map(ppRow).join('');
+  // 진행 중은 단계별 묶음(많이 진행된 단계부터). 묶음 안은 고른 정렬 순서 그대로
+  return PP_HEAD + PP_STAGES.filter((s) => !PP_END.includes(s)).reverse().map((s) => { const a = list.filter((x) => ppStage(x) === s); return a.length ? `<div class="rd-grp pp-grp"><b>${s}</b><span>${a.length}</span></div>${a.map(ppRow).join('')}` : ''; }).join('');
 }
 
 /* 다시 그릴 때 쓰던 칸을 지키기: 포커스·커서·아직 저장 안 한 입력·늘린 메모 높이 (다른 분 변경이 합쳐져 다시 그려도 입력이 날아가지 않게)
@@ -1147,6 +1198,7 @@ function ppPaint(id) {
       ppFocusBack(row.querySelector(':scope > .pp-line'), fk);
     }
     const by = row.querySelector('.pp-by'); if (by) by.innerHTML = ppBy(x);
+    const rv = row.querySelector('.pp-runv'); if (rv) rv.innerHTML = ppRunView(x);
   }
   const s = h.querySelector('#pp-sum'); if (s) s.innerHTML = ppSummary();
   ppNavN();
@@ -1309,8 +1361,10 @@ function ppSelApply(el) {
 /* 단계를 바꿔 지금 보는 단계 칸에서 빠지는 딜은 목록에서 바로 뺀다(12/24 사용자 "드랍하면 안 보이게"). 잘못 골랐을 때 찾아가지 않게 알림에 되돌리기를 단다 */
 function ppMoved(id, was) {
   const x = ppFind(id); if (!x || ppS.solo) return;
-  const st = ppStage(x); if (st === was || (ppS.stage === 'live' ? ppLive(x) : st === ppS.stage)) return;
-  ppDraw();
+  const st = ppStage(x); if (st === was) return;
+  const stay = ppS.stage === 'live' ? ppLive(x) : st === ppS.stage;
+  ppHold(ppS.host?.querySelector('#pp-body'), stay ? id : null, ppDraw); // 단계 묶음이 바뀌면 줄 자리도 옮긴다
+  if (stay) return;
   toast(`${x.name}, ${st} 칸으로 옮겼습니다`, { action: '되돌리기', onAction: () => { ppSet(id, { stage: was }); ppDraw(); } });
 }
 function ppSelKey(ev) {
@@ -1328,11 +1382,25 @@ function ppSelKey(ev) {
   if (PP_SEL_NAV.test(ev.key) || (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey)) el.dataset.kb = '1';
 }
 
+// '정보 고치기': 입력 칸과 읽는 칸을 번갈아 보인다. 접기 전에 쓰던 칸을 저장
+function ppEditTgl(b) {
+  const row = b.closest('.pp-row'), id = row?.dataset.id; if (!id) return;
+  const open = !ppS.edit.has(id);
+  if (open) ppS.edit.add(id); else { ppFlush(); ppS.edit.delete(id); }
+  row.querySelector('.pp-form').hidden = !open; row.querySelector('.pp-runv').hidden = open;
+  b.textContent = open ? '접기' : '정보 고치기'; b.setAttribute('aria-expanded', String(open));
+  if (open) row.querySelector('.pp-form .input')?.focus({ preventScroll: true });
+}
+
 function ppBind(root) {
   root.addEventListener('click', (ev) => {
     const t = ev.target;
     const mb = t.closest('[data-pp-memo]');
     if (mb) { const id = mb.closest('.pp-row')?.dataset.id; if (id) ppMemoSheet(id); return; }
+    const nb = t.closest('[data-pp-nx]');
+    if (nb) { const id = nb.closest('.pp-row')?.dataset.id; if (id) ppNextSheet(id); return; }
+    const eb = t.closest('[data-pp-edit]');
+    if (eb) { ppEditTgl(eb); return; }
     const fs = t.closest('[data-pp-stage]');
     if (fs) { ppS.stage = fs.dataset.ppStage; ppDraw(); return; }
     const fc = t.closest('[data-pp-cls]');
@@ -1343,7 +1411,10 @@ function ppBind(root) {
     // 컨택 플랜 칸·전화할 곳 줄: 딜 id는 [data-cp-id], 회사는 [data-cp-c]
     const cw = t.closest('[data-cp-c]'), cpId = cw?.dataset.cpId || t.closest('[data-cp]')?.dataset.cp;
     const lg = t.closest('[data-cp-log]');
-    if (lg && cw) { ppCpLog(cw.dataset.cpId, cw.dataset.cpC, lg.dataset.cpLog); return; }
+    if (lg && cw) { (ppS.solo ? ppClQuick : ppCpLog)(cw.dataset.cpId, cw.dataset.cpC, lg.dataset.cpLog); return; }
+    const me = t.closest('[data-cp-memo]');
+    if (me && cw) { ppMemoSheet(cw.dataset.cpId, Number(me.dataset.cpMemo)); return; }
+    if (t.closest('[data-cp-mail]') && cw) { const k = ppCpKey(cw.dataset.cpId, cw.dataset.cpC); if (!ppS.cpMail.delete(k)) ppS.cpMail.add(k); ppCpPaint(cw.dataset.cpId); return; }
     const ul = t.closest('[data-cp-unlog]');
     if (ul && cw) { ppAskUnlog(cw.dataset.cpId, Number(ul.dataset.cpUnlog)); return; }
     if (t.closest('[data-cp-draft]') && cw) { ppCpDraft(cw.dataset.cpId, cw.dataset.cpC); return; }
@@ -1385,7 +1456,6 @@ function ppBind(root) {
   root.addEventListener('change', (ev) => {
     const el = ev.target;
     if (el.id === 'pp-sort') { ppS.sort = el.value; ppDraw(); return; }
-    if (el.matches('[data-cp-memo]')) { const w = el.closest('[data-cp-c]'); if (w) ppCpMemo(w.dataset.cpId, Number(el.dataset.cpMemo), el.value.trim()); return; }
     if (el.matches(PP_SEL)) { if (el.dataset.kb) el.dataset.pend = '1'; else ppSelApply(el); return; }
     if (!el.matches('[data-pp-f]') || ppDrawing) return;
     if (el.type === 'date') ppDateLater(el); else ppCommit(el);
@@ -1476,17 +1546,16 @@ document.addEventListener('click', (ev) => {
    팩트시트 단독 화면(facts.js renderFactsSolo)과 같은 틀: 사이드바·위 띠 없이(app.js body.fs-solo-on), 탭 없이 묶음을 다 펼치고 PC는 왼쪽 목차, 폰은 위 가로 칩.
    예전 펼친 행의 진행, 컨택 플랜, 팩트시트, 검토 노트, 딜 노트, 자료 탭을 묶음으로. 고치는 칸과 저장은 목록과 같은 함수(ppBind, ppCommit, ppSet)를 쓰려고
    전체를 .pp-row[data-id] 하나로 감싸고, 머리 줄은 .pp-line(ppPaint가 ppSoloLine으로 바꿔 그림), 컨택 칩은 그 바로 아래 .pp-c-cl(ppCpPaint) */
-const PP_SECS = [['run', '진행'], ['cp', '컨택 플랜'], ['fs', '팩트시트'], ['note', '검토 노트'], ['dn', '딜 노트'], ['files', '자료']];
+const PP_SECS = [['run', '진행'], ['fs', '팩트시트'], ['note', '검토 노트'], ['cp', '컨택 플랜'], ['dn', '딜 노트'], ['files', '자료']]; // 팩트시트는 검토 노트 앞(11/16 사용자), 컨택 플랜은 그 뒤(2027-01-01)
 const ppSoloFs = (x) => { const k = ppFsKey(x); return typeof fqState === 'function' && typeof fqS === 'object' && fqS.at && fqState(k).fs ? `#facts/${encodeURIComponent(k)}` : ''; };
 function ppSoloLine(x) {
-  const tab = ppTabOf(x.ref), fs = ppSoloFs(x), nx = ppNext(x);
-  const [next, cls] = ppNextHTML(x, nx);
+  const tab = ppTabOf(x.ref), fs = ppSoloFs(x);
   const sub = [ppCls(x), x.kind, [x.src, x.introducer].filter(Boolean).join(' ')].filter(Boolean);
   return `<div class="pp-line pp-sline">
     <div class="pp-s-t"><h1>${esc(x.name)}</h1>${sub.length ? `<p class="fs-sh-sub">${esc(sub.join(', '))}</p>` : ''}<p class="fs-sh-meta"><span class="pp-by">${ppBy(x)}</span></p></div>
-    <div class="pp-s-acts"><a class="ipo-a" href="${PP_HASH}">파이프라인 목록</a>${tab ? `<a class="ipo-a" href="${tab[0]}" data-pp-tab="${esc(x.ref)}">${tab[1]}에서 보기${ico('right', 'sm')}</a>` : ''}${fs ? `<a class="btn" href="${fs}" target="_blank" rel="noopener">팩트시트 보기</a>` : ''}</div>
+    <div class="pp-s-acts"><a class="ipo-a pp-tolist" href="${PP_HASH}">파이프라인 목록</a>${tab ? `<a class="ipo-a" href="${tab[0]}" data-pp-tab="${esc(x.ref)}">${tab[1]}에서 보기${ico('right', 'sm')}</a>` : ''}${fs ? `<a class="btn" href="${fs}" target="_blank" rel="noopener">팩트시트 보기</a>` : ''}</div>
     <div class="pp-c-st">${ppStSel(x)}</div>
-    <div class="pp-c-next${cls}">${next}</div>
+    ${ppNextCell(x)}
     <div class="pp-c-own">${x.owner ? esc(x.owner) : ppDash}</div>
     ${ppClCell(x)}
     ${ppMemoCell(x)}
@@ -1506,9 +1575,10 @@ function ppSoloHtml(x) {
   const secs = SECS.map(([k, t]) => `<section class="fs-sec pp-ssec" id="fs-sec-${k}" data-sec="${k}"><h2>${t}${n(k)}</h2>
     <div class="pp-sbox"${['note', 'dn', 'files'].includes(k) ? ` data-pp-sbody="${k}"` : ''}${k === 'note' ? ` data-pp-dbody="${esc(x.id)}"` : ''}>${k === 'pco' ? pcoHtml(pcoFor(x.name)) : ppDtInner(x, k)}</div></section>`).join('');
   return `<div class="pp-row pp-srow" data-id="${esc(x.id)}">${ppSoloLine(x)}
-    <div class="fs-solo-grid"><nav class="fs-toc" aria-label="목차">${SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav>
+    <div class="fs-solo-grid"><div class="pp-bar"><a class="pp-back" href="${PP_HASH}" aria-label="파이프라인 목록">${ico('left')}</a><nav class="fs-toc" aria-label="목차">${SECS.map(([k, t], i) => `<button type="button" data-fs-toc="${k}" class="${i ? '' : 'on'}" aria-current="${!i}">${t}</button>`).join('')}</nav></div>
       <div class="fs-secs">${secs}<div class="pp-dfoot"><button type="button" class="btn ghost sm pp-del" data-pp-del>${ico('trash', 'sm')}삭제</button></div></div></div></div>`;
 }
+// 목차에서 고른 묶음으로 이동. 지금 보는 묶음 표시는 facts.js fsSoloToc
 function ppSoloGo(k, smooth) {
   ppS.host?.querySelector(`#fs-sec-${CSS.escape(k)}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
 }

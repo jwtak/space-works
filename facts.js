@@ -33,10 +33,10 @@ TAB_INFO['deals/facts'] = { title: '팩트시트', asof: '딜소싱 각 화면�
   ['어떻게 보나', [
     '기본은 최신 요청순입니다. 요청 칸에 요청한 사람과 날짜가 나오고, 엑스포 목록 회사는 목록 작성일(2026-11-06)로 뒤에 옵니다. 파이프라인에 올린 딜은 자동으로 요청되어 \'파이프라인 자동\'으로 나옵니다.',
     '테마는 직접 요청(사람이 요청한 회사), K-Beauty(엑스포 목록), 방산·항공우주, 보안입니다. 산업 리서치의 주목 기업은 요청자 \'산업 리서치 자동\'으로 팩트시트가 요청됩니다. 투자 라운드에서 방산·항공우주로 분류된 회사는 새로 걸릴 때마다 요청자 \'방산 테마 자동\'으로 팩트시트가 요청됩니다.',
-    '줄 오른쪽 별은 관심 표시입니다. 별 옆 \'관심 없음\'을 누르면 내 화면에서만 목록 맨 아래 접힌 묶음으로 내려가고, 딜소싱 탭에서 같은 회사에 누른 표시도 그대로 보입니다.',
+    '줄 오른쪽 별은 관심 표시입니다. 별 옆 \'관심 없음\'(폰에서는 팩트시트 화면 위 \'더 보기\' 안)을 누르면 내 화면에서만 목록 맨 아래 접힌 묶음으로 내려가고, 딜소싱 탭에서 같은 회사에 누른 표시도 그대로 보입니다.',
     '조건은 테마, 최근 매출, 영업이익(금액 또는 이익률), 매출 성장(최근 2년 연평균), 투자 단계, 요청자이고 함께 걸립니다. 매출이나 이익 조건을 걸면 값이 없는 회사는 빠지고, 추가 조건의 값 없는 회사 포함을 켜면 남습니다. 매출은 가장 최근 연간 실적이고, 2025년이 아니면 연도를 같이 적었습니다.',
     '회사를 누르면 그 회사 팩트시트가 브라우저 새 탭으로 열리고, 첫 칸에 이전 투자유치 히스토리(VC·PE·정책금융·메자닌)와 컨택 방법이 나옵니다. 이어서 개요·사업·브랜드·제품·재무·주주·투자 판단 칸이 있습니다.',
-    '목록의 \'현재 투자 단계\'는 지금 지분·투자 상태이고, \'누적 투자\'는 외부 투자자가 신주·메자닌(RCPS·CB·BW)으로 넣은 돈의 합입니다. 창업자·가족 증자, 구주 거래, 경영권 인수 대금은 더하지 않고 단계에 적었습니다.',
+    '목록의 \'현재 투자 단계\'는 지금 지분·투자 상태이고, \'누적 투자\'는 외부 투자자가 신주·메자닌(RCPS·CB·BW)으로 넣은 돈의 합입니다. 창업자·가족 증자, 구주 거래, 경영권 인수 대금은 더하지 않고 단계에 적었습니다. 목록의 업종과 투자 단계는 줄인 값이고 전체 글과 출처는 팩트시트에 있습니다.',
     '요청한 회사는 매일 11:00·16:00에 처리되고, 처리 전에는 투자 단계 칸에 처리 시각이 나옵니다. 팩트시트를 열면 원래 화면으로 가는 링크와 다시 요청 단추가 있습니다.',
     '회사 이름 옆 \'PDF n\'은 회사 홈페이지에서 받은 회사소개서·브로슈어·카탈로그가 있다는 표시이고, 팩트시트의 \'투자유치·컨택\' 칸에서 엽니다. 엑스포 목록 40곳의 회사별 엑셀은 팀 파일함 05. 딜소싱/02. 행사·IR/01. K-Beauty Expo 2026에 있습니다.',
     '재무는 DART 감사보고서, 사람인(NICE), IR 값이고 단위는 억원입니다. \'확인 필요\'는 공개 자료로 확인하지 못한 칸입니다.',
@@ -248,6 +248,35 @@ function fsListItems() {
   return a.sort(by);
 }
 
+/* 목록용 짧은 값(2027-01-01 화면 점검): 원문 자료는 그대로 두고 그릴 때만 줄인다. 원문은 칸의 title과 한 회사 화면에 */
+// 대괄호 출처를 떼고, 괄호 밖 쉼표와 가운뎃점에서 나눈 구절
+function fsParts(s) {
+  const out = ['']; let d = 0;
+  String(s || '').replace(/\s*\[[^[\]]*\]/g, '').split(/(, | · |; |[()])/).forEach((p) => {
+    if (p === '(') d++; else if (p === ')') d = Math.max(0, d - 1);
+    if (!d && /^(, | · |; )$/.test(p)) out.push(''); else out[out.length - 1] += p;
+  });
+  return out.map((p) => p.trim()).filter(Boolean);
+}
+// 업종: 맨 앞 큰 분류('뷰티·헬스 · …')와 괄호 설명을 뗀 주력 사업
+function fsBizShort(s) {
+  const t = String(s || '').replace(/\s*\[[^[\]]*\]/g, '').trim(), i = t.indexOf(' · ');
+  const h = i > 0 && i <= 14 && !/[()]/.test(t.slice(0, i)) && t.length - i > 8 ? t.slice(i + 3) : t;
+  return h.replace(/\s*\([^()]*\)/g, '').replace(/\s{2,}/g, ' ').trim() || t;
+}
+// 투자 단계: 단계 낱말이 있는 앞 구절(짧으면 다음 구절까지), 괄호 안 날짜, 그 구절이 확인 안 된 것인지
+const FS_STG_RE = /IPO|시리즈|Series|Pre-|시드|브릿지|예심|상장|공모|투자|유치|오너|창업자|인수|매각|전환사채|CB|RCPS|스팩|자회사|계열/i;
+const FS_UNSURE = /확인 (필요|안 됨|못 함)|확인하지 못|미확인|미상/;
+function fsStageShort(s) {
+  const ps = fsParts(s), use = ps.filter((p) => !/^비상장$/.test(p)), i = Math.max(0, use.findIndex((p) => FS_STG_RE.test(p)));
+  const bare = (p) => p.replace(/\s*\([^()]*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+  const a = use[i] || ps[0] || '', b = use[i + 1] || '', two = b && bare(a).length + bare(b).length <= 20 && !FS_UNSURE.test(b), src = two ? `${a}, ${b}` : a;
+  const when = (two ? '' : (a.match(/\(([^()]*)\)/)?.[1] || '').match(/(?:19|20)\d{2}(?:[.-]\d{1,2})?/)?.[0]) || '';
+  const t = two ? `${bare(a)}, ${bare(b)}` : bare(a);
+  return { t, when: t.includes(when) ? '' : when, unsure: FS_UNSURE.test(src) && !FS_UNSURE.test(t) };
+}
+// 목록 투자 단계 칸: 짧은 값, 옅은 시점, 확인 안 된 것은 회색 '확인 필요'
+const fsStageHtml = (x) => { const s = fsStageShort(x.stage), t = esc(s.t).replace(FS_NA_RE, (m) => `<span class="fs-na">${m}</span>`); return `${t}${s.when ? ` <span class="fs-na">${esc(s.when)}</span>` : ''}${s.unsure ? ' <span class="fs-na">확인 필요</span>' : ''}`; };
 // 요청한 회사의 처리 상태(투자 단계 칸 아래 줄)
 const fsReqState = (st) => (!st ? '' : st.failed ? '<span class="fq-bad">만들지 못함</span>' : st.wait ? `<span class="fq-wait">${fqNext()} 처리</span>` : '');
 // 한 회사 단독 화면 주소(새 탭, renderFactsSolo). 2026-12-04 사용자 "기업 누르면 새 창", 목록 안 펼침은 없앰
@@ -255,17 +284,17 @@ const fsSoloHref = (x) => `#facts/${encodeURIComponent(x.key)}`;
 function fsRow(x, i) {
   const sec = x.overview?.['산업군 / 섹터'] || x.biz || x.src || '';
   const fy = x.fy && x.fy !== '2025' && x.r25 != null ? x.fy : '', stt = x.kind === 'req' ? fsReqState(x.st) : '';
-  const day = x.at ? yymd(x.at.slice(0, 10)) : '';
+  const day = x.at ? yymd(x.at.slice(0, 10)) : '', stg = x.stage ? fsStageHtml(x) : '', plain = fsNoSrc(x.stage);
   return `<div class="ipo-row" data-fs="${esc(x.key)}">
     <div class="ipo-line fs-cols">
       <div class="fs-c-no">${i + 1}</div>
-      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="${fsSoloHref(x)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.ir.some((d) => d.file || d.url) ? `<span class="chip line fs-ir" title="IR·회사 자료 ${x.ir.length}건(팩트시트 투자유치·컨택 칸에 있음)">PDF ${x.ir.length}</span>` : ''}</div><div class="ipo-sub">${esc(sec)}</div>
-        <dl class="fs-mg"><div><dt>${fy ? `${fy} ` : ''}매출</dt><dd>${fsEok(x.r25)}</dd></div><div><dt>요청${day ? ` ${esc(day)}` : ''}</dt><dd>${esc(x.by || '–')}</dd></div></dl></div>
+      <div class="fs-c-name"><div class="fs-name-l"><a class="ipo-ttl fs-go" href="${fsSoloHref(x)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.ir.some((d) => d.file || d.url) ? `<span class="chip line fs-ir" title="IR·회사 자료 ${x.ir.length}건(팩트시트 투자유치·컨택 칸에 있음)">PDF ${x.ir.length}</span>` : ''}</div><div class="ipo-sub" title="${esc(fsNoSrc(sec))}">${esc(fsBizShort(sec))}</div>
+        <div class="fs-mg"><span class="r">${fy ? `${fy}년 ` : ''}매출 <b>${fsEok(x.r25)}</b></span><span class="s">${stg || stt || ''}</span></div></div>
       <div class="fs-c-by">${esc(x.by || '–')}<div class="ipo-sub">${esc(day)}</div></div>
-      <div class="fs-c-rev">${fsEok(x.r25)}${x.r25 != null || x.o25 != null ? `<div class="ipo-sub">${fy ? `${fy}년 ` : ''}영업이익 ${fsEok(x.o25)}</div>` : ''}</div>
+      <div class="fs-c-rev"><span class="fs-rv">${fsEok(x.r25)}${fy ? ` <span class="fs-na">${fy}년</span>` : ''}</span>${x.r25 != null || x.o25 != null ? `<div class="ipo-sub">영업이익 ${fsEok(Math.abs(x.o25) >= 100 ? Math.round(x.o25) : x.o25)}</div>` : ''}</div>
       <div class="fs-c-opm">${fsOpm(x)}</div>
       <div class="fs-c-grow"><span class="${x.cagr > 0 ? 'fs-up' : x.cagr < 0 ? 'fs-dn' : ''}">${fsPct(x.cagr, true)}</span></div>
-      <div class="fs-c-stage${x.rounds.length ? ' has' : ''}">${x.stage ? fsT(x.stage) : stt ? '' : '<span class="muted">–</span>'}${stt ? `<div class="ipo-sub">${stt}</div>` : ''}</div>
+      <div class="fs-c-stage${x.rounds.length ? ' has' : ''}">${stg ? `<div class="fs-stg" title="${esc(plain)}">${stg}</div>` : stt ? '' : '<span class="muted">–</span>'}${stt ? `<div class="ipo-sub">${stt}</div>` : ''}</div>
       <div class="fs-c-total">${fsTotal(x.total)}</div>
       <div class="fs-c-chev">${fsStar(x)}<span class="ipo-chev" aria-hidden="true">${ico('right', 'sm')}</span></div>
     </div></div>`;
@@ -530,7 +559,7 @@ const fsThemes = (a) => {
   return [...m].sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0], 'ko'));
 };
 function fsSummary() {
-  const a = fsAll(); if (!a.length) return '';
+  const all = fsAll(), a = typeof fvSplit === 'function' ? fvSplit(all, (x) => fsRefs(x).find((r) => fvSkip(r)) || fsRef(x))[0] : all; if (!a.length) return ''; // 관심 없음을 뺀 수: 목록 머리글과 같은 기준
   const wait = a.filter((x) => x.kind === 'req' && x.st?.wait && !x.st.failed).length;
   return `<span><b>${a.length.toLocaleString('ko-KR')}</b>곳</span>${wait ? `<span>처리 대기 <b>${wait}</b></span>` : ''}`;
 }
@@ -668,15 +697,15 @@ function fsSoloKpis(x) {
   const top = x.top && x.top.name && !fsIsNA(x.top.name) ? x.top : null;
   const c = [
     x.r25 != null && [`${x.fy ? `${x.fy}년 ` : ''}매출`, fsEok(x.r25)],
-    x.o25 != null && ['영업이익', fsEok(x.o25), x.o25 < 0 ? '영업이익률 적자' : x.opm != null ? `영업이익률 ${fsPct(x.opm)}` : '', x.o25 < 0 ? 'neg' : ''],
+    x.o25 != null && ['영업이익', fsEok(x.o25), x.o25 < 0 ? '적자' : x.opm != null ? `이익률 ${fsPct(x.opm)}` : '', x.o25 < 0 ? 'neg' : ''],
     x.cagr != null && ['매출 성장', fsPct(x.cagr, true), '연평균', x.cagr < 0 ? 'neg' : ''],
-    x.stage && !fsIsNA(x.stage) && ['투자 단계', fsNoSrc(x.stage), '', 'txt'],
+    x.stage && !fsIsNA(x.stage) && ['투자 단계', fsStageShort(x.stage).t, '', 'txt'],
     x.total != null && ['누적 투자', fsTotal(x.total)],
     top && ['최대주주', fsNoSrc(top.name), fsIsNA(top.pct) ? '' : fsNoSrc(top.pct), 'txt'],
     emp && ['임직원', `${emp[1]}명`],
     est && ['설립', `${est[0]}년`, '', 'est'],
   ].filter(Boolean);
-  const odd = est && c.length % 2 ? ' odd' : ''; // 폰 2열: 설립 카드를 빼면 짝수가 될 때만 뺌(12/04 사용자)
+  const odd = est && c.length % 3 === 1 ? ' odd' : ''; // 폰 3열: 설립 카드를 빼면 줄이 꽉 찰 때만 뺌(12/04 사용자, 2027-01-01 두 열에서 세 열로)
   return c.length ? `<div class="fs-kpis${odd}">${c.map(([k, v, s, cls]) => `<div class="fs-kpi${cls ? ` ${cls}` : ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`).join('')}</div>` : '';
 }
 // 개요 묶음(손익은 재무·주주 묶음에만)

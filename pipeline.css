@@ -38,15 +38,20 @@
   .pp-filter .pp-cls::-webkit-scrollbar { display: none; }
 }
 
-/* 목록: 다음 연락·펼침 표시만 고정. 글이 긴 출처·메모는 넓게, 담당은 좁게, 회사·단계·컨택은 같은 폭(12/08 가독성 점검: 출처가 말줄임되고 담당 칸이 비어 보였음).
+/* 목록: 다음 연락, 단계, 담당, 컨택은 내용 폭으로 고정하고 글이 긴 회사, 출처, 메모가 나눠 씀(2027-01-01: 좁을 때 컨택 칩이 메모 글자를 덮었음).
    펼친 행 머리 글자 시작선은 목록과 같게(12 + 1 + 11 = 24) */
-.pp-cols { display: grid; grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.4fr) 16px; gap: 16px; padding: 0 24px; }
+.pp-cols { display: grid; grid-template-columns: 88px minmax(0, 1.3fr) 84px minmax(0, 1.4fr) 56px 132px minmax(0, 1.3fr) 16px; gap: 16px; padding: 0 24px; }
 .ipo-head.pp-cols { display: grid; } /* ipo.css 폰 규칙(.ipo-head 숨김)보다 앞서게 — 숨기는 건 아래 카드 폭 규칙만 */
 .pp-line { align-items: start; padding-top: var(--pad-td); padding-bottom: var(--pad-td); cursor: pointer; font-size: var(--fs-td); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
 .pp-line:hover { background: var(--hover); }
 .pp-line:hover .ipo-ttl { color: var(--primary); }
 .ipo-head .pp-c-st, .ipo-head .pp-c-cl { padding-left: 10px; } /* 칩 안 글자 시작선(칩 좌우 10). 컨택 칩도 같게(12/08) */
 .pp-c-name { min-width: 0; }
+.pp-c-name .ipo-sub > span + span:not(:empty) { margin-left: 8px; }
+.pp-nx { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pp-nx0 { color: var(--text3); }
+.pp-nx:hover .pp-d, .pp-nx0:hover { color: var(--primary); }
+.pp-nx:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .pp-c-next { white-space: nowrap; }
 .pp-c-next.over .pp-d, .pp-c-next.today .pp-d { font-weight: 600; }
 .pp-c-next.over .pp-d, .pp-c-next.over .ipo-sub { color: var(--danger); }
@@ -67,41 +72,55 @@
 .ipo-st.pp-drop { background: var(--card); color: var(--text3); box-shadow: inset 0 0 0 1px var(--line); }
 
 @container pp (max-width: 879.98px) {
-  .pp-cols { grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.4fr) 16px; }
+  .pp-cols { grid-template-columns: 88px minmax(0, 1.5fr) 84px 56px 132px minmax(0, 1fr) 16px; }
   .pp-cols > .pp-c-src { display: none; }
 }
 @container pp (max-width: 699.98px) {
-  .pp-cols { grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 16px; }
+  .pp-cols { grid-template-columns: 88px minmax(0, 1.5fr) 84px 132px minmax(0, 1fr) 16px; }
   .pp-cols > .pp-c-own { display: none; }
 }
-/* 아주 좁으면(폰) 한 행 = 회사·단계 / 다음 연락 / 다음 할 일 */
-@container pp (max-width: 559.98px) {
+/* 좁으면(폰) 한 행 = 회사와 단계 / 다음 연락, 컨택, 메모 추가 / 메모(있을 때만). 메모가 없으면 두 줄 64px */
+@container pp (max-width: 639.98px) {
   .pp-card .ipo-head { display: none; }
-  .pp-cols { grid-template-columns: minmax(0, 1fr) auto 16px; grid-template-areas: "name st chev" "next next next" "cl cl cl" "memo memo memo"; gap: 4px 8px; }
-  .pp-cols > .pp-c-cl { grid-area: cl; display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
-  .pp-cols > .pp-c-cl::before { content: '컨택'; color: var(--text3); }
-  .pp-cols > .pp-c-name { grid-area: name; display: flex; align-items: baseline; gap: 6px; }
+  .pp-cols { grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto 16px; gap: 4px 12px; }
+  .pp-cols > .pp-c-src, .pp-cols > .pp-c-own { display: none; }
+  .pp-cols > .pp-c-cl { grid-area: 2 / 2 / auto / span 3; font-size: var(--fs-md); line-height: 20px; }
+  .pp-cols:has(.pp-memo-add) > .pp-c-cl { grid-column: 2; }
+  .pp-cols > .pp-c-name { grid-area: 1 / 1 / auto / span 3; display: flex; align-items: baseline; gap: 8px; }
   .pp-c-name .ipo-ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pp-c-name .ipo-sub { flex: none; margin-top: 0; }
-  .pp-cols > .pp-c-st { grid-area: st; align-self: center; }
-  .pp-cols > .pp-c-chev { grid-area: chev; align-self: center; padding-top: 0; }
-  .pp-cols > .pp-c-next { grid-area: next; display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-md); line-height: 20px; }
+  .pp-cols > .pp-c-st { grid-area: 1 / 4; align-self: center; }
+  .pp-cols > .pp-c-chev { grid-area: 1 / 5; align-self: center; padding-top: 0; }
+  .pp-cols > .pp-c-next { grid-area: 2 / 1; font-size: var(--fs-md); line-height: 20px; }
   .pp-c-next .ipo-sub { margin-top: 0; }
-  .pp-cols > .pp-c-memo { grid-area: memo; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
-  .pp-cols > .none { display: none; }
-  /* 메모가 없으면 '+ 메모 추가'를 컨택 줄 오른쪽에 붙여 한 건에 한 줄을 덜어냄(12/06) */
-  .pp-cols:has(.pp-memo-add) { grid-template-areas: "name st chev" "next next next" "cl memo memo"; }
-  .pp-cols > .pp-c-memo:has(.pp-memo-add), .pp-cols:has(.pp-memo-add) > .pp-c-cl { align-self: center; }
-  .pp-cols > .pp-c-memo .pp-memo-btn:has(.pp-memo-add) { display: flex; align-items: center; justify-content: flex-end; }
+  .pp-cols .pp-nx { display: flex; align-items: baseline; gap: 6px; }
+  .pp-cols > .pp-c-memo { grid-area: 3 / 1 / auto / -1; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
+  .pp-cols > .pp-c-memo:has(.pp-memo-add) { grid-area: 2 / 3 / auto / span 2; }
+  .pp-cols > .pp-c-memo .pp-memo-btn { -webkit-line-clamp: 1; } /* 전체는 딜 화면 컨택 기록에 */
+  /* 둘째 줄은 글자 모양으로 낮게, 누르는 자리는 위아래로 넓혀 44 */
+  .pp-card .pp-cols .ipo-st.pp-clsel { box-sizing: border-box; display: block; height: 44px; min-width: 44px; min-height: 0; max-width: 100%; margin: -12px 0; padding: 0 16px 0 0; border-radius: 0; background-color: transparent; background-position: right center; color: var(--text2); line-height: 20px; field-sizing: content; text-overflow: ellipsis; }
+  .pp-card .pp-cols .ipo-st.pp-stsel { box-sizing: border-box; display: block; height: 44px; min-height: 0; margin: -10px 0; border: 8px solid transparent; border-width: 8px 0; border-radius: 12px / 20px; background-clip: padding-box; }
+  .pp-cols .pp-nx, .pp-cols .pp-memo-btn:has(.pp-memo-add) { position: relative; }
+  .pp-cols .pp-nx::after, .pp-cols .pp-memo-btn:has(.pp-memo-add)::after { content: ''; position: absolute; inset: -12px 0; }
+  .pp-cols > .pp-c-memo .pp-memo-btn:has(.pp-memo-add) { display: block; width: auto; overflow: visible; }
+}
+.pp-grp { padding-top: 8px; padding-bottom: 8px; }
+@container pp (max-width: 374.98px) {
+  .pp-c-name .ipo-sub > span + span { display: none; } /* 이름이 먼저. 고친 날은 딜 화면 머리에 */
 }
 
 /* 펼친 행: 단계·수정자 → 입력 칸(라벨 위) → 출처 탭 링크·삭제 */
 .pp-by { margin-left: auto; }
 .pp-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 12px 16px; margin-top: 20px; max-width: 1120px; }
+.pp-form[hidden], .pp-runv[hidden] { display: none; }
+.pp-runv .ipo-kv { padding: 0 0 12px; }
+.pp-runv .v { max-width: 880px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pp-form + .pp-edit { margin-top: 16px; }
+.pp-runv:empty ~ .pp-edit, .pp-runv:not([hidden]) ~ .pp-edit { margin-top: 0; }
 .pp-form .field { min-width: 0; margin: 0; }
 .pp-form .w2 { grid-column: span 2; }
 .pp-form .wall { grid-column: 1 / -1; }
-.pp-form .area { display: block; min-height: 100px; }
+.pp-form .area { display: block; min-height: 100px; max-height: 480px; field-sizing: content; } /* 글 길이만큼 늘어남 */
 .pp-dfoot { display: flex; align-items: center; gap: 16px; min-height: 32px; margin-top: 16px; }
 .pp-del { margin-left: auto; color: var(--text3); }
 .pp-del:hover { color: var(--danger); }
@@ -148,19 +167,22 @@
 
 @media (max-width: 760px) {
   .pp-cols { padding: 0 16px; }
-  .pp-line { padding-top: 14px; padding-bottom: 14px; }
+  .pp-line { padding-top: 8px; padding-bottom: 8px; }
+  .pp-page .ipo-sumrow .pp-zero { display: none; }
   .pp-filter .ipo-search { flex: 1 1 140px; }
   #pp-ref .pp-txt, .pp-page .info-txt { display: none; }
   /* 단계 필터는 옆으로 밀지 않고 줄을 바꿔 모두 보이게(다른 딜소싱 탭 필터와 같은 모양) */
   .pp-filter .pp-seg { flex-wrap: wrap; background: var(--card); max-width: 100%; overflow: hidden; }
   .pp-filter .pp-seg button { flex: 1 1 auto; padding: 0 8px; margin: -1px 0 0 -1px; height: 40px; font-size: var(--fs-base); border-top: 1px solid var(--line2); border-left: 1px solid var(--line2); }
   .pp-form .field > label { font-size: var(--fs-md); }
+  .pp-form .area { max-height: 240px; }
+  .pp-edit { width: 100%; height: 44px; }
   .pp-sheet .ev-form .narrow { width: 100%; }
   .pp-cf-act .btn { flex: 1; height: 48px; }
 }
 
-/* 표 보기에서는 칸을 세로 가운데로(ipo.css와 같은 기준, 사용자 11/9). 여러 줄로 쌓는 559 이하는 위 맞춤 그대로 */
-@container pp (min-width: 560px) { .pp-line { align-items: center; } }
+/* 표 보기에서는 칸을 세로 가운데로(ipo.css와 같은 기준, 사용자 11/9). 여러 줄로 쌓는 639 이하는 위 맞춤 그대로 */
+@container pp (min-width: 640px) { .pp-line { align-items: center; } }
 
 /* 컨택 플랜(펼친 행 입력 칸 아래)·전화할 곳 목록 (2026-11-14). 머리 줄은 radar.css .fq-bar·.fq-t, 상자·표는 ipo.css .ipo-box·.ipo-kv·.ipo-tbl */
 .fq-bar .pp-cp-acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -201,10 +223,12 @@
 .pp-cp-log { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--fs-base); line-height: 22px; }
 .pp-cp-log li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 32px; }
 .pp-cp-log li + li { margin-top: 6px; }
-.pp-cp-memo { flex: 1 1 160px; min-width: 0; height: 32px; }
+.pp-cp-memo { flex: 1 1 100%; min-width: 0; min-height: 32px; padding: 4px 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.pp-cp-memo.none { color: var(--text3); }
+.pp-cp-memo:hover { color: var(--primary); }
+.pp-cp-memo:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .pp-cp-log .d { min-width: 72px; font-variant-numeric: tabular-nums; }
 .pp-cp-unlog { margin-left: auto; color: var(--text3); }
-.pp-cp-memo + .pp-cp-unlog { margin-left: 0; }
 .pp-cp-unlog:hover { color: var(--danger); }
 /* 컨택 플랜 '자세히': 알약 모양 테두리 버튼(12/04, 팩트시트 칩과 같은 모양) */
 .pp-cp .btn.sm.pp-cp-more { align-self: flex-start; height: 44px; padding: 0 16px 0 20px; border: 1px solid var(--line2); border-radius: var(--r-full); background: var(--card); color: var(--text2); font-size: var(--fs-md); font-weight: 500; }
@@ -239,9 +263,9 @@
 .pp-call { padding-top: 12px; padding-bottom: 12px; border-top: 1px solid var(--row); font-variant-numeric: tabular-nums; }
 .ipo-head + .pp-call { border-top: 0; }
 .pp-call:hover { background: var(--hover); }
-.pp-call:hover .ipo-ttl { color: var(--primary); }
+.pp-call a.ipo-ttl { color: inherit; text-decoration: none; }
+.pp-call:hover a.ipo-ttl { color: var(--primary); }
 .pp-call > div { min-width: 0; overflow-wrap: anywhere; }
-.pp-k-tel > div + div, .pp-k-ask > div + div, .pp-k-when > div + div { margin-top: 4px; }
 .pp-k-act { justify-self: end; }
 .pp-k-sub { display: none; }
 @container pp (max-width: 999.98px) {
@@ -263,9 +287,7 @@
   .pp-kcols > .pp-k-own { display: block; grid-area: own; align-self: baseline; color: var(--text3); }
   .pp-kcols > .pp-k-next.none ~ .pp-k-own { grid-area: auto; grid-row: 2; grid-column: 1 / 3; }
   .pp-kcols > .pp-k-tel { grid-area: tel; }
-  /* 번호마다: 번호 / 찾을 곳 / 언제 — 한 줄에 잇지 않고 줄마다 하나씩 */
-  .pp-k-tel > div { display: block; }
-  .pp-k-tel > div + div { margin-top: 8px; }
+  /* 번호 / 찾을 곳 / 언제: 줄마다 하나씩 */
   .pp-k-sub { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .pp-k-sub > span { display: block; }
   .pp-k-sub > .w { font-size: var(--fs-md); line-height: 18px; color: var(--text3); }
@@ -281,9 +303,8 @@
   .pp-cp { margin-top: 20px; }
   .pp-cp .btn.sm, .pp-call .btn.sm, .pp-cp-tabs button { height: 44px; }
   .pp-cp-unlog { width: 44px; }
-  .pp-memo-btn { min-height: 44px; }
-  .pp-cp-memo { flex-basis: 100%; order: 1; height: 44px; }
-  .pp-cp-memo + .pp-cp-unlog { margin-left: auto; }
+  .pp-sline .pp-memo-btn, .pp-sline .pp-nx { min-height: 44px; }
+  .pp-cp-memo { min-height: 44px; }
   .pp-tel { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-lg); }
 }
 
@@ -335,7 +356,12 @@
 .pp-file .dt { width: 96px; }
 @media (max-width: 760px) {
   .pp-file .sz { display: none; }
+  .pp-file .dt { width: auto; white-space: nowrap; }
   .pp-md { font-size: var(--fs-lg); }
+  /* 노트 표: 칸이 눌려 세로로 쪼개지지 않게 옆으로 밀고 첫 열은 고정 */
+  .pp-md .pp-mdt table { width: max-content; min-width: 100%; }
+  .pp-md .pp-mdt :is(th, td) { min-width: 96px; max-width: 220px; }
+  .pp-md .pp-mdt :is(th, td):first-child { position: sticky; left: 0; z-index: 1; max-width: 120px; background: var(--card); box-shadow: 1px 0 0 var(--line); }
   .pp-nedit { font-size: var(--fs-lg); }
 }
 
@@ -361,7 +387,7 @@
 .pp-page a.pp-go::after { content: ''; position: absolute; inset: 0; }
 .pp-page a.pp-go:focus-visible { outline: none; }
 .pp-page a.pp-go:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r); }
-.pp-cols .pp-stsel, .pp-cols .pp-clsel, .pp-cols .pp-memo-btn { position: relative; z-index: 1; }
+.pp-cols .pp-stsel, .pp-cols .pp-clsel, .pp-cols .pp-memo-btn, .pp-cols .pp-nx { position: relative; z-index: 1; }
 
 /* ---------- 딜 단독 화면 #pipeline/<id> (12/04). 틀은 facts.css 단독 화면(.fs-solo-grid, .fs-toc, .fs-sec)과 같게 ---------- */
 .pp-solo .pp-srow > .pp-sline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: stretch; margin-bottom: 40px; padding: 0; cursor: auto; }
@@ -383,6 +409,8 @@
 .pp-solo .fs-sec > h2 .n:empty { display: none; }
 .pp-solo .fs-sec > .pp-sbox { padding: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
 .pp-solo .pp-form { margin-top: 0; }
+.pp-bar { display: contents; } /* PC는 목차만(facts.css .fs-toc), 폰은 아래 @media에서 뒤로 단추와 목차 한 줄 */
+.pp-back { display: none; }
 .pp-solo .pp-cp { margin-top: 0; padding-top: 0; border-top: 0; }
 .pp-solo .pp-fs { padding-top: 0; }
 .pp-solo .pp-dfoot { margin-top: 32px; }
@@ -409,4 +437,17 @@
   .pp-sline > :is(.pp-c-st, .pp-c-next, .pp-c-own, .pp-c-cl, .pp-c-memo) { padding: 12px 16px; }
   .pp-solo .fs-sec > .pp-sbox { padding: 16px; border-left: 0; border-right: 0; border-radius: 0; }
   .pp-solo .pp-dfoot { margin: 24px 16px 0; }
+  /* 뒤로 단추와 목차(누르면 그 묶음으로 이동)를 맨 위에 붙임. 묶음은 다 펼침(12/04 사용자 "잘 안 보이는 토글 별로") */
+  .pp-solo { margin-top: calc(-20px - env(safe-area-inset-top)); }
+  .pp-solo .pp-srow { display: flex; flex-direction: column; }
+  .pp-solo .fs-solo-grid { display: contents; }
+  .pp-bar { order: -1; position: sticky; top: 0; z-index: 3; display: flex; align-items: center; margin-bottom: 12px; padding: calc(4px + env(safe-area-inset-top)) 0 4px 4px; background: var(--page); border-bottom: 1px solid var(--line); }
+  .pp-back { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--ink); }
+  .pp-back svg.i { width: 24px; height: 24px; }
+  .pp-bar .fs-toc { position: relative; flex: 1; min-width: 0; margin: 0; padding: 0 16px 0 4px; border-bottom: 0; background: none; }
+  .pp-bar .fs-toc button { height: 44px; }
+  .pp-solo .pp-tolist { display: none; }
+  .pp-solo .fs-secs { margin-top: 0; }
+  .pp-solo .pp-s-acts :is(.btn, .ipo-a) { min-height: 44px; }
+  .pp-solo .pp-s-acts:not(:has(> :not(.pp-tolist))) { display: none; }
 }
