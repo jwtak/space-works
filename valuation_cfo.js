@@ -175,7 +175,7 @@ function cfCmp() { // 회사 비교 화면
   const line = `<div class="rcmp-line"><b>${esc(o.name || '새 회사')}</b><span class="meta">${cfSrc(o)}${o.x.rev != null ? `, 매출 ${vaNum(Math.round(o.x.rev))}억` : ''}</span>${szSeg}</div>`;
   const th = (a) => `<thead><tr>${a.map((t, i) => `<th${i ? '' : ' class="st"'}>${t}</th>`).join('')}</tr></thead>`;
   const gm = g[0] === 'all' ? '상장사 중앙값' : '업종 중앙값';
-  const tr = (r, ask) => `<tr><td class="st" title="${esc(r.m[6])}"><b>${r.m[1]}</b></td><td>${cfFmt(r.m, r.v)}</td><td>${cfFmt(r.m, r.s.med)}</td><td class="${r.bad ? 'rcmp-bad' : ''}">${r.diff == null ? '-' : cfFmt(r.m, r.diff, true)}</td><td>${cfWon(r.won)}</td><td>${cfPos(r)}</td>${ask ? `<td class="rcmp-ask">${esc(cfAsk(r))}</td>` : ''}</tr>`;
+  const tr = (r, ask) => `<tr><td class="st" title="${esc(r.m[6])}"><b>${r.m[1]}</b></td><td data-l="회사">${cfFmt(r.m, r.v)}</td><td data-l="중앙값">${cfFmt(r.m, r.s.med)}</td><td data-l="차이" class="${r.bad ? 'rcmp-bad' : ''}">${r.diff == null ? '-' : cfFmt(r.m, r.diff, true)}</td><td data-l="금액 차이">${cfWon(r.won)}</td><td class="rcmp-pc">${cfPos(r)}</td>${ask ? `<td class="rcmp-ask">${esc(cfAsk(r))}</td>` : ''}</tr>`;
   const none = o.x.rev > 0 ? '업종 상장사의 가운데 절반(25～75%)을 벗어난 항목이 없습니다.' : '매출을 넣으면 비교가 시작됩니다.';
   const warn = o.x.eq != null && o.x.eq <= 0 ? '<p class="rcmp-note">자본이 0 이하(완전자본잠식)라 부채비율과 ROE는 비웠습니다.</p>' : '';
   const t1 = top.length ? `<div class="mk-scroll"><table class="mk-tbl rcmp-tbl ask">${th(['지표', '회사', gm, '차이', '금액 차이', '업종 안 위치', '물어볼 것'])}<tbody>${top.map((r) => tr(r, true)).join('')}</tbody></table></div>` : `<div class="empty">${none}</div>`;

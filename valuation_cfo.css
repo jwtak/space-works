@@ -48,9 +48,18 @@
   .rcmp-chips button { height: 40px; }
   .rcmp-line .mk-seg { margin-left: 0; }
   .va .mk-tbl.sf-tbl.rcmp-c7 .st { width: 152px; }
-  .rcmp-tbl { min-width: 640px; }
-  .rcmp-tbl.ask { min-width: 960px; }
-  .va .mk-tbl.rcmp-tbl .st, .va .mk-tbl.rcmp-tbl.ask .st { width: 112px; }
-  .mk-tbl.rcmp-tbl tr.rcmp-gh td { padding-left: 0; }
+  /* 지표 하나를 세로 묶음으로: 이름, 값 네 칸, 업종 안 위치, 물어볼 것 */
+  .rcmp-tbl, .rcmp-tbl.ask { min-width: 0; }
+  .rcmp-tbl, .rcmp-tbl tbody { display: block; }
+  .rcmp-tbl thead { display: none; }
+  .mk-tbl.rcmp-tbl tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--row); }
+  .mk-tbl.rcmp-tbl tr:last-child { border-bottom: 0; }
+  .va .mk-tbl.rcmp-tbl td, .va .mk-tbl.rcmp-tbl.ask .st, .va .mk-tbl.rcmp-tbl .st { display: block; position: static; width: auto; min-width: 0; padding: 0; border: 0; }
+  .rcmp-tbl td[data-l]::before { content: attr(data-l); display: block; font-size: var(--fs-md); font-weight: 400; color: var(--text3); }
+  .va .mk-tbl.rcmp-tbl td.rcmp-ask { white-space: normal; text-overflow: clip; line-height: 20px; }
+  .mk-tbl.rcmp-tbl td.st, .mk-tbl.rcmp-tbl td.rcmp-ask, .mk-tbl.rcmp-tbl tr.rcmp-gh td { grid-column: 1 / -1; }
+  .mk-tbl.rcmp-tbl td.rcmp-pc { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+  .rcmp-pc .rcmp-pos { flex: 0 0 160px; }
+  .va .mk-tbl.rcmp-tbl tr.rcmp-gh td { padding-top: 8px; }
   .rcmp-fr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

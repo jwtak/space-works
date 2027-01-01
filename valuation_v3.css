@@ -841,6 +841,21 @@
   .v3y-adj .v3y-ad .btn { width: 44px; height: 44px; }
   .v3y-at .btn { height: 44px; }
   .v3y-tools .v3y-hn { margin: 0; flex-wrap: wrap; }
+  /* 폰: 나눠 본 열이 화면 폭에 그대로 들어감(v3yPart) */
+  .va .v3y-t.ph { min-width: 0; }
+  .v3y-t.ph col.c1 { width: 104px; }
+  .v3y-t.ph th, .v3y-t.ph td { padding-left: 4px; padding-right: 2px; font-size: var(--fs-md); }
+  .va .v3y-t.ph .st { padding-left: 16px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .va .v3y-t.ph tr.l1 td.st { padding-left: 20px; }
+  .va .v3y-t.ph tr.l2 td.st { padding-left: 24px; }
+  .va .v3y-t.ph tr.l3 td.st { padding-left: 28px; }
+  .va .v3y-t.ph tr.grp td.st { padding-left: 0; }
+  .v3y-t.ph td.in { padding: 2px; }
+  .va .v3y-t.ph thead .v3-dot { margin: 0 4px 1px -12px; }
+  .v3y-t.ph .v3-ci input { height: 44px; padding: 0 2px; }
+  .v3y-tools, .v3y-tools .v3y-hn { width: 100%; }
+  .v3y-hn .mk-seg { flex: 1 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .v3y-hn .mk-seg button { flex: 1 0 auto; height: 44px; padding: 0 8px; }
 }
 /* 본문이 좁은 넓은 화면(오른쪽 요청사항 칸이 있을 때): 열을 좁혀 과거와 추정이 한 화면에 더 들어오게 */
 @container (min-width: 621px) and (max-width: 1000px) {

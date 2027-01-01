@@ -190,7 +190,7 @@ function exBody() {
   const list = exList();
   if (!list.length) return '<div class="empty">조건에 맞는 사례가 없습니다.</div>';
   const fid = exS.focus; // 시사점 대표 사례를 누르면 그 줄이 뒤쪽이어도 거기까지 펼침
-  return `${EX_HEAD}${moreList('exit', list, (x) => exRow(x), { sig: JSON.stringify(exS.f), focus: fid ? (x) => x.id === fid : null })}`;
+  return `${EX_HEAD}${moreList('exit', list, (x) => exRow(x), { sig: JSON.stringify(exS.f), n: isMobile() ? 30 : 0, focus: fid ? (x) => x.id === fid : null })}`;
 }
 
 /* ---------- 요약 줄·필터 ---------- */

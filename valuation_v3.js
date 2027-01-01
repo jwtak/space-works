@@ -2766,7 +2766,24 @@ function v3yView(x) {
     if (RL && r && RL.fmt === fmt && RL.cols !== 'one' && !pair[rid] && !(drv && K === 'capex_exp') && a.some((v, i) => v3yNear(r[off + i], v))) pair[rid] = K;
     else { pair[`CTL.a.${K}`] = K; rest.push(`CTL.a.${K}`); }
   }
-  return { cols, sheet, chk, pair, A, rest, sotpA, dh, showH, H, N, M };
+  return { cols, sheet, chk, pair, A, rest, sotpA, dh, showH, H, N, M, cg: 2, ...(isMobile() ? v3yPart(x, sheet) : {}) };
+}
+const v3yPh = (v, fmt) => (fmt === 'pct' && v3Ok(v) && Math.abs(v) >= 10 ? v3Pct(v, 0) : v3yFmt(v, fmt)); // 폰의 값: 1,000%부터는 소수점을 뗌
+/* 폰: 옆으로 밀지 않게 열을 과거, 추정, 전환, 종료로 나눠 한 묶음만(x.st.yp). 한 묶음의 열 수는 가장 긴 금액이 들어가는 만큼, 5개까지. CAGR은 종료 묶음에 */
+function v3yPart(x, sheet) {
+  let w = 48; // 가장 긴 값의 폭(14px 굵은 글자, 숫자 8.3px, 쉼표와 부호 4.2px)
+  for (const id of Object.values(sheet).flat()) if (['amt', 'pct'].includes(x.lab[id].fmt)) for (const v of x.R[id]) if (v3Ok(v)) { const t = v3yPh(v, x.lab[id].fmt), d = t.replace(/\D/g, '').length; w = Math.max(w, d * 8.3 + (t.length - d) * 4.2 + (t.endsWith('%') ? 8 : 0)); }
+  const max = Math.max(2, Math.min(5, Math.floor((document.documentElement.clientWidth - 104) / (w + 6)))), parts = [];
+  for (const [k, ys, nm] of [['h', x.tl.hist, '과거'], ['f', x.tl.fc, '추정'], ['d', x.tl.fade, '전환']]) {
+    const per = Math.ceil(ys.length / Math.ceil(ys.length / max)); // 마지막 묶음에 한 해만 남지 않게 고르게
+    for (let a = 0; a < ys.length; a += per) {
+      const ix = ys.map((_, i) => i).slice(a, a + per), yy = (i) => String(ys[i]).slice(2);
+      parts.push({ k: `${k}${a / per}`, label: ys.length > per ? `${nm} ${yy(ix[0])}${ix.length > 1 ? `～${yy(ix[ix.length - 1])}` : ''}` : nm, cg: 0, cols: ix.map((i) => ({ k, i, label: `${ys[i]}${k === 'h' ? '' : 'E'}`, bl: '' })) });
+    }
+  }
+  parts.push({ k: 't', label: '종료, CAGR', cg: 2, cols: [{ k: 't', i: 0, label: '종료연도', bl: '' }] });
+  const p = parts.find((y) => y.k === x.st.yp) || parts.find((y) => y.k === 'f0') || parts[0];
+  return { parts, part: p.k, cols: p.cols, cg: p.cg };
 }
 
 /* 표 한 줄. o: {lv 들여쓰기 단계, name 바꿔 쓸 이름, sum 합계 줄} */
@@ -2775,27 +2792,31 @@ function v3yTr(x, V, id, o = {}) {
   if (!L || !r) return '';
   const { H, N, M } = V, T = L.cols, fmt = L.fmt, K = V.pair[id], ratio = V3Y_RATIO[fmt] && !id.startsWith('CTL.'), name = o.name || v3yName(x, id), eid = esc(id);
   const hr = T === 'dcf' && V.dh[id] ? x.R[V.dh[id]] : null; // DCF 과거 참고(값이 없는 해는 비움)
-  let tds = '';
+  let tds = '', any = false;
   for (const c of V.cols) {
     const v = c.k === 'h' ? (T === 'hist+fc' ? r[c.i] : hr && hr[c.i] != null ? hr[c.i] : undefined) : c.k === 'f' ? (T === 'hist+fc' ? r[H + c.i] : r[c.i]) : T !== 'dcf' ? undefined : c.k === 'd' ? r[N + c.i] : r[N + M];
+    if (v !== undefined) any = true;
     if (K && c.k === 'f' && (v3AHas(x, K, c.i) || v3yNear(v, V.A[K][c.i]))) tds += `<td class="in${c.bl}">${v3ACell(x, K, c.i, fmt, null, name)}</td>`;
-    else tds += `<td${c.bl ? ' class="bl"' : ''}${K && c.k !== 'h' ? ` data-o="yr:${eid}:${c.k}${c.i}"` : ''}>${v === undefined ? '' : v3yFmt(v, fmt)}</td>`;
+    else tds += `<td${c.bl ? ' class="bl"' : ''}${K && c.k !== 'h' ? ` data-o="yr:${eid}:${c.k}${c.i}"` : ''}>${v === undefined ? '' : (V.parts ? v3yPh : v3yFmt)(v, fmt)}</td>`;
   }
   const cg = (suf) => { const g = x.R[`${id}.${suf}`]; return g ? v3Pct(g[0]) : ''; }; // 엔진 행 <행>.cagr_h, <행>.cagr_f
+  if (V.parts && !any && !(V.cg && (cg('cagr_h') || cg('cagr_f')))) return ''; // 폰: 지금 묶음에 값이 없는 줄은 뺌
   const tip = v3yTip(x, id);
   const unit = L.unit && L.unit !== '억원' && L.unit !== '%' ? `<small>${esc(L.unit)}</small>` : '';
   const lv = o.lv ?? (ratio ? 1 : 0), cls = `${o.sum && !ratio ? 'sum' : ''}${ratio ? ' r' : ''}${lv ? ` l${Math.min(lv, 3)}` : ''}${o.sub ? ' sub' : ''}`.trim();
-  return `<tr${cls ? ` class="${cls}"` : ''}${K ? '' : ` data-o="yr:${eid}"`}><td class="st" title="${esc(tip ? `${name}\n${tip}` : name)}">${esc(name)}${unit}</td>${tds}<td class="cg h"${K ? ` data-o="yr:${eid}:cgh"` : ''}>${cg('cagr_h')}</td><td class="cg"${K ? ` data-o="yr:${eid}:cg"` : ''}>${cg('cagr_f')}</td></tr>`;
+  return `<tr${cls ? ` class="${cls}"` : ''}${K ? '' : ` data-o="yr:${eid}"`}><td class="st" title="${esc(tip ? `${name}\n${tip}` : name)}">${esc(name)}${unit}</td>${tds}${V.cg ? `<td class="cg h"${K ? ` data-o="yr:${eid}:cgh"` : ''}>${cg('cagr_h')}</td><td class="cg"${K ? ` data-o="yr:${eid}:cg"` : ''}>${cg('cagr_f')}</td>` : ''}</tr>`;
 }
 /* 검증 줄: 차이가 0이면 「일치」, 어긋나면 빨간 숫자 */
 function v3yChkTr(x, V, id) {
   const L = x.lab[id], r = x.R[id], { H } = V;
-  let tds = '';
+  let tds = '', any = false;
   for (const c of V.cols) {
     const v = c.k === 'h' ? r[c.i] : c.k === 'f' ? (L.cols === 'hist+fc' ? r[H + c.i] : r[c.i]) : undefined;
+    if (v != null) any = true;
     tds += v == null ? `<td${c.bl ? ' class="bl"' : ''}></td>` : Math.abs(v) > 1e-6 ? `<td class="bad${c.bl}">${v3Num(v, Math.abs(v) < 10 ? 2 : 0)}</td>` : `<td${c.bl ? ' class="bl"' : ''}>일치</td>`;
   }
-  return `<tr class="chk" data-o="yr:${esc(id)}"><td class="st">${esc(v3yName(x, id))}</td>${tds}<td class="cg h"></td><td class="cg"></td></tr>`;
+  if (V.parts && !any) return ''; // 폰: 지금 묶음에 값이 없는 검증 줄은 뺌
+  return `<tr class="chk" data-o="yr:${esc(id)}"><td class="st">${esc(v3yName(x, id))}</td>${tds}${V.cg ? '<td class="cg h"></td><td class="cg"></td>' : ''}</tr>`;
 }
 
 /* 매출 묶음: 합계, 묶음(상위 묶음 아래 하위 묶음), 줄, 줄의 성장률과 비중 순서로 */
@@ -2842,7 +2863,7 @@ function v3yBody(x, V, g) {
   const open = v3yOpen(x).includes(g.k), rows = v3yRows(x, V, g), chk = g.k === 'sotp' ? [] : g.sheets.flatMap((s) => V.chk[s] || []);
   if (!rows.length && !chk.length) return '';
   const shown = open ? rows : rows.filter((r) => g.sum.includes(r.id) || (g.sumRe && g.sumRe.test(r.id))).map((r) => ({ id: r.id, sum: true }));
-  let h = `<tbody data-v3y-b="${g.k}"><tr class="grp"><td class="st"><button type="button" class="v3y-g" data-v3y-g="${g.k}" aria-expanded="${open}"${g.tip ? ` title="${esc(g.tip)}"` : ''}>${esc(g.name)}</button></td><td colspan="${V.cols.length + 2}"></td></tr>`;
+  let h = `<tbody data-v3y-b="${g.k}"><tr class="grp"><td class="st"><button type="button" class="v3y-g" data-v3y-g="${g.k}" aria-expanded="${open}"${g.tip ? ` title="${esc(g.tip)}"` : ''}>${esc(g.name)}</button></td><td colspan="${V.cols.length + V.cg}"></td></tr>`;
   for (const r of shown) h += v3yTr(x, V, r.id, r);
   for (const id of chk) h += v3yChkTr(x, V, id);
   return `${h}</tbody>`;
@@ -2895,9 +2916,9 @@ v3Tab('yr', (x) => {
   if (!body) return '<div class="card"><div class="empty">연도별 값이 없습니다.</div></div>';
   const cy = v3yCgYears(x), cgt = [cy.h ? `과거 ${cy.h}년` : '', cy.f ? `명시 기간 ${cy.f}년` : ''].filter(Boolean).join(', ');
   const tools = `<div class="v3y-tools"><button class="btn ghost sm" type="button" data-v3y-all="1">모두 펴기</button><button class="btn ghost sm" type="button" data-v3y-all="0">모두 접기</button>
-    <div class="v3y-hn"><span>과거 연도</span>${v3Seg('yn', [0, ...Array.from({ length: V.H }, (_, i) => i + 1)].map((n) => [n, n ? `${n}년` : '없음']), v3yNH(x))}</div><span class="meta">단위 억원${cgt ? `, CAGR ${cgt}` : ''}</span></div>`;
-  const head = `<tr><th class="st"><span class="v3-dot ${x.sc}"></span>${x.sc}</th>${V.cols.map((c) => `<th${c.bl ? ' class="bl"' : ''}>${c.label}</th>`).join('')}<th class="cg h"${cy.h ? ` title="과거 CAGR(${cy.h}년)"` : ''}>과거 CAGR</th><th class="cg"${cy.f ? ` title="명시 기간 CAGR(${cy.f}년)"` : ''}>추정 CAGR</th></tr>`;
-  const table = `<div class="v3y-wrap" data-v3-keep="yr"><table class="mk-tbl v3-t v3y-t" style="--v3y-n: ${V.cols.length}"><colgroup><col class="c1">${'<col>'.repeat(V.cols.length)}<col class="cg"><col class="cg"></colgroup><thead>${head}</thead>${body}</table></div>`;
+    <div class="v3y-hn">${V.parts ? v3Seg('yp', V.parts.map((p) => [p.k, p.label]), V.part) : `<span>과거 연도</span>${v3Seg('yn', [0, ...Array.from({ length: V.H }, (_, i) => i + 1)].map((n) => [n, n ? `${n}년` : '없음']), v3yNH(x))}`}</div><span class="meta">단위 억원${cgt ? `, CAGR ${cgt}` : ''}</span></div>`;
+  const head = `<tr><th class="st"><span class="v3-dot ${x.sc}"></span>${x.sc}</th>${V.cols.map((c) => `<th${c.bl ? ' class="bl"' : ''}>${c.label}</th>`).join('')}${V.cg ? `<th class="cg h"${cy.h ? ` title="과거 CAGR(${cy.h}년)"` : ''}>과거 CAGR</th><th class="cg"${cy.f ? ` title="명시 기간 CAGR(${cy.f}년)"` : ''}>추정 CAGR</th>` : ''}</tr>`;
+  const table = `<div class="v3y-wrap" data-v3-keep="yr"><table class="mk-tbl v3-t v3y-t${V.parts ? ' ph' : ''}" style="--v3y-n: ${V.cols.length}"><colgroup><col class="c1">${'<col>'.repeat(V.cols.length)}${V.cg ? '<col class="cg"><col class="cg">' : ''}</colgroup><thead>${head}</thead>${body}</table></div>`;
   const calc = v3yCalc(x);
   return v3Sec('연도별 상세', tools, table, 'v3y-sec') + (calc ? v3Sec('할인율과 주당 가치', `<span class="v3-dot ${x.sc}"></span><span class="meta">${x.sc}</span>`, `<div class="v3y-calc" data-o="yr:calc">${calc}</div>`) : '');
 });

@@ -676,7 +676,7 @@ function vaMktTab() {
   const med = (xs) => (xs.length ? vaX(vaQuant(xs, 0.5)) : '-'), per = (v) => (v < 0 ? '적자' : vaX(v));
   let kv;
   if (x) {
-    const pc = vaPctl(x[key], key), gv = g.own ? use.filter((y) => y[g.lv] === g.own && vaOkPer(y[key])).map((y) => y[key]) : [];
+    const pc = vaPctl(x[key], key), gv = g.lv === 'theme' || g.own ? use.filter((y) => (g.lv === 'theme' ? g.has(y) : y[g.lv] === g.own) && vaOkPer(y[key])).map((y) => y[key]) : []; // 세부 업종은 아래 '업종 안 PER 분포'와 같은 묶음
     kv = [[key === 'per' ? '최근 4분기 PER' : '추정 PER', per(x[key]), true], [key === 'per' ? '추정 PER' : '최근 4분기 PER', per(x[key === 'per' ? 'estPer' : 'per'])], [`${ML} 내 위치`, pc == null ? '-' : `하위 ${vaNum(pc * 100)}%`],
       [`${ML} 중앙값`, med(all)], [`${g.lv === 'theme' ? '업종' : esc(g.own || '업종')} 중앙값`, gv.length ? `${med(gv)} <small>${vaNum(gv.length)}곳</small>` : '-'], ['시가총액', vaCap(x.mcap)]];
   } else {

@@ -196,7 +196,7 @@ function maBody() {
   if (!d || !d.deals.length) return '<div class="empty">아직 만들어진 M&A 거래 자료가 없습니다.</div>';
   const list = maList();
   if (!list.length) return '<div class="empty">조건에 맞는 거래가 없습니다.</div>';
-  return `${MA_HEAD}${moreList('ma', list, (x) => maRow(x), { sig: JSON.stringify(maS.f) })}`; // 100건씩(app.js moreList), 조건이 바뀌면 처음부터
+  return `${MA_HEAD}${moreList('ma', list, (x) => maRow(x), { sig: JSON.stringify(maS.f), n: isMobile() ? 30 : 0 })}`; // 100건씩, 폰은 30건씩(app.js moreList), 조건이 바뀌면 처음부터
 }
 
 /* ---------- 요약 줄·중앙값 줄·필터 ---------- */
