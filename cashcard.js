@@ -7,6 +7,14 @@
    영수증 파일은 팀 파일함 '03. 자금 관리/01. 월별 지출 증빙/YYYY-MM'에 'YYMMDD_법인카드 영수증_상호(금액원)'으로 둠(slPut). 아마란스에는 올리지 않음 */
 const CK_TOP = ['복리후생비', '접대비', '여비교통비', '회의비', '소모품비', '사무용품비', '도서인쇄비', '통신비', '지급수수료'];
 const CK = { card: '', err: '', rf: false, op: new Set() }; // op 펼친 지난달(표 + 'YYYY-MM')
+// 자주 쓰는 용도(2027-01-01 사용자 "클릭 하면 계정과목까지 자동으로 입력"). [용도, 계정과목, 누른 뒤 고쳐 쓸 앞 글자 수(0 = 맨 앞에 커서)]
+const CK_USE = [['평일 점심 식대', '복리후생비'], ['평일 야근 식대', '복리후생비'], ['평일 근무 음료', '복리후생비'], ['주말 근무 식대', '복리후생비'], ['주말 근무 음료', '복리후생비'], ['출장 식대', '복리후생비', 0], ['출장 교통비', '여비교통비', 0], ['거래처 접대', '접대비', 3], ['사무용품 구매', '사무용품비', 0]];
+// 위 목록에 최근 90일 안에 같은 말로 세 번 넘게 적은 것을 더함
+function ckUses() {
+  const n = {}, from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  ckD().items.forEach((x) => { if (ckFull(x) && x.acctNm && x.date >= from && ckSee().includes(x.card) && !CK_USE.some(([u]) => u === x.use)) { const k = `${x.use}|${x.acctNm}`; n[k] = (n[k] || 0) + 1; } });
+  return [...CK_USE, ...Object.entries(n).filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k.split('|'))].filter(([, a]) => (ckD().accts || []).some((y) => y[1] === a));
+}
 const CK_CO = '공용', CK_WHO = ['탁지원', '유선열', '배청준'];
 const CK_RC = '03. 자금 관리/01. 월별 지출 증빙';
 const ckRcLink = (r, i, n) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${n > 1 ? `보기 ${i + 1}` : '보기'}</a>`;
@@ -125,20 +133,34 @@ function ckEdit(id, card) {
   const d = ckD(), mine = ckOn(), x = d.items.find((y) => y.id === id) || { id: '', key: '', date: today(), who: ckMe(), card: mine ? ckMe() : card || ckMe() || d.cards[0], store: '', amt: '', acctCd: '', use: '' };
   const A = d.accts || [], top = CK_TOP.map((n) => A.find((a) => a[1] === n)).filter(Boolean), rest = A.filter((a) => !top.includes(a));
   const opt = (a) => `<option value="${esc(a[0])}"${a[0] === x.acctCd ? ' selected' : ''}>${esc(a[1])}</option>`;
+  const U = ckUses();
   const lost = x.acctCd && !A.some((a) => a[0] === x.acctCd) ? opt([x.acctCd, x.acctNm]) : '';
   openSheet(`<h3>${x.id ? '카드 사용 내역' : '사용 내역 추가'}</h3><form class="cs-form">
     ${x.key ? `<dl class="ck-info"><dt>사용일</dt><dd class="cs-n">${yymd(x.date)}</dd><dt>카드</dt><dd>${esc(x.card)}</dd><dt>사용처</dt><dd>${esc(x.store)}</dd><dt>금액</dt><dd class="cs-n">${csWon(x.amt)}원</dd>${x.docu ? `<dt>계정과목</dt><dd>${esc(x.acctNm || '')}</dd><dt>용도</dt><dd>${esc(x.use || '')}</dd>` : ''}</dl>` : `<div class="${mine ? '' : 'cs-pair'}"><div class="field"><label>사용일</label><input class="input" type="date" name="date" value="${esc(x.date)}" max="${today()}" required></div>
       <div class="field"${mine ? ' hidden' : ''}><label>카드</label><select class="select" name="card">${d.cards.map((c) => `<option${c === x.card ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>
     <div class="cs-pair"><div class="field"><label>사용처</label><input class="input" name="store" value="${esc(x.store)}" maxlength="40" required autocomplete="off"></div>
       <div class="field"><label>금액</label><input class="input cs-money" name="amt" value="${x.amt === '' ? '' : csWon(x.amt)}" inputmode="numeric" required autocomplete="off"></div></div>`}
-    ${x.docu ? '' : `<div class="field"><label>계정과목</label><select class="select" name="acct"><option value="">선택</option>${lost}<optgroup label="자주 쓰는 계정">${top.map(opt).join('')}</optgroup><optgroup label="그 밖">${rest.map(opt).join('')}</optgroup></select></div>
-    <div class="field"><label>용도</label><input class="input" name="use" value="${esc(x.use || '')}" maxlength="80" placeholder="예: 주말 근무 식대" autocomplete="off"></div>`}
+    ${x.docu ? '' : `<div class="field"><label>용도</label><div class="ck-uses" role="group" aria-label="자주 쓰는 용도">${U.map(([u], i) => `<button type="button" data-kuse="${i}" aria-pressed="false">${esc(u)}</button>`).join('')}</div><input class="input" name="use" value="${esc(x.use || '')}" maxlength="80" placeholder="예: 평일 점심 식대" aria-label="용도" autocomplete="off"></div>
+    <div class="field"><label>계정과목</label><select class="select" name="acct"><option value="">선택</option>${lost}<optgroup label="자주 쓰는 계정">${top.map(opt).join('')}</optgroup><optgroup label="그 밖">${rest.map(opt).join('')}</optgroup></select></div>`}
     ${mine ? '' : `<div class="field" data-kg><label>지출결의서</label><select class="select" name="req"></select></div>
     <div class="field" data-kg><label>사용자</label><select class="select" name="who"><option value="">선택</option>${CK_WHO.map((n) => `<option${n === x.who ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`}
     <div class="field"><label>영수증</label><ul class="ck-rc" data-rcl></ul><label class="btn sm">${ico('clip', 'sm')}사진이나 PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rcf></label><span class="ck-paste">캡처한 그림은 Ctrl+V로 붙여넣기</span></div>
     <div class="cs-foot">${x.id && !x.key ? '<button type="button" class="btn ghost cs-del" data-del>삭제</button>' : ''}<button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary">저장</button></div></form>`, (el, close) => {
     const f = el.querySelector('form'); csMoneyInputs(f); csSheetGuard(el, close);
     f.querySelector('[data-close]').onclick = () => close();
+    // 자주 쓰는 용도를 누르면 용도와 계정과목을 한 번에 채움
+    const us = f.querySelector('.ck-uses');
+    if (us) {
+      const mark = () => us.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(f.elements.use.value.trim() === U[i][0] && f.elements.acct.value === A.find((a) => a[1] === U[i][1])?.[0])));
+      us.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-kuse]'); if (!b) return;
+        const [u, a, n] = U[b.dataset.kuse], t = f.elements.use;
+        t.value = u; f.elements.acct.value = A.find((y) => y[1] === a)[0];
+        if (n != null) { t.focus(); t.setSelectionRange(0, n); }
+        mark();
+      });
+      f.addEventListener('input', mark); f.addEventListener('change', mark); mark();
+    }
     // 공용카드만: 최종 승인된 법인카드 지출결의서를 고르면 비어 있는 계정과목과 용도를 결의서 값으로 채움
     const co = () => !mine && (x.key ? x.card : f.elements.card.value) === CK_CO, rq = f.elements.req;
     if (rq) {
