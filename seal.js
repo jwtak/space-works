@@ -803,7 +803,7 @@ function slListHTML(f) {
     .filter((r) => !q || `${r.title} ${r.party} ${r.purpose} ${slName(r.by)} ${r.id} ${slKind(r.kind).n}`.toLowerCase().includes(q));
   const row = (r) => { const st = slStatus(r), [sl, sc] = SL_ST[st], stp = ['wait', 'prog'].includes(st) ? slStepTxt(r) : r.phys && slToSeal(slBookOf(r)) ? '날인 대기' : ''; return `<tr class="row" data-slo="${esc(r.id)}">
     <td data-h="요청 번호"><span class="sl-n sl-id">${esc(r.id)}</span></td>
-    <td data-h="제목"><a class="name sl-tl" href="#seal/${esc(r.id)}">${esc(r.title)}</a><span class="sl-tsub">${esc(slKind(r.kind).n)}${slNoSeal(r) && !slIsCard(r.kind) ? `, ${slApvL(r)}` : ''}</span>${r.party ? `<span class="sl-tsub sl-tsub2">${esc(r.party)}</span>` : ''}</td>
+    <td data-h="제목"><a class="name sl-tl" href="#seal/${esc(r.id)}">${esc(r.title)}</a><span class="sl-tsub"><span>${esc(slKind(r.kind).n)}${slNoSeal(r) && !slIsCard(r.kind) ? `, ${slApvL(r)}` : ''}</span>${r.party ? `<span class="sl-pt">${esc(r.party)}</span>` : ''}</span></td>
     <td data-h="기안자">${esc(slName(r.by))}</td>
     <td data-h="기안일"><span class="sl-n">${yymd(ymd(new Date(r.at)))}</span></td>
     <td data-h="구분">${esc(slGu(r))}</td>
@@ -811,8 +811,8 @@ function slListHTML(f) {
   return `<div class="sl-lbar"><label class="sl-kf"><span>문서 종류:</span><select data-slk aria-label="문서 종류"><option value="">전체</option>${SL_KINDS.filter((k) => !k.block).map((k) => `<option value="${k.k}" ${kf === k.k ? 'selected' : ''}>${esc(k.n)}</option>`).join('')}</select></label>
       <input class="input sl-q" type="search" placeholder="제목, 상대방, 기안자" value="${esc(viewGet('seal.q', ''))}" aria-label="검색"></div>
     <h2 class="sl-lh">${SL_VN[f]}</h2>
-    <table class="tbl sl-tbl sl-list"><thead><tr><th>요청 번호</th><th>제목</th><th>기안자</th><th>기안일</th><th>구분</th><th class="chip-col">상태</th></tr></thead>
-      <tbody>${xs.length ? xs.map(row).join('') : '<tr class="sl-none"><td colspan="6">문서가 없습니다</td></tr>'}</tbody></table>
+    <div class="sl-lw"><table class="tbl sl-tbl sl-list sl-ls"><thead><tr><th>요청 번호</th><th>제목</th><th>기안자</th><th>기안일</th><th>구분</th><th class="chip-col">상태</th></tr></thead>
+      <tbody>${xs.length ? xs.map(row).join('') : '<tr class="sl-none"><td colspan="6">문서가 없습니다</td></tr>'}</tbody></table></div>
     <div class="sl-lfoot">문서 수 : ${xs.length}</div>`;
 }
 // 임시저장함: 내 것만, 고친 순. 열면 작성 화면으로
@@ -858,7 +858,7 @@ function slBookHTML() {
   return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="구분">${SL_BF.map(([k, l]) => `<button type="button" data-slbf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <input class="input sl-q" type="search" data-bq placeholder="번호, 문서, 제출처" value="${esc(viewGet('seal.bq', ''))}" aria-label="검색">
       <div class="act"><label class="btn sm">${ico('search', 'sm')}파일로 확인<input type="file" accept="application/pdf,.pdf" data-sl-chk hidden></label><button type="button" class="btn sm" data-slxo>${ico('ext', 'sm')}엑셀 열기</button><button type="button" class="btn sm" data-slxd>${ico('file', 'sm')}엑셀 받기</button><button type="button" class="btn primary sm" data-sl-phys>${ico('plus', 'sm')}실물 날인 기록</button></div></div>
-    ${xs.length ? `<table class="tbl sl-tbl sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>날인</th><th>요청</th><th>승인</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`
+    ${xs.length ? `<div class="sl-lw"><table class="tbl sl-tbl sl-book"><thead><tr><th>번호</th><th>날짜</th><th>구분</th><th>문서</th><th>날인</th><th>요청</th><th>승인</th><th>금고 반납</th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`
       : '<div class="card-body"><div class="empty">기록 없음</div></div>'}</section>`;
 }
 // 실물 날인 기록: 결재를 거친 것(req)은 문서, 도장, 요청, 승인이 승인받은 그대로라 날짜, 날인자, 부수, 메모, 반납만 적음
@@ -1053,10 +1053,10 @@ function slXlHTML() {
   else if (x && !x.rows.length) body = '<div class="card-body"><div class="empty">기록 없음</div></div>';
   else if (x) {
     const cols = x.head.map((h, i) => [h, i]).filter(([h]) => h && !['날인본 위치', 'SHA-256'].includes(h));
-    const cls = (h) => ({ 번호: cur[0] === 'e' ? 'sl-x-no' : 'sl-x-s', 날인일자: 'sl-x-day', 날인: 'sl-x-no', 신청자: 'sl-x-s', 승인자: 'sl-x-s', 비고: 'sl-x-memo' }[h] || (/부수$/.test(h) ? 'sl-x-c' : ''));
+    const cls = (h) => ({ 번호: cur[0] === 'e' ? 'sl-x-no' : 'sl-x-i', 날인일자: 'sl-x-day', 용도: 'sl-x-m', 제출처: 'sl-x-m', 날인: 'sl-x-no', 신청자: 'sl-x-s', 승인자: 'sl-x-s', 비고: 'sl-x-m' }[h] || (/부수$/.test(h) ? (h === '날인 부수' ? 'sl-x-c' : 'sl-x-c2') : ''));
     const row = (r) => { const no = cur[0] === 'e' ? r[0] : (slXlKey(r[x.head.indexOf('비고')]).match(/\d{4}-\d{3,}/) || [])[0], b = no ? SL.d.book.find((y) => y.no === no) : null, id = b?.req && slFind(b.req) ? b.req : '';
       return `<tr${id ? ` class="row" data-slo="${esc(id)}"` : ''}>${cols.map(([h, i]) => `<td data-h="${esc(h)}">${r[i] === '' ? '' : h === '문서명' ? (id ? `<a class="name sl-tl" href="#seal/${esc(id)}">${esc(r[i])}</a>` : `<div class="name">${esc(r[i])}</div>`) : `<span class="sl-n">${esc(r[i])}</span>`}</td>`).join('')}</tr>`; };
-    body = `<table class="tbl sl-tbl sl-book sl-xl"><thead><tr>${cols.map(([h]) => `<th class="${cls(h)}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${[...x.rows].reverse().map(row).join('')}</tbody></table>`;
+    body = `<div class="sl-xw"><table class="tbl sl-tbl sl-book sl-xl"><thead><tr>${cols.map(([h]) => `<th class="${cls(h)}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${[...x.rows].reverse().map(row).join('')}</tbody></table></div>`;
   }
   return `<section class="card"><div class="card-head sl-head"><div class="seg sl-flt" role="group" aria-label="대장">${seg}</div>
       <div class="act"><button type="button" class="btn sm" data-slxo>${ico('ext', 'sm')}엑셀 열기</button><button type="button" class="btn sm" data-slxd>${ico('file', 'sm')}엑셀 받기</button></div></div>${body}</section>`;

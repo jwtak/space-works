@@ -37,7 +37,7 @@
 .sl-list .sl-tl { display: block; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .sl-list .sl-tl:hover { color: var(--primary); text-decoration: underline; }
 .sl-tsub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-md); line-height: var(--lh-sm); color: var(--text3); }
-.sl-tsub2 { margin-top: 0; }
+.sl-tsub { column-gap: var(--sp-3); }
 .sl-id { overflow-wrap: anywhere; }
 .sl-list .sl-none td { padding: var(--sp-10) var(--sp-3); color: var(--text3); cursor: default; }
 .sl-tmpl th:first-child { width: 40%; } /* 임시저장함: 제목이 한 줄에 들어가게, 나머지 세 칸은 같은 폭 */
@@ -45,12 +45,30 @@
 .sl-tbl td .name { overflow-wrap: anywhere; }
 .sl-hash { font-family: Consolas, 'Courier New', monospace; font-size: var(--fs-md); }
 .sl-book td .chip + .sl-sub { display: block; margin: var(--sp-1) 0 0; }
-/* 기록: 짧은 값 칸은 고정 폭, 비고는 20%, 문서명과 용도, 제출처는 남는 폭을 똑같이 */
-.sl-xl { table-layout: fixed; }
-.sl-xl .sl-x-no { width: 112px; }
-.sl-xl .sl-x-day { width: 120px; }
-.sl-xl .sl-x-c { width: 92px; }
-.sl-xl .sl-x-s { width: 76px; } .sl-xl .sl-x-memo { width: 20%; }
+/* 결재 목록(2027-01-01): 짧은 값 칸은 글자 폭만큼, 제목이 남는 폭. 본문이 좁으면(요청사항 칸을 연 때) 문서 보기에 있는 요청 번호와 구분을 접음 */
+.sl-lw { container-type: inline-size; }
+.sl-ls { table-layout: fixed; }
+.sl-ls th:nth-child(1) { width: 140px; } .sl-ls th:nth-child(3) { width: 72px; } .sl-ls th:nth-child(4) { width: 88px; } .sl-ls th:nth-child(5) { width: 84px; } .sl-ls th:nth-child(6) { width: 136px; }
+.sl-ls td { word-break: keep-all; }
+@media (min-width: 761px) {
+  @container (max-width: 700px) {
+    .sl-ls:not(:has(.sl-none)) :is(th, td):is(:nth-child(1), :nth-child(5)) { display: none; }
+    .sl-ls :is(th, td):nth-child(2) { padding-left: var(--sp-3); }
+    .sl-ls :is(th, td):nth-child(n + 3) { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+    .sl-ls th:nth-child(3) { width: 62px; } .sl-ls th:nth-child(4) { width: 78px; } .sl-ls th:nth-child(6) { width: 124px; }
+    .sl-ls th.chip-col { padding-left: 19px; }
+  }
+}
+/* 기록: 짧은 값 칸은 글자 폭만큼, 용도와 제출처와 비고는 같은 폭, 문서명이 남는 폭. 좁으면 표만 옆으로 밂 */
+.sl-xw { overflow-x: auto; }
+.sl-xl { table-layout: fixed; min-width: 880px; }
+.sl-xl :is(th, td) { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+.sl-xl .sl-x-i { width: 64px; }
+.sl-xl .sl-x-no { width: 96px; } .sl-xl .sl-x-no:first-child { width: 104px; }
+.sl-xl .sl-x-day { width: 104px; }
+.sl-xl .sl-x-c { width: 76px; } .sl-xl .sl-x-c2 { width: 88px; }
+.sl-xl .sl-x-s { width: 60px; } .sl-xl .sl-x-m { width: 10%; }
+.sl-xl td { word-break: keep-all; }
 .sl-xl td { vertical-align: top; overflow-wrap: anywhere; }
 .sl-xl .sl-tl { color: var(--ink); text-decoration: none; }
 .sl-xl .sl-tl:hover { color: var(--primary); text-decoration: underline; }
@@ -506,8 +524,8 @@
   .sl-book:not(.sl-xl) th:nth-child(8) { width: 124px; }
   .sl-book:not(.sl-xl) td .sl-n { white-space: nowrap; }
 }
-/* 좁은 PC 화면: 구분과 요청은 문서 보기에 있으니 접고 문서 칸을 넓힘 */
-@media screen and (min-width: 761px) and (max-width: 1320px) {
+/* 좁은 PC 본문(요청사항 칸을 연 때 포함): 구분과 요청은 문서 보기에 있으니 접고 문서 칸을 넓힘. 2027-01-01 화면 폭 대신 표 자리 폭으로 */
+@media screen and (min-width: 761px) { @container (max-width: 800px) {
   .sl-book:not(.sl-xl) :is(th, td):nth-child(3), .sl-book:not(.sl-xl) :is(th, td):nth-child(6) { display: none; }
   .sl-book:not(.sl-xl) th:nth-child(1) { width: 92px; }
   .sl-book:not(.sl-xl) th:nth-child(2) { width: 78px; }
@@ -515,6 +533,13 @@
   .sl-book:not(.sl-xl) th:nth-child(7) { width: 64px; }
   .sl-book:not(.sl-xl) th:nth-child(8) { width: 100px; }
 }
+@container (max-width: 600px) {
+  .sl-book:not(.sl-xl) :is(th, td):nth-child(7) { display: none; }
+  .sl-book:not(.sl-xl) :is(th, td) { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+  .sl-book:not(.sl-xl) :is(th, td):first-child { padding-left: var(--sp-4); }
+  .sl-book:not(.sl-xl) th:nth-child(5) { width: 84px; }
+  .sl-book:not(.sl-xl) th:nth-child(8) { width: 84px; }
+} }
 @media screen and (max-width: 760px) { .sl-book td[data-h="날짜"]:not(:has(.sl-n:not(:empty))) { display: none; } }
 /* 12/22 실물 날인: 작성 화면과 기록 창의 문서별 부수 */
 .sl-phh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
