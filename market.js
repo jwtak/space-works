@@ -97,15 +97,18 @@ function mkChart(series, { mode = 'line', h = 160, fmt = (v) => mkNum(v, 2), mar
 function mkChartHover(root) {
   root.querySelectorAll('.mk-chart').forEach((el) => {
     const c = MK_CHARTS[+el.dataset.chart], plot = el.querySelector('.plot'), hv = el.querySelector('.hv'), tip = el.querySelector('.tip');
-    plot.addEventListener('pointermove', (e) => {
+    const show = (e) => {
       const b = plot.getBoundingClientRect(), r = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), t = c.t0 + r * (c.t1 - c.t0);
       const picks = c.series.map((s) => { let best = s.data[0]; for (const p of s.data) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; return { s, p: best }; }).filter((k) => !c.near || Math.abs(k.p.t - t) <= c.near);
       if (!picks.length) { hv.hidden = tip.hidden = true; return; }
       hv.hidden = tip.hidden = false; hv.style.left = `${r * 100}%`;
-      tip.style.left = r > 0.6 ? 'auto' : `calc(${r * 100}% + 8px)`; tip.style.right = r > 0.6 ? `calc(${(1 - r) * 100}% + 8px)` : 'auto';
       tip.innerHTML = `<div class="d">${c.xfmt ? c.xfmt(picks[0].p.t) : mkDate(picks[0].p.t, c.series[0].freq !== 'M')}</div>${picks.map(({ s, p }) => `<div><i style="background:${s.color}"></i>${esc(s.name)}<b>${esc(c.fmt(p.v))}</b></div>`).join('')}`;
-    });
-    plot.addEventListener('pointerleave', () => { hv.hidden = tip.hidden = true; });
+      const px = r * b.width, tw = tip.offsetWidth, right = px + 8 + tw <= b.width || px < b.width / 2; // 값 상자가 그림 밖으로 나가지 않게 폭을 재서 놓음
+      tip.style.right = 'auto'; tip.style.left = `${Math.max(0, Math.min(b.width - tw, right ? px + 8 : px - 8 - tw))}px`;
+    };
+    plot.addEventListener('pointermove', show);
+    plot.addEventListener('pointerdown', show); // 폰: 한 번 눌러도 값이 보이고, 손을 떼도 남음
+    plot.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hv.hidden = tip.hidden = true; });
   });
 }
 const mkLegend = (items) => `<div class="mk-legend">${items.map((i) => `<span><i style="background:${i.color}"></i>${esc(i.name)} <b>${esc(i.value)}</b></span>`).join('')}</div>`;

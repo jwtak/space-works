@@ -187,7 +187,12 @@
   .va .v3-t td.st { white-space: normal; word-break: keep-all; }
 }
 @media (max-width: 760px) {
-  .v3-tabs, .v3-sub, .v3-step-h { padding: 0 16px; }
+  .v3-sub, .v3-step-h { padding: 0 16px; }
+  .v3-tabs { margin: 0 16px; }
+  .v3-head { position: relative; }
+  .v3-head .va-tools { position: absolute; top: 4px; right: 4px; }
+  .v3-head .va-tools .info-btn { order: 1; }
+  .v3-head .va-ttl { padding-right: 44px; }
   .v3-nav .btn { width: 44px; height: 44px; }
   .v3-ci input { height: 40px; font-size: var(--fs-lg); }
   .v3-iw input { height: 44px; font-size: var(--fs-lg); }
@@ -1347,3 +1352,13 @@
 .va .v3-t .v3-ci, .va .v3-t .v3-iw { margin-left: 0; }
 .va .v3-t .v3-iw input { text-align: left; }
 .va .v3-t .v3o-ck { justify-content: flex-start; }
+
+/* 점검 탭: 오류와 주의만 펴 두고 참고는 접음 */
+.v3y-inf { margin-top: 16px; }
+.v3y-inf > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-base); font-weight: 600; color: var(--ink); cursor: pointer; }
+.v3y-inf > summary span { font-weight: 500; color: var(--text2); }
+/* 풋볼필드 표: 폰 폭에 네 칸이 다 들어오게 */
+@container (max-width: 620px) {
+  .va .v3q-ft td:last-child, .va .v3q-ft th { white-space: normal; word-break: keep-all; }
+  .va .v3q-ft .st { max-width: 120px; }
+}

@@ -786,7 +786,7 @@ function fcHistFilterHtml() {
 function fcViewHtml() {
   const d = fcS.data, sp = fcS.scr === 'sp', on = (h) => h.chk !== 'drop' && (!sp || fcSpMain(h));
   const n = { list: sp ? d?.items.length : d?.hasCalls ? d.calls.length : null, plan: d?.plan.length, scan: d?.hasScan ? d.scan.length : null, hist: d?.hist.filter(on).length || null };
-  return `<div class="seg fc-views" role="tablist" aria-label="보기">${FC_VIEWS[fcS.scr].map(([k, l]) => `<button type="button" role="tab" data-fc-view="${k}" class="${fcS.view === k ? 'on' : ''}" aria-selected="${fcS.view === k}">${l}${n[k] == null ? '' : `<b>${n[k].toLocaleString('ko-KR')}</b>`}</button>`).join('')}</div>`;
+  return `<div class="seg fc-views" role="tablist" aria-label="보기">${FC_VIEWS[fcS.scr].map(([k, l]) => `<button type="button" role="tab" data-fc-view="${k}" class="${fcS.view === k ? 'on' : ''}" aria-selected="${fcS.view === k}">${l}${n[k] == null ? '' : `<b>${n[k] > 999 && isMobile() ? '999+' : n[k].toLocaleString('ko-KR')}</b>`}</button>`).join('')}</div>`;
 }
 // 다시 그린 뒤 포커스 되돌리기: 누르던 요소를 id, data-* 값(없으면 class)으로 새 화면에서 찾는다
 const fcFKey = (root) => {
@@ -803,7 +803,7 @@ function fcDraw(full) {
   const fk = fcFKey(h);
   const keep = fcS.edit ? [...h.querySelectorAll('.fc-editing [data-fc-fx]')].map((i) => [i.dataset.fcFx, i.value]) : []; // 고치는 중에 다른 곳을 눌러 다시 그려도 쓰던 값 유지
   const co = fcS.view === 'cogp';
-  if (full) { h.querySelector('#fc-filter').innerHTML = fcFilterHtml(); h.querySelector('#fc-view').innerHTML = fcViewHtml(); h.querySelector('#fc-card').hidden = co; h.querySelector('#fc-co').hidden = !co; h.querySelector('#fc-cg').innerHTML = co ? fcCgHtml() : ''; h.querySelector('#fc-case').innerHTML = co ? fcCaseHtml() : ''; }
+  if (full) { h.querySelector('#fc-filter').innerHTML = fcFilterHtml(); h.querySelector('#fc-view').innerHTML = fcViewHtml(); h.querySelector('#fc-card').hidden = co; h.querySelector('#fc-co').hidden = !co; h.querySelector('#fc-cg').innerHTML = co ? fcCgHtml() : ''; h.querySelector('#fc-case').innerHTML = co ? fcCaseHtml() : ''; segFit(h.querySelector('.fc-views')); }
   h.querySelector('#fc-asof').textContent = fcAsof();
   const cn = h.querySelector('#fc-n'); if (cn) cn.textContent = fcCount();
   h.querySelector('#fc-body').innerHTML = fcBody();

@@ -16,13 +16,13 @@ const lpS = (() => {
   const s = (k) => (typeof v[k] === 'string' ? v[k] : '');
   return {
     data: null, err: '', at: 0, loading: null, host: null,
-    fold: { ins: v.insOpen !== false },
+    fold: { ins: v.fv === 2 ? v.insOpen === true : !isMobile() }, // 폰은 처음에 접어 섹터 표가 먼저 보이게
     f: { lp: s('lp'), l1: s('l1'), reg: s('reg'), type: s('type'), year: /^\d{4}$/.test(v.year) ? v.year : '', listed: v.listed === true, q: s('q') },
     open: new Set(Array.isArray(v.open) ? v.open : []), // 펼친 투자 건
     sopen: new Set(Array.isArray(v.sopen) ? v.sopen : []), // 펼친 섹터
   };
 })();
-const lpViewSave = () => viewSet('lp', { ...lpS.f, open: [...lpS.open], sopen: [...lpS.sopen], insOpen: lpS.fold.ins });
+const lpViewSave = () => viewSet('lp', { ...lpS.f, open: [...lpS.open], sopen: [...lpS.sopen], insOpen: lpS.fold.ins, fv: 2 });
 
 /* ---------- 데이터 ---------- */
 const lpStr = (v) => (v == null || typeof v === 'object' ? '' : String(v).trim());

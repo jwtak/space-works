@@ -65,7 +65,13 @@
   .ipo-row.open > .lp-sline, .ipo-row.open > .lp-line { padding: 16px 7px; }
   .lp-s-name, .lp-c-as { grid-column: 1 / 4; grid-row: 1; font-size: var(--fs-lg); }
   .lp-chev { grid-column: 4; grid-row: 1; }
-  .lp-s-why { grid-column: 1 / -1; }
+  .lp-s-why { grid-column: 1 / -1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .lp-srow.open .lp-s-why { display: block; }
+  /* 섹터: 이름, 값 여섯을 한 줄에, 이유 두 줄까지 */
+  .lp-sline.lp-scols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) 48px; gap: 4px 8px; padding-top: 12px; padding-bottom: 12px; }
+  .lp-sline .lp-s-name { grid-column: 1 / 6; }
+  .lp-sline .lp-chev { grid-column: 6; }
+  .lp-sline .lp-c { padding-top: 0; white-space: nowrap; }
   .lp-c-lp, .lp-c-sec { grid-column: span 2; font-size: var(--fs-md); line-height: 20px; color: var(--text2); }
   .lp-c-sec .ipo-sub { display: inline; margin-left: 6px; }
   .lp-k { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }

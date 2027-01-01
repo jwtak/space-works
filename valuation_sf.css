@@ -61,7 +61,7 @@
 
 .sf-sch { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: var(--fs-base); }
 .sf-sch b { font-weight: 700; color: var(--ink); }
-.sf-sch .meta { font-size: var(--fs-sm); color: var(--text3); }
+.sf-sch .meta { font-size: var(--fs-md); color: var(--text3); }
 .sf-scw { position: relative; width: 100%; }
 .sf-sc { display: block; width: 100%; height: auto; touch-action: pan-y; }
 .sf-sc .gl { stroke: var(--row); stroke-width: 1; }
@@ -85,8 +85,8 @@
 .sf-tip b { font-weight: 600; }
 
 @media (max-width: 760px) {
-  .sf-tbl { min-width: 848px; }
-  .va .mk-tbl.sf-tbl .st { width: 152px; }
+  .sf-tbl { min-width: 760px; }
+  .va .mk-tbl.sf-tbl .st { width: 120px; }
   .sf-sort, .sf-h0 { height: 44px; }
   .sf-sort { white-space: normal; text-align: left; }
   .sf-br { grid-template-columns: minmax(72px, 30%) minmax(0, 1fr) 52px 40px; gap: 8px; min-height: 40px; }

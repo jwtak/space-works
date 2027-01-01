@@ -260,7 +260,7 @@ function nwMzDraw(body, q) {
 // 사내용 화면만(외부용 메일 판에는 이 칸이 없음). 회사가 상폐 위험·CB 탭 명단에 있으면(lp) 그 탭으로 가는 칩
 const NW_LP_KIND = { lowpbr: '저PBR·밸류업', tender: '공개매수·매각', delist: '상폐 위기', trend: '제도·흐름' };
 const NW_LP_PER = [['7', '최근 7일'], ['30', '최근 1개월'], ['90', '최근 3개월']];
-Object.assign(nwS, { lpKind: viewGet('nwLpKind', ''), lpPer: viewGet('nwLpPer', '30'), lpOn: viewGet('nwLpOn', false) === true, lpN: 100 });
+Object.assign(nwS, { lpKind: viewGet('nwLpKind', ''), lpPer: viewGet('nwLpPer', '30'), lpOn: viewGet('nwLpOn', false) === true, lpN: 30 });
 let nwLpMemo = { d: null, a: [] };
 function nwLpAll() {
   const d = nwS.data; if (nwLpMemo.d === d) return nwLpMemo.a;
@@ -284,7 +284,7 @@ function nwLpDraw(body, q) {
   const seg = `<div class="seg nw-lp-seg" role="group" aria-label="갈래">${kinds.map(([k, l]) => `<button type="button" data-nw-lpk="${k}" class="${nwS.lpKind === k ? 'on' : ''}" aria-pressed="${nwS.lpKind === k}">${l}<span class="pe-gn">${cnt(k)}</span></button>`).join('')}</div>`;
   const on = `<label class="dl-ck"><input type="checkbox" class="check" id="nw-lpon"${nwS.lpOn ? ' checked' : ''}>딜소싱 명단 회사만</label>`;
   const rows = list.slice().sort((a, b) => String(b.published).localeCompare(String(a.published))), shown = rows.slice(0, nwS.lpN);
-  const more = rows.length > shown.length ? `<div class="more-wrap"><button type="button" class="btn sm" data-nw-lpmore>나머지 ${(rows.length - shown.length).toLocaleString('ko-KR')}건 중 100건 더 보기</button></div>` : '';
+  const more = nwMoreBar(rows.length - shown.length, 'data-nw-lpmore');
   body.innerHTML = `<div class="nw-lp-bar">${seg}${on}</div>${shown.length ? nwDays(shown) + more : `<div class="empty">${q ? '검색 결과가 없습니다.' : '이 기간에 쌓인 기사가 없습니다.'}</div>`}`;
 }
 
@@ -316,15 +316,21 @@ function nwDraw() {
   const picks = star || q ? [] : nwPicksOf(nwS.cat), brief = star || q ? [] : nwBriefOf(nwS.cat);
   const inBrief = new Set(brief.map(nwBriefItem).filter(Boolean).flatMap((x) => [x.id, nwRep(x).id])); // 시사점 줄에 나온 기사(와 그 묶음 대표)는 아래 줄로 다시 쓰지 않는다
   const pickRows = picks.filter((x) => !inBrief.has(x.id)), picked = new Set([...inBrief, ...picks.map((x) => x.id)]), rest = list.filter((x) => !picked.has(x.id));
-  body.innerHTML = (picks.length || brief.length ? `<section class="nw-pick"><div class="nw-pick-h"><b>주요 기사</b><span class="n">${picked.size}건</span></div>${brief.length ? `<ul class="nw-brief">${brief.map((l) => nwBriefLine(l, true)).join('')}</ul>` : ''}${pickRows.length ? `<ul class="nw-list">${pickRows.map((x) => nwRow(x, true)).join('')}</ul>` : ''}</section>` : '') + nwDays(rest);
+  body.innerHTML = (picks.length || brief.length ? `<section class="nw-pick"><div class="nw-pick-h"><b>주요 기사</b><span class="n">${picked.size}건</span></div>${brief.length ? `<ul class="nw-brief">${brief.map((l) => nwBriefLine(l, true)).join('')}</ul>` : ''}${pickRows.length ? `<ul class="nw-list">${pickRows.map((x) => nwRow(x, true)).join('')}</ul>` : ''}</section>` : '') + nwDays(rest, nwLim(JSON.stringify([nwS.cat, nwS.period, q])));
 }
-function nwDays(rest) { // 날짜별 묶음, 날짜 안에서는 점수순
+// 전체 목록은 30건씩: 분류, 기간, 검색이 바뀌면 처음 30건부터(nwDraw가 부름). 더 보기는 [data-nw-dmore]
+const NW_STEP = 30;
+const nwLim = (key) => { if (nwS.dKey !== key) { nwS.dKey = key; nwS.dN = NW_STEP; } return nwS.dN; };
+const nwMoreBar = (left, attr) => (left > 0 ? `<div class="more-wrap"><button type="button" class="btn sm" ${attr}>${left > NW_STEP ? `${NW_STEP}건 더 보기` : `나머지 ${left.toLocaleString('ko-KR')}건 보기`}</button>${left > NW_STEP ? `<span class="more-rest">남은 ${left.toLocaleString('ko-KR')}건</span>` : ''}</div>` : '');
+function nwDays(rest, lim = Infinity) { // 날짜별 묶음, 날짜 안에서는 점수순. lim건까지만 그리고 나머지는 더 보기(날짜 옆 건수는 그날 전체)
+  let left = lim;
   const td = today(), by = (a, b) => (b.score || 0) - (a.score || 0) || String(b.published).localeCompare(String(a.published));
   return [...new Set(rest.map((x) => nwDay(x.published)))].sort().reverse().map((k) => {
-    const its = rest.filter((x) => nwDay(x.published) === k).sort(by), dd = parse(k);
+    if (left <= 0) return '';
+    const its = rest.filter((x) => nwDay(x.published) === k).sort(by), dd = parse(k), show = its.slice(0, left); left -= show.length;
     const lbl = k === td ? '오늘' : k === ymd(addDays(new Date(), -1)) ? '어제' : '';
-    return `<div class="nw-grp"><b>${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD[dd.getDay()]})</b>${lbl ? `<span>${lbl}</span>` : ''}<span class="n">${its.length}건</span></div><ul class="nw-list">${its.map((x) => nwRow(x)).join('')}</ul>`;
-  }).join('');
+    return `<div class="nw-grp"><b>${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD[dd.getDay()]})</b>${lbl ? `<span>${lbl}</span>` : ''}<span class="n">${its.length}건</span></div><ul class="nw-list">${show.map((x) => nwRow(x)).join('')}</ul>`;
+  }).join('') + nwMoreBar(rest.length - lim, 'data-nw-dmore');
 }
 
 async function renderNews(host, lock) {
@@ -332,7 +338,7 @@ async function renderNews(host, lock) {
   // 분류 탭(12/08 "분류 너무 안 보여"): 카드 밖 제목 바로 아래, 공통 큰 세그먼트(.deal-seg, 가치평가 위 탭과 같음). 건수는 이름 옆 배지
   host.innerHTML = `${lock ? '' : `<div class="deal-seg nw-tabs" role="tablist" aria-label="분류">${NW_CATS.map(([k, l, , tip]) => `<button type="button" role="tab" data-nw-cat="${k}" aria-selected="${nwS.cat === k}" class="${nwS.cat === k ? 'on' : ''}"${tip ? ` title="${tip}"` : ''}>${k === 'star' ? NW_STAR : ''}${l}<span class="n"></span></button>`).join('')}</div>`}<section class="card nw-card" id="nw-root">
       <div class="nw-filter">
-        <div class="nw-search"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="nw-q" type="search" placeholder="기사·매체·회사 검색" value="${esc(nwS.q)}"></div>
+        <div class="nw-search"><span class="nw-sic">${ico('search', 'sm')}</span><input class="input" id="nw-q" type="search" placeholder="기사, 매체, 회사 검색" value="${esc(nwS.q)}"></div>
         <select class="select" id="nw-period" aria-label="기간">${NW_PERIODS.map(([k, l]) => `<option value="${k}"${nwS.period === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <select class="select" id="nw-lpper" aria-label="기간" style="display:none">${NW_LP_PER.map(([k, l]) => `<option value="${k}"${nwS.lpPer === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <span class="nw-sum" id="nw-sum"></span>
@@ -345,17 +351,18 @@ async function renderNews(host, lock) {
   $('#nw-q').addEventListener('input', (e) => { nwS.q = e.target.value; viewSet('nwQ', nwS.q); if (!e.isComposing) qGo(); });
   $('#nw-q').addEventListener('compositionend', qGo);
   $('#nw-period').addEventListener('change', (e) => { nwS.period = e.target.value; nwSave(); nwDraw(); });
-  $('#nw-lpper').addEventListener('change', (e) => { nwS.lpPer = e.target.value; nwS.lpN = 100; viewSet('nwLpPer', nwS.lpPer); nwDraw(); });
+  $('#nw-lpper').addEventListener('change', (e) => { nwS.lpPer = e.target.value; nwS.lpN = 30; viewSet('nwLpPer', nwS.lpPer); nwDraw(); });
   $('#nw-ref').addEventListener('click', async () => { $('#nw-body').innerHTML = '<div class="empty">불러오는 중…</div>'; try { await nwLoad(true); } catch (e) { toast(e.message); } nwDraw(); });
   $('#nw-body').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nw-star]'); if (b) nwToggleMark(b.dataset.nwStar);
     const h = e.target.closest('[data-nwo-hide]'); if (h) nwoHide(h);
     const x = e.target.closest('#nwo-xlsx'); if (x && typeof xoRun === 'function') xoRun(x, nwoXlsx);
-    const lk = e.target.closest('[data-nw-lpk]'); if (lk) { nwS.lpKind = lk.dataset.nwLpk; nwS.lpN = 100; viewSet('nwLpKind', nwS.lpKind); nwDraw(); }
-    if (e.target.closest('[data-nw-lpmore]')) { nwS.lpN += 100; nwDraw(); }
+    const lk = e.target.closest('[data-nw-lpk]'); if (lk) { nwS.lpKind = lk.dataset.nwLpk; nwS.lpN = 30; viewSet('nwLpKind', nwS.lpKind); nwDraw(); }
+    const more = (sel, k) => { if (!e.target.closest(sel)) return; const n0 = document.querySelectorAll('#nw-body .nw-list > *').length; nwS[k] += NW_STEP; nwDraw(); document.querySelectorAll('#nw-body .nw-list > *')[n0]?.querySelector('a, button')?.focus({ preventScroll: true }); }; // 다시 그린 뒤 새로 붙은 첫 줄로 포커스
+    more('[data-nw-lpmore]', 'lpN'); more('[data-nw-dmore]', 'dN');
     const lc = e.target.closest('[data-nw-lp]'); if (lc && typeof delistFocus === 'function') delistFocus(lc.dataset.nwLp); // 이동은 링크(#deals/delist)가
   });
-  $('#nw-body').addEventListener('change', (e) => { if (e.target.id === 'nw-lpon') { nwS.lpOn = e.target.checked; nwS.lpN = 100; viewSet('nwLpOn', nwS.lpOn); nwDraw(); } });
+  $('#nw-body').addEventListener('change', (e) => { if (e.target.id === 'nw-lpon') { nwS.lpOn = e.target.checked; nwS.lpN = 30; viewSet('nwLpOn', nwS.lpOn); nwDraw(); } });
   $('#nw-body').addEventListener('toggle', (e) => { const id = e.target.dataset?.nwRel; if (!id) return; if (e.target.open) nwRelOpen.add(id); else nwRelOpen.delete(id); viewSet('nwRelOpen', nwRelOpen); }, true); // 관련 기사 펼침은 다시 그려도 유지
   nwoLoad().then(() => { if (document.getElementById('nw-body')) nwDraw(); }); // 당사 및 모회사 기사 탭 건수(서버, 기다리지 않음)
   await nwLoad();

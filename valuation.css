@@ -430,13 +430,7 @@ button.va-gr.me:hover { background: var(--primary-soft); }
 .va-gh:first-child { margin-top: 4px; }
 .va-gcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; } /* 업종 안 분포와 업종 PER 추이 */
 .va-g4.two > .va-cmp + .va-gcol { position: sticky; top: 16px; align-self: start; } /* 업종 목록이 길어도 오른쪽 분포가 따라옴 */
-/* 가치평가 아래 하위 탭(요약, 상대가치평가, 절대가치평가): 위 탭(묶음형)과 안쪽 탭(작은 묶음형) 사이라 밑줄형 */
-.va-sub { display: flex; gap: 24px; margin: 0 0 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.va-sub button { position: relative; flex: none; height: 44px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: var(--fs-lg); font-weight: 500; color: var(--text2); cursor: pointer; white-space: nowrap; }
-.va-sub button:hover { color: var(--ink); }
-.va-sub button.on { font-weight: 600; color: var(--primary); }
-.va-sub button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: var(--r-full); background: var(--primary); }
-@media (max-width: 760px) { .va-sub { gap: 20px; margin: 0 16px 12px; } }
+/* 가치평가 아래 하위 탭(요약, 상대가치평가, 절대가치평가, 상장 밸류)은 공통 .deal-sub(2027-01-01 밑줄 탭에서 바꿈) */
 /* 회사 줄은 탭 위(한 번 정하면 모든 탭이 같이 봄). 평가가 없는 회사는 평가 요청 단추, 요청한 뒤에는 「평가 요청함」 */
 #va-co { margin-bottom: 16px; }
 .va-req { flex: none; }
@@ -613,3 +607,85 @@ button.va-gr.me:hover { background: var(--primary-soft); }
   .va-grh .ph { display: inline; }
 }
 /* 12/08 가독성 점검: 이 파일의 13px(--fs-sm) 24곳을 14px로. .va-chips span(216, 484줄)도 같은 14 */
+
+/* ---------- 2027-01-01 폰 정리 ---------- */
+.va-qb { display: none; }
+.va-mm > button { display: none; }
+@media (max-width: 760px) {
+  /* 회사 줄: 이름과 분류, 오른쪽에 검색과 화면 설명 아이콘. 검색 칸은 누를 때만 */
+  #va-co { margin-bottom: 8px; }
+  .va-co { gap: 4px 0; }
+  .va-co-id h2 { font-size: var(--fs-2xl); line-height: 28px; }
+  .va-co-x { width: 36px; height: 36px; margin: -4px 0 -4px 0; vertical-align: middle; }
+  .va-co .info-btn, .va-co .va-qb, .v3-head .info-btn { display: inline-flex; flex: none; justify-content: center; width: 44px; height: 44px; padding: 0; }
+  .va-co .info-txt, .v3-head .info-txt { display: none; }
+  .va-co:not(.none):not(.qo) .va-srch-l { display: none; }
+  .va-co.qo .va-srch-l { order: 5; }
+  .va-srch-l input { height: 44px; font-size: var(--fs-lg); }
+  .va-srch-l .va-sug { top: 48px; }
+  .va-co.none .va-srch-l { flex: 1 1 0; }
+  .va-co.none .info-btn { order: 1; }
+  .va-co.none .va-co-done { order: 2; flex: 1 1 100%; margin-top: 4px; }
+  .va-chip { height: 36px; }
+  /* 보기 설정: 조건 묶음을 한 줄로 접음. 접힌 상태에서 지금 고른 값이 보임 */
+  .va-opt { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+  .va-opt > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px; list-style: none; font-size: var(--fs-md); cursor: pointer; }
+  .va-opt > summary::-webkit-details-marker { display: none; }
+  .va-opt > summary b { flex: none; font-weight: 600; color: var(--ink); }
+  .va-opt > summary span { min-width: 0; margin-left: auto; line-height: var(--lh-sm); color: var(--text2); text-align: right; word-break: keep-all; }
+  .va-opt > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0; border-right: 2px solid var(--text3); border-bottom: 2px solid var(--text3); transform: rotate(45deg); }
+  .va-opt[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+  .va-opt-b { padding: 4px 12px 12px; }
+  .va-opt .va-ctrl { padding-top: 8px; border-top: 0; flex-direction: column; align-items: stretch; gap: 12px; }
+  .va-opt .va-ctrl > div, .va-opt .va-mctl > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; }
+  .va-opt .va-mctl { margin-bottom: 12px; gap: 12px; }
+  .va-opt .va-mctl:last-child { margin-bottom: 0; }
+  .va-opt .mk-seg { max-width: 100%; overflow-x: auto; }
+  .va-opt .mk-seg button { height: 40px; }
+  .va-opt .va-ctrl > .va-opt-a { flex-direction: row; gap: 8px; }
+  .va-opt .btn { height: 44px; margin-left: 0; }
+  .sf .va-opt { margin-bottom: 16px; }
+  /* 머리 숫자: 이름과 값을 한 줄에 */
+  .va-head { padding: 16px; gap: 12px; }
+  .va-head > .va-kv { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .va-head > .va-kv div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .va-head > .va-kv dd { margin: 0; font-size: var(--fs-base); }
+  #va-host > .va-tabs { margin: 0 16px 12px; scrollbar-width: none; }
+  .va-tabs .mk-seg button { height: 44px; padding: 0 10px; }
+  /* 배수 표들: 값이 잘리지 않는 최소 폭, 넘치면 첫 열을 두고 옆으로 밀기 */
+  .va .mk-tbl.va-mt { min-width: 620px; }
+  .va .mk-tbl.va-ap { min-width: 560px; }
+  .va .mk-tbl.va-met, .va .mk-tbl.va-loo, .va .mk-tbl.va-split { min-width: 520px; }
+  .va .mk-tbl.va-scn { min-width: 560px; }
+  .va .mk-tbl .st { width: 120px; }
+  .va .mk-tbl td:not(.st):not(.wrap) { white-space: nowrap; }
+  .va .mk-tbl.va-mt tr.va-stat td { white-space: normal; }
+  /* 글이 긴 표(걸러낸 단계, 비교기업, 뺀 후보)는 한 건씩 세로로 */
+  .va-stk { overflow: visible; background: none; }
+  .va-stk table, .va-stk tbody { display: block; min-width: 0; }
+  .va-stk thead { display: none; }
+  .va-stk tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--row); }
+  .va .va-stk td { display: block; flex: 1 1 100%; width: auto; padding: 0; border: 0; box-shadow: none; line-height: var(--lh-md); }
+  .va .va-stk td:empty { display: none; }
+  .va .va-stk td.st { flex: 1 1 0; width: auto; }
+  .va .va-stk td.st small { display: inline; margin-left: 8px; }
+  .va-stk .va-fun td:nth-child(3) { flex: none; order: 1; font-weight: 600; }
+  .va-stk .va-fun td:nth-child(3)::after { content: '곳'; }
+  .va-stk .va-fun td:nth-child(2), .va-stk .va-fun td:nth-child(4) { order: 2; }
+  .va-stk .va-fun td:nth-child(4) { color: var(--text2); }
+  .va-stk .va-peers td:last-child { flex: none; order: 1; }
+  .va-stk .va-peers td:nth-child(2) { order: 2; }
+  .va-stk .va-exl td:nth-child(2) { flex: none; color: var(--text2); }
+  /* 긴 판단 메모는 네 줄 뒤 펼침 */
+  .va-mm > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .va-mm.open > p { display: block; }
+  .va-mm > button { display: inline-flex; align-items: center; height: 44px; margin-bottom: -12px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-md); font-weight: 600; color: var(--primary); }
+  .va-fb-b { margin: 0 64px 0 60px; }
+}
+@media (max-width: 760px) {
+  /* 상대가치평가: 보기 설정, 안쪽 탭, 본문 사이 여백 줄임 */
+  .va > .card.va-head { margin-bottom: 0; padding-bottom: 8px; }
+  #va-host > .va-tabs { margin-top: 0; }
+  .va .mk-tbl.va-mt th { white-space: nowrap; }
+  .sf .mk-seg + .mk-seg { margin-top: 0; }
+}

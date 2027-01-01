@@ -119,10 +119,15 @@ function sfTab(only) { // only: 표 안(머리와 본문)만 돌려줌. 정렬, 
   const body = view === 'chart' ? sfChart(d, lv, named, me) : `<div class="mk-scroll"><table class="mk-tbl sf-tbl${pl ? '' : ` rcmp-c${cols.length}`}">${inner}</table></div>`;
   const cm = SF_COLS.filter((c) => c[2] === 'mg').map(([k, l]) => [k, l]);
   const xlBox = d.groups_ex_loss ? `<label class="sf-xl"><input type="checkbox" data-sf-xl${xl ? ' checked' : ''}>적자 제외</label>` : '';
-  const pvBox = vaS.cfd ? `<div class="va-mctl">${sfSeg('pv', CF_PV, pv)}${pl ? '' : xlBox}</div>` : '';
-  const ctl = !pl ? pvBox : `${pvBox}<div class="va-mctl">${sfSeg('view', [['tbl', '표'], ['chart', '차트']], view)}${view === 'chart' ? `<div><span class="va-lab">지표</span>${sfSeg('cm', cm, cm.some(([k]) => k === s.cm) ? s.cm : 'opm')}</div>` : `<div><span class="va-lab">금액</span>${sfSeg('amt', [['median', '중앙값'], ['mean', '평균'], ['sum', '합계']], s.amt)}</div>`}<div><span class="va-lab">마진</span>${sfSeg('mg', [['median', '중앙값'], ['mean', '평균'], ['agg', '합계 기준']], s.mg)}</div>${xlBox}</div>`;
+  const mob = isMobile(), lvSeg = sfSeg('lv', lvs, lv); // 폰: 실적과 표·차트만 늘 보이고 분류, 지표, 금액, 마진, 적자 제외는 '보기 설정' 안
+  const pvBox = vaS.cfd ? `<div class="va-mctl">${sfSeg('pv', CF_PV, pv)}${pl || mob ? '' : xlBox}</div>` : '';
+  const vw = sfSeg('view', [['tbl', '표'], ['chart', '차트']], view), nm = (a, k) => (a.find(([x]) => x === k) || a[0] || [])[1] || '';
+  const AM = [['median', '중앙값'], ['mean', '평균'], ['sum', '합계']], MG = [['median', '중앙값'], ['mean', '평균'], ['agg', '합계 기준']];
+  const now = [nm(lvs, lv), !pl ? '' : view === 'chart' ? nm(cm, cm.some(([k]) => k === s.cm) ? s.cm : 'opm') : `금액 ${nm(AM, s.amt)}`, pl ? `마진 ${nm(MG, s.mg)}` : '', xl ? '적자 제외' : ''].filter(Boolean).join(', ');
+  const ctl0 = !pl ? (mob ? xlBox && `<div class="va-mctl">${xlBox}</div>` : '') : `<div class="va-mctl">${mob ? '' : vw} ${view === 'chart' ? `<div><span class="va-lab">지표</span>${sfSeg('cm', cm, cm.some(([k]) => k === s.cm) ? s.cm : 'opm')}</div>` : `<div><span class="va-lab">금액</span>${sfSeg('amt', AM, s.amt)}</div>`}<div><span class="va-lab">마진</span>${sfSeg('mg', MG, s.mg)}</div>${xlBox}</div>`;
+  const ctl = mob ? `${pvBox}${pl ? `<div class="va-mctl">${vw}</div>` : ''}${vaOpt('sf', now, `<div class="va-mctl"><div><span class="va-lab">분류</span>${lvSeg}</div></div>${ctl0}`)}` : pvBox + ctl0;
   const meta = pl ? [d.basis ? `${esc(d.basis)} 기준` : '', `단위 ${esc(d.unit || '억원')}`].filter(Boolean).join(', ') : `${esc(String(vaS.cfd.fy))}년 결산 중앙값, 작은 글씨는 25～75%`;
-  return nav + vaSec(`업종 실적 <span class="meta">${vaNum(lg.length)}개 ${lv === 'theme' ? '테마' : '업종'}, ${meta}</span>`, sfSeg('lv', lvs, lv), `${ctl}${body}`, 'sf');
+  return nav + vaSec(`업종 실적 <span class="meta">${vaNum(lg.length)}개 ${lv === 'theme' ? '테마' : '업종'}, ${meta}</span>`, mob ? '' : lvSeg, `${ctl}${body}`, 'sf');
 }
 const sfSeg = (key, opts, cur) => `<div class="mk-seg">${opts.map(([v, l]) => `<button type="button" data-sf-seg="${key}" data-v="${esc(v)}" class="${cur === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
 

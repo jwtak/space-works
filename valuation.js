@@ -18,10 +18,14 @@ const VA_MULT = { PER: ['equity', 'ni'], PBR: ['equity', 'equity'], PSR: ['equit
 const VA_MET = { ni: '순이익', equity: '자본', revenue: '매출', ebitda: 'EBITDA', op: '영업이익' };
 // vt: 위 탭(mkt, fin, sum, rel, dcf), code: 지금 보는 종목코드(저장하지 않아 새로 들어오면 비어 있음), cid: 그 회사의 평가 사례,
 // lv·thm: 시장동향 업종별 비교의 분류 단계와 고른 테마, gsel: 업종 안 분포로 고른 업종 {lv, name}, fold: 시장동향 접힌 구역
-const vaS = { data: null, at: 0, loading: null, err: '', vt: 'mkt', code: null, cid: null, sel: {}, tblPer: null, showEx: false, open: {}, qp: {}, fold: {}, gsel: null };
+const vaS = { data: null, at: 0, loading: null, err: '', vt: 'mkt', code: null, cid: null, sel: {}, tblPer: null, showEx: false, open: {}, qp: {}, fold: {}, gsel: null, opt: {} };
 Object.assign(vaS, viewGet('va', {}));
 vaS.code = null; vaS.gsel = null;
 const vaSave = () => viewSet('va', { cid: vaS.cid, sel: vaS.sel, tblPer: vaS.tblPer, qp: vaS.qp, tab: vaS.tab, trd: vaS.trd, lv: vaS.lv, thm: vaS.thm, mkMarket: vaS.mkMarket, mkKind: vaS.mkKind, fold: vaS.fold, gord: vaS.gord, vsub: vaS.vsub, sf: vaS.sf, px: vaS.px });
+/* 폰에서만 조건 줄을 '보기 설정' 한 줄로 접음(PC는 그대로). sum은 접힌 상태에서 보이는 지금 고른 값. 연 상태는 vaS.opt[key], 상대가치·업종 실적·절대가치가 부름 */
+const vaOpt = (key, sum, html) => (isMobile() ? `<details class="va-opt" data-va-opt="${key}"${vaS.opt[key] ? ' open' : ''}><summary><b>보기 설정</b><span>${sum}</span></summary><div class="va-opt-b">${html}</div></details>` : html);
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.vaOpt; if (k) vaS.opt[k] = e.target.open; }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-va-mm]'); if (b) { const o = b.parentElement.classList.toggle('open'); b.textContent = o ? '접기' : '더 보기'; b.setAttribute('aria-expanded', String(o)); } }); // 폰: 긴 판단 메모 펼치기
 const vaTabs = (key, opts, cur) => `<div class="va-tabs">${vaSeg(key, opts, cur)}</div>`;
 
 function vaLoad(force) {
@@ -161,13 +165,15 @@ function vaHead(c, r) {
   const nd = t.net_debt;
   const kv = [[t.close_date ? `종가 (${esc(t.close_date)})` : '종가', vaWon(t.close)], ['시가총액', `${vaNum(t.mcap)}억`], [nd != null && nd < 0 ? '순현금' : '순부채', `${vaNum(Math.abs(nd ?? 0))}억`],
     ['52주 범위', `${vaNum(t.low52)} ～ ${vaNum(t.high52)}원`], ['증권사 목표가 평균', vaWon(t.target_mean)]];
-  const hasGlobal = c.peers.some((p) => p.kind !== '국내');
+  const hasGlobal = c.peers.some((p) => p.kind !== '국내'), mob = isMobile();
+  const act = `<button class="btn ghost" type="button" data-va-reset>처음 구성으로</button><button class="btn ghost" type="button" id="va-xlsx">${ico('file', 'sm')}엑셀 받기</button>`;
+  const now = [hasGlobal ? { 국내: '국내만', 해외: '해외만', 전체: '국내와 해외' }[s.scope] : '', VA_PER[s.base] || s.base, c.per_range && s.pr === 'on' ? `PER ${vaNum(c.per_range.min)}～${vaNum(c.per_range.max)}배만` : ''].filter(Boolean).map(esc).join(', ');
   return `<section class="card va-head"><div class="va-ttl"><div><p>기준일 ${esc(c.day)}${c.purpose ? `, ${esc(c.purpose)} 평가` : ''}${t.wics ? `, WICS ${esc(t.wics)}` : ''}</p></div>
-      <div class="va-tools">${pick}<button class="btn ghost" type="button" data-va-reset>처음 구성으로</button><button class="btn ghost" type="button" id="va-xlsx">${ico('file', 'sm')}엑셀 받기</button></div></div>
+      ${pick || !mob ? `<div class="va-tools">${pick}${mob ? '' : act}</div>` : ''}</div>
     <dl class="va-kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    <div class="va-ctrl">${hasGlobal ? `<div><span>비교기업 범위</span>${vaSeg('scope', [['국내', '국내만'], ['해외', '해외만'], ['전체', '국내와 해외']], s.scope)}</div>` : ''}
+    ${vaOpt('rel', now, `<div class="va-ctrl">${hasGlobal ? `<div><span>비교기업 범위</span>${vaSeg('scope', [['국내', '국내만'], ['해외', '해외만'], ['전체', '국내와 해외']], s.scope)}</div>` : ''}
       <div><span>기준 기간</span>${vaSeg('base', c.periods.map((p) => [p, VA_PER[p] || p]), s.base)}</div>
-      ${c.per_range ? `<div><span>PER ${vaNum(c.per_range.min)}～${vaNum(c.per_range.max)}배만</span>${vaSeg('pr', [['on', '켬'], ['off', '끔']], s.pr)}</div>` : ''}</div></section>`;
+      ${c.per_range ? `<div><span>PER ${vaNum(c.per_range.min)}～${vaNum(c.per_range.max)}배만</span>${vaSeg('pr', [['on', '켬'], ['off', '끔']], s.pr)}</div>` : ''}${mob ? `<div class="va-opt-a">${act}</div>` : ''}</div>`)}</section>`;
 }
 
 // 현재가 아래 날짜. 종가 날짜(close_date, 2026-12-03부터 만든 사례)가 없으면 예전처럼 기준일만. 두 날짜를 적을 때는 좁은 칸에서 날짜 가운데가 끊기지 않게
@@ -247,7 +253,7 @@ function vaApply(c, r) {
   const t = c.target;
   const met = c.periods.map((per) => { const m = t.metrics[per] || {}; return `<tr><td class="st"><b>${esc(VA_PER[per])}</b><small>${esc(m.label || '')}</small></td>${['revenue', 'op', 'ebitda', 'ni', 'equity'].map((k) => `<td>${vaNum(m[k])}</td>`).join('')}</tr>`; }).join('');
   return vaSec('적용 결과', '', `<div class="mk-scroll"><table class="mk-tbl va-ap"><thead><tr><th class="st">배수</th>${c.periods.map((p) => `<th class="${p === s.base ? 'va-base' : ''}">${esc(VA_PER[p])}</th>`).join('')}<th title="할증은 +, 할인은 −">조정(%)</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <h3 class="va-h3">대상 회사 지표 (억원)</h3><div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">기간</th><th>매출</th><th>영업이익</th><th>EBITDA</th><th>순이익</th><th>자본</th></tr></thead><tbody>${met}</tbody></table></div>
+    <h3 class="va-h3">대상 회사 지표 (억원)</h3><div class="mk-scroll"><table class="mk-tbl va-met"><thead><tr><th class="st">기간</th><th>매출</th><th>영업이익</th><th>EBITDA</th><th>순이익</th><th>자본</th></tr></thead><tbody>${met}</tbody></table></div>
     <p class="va-note">순부채 ${vaNum(t.net_debt)}억, 비지배지분 ${vaNum(t.nci)}억, 비영업자산 ${vaNum(c.non_op?.amount || 0)}억(${esc(t.bs_date || '')} 기준)${c.non_op?.reason ? `. ${vaTx(c.non_op.reason)}` : ''}</p>
     ${t.override_note ? `<p class="va-note">손으로 바꾼 값: ${vaTx(t.override_note)}</p>` : ''}`);
 }
@@ -263,7 +269,7 @@ function vaScen(c, r) {
   const sc = Object.entries(c.scenarios || {}); if (!sc.length) return '';
   const s = r.s, pers = c.periods.filter((p) => sc.some(([, o]) => o[p]));
   const line = (name, ov) => `<tr><td class="st" ${ov?._note ? `title="${esc(ov._note)}"` : ''}><b>${esc(name)}</b></td>${pers.map((per) => c.primary.map((nm) => { const v = (ov ? ov[per] : {}) && vaImplied(c, per, nm, r.st[per][nm].median, vaAdj(c, s, nm), ov ? ov[per] : null); return `<td>${ov && !ov[per] ? '-' : v ? `${vaWon(v.ps)} <small>${vaUp(v.up)}</small>` : '-'}</td>`; }).join('')).join('')}</tr>`;
-  const body = `<div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">시나리오</th>${pers.map((per) => c.primary.map((nm) => `<th>${esc(VA_PER[per])} ${esc(nm)}</th>`).join('')).join('')}</tr></thead>
+  const body = `<div class="mk-scroll"><table class="mk-tbl va-scn"><thead><tr><th class="st">시나리오</th>${pers.map((per) => c.primary.map((nm) => `<th>${esc(VA_PER[per])} ${esc(nm)}</th>`).join('')).join('')}</tr></thead>
     <tbody>${line('기본', null)}${sc.map(([n, o]) => line(n, o)).join('')}</tbody></table></div>
 `;
   return vaSec('시나리오', '', body);
@@ -277,10 +283,10 @@ function vaPick(c) {
       <td>${p.similarity ? `<button class="btn ghost sm" type="button" aria-expanded="${!!op}">${op ? '접기' : '유사성 보기'}</button>` : ''}</td></tr>`; }).join('');
   const ex = c.excluded || [];
   const exHtml = ex.length ? `<button class="btn ghost sm va-exbtn" type="button" data-va-ex>${vaS.showEx ? '뺀 후보 접기' : `뺀 후보 ${ex.length}곳 보기`}</button>
-    ${vaS.showEx ? `<div class="mk-scroll"><table class="mk-tbl"><thead><tr><th class="st">회사</th><th>단계</th><th>이유</th></tr></thead><tbody>${ex.map((e) => `<tr><td class="st"><b>${esc(e.name)}</b></td><td>${esc(e.stage || '')}</td><td class="wrap">${vaTx(e.reason)}</td></tr>`).join('')}</tbody></table></div>` : ''}` : '';
+    ${vaS.showEx ? `<div class="mk-scroll va-stk"><table class="mk-tbl va-exl"><thead><tr><th class="st">회사</th><th>단계</th><th>이유</th></tr></thead><tbody>${ex.map((e) => `<tr><td class="st"><b>${esc(e.name)}</b></td><td>${esc(e.stage || '')}</td><td class="wrap">${vaTx(e.reason)}</td></tr>`).join('')}</tbody></table></div>` : ''}` : '';
   return vaSec('비교기업 선정', '', `${c.target_profile ? `<p class="va-prof">${vaTx(c.target_profile)}</p>` : ''}
-    ${fun ? `<h3 class="va-h3">걸러낸 단계</h3><div class="mk-scroll"><table class="mk-tbl va-fun"><thead><tr><th class="st">단계</th><th>기준</th><th>남은 회사</th><th>메모</th></tr></thead><tbody>${fun}</tbody></table></div>` : ''}
-    <h3 class="va-h3">비교기업</h3><div class="mk-scroll"><table class="mk-tbl va-peers"><thead><tr><th class="st">회사</th><th>넣은 이유</th><th></th></tr></thead><tbody>${peers}</tbody></table></div>${exHtml}`);
+    ${fun ? `<h3 class="va-h3">걸러낸 단계</h3><div class="mk-scroll va-stk"><table class="mk-tbl va-fun"><thead><tr><th class="st">단계</th><th>기준</th><th>남은 회사</th><th>메모</th></tr></thead><tbody>${fun}</tbody></table></div>` : ''}
+    <h3 class="va-h3">비교기업</h3><div class="mk-scroll va-stk"><table class="mk-tbl va-peers"><thead><tr><th class="st">회사</th><th>넣은 이유</th><th></th></tr></thead><tbody>${peers}</tbody></table></div>${exHtml}`);
 }
 
 
@@ -328,7 +334,7 @@ function vaSummary(c, r) {
   const asm = [[`${VA_PER[s.base]} ${VA_MET[item] || '순이익'}`, `${vaNum(m[item || 'ni'])}억`], ...(item === 'ni' ? [['EPS', vaWon(m.ni ? (m.ni * 1e8) / divSh : null)]] : []), ...lead.map((nm) => [`Target ${nm}`, `${vaX(r.st[s.base][nm].median)} <small>${r.st[s.base][nm].n}곳 중앙값</small>`])];
   const box = `<div class="va-tpbox" ${c.method_reason ? `title="평가 배수 ${esc(c.method || '')}: ${esc(c.method_reason)}"` : ''}>${tp ? `<span>목표주가</span><b>${vaWon(Math.round(tp.ps / 100) * 100)}</b><em>상승여력 ${vaUp(tp.up) || '-'}</em><p>${tp.parts.length > 1 ? tp.parts.map((p) => `${esc(p.nm)} ${vaNum(p.w * 100)}%`).join(', ') : `${esc(tp.parts[0].nm)} 기준, ${esc(VA_PER[s.base])}`}</p>` : '<p>계산된 배수가 없습니다.</p>'}</div>
     <dl class="va-asm">${asm.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-  const memo = c.conclusion ? `<div class="va-memo"><b>판단 메모</b><p>${vaTx(c.conclusion)}</p></div>` : '';
+  const memo = c.conclusion ? `<div class="va-memo va-mm"><b>판단 메모</b><p>${vaTx(c.conclusion)}</p><button type="button" data-va-mm aria-expanded="false">더 보기</button></div>` : '';
   return vaSec('평가 결과', '', `<div class="va-sumtop">${box}</div>${vaFootball(c, r)}${memo}${vaWarnCard(c, r)}`)
     + [...lead, ...c.primary.filter((nm) => !lead.includes(nm))].map((nm) => vaMultCard(c, r, nm, !lead.includes(nm))).join('') + vaSelCard(c);
 }
@@ -495,7 +501,7 @@ function vaCoBar() {
     const done = vaDone();
     return `<div class="va-co none">${srch}${done.length ? `<div class="va-co-done"><span>평가한 회사</span>${done.map((o) => `<button type="button" class="va-chip" data-va-pick="${esc(o.code)}">${esc(o.name)}</button>`).join('')}</div>` : ''}${info}</div>`;
   }
-  return `<div class="va-co"><div class="va-co-id"><h2>${esc(x.name)} <small>${u ? '비상장' : esc(x.code)}</small><button type="button" class="va-co-x" data-va-clear aria-label="회사 선택 해제" title="선택 해제">${ico('plus', 'sm')}</button></h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${['mkt', 'fin'].includes(vaS.vt) ? vaReqBtn(code) : ''}${srch}${info}</div>`; // 가치평가 탭은 본문 빈 칸에 평가 요청이 있어 여기서는 뺌
+  return `<div class="va-co${vaS.q ? ' qo' : ''}"><div class="va-co-id"><h2>${esc(x.name)} <small>${u ? '비상장' : esc(x.code)}</small><button type="button" class="va-co-x" data-va-clear aria-label="회사 선택 해제" title="선택 해제">${ico('plus', 'sm')}</button></h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${['mkt', 'fin'].includes(vaS.vt) ? vaReqBtn(code) : ''}<button type="button" class="btn ghost va-qb" data-va-qo aria-expanded="${!!vaS.q}" aria-label="다른 회사 찾기">${ico('search', 'sm')}</button>${srch}${info}</div>`; // 가치평가 탭은 본문 빈 칸에 평가 요청이 있어 여기서는 뺌
 }
 function vaSug(qs, attr = 'data-va-pick') {
   const t = qs.trim().toLowerCase(); if (!t) return '';
@@ -941,7 +947,7 @@ function vaUnlRel({ vc, o }) { // 상대가치평가 탭(비상장): 결과, 가
 }
 
 // ---------- 그리기 ----------
-function vaDraw() { const h = $('#va-host'), f = vaFocKey(h); vaDraw0(); vaUpd(); vaFocBack($('#va-host'), f); } // 다시 그린 뒤 누른 단추에 포커스
+function vaDraw() { const h = $('#va-host'), f = vaFocKey(h); vaDraw0(); segFit($('#va-host .va-tabs')); vaUpd(); vaFocBack($('#va-host'), f); } // 다시 그린 뒤 누른 단추에 포커스
 function vaDraw0() { // 시장동향, 요약, 상대가치평가 탭 본문
   const host = $('#va-host'); if (!host || !['mkt', 'sf', 'sum', 'rel'].includes(vaS.vt)) return;
   vaS.cw = host.clientWidth;
@@ -1121,6 +1127,8 @@ function vaBindCo(co) { // 회사 줄: 검색해서 고르기, 평가한 회사 
     const pk = e.target.closest('[data-va-pick]');
     if (pk) { vaGo(pk.dataset.vaPick); return; }
     if (e.target.closest('[data-va-clear]')) { vaGo(null); return; }
+    const qb = e.target.closest('[data-va-qo]'); // 폰: 회사를 고른 뒤에는 검색 칸을 접어 두고 아이콘으로 염
+    if (qb) { const on = qb.parentElement.classList.toggle('qo'); qb.setAttribute('aria-expanded', String(on)); if (on) qb.parentElement.querySelector('[data-va-q]')?.focus(); return; }
     const rq = e.target.closest('[data-va-req]'); if (rq) { rq.disabled = true; vaRequest(rq.dataset.vaReq); }
   });
 }
@@ -1216,7 +1224,7 @@ async function renderValuation() {
   PAGE.innerHTML = `<div class="page-head"><h1>가치평가</h1><span class="mk-upd" id="va-upd"></span>${['mkt', 'sf', 'sum', 'rel', 'ipo'].includes(vt) ? `<div class="tools va-pc">${infoBtn('valuation')}</div>` : ''}</div>
     <div id="va-co" class="va"></div>
     <div class="deal-seg va-vt" role="tablist">${VA_VT.map(([k, t, i]) => `<button type="button" role="tab" aria-selected="${k === top}" class="${k === top ? 'on' : ''}" data-vt="${k}">${ico(i)}${t}</button>`).join('')}</div>
-    ${top === 'val' ? `<div class="va-sub" role="tablist">${VA_SUB.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === vt}" class="${k === vt ? 'on' : ''}" data-vt="${k}">${t}</button>`).join('')}</div>` : ''}
+    ${top === 'val' ? `<div class="deal-sub va-sub" role="tablist" aria-label="평가 결과 화면">${VA_SUB.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === vt}" class="${k === vt ? 'on' : ''}" data-vt="${k}">${t}</button>`).join('')}</div>` : ''}
     <div id="va-host" class="mk va"><div class="card"><div class="empty">불러오는 중…</div></div></div>`;
   PAGE.querySelectorAll('[data-vt]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.vt === 'val' ? vaS.vsub || 'sum' : b.dataset.vt; location.hash = vaHash(k); })); // 가치평가는 마지막에 본 하위 탭으로
   const host = $('#va-host');

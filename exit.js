@@ -26,12 +26,12 @@ const exS = (() => {
   return {
     data: null, err: '', at: 0, loading: null, host: null, ins: null, cands: null, st: null, focus: '',
     xi: { c: ids(x.c), s: ids(x.s), fold: { sig: x.sig !== false, common: x.common !== false, check: x.check === true, miss: x.miss === true, cav: x.cav === true } },
-    fold: { ins: v.insOpen !== false, cand: v.candOpen !== false },
+    fold: { ins: v.fv === 2 && v.insOpen === true, cand: v.fv === 2 && v.candOpen === true }, // 처음엔 둘 다 접어 사례 목록이 먼저 보이게(2027-01-01, fv 2부터 펼친 상태를 기억)
     f: { short: v.short === true, ten: v.ten === true, type: s('type'), route: s('route'), year: /^\d{4}$/.test(v.year) ? v.year : '', sort: EX_SORTS.some(([k]) => k === v.sort) ? v.sort : 'moic', q: s('q') },
     open: new Set(Array.isArray(v.open) ? v.open : []),
   };
 })();
-const exViewSave = () => viewSet('exit', { ...exS.f, open: [...exS.open], insOpen: exS.fold.ins, candOpen: exS.fold.cand });
+const exViewSave = () => viewSet('exit', { ...exS.f, open: [...exS.open], insOpen: exS.fold.ins, candOpen: exS.fold.cand, fv: 2 });
 
 /* ---------- 데이터 ---------- */
 const exStr = (v) => (v == null || typeof v === 'object' ? '' : String(v).trim());

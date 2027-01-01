@@ -319,6 +319,7 @@ function v3Binfo(t) {
 function v3Head(c, x) {
   const t = x.t, cs = v3Cases().filter((y) => y.target.code === t.code), r = x.res, bl = r.blend || {}, wv = r.wavg || {}, errs = (r.checks || []).filter((k) => k.level === 'err').length, n = v3Chg(x);
   const typ = v3DcfTyp(x), dv = typ ? bl.dcf : wv.ok === false ? null : wv.ps;
+  const mob = isMobile(), act = '<button class="btn ghost" type="button" id="v3-json">입력 내려받기</button><button class="btn ghost" type="button" id="v3-xlsx">엑셀 받기</button>';
   const pick = cs.length > 1 ? `<select class="va-case" data-v3-case aria-label="평가 사례">${cs.map((y) => `<option value="${esc(y.id)}" ${y.id === c.id ? 'selected' : ''}>${esc(y.target.name)} ${esc(y.target.val_date || '')}</option>`).join('')}</select>` : '';
   const tg = v3Off(x) ? v3TgtOf(c) : { ps: bl.target, lab: '목표주가' }, tup = v3Off(x) ? (v3Ok(tg.ps) && x.px ? tg.ps / x.px - 1 : null) : bl.up;
   const kpi = `<div class="v3-kpi" data-o="kpi"><div class="tp"><span>${esc(tg.lab)}</span><b>${v3Won(tg.ps)}</b><em>${v3UpL(x, tup)}${errs ? '<i class="v3-bad">점검 오류</i>' : ''}</em></div>
@@ -326,14 +327,14 @@ function v3Head(c, x) {
       ${v3Unl(t) ? (tg.blend ? `<div><span>상대가치 PER</span><b>${v3Won(tg.blend.rel?.wavg)}</b><em>${v3UpL(x, v3Ok(tg.blend.rel?.wavg) && x.px ? tg.blend.rel.wavg / x.px - 1 : null)}</em></div>` : '') : `<div><span>상대가치</span><b>${v3Won(bl.rel)}</b><em>${bl.rel_blocked ? '유형에 맞지 않아 뺌' : v3Up(v3Ok(bl.rel) && x.px ? bl.rel / x.px - 1 : null)}</em></div>`}
       ${v3Unl(t) && !v3Ok(x.px) ? '' : `<div><span>${esc(x.pxL)}</span><b>${v3Won(x.px)}</b><em>${esc(v3Unl(t) ? t.ref?.date || '' : t.close_date ? `${t.close_date} 종가` : t.val_date || '')}</em></div>`}</div>`;
   return `<section class="card va-head v3-head"><div class="va-ttl"><div>${c.mock ? '<h2><span class="chip v3-mock" title="화면 확인용으로 만든 합성 입력입니다. 숫자를 평가로 읽지 않습니다.">시험용 합성 값</span></h2>' : ''}
-      <p>기준일 ${esc(t.val_date || '')}${t.bs_date ? `, 재무상태표 ${esc(t.bs_date)}` : ''}${t.wics ? `, ${esc(t.wics)}` : ''}</p>${v3Binfo(t)}</div>
-      <div class="va-tools">${pick}${infoBtn('valuation_v3')}<button class="btn ghost" type="button" id="v3-json">입력 내려받기</button><button class="btn ghost" type="button" id="v3-xlsx">엑셀 받기</button></div></div>
+      <p>기준일 ${esc(t.val_date || '')}${t.bs_date ? `, 재무상태표 ${esc(t.bs_date)}` : ''}${t.wics ? `, ${esc(t.wics)}` : ''}</p>${mob ? '' : v3Binfo(t)}</div>
+      <div class="va-tools">${pick}${infoBtn('valuation_v3')}${mob ? '' : act}</div></div>
     ${kpi}
-    <div class="va-ctrl">${v3PresetPick(c, x)}<div><span>명시 기간</span>${v3Sw(x, 'sw.fc_years', [3, 5, 7, 10].map((y) => [y, `${y}년`]), x.sw.fc_years)}</div>
+    ${vaOpt('v3', `${x.sc}, 명시 ${x.sw.fc_years}년, 전환 ${x.sw.fade_years || 0}년${n ? `, 바꾼 입력 ${n}` : ''}`, `<div class="va-ctrl">${v3PresetPick(c, x)}<div><span>명시 기간</span>${v3Sw(x, 'sw.fc_years', [3, 5, 7, 10].map((y) => [y, `${y}년`]), x.sw.fc_years)}</div>
       <div><span>전환 기간</span>${v3Sw(x, 'sw.fade_years', [0, 5, 10].map((y) => [y, `${y}년`]), x.sw.fade_years)}</div>
       <div><span>시나리오</span>${v3Seg('sc', V3_SCEN.map((s) => [s, s]), x.sc)}</div>
       <div><span>입력 적용</span>${v3Seg('scope', [['one', '고른 시나리오'], ['all', '세 시나리오']], v3All(x) ? 'all' : 'one')}</div>
-      <button class="btn ghost sm" type="button" data-v3-reset${n ? '' : ' disabled'}>처음 값으로${n ? ` <b class="v3-n">${n}</b>` : ''}</button></div>
+      <button class="btn ghost sm" type="button" data-v3-reset${n ? '' : ' disabled'}>처음 값으로${n ? ` <b class="v3-n">${n}</b>` : ''}</button>${mob ? `<div class="va-opt-a">${act}</div>${v3Binfo(t)}` : ''}</div>`)}
     ${x.err ? `<p class="v3-err">지금 입력으로는 계산하지 못해 처음 값을 보여 줍니다. ${esc(x.err)}</p>` : ''}</section>`;
 }
 
@@ -420,7 +421,9 @@ function v3Html(c, x) {
   const tab = ['in', 'yr', 'rep', 'chk'].includes(x.st.tab) ? x.st.tab : 'in', ck = x.res.checks || [], ver = v3Ver(c);
   const bad = ck.filter((k) => k.level === 'err').length + (ver && ver.bad.length ? 1 : 0), warn = ck.filter((k) => k.level === 'warn').length;
   const tabs = [['in', '입력'], ['yr', '연도별 상세'], ['rep', '보고서'], ['chk', `점검${bad ? ` 오류 ${bad}` : warn ? ` ${warn}` : ''}`]];
-  return `${v3Head(c, x)}${v3Flow(c, x)}<div class="va-tabs v3-tabs" id="v3-tabs">${v3Seg('tab', tabs, tab)}</div><div id="v3-body" class="v3-body">${v3Body(c, x)}</div>`;
+  const nav = `<div class="va-tabs v3-tabs" id="v3-tabs">${v3Seg('tab', tabs, tab)}</div>`, body = `<div id="v3-body" class="v3-body">${v3Body(c, x)}</div>`;
+  if (isMobile()) return `${v3Head(c, x)}${nav}${tab === 'in' ? v3Flow(c, x) : ''}${body}`; // 폰: 안쪽 탭을 목표주가 바로 아래에, 산정 흐름은 입력 탭에서만
+  return `${v3Head(c, x)}${v3Flow(c, x)}${nav}${body}`;
 }
 
 // ---------- 그리기 ----------
@@ -437,6 +440,7 @@ function v3Draw() {
   host.innerHTML = v3Html(c, x);
   host.querySelectorAll('[data-v3-keep]').forEach((el) => { const k = keep[el.dataset.v3Keep]; if (k) { el.scrollLeft = k[0]; el.scrollTop = k[1]; } });
   vaFocBack(host, fk);
+  if (isMobile()) segFit(host.querySelector('#v3-tabs'));
   v3Save();
 }
 /* 입력 중 다시 계산: 화면을 통째로 다시 그리지 않고 data-o 구역만 바꿈. 손대지 않은 입력 칸의 처음 값도 새 계산값으로 맞춤 */
@@ -2700,7 +2704,7 @@ const V3Y_RATIO = { pct: 1, x: 1, days: 1 };
 const V3Y_SOTP = { 'DCF.sotp.ev': '합산 영업가치', 'DCF.sotp.net': '주주가치 다리 합', 'DCF.sotp.dcf_ps': '전사 DCF 주당 가치', 'DCF.sotp.gap': '전사 DCF 대비', 'DCF.sotp.hq': '본사 비용 가치' };
 const v3yOpen = (x) => (Array.isArray(x.st.yo) ? x.st.yo : []);
 /* 보일 과거 연도 수(x.st.yn). 처음은 사례의 과거 연도 전부(예전 상태 yh = 0이면 0) */
-const v3yNH = (x) => { const H = x.tl.H, v = x.st.yn; if (v == null || v === '') return +x.st.yh === 0 && x.st.yh != null ? 0 : H; return Math.max(0, Math.min(H, Math.trunc(+v) || 0)); };
+const v3yNH = (x) => { const H = x.tl.H, v = x.st.yn; if (v == null || v === '') return +x.st.yh === 0 && x.st.yh != null ? 0 : isMobile() ? Math.min(1, H) : H; return Math.max(0, Math.min(H, Math.trunc(+v) || 0)); };
 const v3yNear = (a, b) => v3Ok(a) && v3Ok(b) && Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a));
 const v3yFmt = (v, fmt) => (fmt === 'amt' && v3Ok(v) && Math.abs(v) < 10 ? (Math.abs(v) < 0.05 ? '0' : v3Num(v, 1)) : v3Fmt(v, fmt).replace(/^-(0(?:\.0+)?%?)$/, '$1'));
 /* 어색한 행 이름 다듬기: custom.<키>는 그 비용이 따라가는 매출 줄 이름으로, 가정 행의 「g」「val」 꼬리는 우리말로 */
@@ -3095,7 +3099,8 @@ v3Tab('chk', (x, c) => {
   const bad = ver && nb && !ver.err ? `<h3 class="v3-h3">원본 계산과 다른 칸</h3><div class="mk-scroll"><table class="mk-tbl v3-t"><thead><tr><th class="st">행</th><th class="tx">시나리오</th><th class="tx">열</th><th>화면 값</th><th>원본 값</th></tr></thead><tbody>${ver.bad.slice(0, 50).map((b) => { const L = v3Lab(x, b.id); return `<tr><td class="st" title="${esc(b.id)}">${esc(v3yName(x, b.id))}</td><td class="tx">${esc(b.S || '')}</td><td class="tx">${esc(colName(b.id, b.col))}</td><td>${v3Fmt(b.js, L.fmt, 4)}</td><td>${v3Fmt(b.py, L.fmt, 4)}</td></tr>`; }).join('')}</tbody></table></div>${nb > 50 ? `<p class="v3y-more">그 밖에 ${v3Num(nb - 50)}칸이 더 있습니다.</p>` : ''}` : '';
   const first = {}; ck.forEach((k, i) => { first[k.id] ??= i; });
   const ord = ['err', 'warn', 'info'], sorted = ck.map((k, i) => ({ k, i })).sort((a, b) => ord.indexOf(a.k.level) - ord.indexOf(b.k.level) || first[a.k.id] - first[b.k.id] || a.i - b.i).map((y) => y.k);
-  const list = sorted.length ? `<ul class="v3y-cl">${sorted.map((k, i) => { const [nm, cls] = V3Y_LV[k.level] || V3Y_LV.info; return `<li class="${i && sorted[i - 1].level !== k.level ? 'gap' : ''}"><span class="chip v3y-lv ${cls}">${nm}</span><p>${esc(v3yTx(k.text))}</p></li>`; }).join('')}</ul>` : '<div class="empty">점검할 것이 없습니다.</div>';
+  const ul = (a) => `<ul class="v3y-cl">${a.map((k, i) => { const [nm, cls] = V3Y_LV[k.level] || V3Y_LV.info; return `<li class="${i && a[i - 1].level !== k.level ? 'gap' : ''}"><span class="chip v3y-lv ${cls}">${nm}</span><p>${esc(v3yTx(k.text))}</p></li>`; }).join('')}</ul>`, isInf = (k) => !['err', 'warn'].includes(k.level), must = sorted.filter((k) => !isInf(k)), inf = sorted.filter(isInf);
+  const list = sorted.length ? `${must.length ? ul(must) : ''}${inf.length ? `<details class="v3y-inf" data-va-opt="v3inf"${vaS.opt.v3inf ? ' open' : ''}><summary>참고 <span>${inf.length}건</span></summary>${ul(inf)}</details>` : ''}` : '<div class="empty">점검할 것이 없습니다.</div>';
   const ovs = Object.entries(x.st.ov);
   const ovT = ovs.length ? `<div class="mk-scroll"><table class="mk-tbl v3-t v3y-ov"><thead><tr><th class="st">항목</th><th>처음 값</th><th>바꾼 값</th><th></th></tr></thead><tbody>${ovs.map(([k, e]) => { const [n, was, now] = v3yOv(x, k, e); return `<tr><td class="st">${esc(n)}</td><td>${esc(was)}</td><td class="now">${esc(now)}</td><td><button class="btn ghost sm" type="button" data-v3y-undo="${esc(k)}">되돌리기</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">바꾼 입력이 없습니다.</div>';
   const oo = x.I.one_offs || [];
@@ -3641,7 +3646,7 @@ function v3qFf(x) {
   const cov = v3qCover(x);
   const marks = [v3Ok(close) ? { x: close, label: `${x.pxL} ${v3Num(close)}`, cls: 's5' } : null, v3Ok(tgt) ? { x: tgt, label: `${U ? tg.lab : '목표주가'} ${v3Num(tgt)}`, cls: 's1' } : null];
   const tbl = `<div class="mk-scroll"><table class="mk-tbl v3-t v3q-ft"><thead><tr><th class="st">구분</th><th>최저</th><th>최고</th>${v3Ok(close) ? `<th>${esc(x.pxL)} 대비</th>` : ''}</tr></thead>
-    <tbody>${ff.map((r) => `<tr><td class="st">${esc(r.label)}</td><td>${v3Num(r.lo)}</td><td>${v3Num(r.hi)}</td>${!v3Ok(close) ? '' : `<td>${r.lo === r.hi ? v3Up(v3qUpOf(r.lo, close)) || '-' : `${v3Up(v3qUpOf(r.lo, close)) || '-'}～${v3Up(v3qUpOf(r.hi, close)) || '-'}`}</td>`}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${ff.map((r) => `<tr><td class="st">${esc(r.label)}</td><td>${v3Num(r.lo)}</td><td>${v3Num(r.hi)}</td>${!v3Ok(close) ? '' : `<td>${r.lo === r.hi ? v3Up(v3qUpOf(r.lo, close)) || '-' : `${v3Up(v3qUpOf(r.lo, close)) || '-'}～<wbr>${v3Up(v3qUpOf(r.hi, close)) || '-'}`}</td>`}</tr>`).join('')}</tbody></table></div>`;
   return v3Sec('풋볼필드', '<span class="meta">단위 원</span>', `<div data-o="q-ff">${v3cFootball({ w, rows, marks, fmt: (v) => v3Num(v) })}${tbl}${cov ? `<p class="v3q-note v3q-cov"><span class="v3q-tip" title="${esc(cov.tip)}">${cov.text}</span></p>` : ''}</div>`);
 }
 

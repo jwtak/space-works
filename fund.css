@@ -269,6 +269,7 @@
   .fc-page .fc-views { display: flex; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .fc-page .fc-views::-webkit-scrollbar { display: none; }
   .fc-page .fc-views button { flex: 1 0 auto; height: 44px; padding: 0 12px; }
+  .fc-page .fc-views.ovf { padding-right: 32px; }
 }
 /* 조건을 못 읽은 분야는 공고 칸만 한 단으로 */
 .fc-page .ipo-two-col.fc-one { grid-template-columns: minmax(0, 1fr); }
