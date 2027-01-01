@@ -91,12 +91,16 @@ const scfCell = (cls, k, v) => `<div class="scf-c ${cls}"><span class="scf-k">${
 const scfBox = (t, body) => `<section class="ipo-box"><div class="ipo-box-h">${t}</div><div class="ipo-box-b">${body}</div></section>`;
 
 /* ---------- 시장 숫자 ---------- */
+// 타일 값은 억과 조가 섞이지 않게 1만억부터 조로, 출처 글의 집계 방식은 뺀다(자료는 그대로)
+const scfTileV = (t) => { const v = Number(String(t.value).replace(/,/g, '')); return t.unit === '억' && v >= 10000 ? { v: (v / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }), u: '조' } : { v: t.value, u: t.unit }; };
+const scfTileS = (s) => String(s || '').replace(/\s*\d{4}-\d{2}\s*직접 집계\s*$/, '');
 function scfMarketHtml() {
   const m = scfS.data?.market || [];
   if (!m.length) return '';
   return `<div class="scf-tiles">${m.map((t) => {
-    const sub = [t.asof ? scfDt(scfDate(t.asof) || t.asof) : '', t.url ? scfLink(t.url, t.source || '출처') : esc(t.source)].filter(Boolean).join(', ');
-    return `<div class="scf-tile"><small>${esc(t.label)}</small><strong>${esc(t.value)}${t.unit ? `<em>${esc(t.unit)}</em>` : ''}</strong>${sub ? `<p>${sub}</p>` : ''}</div>`;
+    const sub = [t.asof ? scfDt(scfDate(t.asof) || t.asof) : '', t.url ? scfLink(t.url, scfTileS(t.source) || '출처') : esc(scfTileS(t.source))].filter(Boolean).join(', ');
+    const w = scfTileV(t);
+    return `<div class="scf-tile"><small>${esc(t.label)}</small><strong>${esc(w.v)}${w.u ? `<em>${esc(w.u)}</em>` : ''}</strong>${sub ? `<p>${sub}</p>` : ''}</div>`;
   }).join('')}</div>`;
 }
 
@@ -106,7 +110,7 @@ function scfList() {
   const q = scfS.q.trim().toLowerCase();
   return d.items.filter((x) => (!scfS.kind || x.kind === scfS.kind) && (!q || x.q.includes(q)));
 }
-const SCF_HEAD = '<div class="scf-head scf-cols"><div>소식</div><div>구분</div><div>주체</div><div>펀드</div><div>금액</div><div>날짜</div><div class="scf-c-src">출처</div><div></div></div>';
+const SCF_HEAD = '<div class="scf-head scf-cols"><div>소식</div><div>구분</div><div>주체, 펀드</div><div>금액</div><div>날짜</div><div class="scf-c-src">출처</div><div></div></div>';
 // 출처 칸: 첫 기사 + 묶인 기사 수(n)
 const scfSrc1 = (x) => `${x.url ? scfLink(x.url, x.source) : x.source ? esc(x.source) : ''}${x.n > 1 ? ` <span class="muted">외 ${x.n - 1}</span>` : ''}`;
 function scfRow(x) {
@@ -115,8 +119,7 @@ function scfRow(x) {
     <div class="scf-line scf-cols">
       <div class="scf-c-tt"><button type="button" class="ipo-ttl" aria-expanded="${open}">${esc(x.summary || x.title || x.fund || x.org)}</button></div>
       ${scfCell('scf-n-kd', '구분', x.kind ? `<span class="pe-ds">${esc(scfKindT(x.kind))}</span>` : '')}
-      <div class="scf-c-org">${x.org ? esc(x.org) : SCF_NA}</div>
-      <div class="scf-c-fund">${x.fund ? esc(x.fund) : SCF_NA}</div>
+      <div class="scf-c-org">${x.org || x.fund ? esc(x.org || x.fund) : SCF_NA}${x.org && x.fund ? `<div class="ipo-sub">${esc(x.fund)}</div>` : ''}</div>
       ${scfCell('scf-n-amt', '금액', x.amt != null ? `<b>${scfAmt(x.amt)}</b>` : '')}
       ${scfCell('scf-n-dt', '날짜', x.date ? scfDt(x.date) : '')}
       <div class="scf-c-src">${scfSrc1(x) || SCF_NA}</div>
@@ -127,7 +130,7 @@ function scfRow(x) {
 const scfArt = (a) => `<li><span class="scf-bn-dt">${a.date ? scfDt(a.date) : ''}</span>${a.source ? `<span class="muted">${esc(a.source)}</span>` : ''}${a.url ? scfLink(a.url, a.title || '원문') : `<span>${esc(a.title)}</span>`}</li>`;
 function scfDetail(x) {
   const kv = (k, v) => (v ? `<div class="ipo-kv"><div class="k">${k}</div><div class="v">${v}</div></div>` : '');
-  const top = kv('대상', esc(x.target)) + kv('운용사', esc(x.gps.join(', ')));
+  const top = (x.org && x.fund ? `<div class="scf-mkv">${kv('펀드', esc(x.fund))}</div>` : '') + kv('대상', esc(x.target)) + kv('운용사', esc(x.gps.join(', ')));
   const arts = [{ date: x.date, source: x.source, title: x.title || x.summary, url: x.url }, ...x.also].filter((a) => a.title || a.url);
   return `<div class="ipo-detail">${top ? `<div class="scf-dkv">${top}</div>` : ''}${scfBox(`기사${arts.length > 1 ? ` <span class="muted">${arts.length}건</span>` : ''}`, arts.length ? `<ul class="scf-bnews">${arts.map(scfArt).join('')}</ul>` : '<p class="ipo-p muted">원문 없음</p>')}</div>`;
 }
@@ -146,7 +149,7 @@ function scfFilterHtml() {
   const b = (k, l, c) => `<button type="button" data-scf-kind="${esc(k)}" class="${scfS.kind === k ? 'on' : ''}" aria-pressed="${scfS.kind === k}">${esc(l)}<span class="pe-gn">${c}</span></button>`;
   // 묶음이 구분 하나뿐이라 검색과 한 줄에(폰 '필터' 접기 없이 늘 보임)
   return `<div class="ipo-filter scf-filter">
-      <div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="scf-q" type="search" placeholder="소식·주체·펀드 검색" value="${esc(scfS.q)}" autocomplete="off" aria-label="검색"></div>
+      <div class="ipo-search"><span class="ipo-sic">${ico('search', 'sm')}</span><input class="input" id="scf-q" type="search" placeholder="소식, 주체, 펀드" value="${esc(scfS.q)}" autocomplete="off" aria-label="검색"></div>
       <div class="seg" role="group" aria-label="구분">${b('', '전체', d.items.length)}${kinds.map((k) => b(k, scfKindT(k), n.get(k) || 0)).join('')}</div>
     </div>`;
 }

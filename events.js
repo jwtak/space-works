@@ -261,7 +261,7 @@ function evDetail(e) {
   return `<div class="ev-detail"><dl>
       ${row('추천 이유', esc(e.reason))}
       ${row('현장 팁', esc(e.tip))}
-      ${row('소개', esc(e.desc))}
+      ${row('소개', e.desc ? `<div class="ev-desc">${esc(e.desc)}</div>${String(e.desc).length > 100 ? '<button type="button" class="ev-dm" data-evdesc aria-expanded="false">더 보기</button>' : ''}` : '')}
       ${row('일시', evWhen(e))}
       ${row('장소', esc(e.venue))}
       ${row('지역', e.region !== '미상' ? esc(e.region) : '')}
@@ -281,7 +281,10 @@ function evDetail(e) {
 function evRefreshRow(id) {
   const e = evFind(id); if (!e) return;
   document.querySelectorAll('#ev-list .ev-row').forEach((r) => { if (r.dataset.id === id) (typeof swapKeepFocus === 'function' ? swapKeepFocus(r, evRow(e)) : (r.outerHTML = evRow(e))); });
+  evDescFit();
 }
+// 소개 글이 다섯 줄 안에 다 보이면 '더 보기'를 숨김. 목록을 그린 뒤(evDrawMain)와 행을 펼친 뒤(evRefreshRow) 부름
+function evDescFit() { document.querySelectorAll('#ev-list .ev-desc:not(.on)').forEach((d) => { if (d.nextElementSibling) d.nextElementSibling.hidden = d.scrollHeight <= d.clientHeight + 1; }); }
 
 /* ---------- 필터 줄 ---------- */
 function evMfHTML() { // 휴대폰: 기간·정렬 옆 '필터' 하나로 나머지 선택 상자를 접는다
@@ -338,21 +341,27 @@ function evAddCal(id) {
 }
 
 /* ---------- 달력 ---------- */
+// 폰은 이번 주 한 줄만 그리고 '월 전체'를 누르면 달 전체(펼침은 viewSet 'ev.cal'로 기억, 행사와 산업 리서치 동향이 같이 씀)
 function evCalHTML() {
-  const m = evState.month, start = addDays(m, -m.getDay());
-  const weeks = Math.ceil((m.getDay() + new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()) / 7);
+  const wk = isMobile() && !viewGet('ev.cal', false), now = parse(today());
+  const m = wk ? evFirst(now) : evState.month, start = wk ? addDays(now, -now.getDay()) : addDays(m, -m.getDay());
+  const weeks = wk ? 1 : Math.ceil((m.getDay() + new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()) / 7);
   const td = today(), all = evState.data.items.filter((e) => !e.extra.estimated && evPass(e) && !evSkip(e)).sort(evByScore);
   let cells = '';
   for (let i = 0; i < weeks * 7; i++) {
     const d = addDays(start, i), k = ymd(d), its = all.filter((e) => e.start <= k && e.end >= k);
     const cls = [d.getMonth() !== m.getMonth() ? 'other' : '', k === td ? 'today' : '', k === evState.day ? 'sel' : '', d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''].join(' ');
-    cells += `<div class="c ${cls}" data-day="${k}"><div class="n">${d.getDate()}</div>${its.slice(0, 3).map((e) => `<span class="it ev-t${evTier(e.score)}${evSt(e.id) === 'star' ? ' ev-on' : ''}" data-evid="${esc(e.id)}" title="${esc(`${e.score} ${e.title}`)}">${esc(e.title)}</span>`).join('')}${its.length > 3 ? `<span class="it more">+${its.length - 3}</span>` : ''}</div>`;
+    cells += `<div class="c ${cls}" data-day="${k}"><div class="n">${d.getDate()}</div>${its.length > 1 ? `<span class="ev-more">+${its.length - 1}</span>` : ''}${its.slice(0, isMobile() ? 3 : 1).map((e) => `<span class="it ev-t${evTier(e.score)}${evSt(e.id) === 'star' ? ' ev-on' : ''}" data-evid="${esc(e.id)}" title="${esc(`${e.score} ${e.title}`)}">${esc(e.title)}</span>`).join('')}</div>`;
   }
+  const tg = isMobile() ? `<button class="btn sm ev-calt" type="button" data-evcalt aria-expanded="${!wk}">${wk ? '월 전체' : '접기'}</button>` : '';
+  const grid = `<div class="mcal ev-mcal${wk ? ' wk' : ''}">${WD.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${cells}</div>`;
+  if (wk) return `<div class="ev-bar"><span class="ym">이번 주</span>${tg}</div>${grid}`;
   return `<div class="ev-bar"><div class="mcal-nav"><button class="iconbtn" type="button" data-evm="-1" aria-label="이전 달">${ico('left')}</button><span class="ym">${m.getFullYear()}년 ${m.getMonth() + 1}월</span><button class="iconbtn" type="button" data-evm="1" aria-label="다음 달">${ico('right')}</button></div>
-      <button class="btn sm" type="button" data-evm="0">오늘</button></div>
-    <div class="mcal ev-mcal">${WD.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${cells}</div>`;
+      <button class="btn sm" type="button" data-evm="0">오늘</button>${tg}</div>
+    ${grid}`;
 }
 function evDrawCal() { const c = $('#ev-cal'); if (c && evState.data) c.innerHTML = evCalHTML(); }
+matchMedia('(max-width: 760px)').addEventListener('change', () => evDrawCal()); // 폭이 바뀌면 이번 주 한 줄과 월 전체를 다시 맞춤
 
 /* ---------- 달력 요약 창: PC는 누른 날 옆에 뜨는 창, 휴대폰은 아래에서 올라오는 패널 ---------- */
 const EV_X = '<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -565,6 +574,7 @@ function evDrawMain() {
   const ic = $('#ev-inds'); if (ic) ic.innerHTML = evIndsHTML();
   const c = $('#ev-cnt');
   if (c) c.innerHTML = `${evIsDefault() ? '' : '<button class="btn ghost sm" type="button" data-reset>초기화</button>'}<span class="ev-cnt"><b>${list.length}</b>건</span>`;
+  evDescFit();
 }
 
 /* 목록에서 그 날짜(또는 그 행사)로 스크롤. 없으면 기간을 넓혀 다시 그린다 */
@@ -611,6 +621,11 @@ function evBind(root) {
       const mf = $('.ev-mf'); if (mf) (typeof swapKeepFocus === 'function' ? swapKeepFocus(mf, evMfHTML()) : (mf.outerHTML = evMfHTML()));
       return;
     }
+    if ((el = hit('[data-evdesc]'))) { // 긴 소개 글은 다섯 줄까지, 누르면 전부
+      const on = el.previousElementSibling.classList.toggle('on');
+      el.textContent = on ? '접기' : '더 보기'; el.setAttribute('aria-expanded', on); return;
+    }
+    if (hit('[data-evcalt]')) { viewSet('ev.cal', !viewGet('ev.cal', false)); evDrawCal(); return $('#ev-cal [data-evcalt]')?.focus({ preventScroll: true }); }
     if (hit('a, input, select, .ev-detail')) return;
     if ((el = hit('.ev-line'))) {
       const id = el.closest('[data-id]').dataset.id;

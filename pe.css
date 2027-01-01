@@ -71,8 +71,8 @@
   }
   /* 400보다 좁으면 묶음 전환은 한 줄을 반씩, 필터 이름표는 버튼 위로 */
   @container (max-width: 399px) {
-    .pe-grp .seg { display: flex; }
-    .pe-grp .seg button { flex: 1 1 0; justify-content: center; padding: 0 8px; }
+    .pe-grp .seg { display: flex; overflow-x: auto; }
+    .pe-grp .seg button { flex: 1 0 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
     .pe-page .rd-fing { flex-wrap: wrap; gap: 6px; }
     .pe-page .rd-finl { width: 100%; }
   }
@@ -88,8 +88,10 @@
 
 @media (max-width: 760px) {
   .pe-grp { margin: 0 16px 12px; }
-  .pe-grp .seg { display: flex; }
-  .pe-grp .seg button { flex: 1 1 0; justify-content: center; }
+  /* 단추가 다 안 들어가면(펀드 만기 다섯) 글자를 자르지 않고 옆으로 민다 */
+  .pe-grp .seg { display: flex; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .pe-grp .seg::-webkit-scrollbar { display: none; }
+  .pe-grp .seg button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
   .pe-page .pe-nchip { display: inline-flex; }
   .pe-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
   .pe-page .pe-msig { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }

@@ -6,6 +6,10 @@
 .tgt-page .ipo-line .pe-ds { height: 22px; font-size: var(--fs-md); line-height: 22px; }
 /* 젊은 창업자, 기술 창업자 표시 */
 .tgt-yg { color: var(--primary); font-weight: 600; }
+/* 폰과 좁은 폭의 짧은 값 줄. 값 단위로만 줄이 바뀜 */
+.tg-pr { display: none; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+.tg-pr > span { white-space: nowrap; }
+.tg-pr small { font-size: inherit; color: var(--text3); }
 /* 산업 줄(소비재는 분류): 테두리 없이 이름과 흐린 수, 고른 것만 연한 파랑 칸 */
 .tg-inds { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 12px 24px 0; }
 .tg-indr { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
@@ -48,7 +52,7 @@
   @container (max-width: 699px) {
     .tgt-cons .ipo-cols, #tg-root#tg-root .ipo-cols { grid-template-columns: minmax(0, 1fr) auto; }
     .tgt-page .cd-cnt { display: block; } /* 머리글이 없는 폭 */
-    .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
+    .tgt-page .ipo-line .tg-pr { display: flex; }
     .tgt-page.rd-page .ipo-row .ipo-c-name > .ipo-sub.tgt-s { display: block; }
     #tg-root.tgt-deep .ipo-line > .ipo-c-name { display: block; grid-column: 1; grid-row: 1; font-size: var(--fs-td); color: inherit; white-space: normal; }
   }
@@ -65,8 +69,6 @@
   /* 기술성장기업은 첫 칸이 회사라 다른 화면의 날짜 줄 모양을 풀고 컨택 상태와 한 줄에 */
   #tg-root.tgt-deep .ipo-line > .ipo-c-name { display: block; grid-column: 1 / -1; grid-row: 1; font-size: var(--fs-td); color: inherit; }
   #tg-root.tgt-deep .ipo-c-name > .ipo-ttl { max-width: calc(100% - 112px); } /* 같은 줄 오른쪽 컨택 상태 자리 */
-  #tg-root.tgt-deep .ipo-line .pe-mg .ipo-sub { margin-top: 0; font-size: var(--fs-md); font-weight: 400; }
-  #tg-root.tgt-deep .ipo-line .pe-mg { gap: 12px 16px; margin-top: 12px; }
   /* 산업 줄은 옆으로 민다. 조건 줄은 cond.css */
   .tg-inds { display: block; padding: 8px 0 0; }
   .tg-indr { flex-wrap: nowrap; gap: 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -75,12 +77,14 @@
   .tg-indr button { height: var(--h-lg); }
   .tg-indl { padding: 4px 16px 0; }
   .tg-indl .btn { flex: 1 1 0; height: var(--h-lg); justify-content: center; }
-  /* 한 건 = 이름(+ 컨택 상태·펼침) / 분류·기술 한 줄 / 수치 칸(이름표 위·값 아래) */
-  .tgt-page .ipo-line .pe-mg { display: grid; margin-top: 8px; }
-  /* 12/18 360 폭: 수치 칸 값(최대주주 이름·지분, 최근 라운드 금액)은 말줄임 대신 줄바꿈 */
-  .tgt-page .ipo-line .pe-mg dd { white-space: normal; }
+  /* 한 건 = 이름(+ 컨택 상태·펼침) / 분류·기술 한 줄 / 짧은 값 한 줄. 최대주주, 투자 이력, 창업자 이력은 펼친 칸 */
+  .tgt-page .ipo-line .tg-pr { display: flex; }
+  #tg-root.tgt-cons .ipo-line > .ipo-c-name { grid-column: 1 / -1; grid-row: 1; }
+  #tg-root.tgt-cons .ipo-c-name > .ipo-ttl { max-width: calc(100% - 112px); }
+  #tg-root .ipo-c-name > .ipo-sub.tgt-s { max-width: calc(100% - 112px); } /* 오른쪽 컨택 상태 칩과 겹치지 않게 */
+  #tg-root .ipo-c-name > .ipo-sub.tgt-s ~ .ipo-sub.tgt-s { display: none; }
   .tgt-page .ipo-line > .ipo-c-st { grid-column: 2; grid-row: 1; align-self: start; }
-  .tgt-page .ipo-c-name > .ipo-sub.tgt-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
+  .tgt-page .ipo-c-name > .ipo-sub.tgt-s { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text2); }
   .tgt-page .ipo-c-name > .rd-alt { display: none; }
   /* 터치 높이 44: 컨택 상태·메모·팩트시트 요청·파이프라인. 이유 문장이 없는 펼친 행은 빈 첫 줄을 접는다 */
   .tgt-page .ipo-seg button { height: var(--h-lg); font-size: var(--fs-base); }
@@ -93,15 +97,15 @@
 /* 소비재·기술성장기업 목록(수백 행): 접힌 행은 화면 근처에 올 때만 그린다(radar.css #rd-root와 같다). 안 그린 행 자리 높이는 보통 행 높이 */
 #tg-root .ipo-row:not(.open) { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 @media (min-width: 761px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 86px; } }
-@media (max-width: 760px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 218px; } #tg-root.tgt-deep .ipo-row:not(.open) { contain-intrinsic-size: auto 196px; } }
+@media (max-width: 760px) { #tg-root.tgt-cons .ipo-row:not(.open) { contain-intrinsic-size: auto 96px; } #tg-root.tgt-deep .ipo-row:not(.open) { contain-intrinsic-size: auto 96px; } }
 
 /* 주간 AI 추천(12/28): 산업 줄 아래 연한 바탕 한 칸. 순위 | 회사 | 추천 이유 | 투자 단계 | 상장 준비 | 펼침 */
 #tg-wk:empty { display: none; }
 .tg-wk { margin: 12px 24px 0; padding: 4px 0; border-radius: var(--r-lg); background: var(--page); container-type: inline-size; }
 .tg-wkt { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.tg-wkt b { font-size: var(--fs-lg); font-weight: 600; }
-.tg-wkt span { color: var(--text3); font-size: var(--fs-md); }
-.tg-wkt svg { margin-left: auto; color: var(--text3); }
+.tg-wkt b { flex: none; font-size: var(--fs-lg); font-weight: 600; }
+.tg-wkt span { min-width: 0; overflow: hidden; color: var(--text3); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.tg-wkt svg { flex: none; margin-left: auto; color: var(--text3); }
 .tg-wkt[aria-expanded="true"] svg, .tg-wkl[aria-expanded="true"] svg { transform: rotate(90deg); }
 .tg-wkhd, .tg-wkl { display: grid; grid-template-columns: 20px minmax(0, 1.2fr) minmax(0, 2.2fr) minmax(0, .7fr) minmax(0, 1.2fr) 18px; column-gap: 16px; align-items: center; padding: 0 16px; }
 .tg-wkhd { height: 28px; color: var(--text3); font-size: var(--fs-th); }
@@ -129,4 +133,16 @@
   .tg-wk { margin: 8px 16px 0; border: 1px solid var(--line); }
   .tg-wkd { padding-left: 16px; }
   .tg-wkd .btn { width: 100%; height: var(--h-lg); }
+}
+
+/* 펼친 칸 투자 라운드: 폰은 시기, 라운드, 금액 한 줄에 투자자와 출처를 아랫줄로 */
+@media (max-width: 760px) {
+  .ipo-tbl.tgt-rounds, .ipo-tbl.tgt-rounds tbody { display: block; min-width: 0; width: 100%; }
+  .ipo-tbl.tgt-rounds thead { display: none; }
+  .ipo-tbl.tgt-rounds tr { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 8px 0; border-bottom: 1px solid var(--row); }
+  .ipo-tbl.tgt-rounds tr:first-child { padding-top: 0; }
+  .ipo-tbl.tgt-rounds tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .ipo-tbl.tgt-rounds td { width: auto; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .ipo-tbl.tgt-rounds td:nth-child(2), .ipo-tbl.tgt-rounds td:nth-child(3) { font-weight: 600; }
+  .ipo-tbl.tgt-rounds td:nth-child(n + 4) { flex: 1 1 100%; margin-top: 4px; font-size: var(--fs-md); line-height: var(--lh-md); }
 }

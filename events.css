@@ -43,17 +43,27 @@
 .ev-addcal { border-color: var(--primary); color: var(--primary); font-weight: 600; }
 
 /* ---------- 달력 ---------- */
-.ev-bar { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 24px; }
+.ev-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 24px; }
 .ev-mcal { margin-bottom: 8px; }
-.ev-mcal .c { min-height: 92px; }
+.ev-mcal .c { position: relative; min-height: 32px; padding: 4px 6px; }
+@media (min-width: 761px) { .ev-mcal .c .n { width: 22px; height: 22px; margin-bottom: 0; } }
+/* 그날 나머지 행사 수는 날짜 옆(2027-01-01, 달력을 낮춰 목록이 첫 화면에 걸리게) */
+.ev-more { position: absolute; top: 5px; right: 6px; font-size: var(--fs-md); line-height: 20px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.ev-mcal .wd { padding: 4px 8px; }
+.ev-bar .ym { font-size: var(--fs-lg); font-weight: 600; }
+.ev-bar .ev-calt { margin-left: auto; }
+/* 펼친 소개 글: 다섯 줄, '더 보기'로 전부 */
+.ev-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.ev-desc.on { display: block; }
+.ev-dm { position: relative; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+.ev-dm::after { content: ''; position: absolute; inset: -12px -16px; }
 .ev-mcal .it.ev-t1 { --c: var(--primary);  background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
 .ev-mcal .it.ev-t2 { --c: var(--text3);  background: var(--fill); color: var(--ink); }
 .ev-mcal .it.ev-t3 { --c: var(--text4);  background: none; color: var(--text3); } /* 12/06 칸마다 겹치던 테두리 상자 걷음 */
 .ev-mcal .it.ev-on::before { content: '★ '; color: #FDC036; }
-.ev-mcal .it.more { color: var(--primary); font-weight: 600; }
 /* 12/08 가독성: 행사 이름이 한 줄 말줄임으로 잘려 무슨 행사인지 안 보였음. PC는 두 줄까지 */
 @media (min-width: 761px) {
-  .ev-mcal .it:not(.more) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: auto; padding-top: 2px; padding-bottom: 2px; line-height: var(--lh-sm); white-space: normal; overflow-wrap: anywhere; }
+  .ev-mcal .it { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: auto; margin-top: 0; padding-top: 0; padding-bottom: 0; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* ---------- 달력 요약 창 (PC: 누른 날 옆 / 휴대폰: .sheet 안) ---------- */
@@ -215,7 +225,11 @@
   .ev-mcal { margin: 0 8px 8px; }
   .ev-mcal .c { min-height: 56px; }
   .ev-mcal .it { box-shadow: none !important; }
-  .ev-mcal .it.ev-on::before, .ev-mcal .it.more { display: none; }
+  .ev-mcal .it.ev-on::before { display: none; }
+  .ev-more { display: none; }
+  .ev-bar .ev-calt { height: var(--h-lg); margin-right: -4px; }
+  .ev-star { position: relative; }
+  .ev-star::after { content: ''; position: absolute; inset: -4px; }
   .ev-mcal .c.sel .n { box-shadow: inset 0 0 0 1.5px var(--primary); }
   .ev-head { display: none; }
   .ev-grp, .ev-list .fv-skipgrp { padding: 14px 16px 4px; }

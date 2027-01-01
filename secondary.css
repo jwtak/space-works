@@ -2,12 +2,12 @@
    표는 lp.css와 같은 모양: 왼쪽 정렬, 머리글과 값 시작선 일치, 숫자 tabular-nums. 이름 칸은 넓게, 값 칸은 같은 폭. 간격 4·8·12·16·24 */
 
 /* 시장 숫자: 시장동향 타일(#mk-host .mk-tile)과 같은 모양 */
-.scf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
-.scf-tile { min-width: 0; padding: var(--sp-4) var(--sp-5); border-radius: var(--r-lg); background: var(--fill); }
+.scf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.scf-tile { min-width: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
 .scf-tile small { display: block; font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 500; color: var(--text3); }
-.scf-tile strong { display: block; margin-top: var(--sp-1); font-size: var(--fs-4xl); line-height: var(--lh-4xl); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.scf-tile strong { display: block; margin-top: var(--sp-1); font-size: var(--fs-2xl); line-height: 28px; font-weight: 700; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .scf-tile em { margin-left: var(--sp-1); font-style: normal; font-size: var(--fs-base); font-weight: 500; color: var(--text3); }
-.scf-tile p { margin: var(--sp-1) 0 0; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
+.scf-tile p { margin: var(--sp-1) 0 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); line-height: var(--lh-md); color: var(--text3); }
 .scf-tile .rd-link { color: var(--text2); }
 
 .scf-card + .scf-card { margin-top: var(--sp-4); }
@@ -16,7 +16,7 @@
 .scf-body > .empty { padding-left: 24px; padding-right: 24px; }
 
 /* 소식: 제목 | 구분 | 운용사 | 펀드 | 금액 | 날짜 | 출처 | 펼침. 값 칸 셋(구분, 금액, 날짜)은 같은 폭 */
-.scf-cols { display: grid; grid-template-columns: minmax(0, 3.4fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
+.scf-cols { display: grid; grid-template-columns: minmax(0, 3.8fr) minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
 /* 매수자: 운용사 | 유형 | 최근 펀드 | 규모 | 소식 | 펼침. 값 칸 셋(유형, 규모, 소식)은 같은 폭 */
 .scf-bcols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px; align-items: center; padding: 0 24px; }
 .scf-head { min-height: var(--h-lg); font-size: var(--fs-th); font-weight: 600; line-height: var(--lh-sm); color: var(--text3); border-bottom: 1px solid var(--line2); word-break: keep-all; }
@@ -34,6 +34,8 @@
 .scf-v b { font-weight: 700; }
 .scf-chev { display: flex; justify-content: flex-end; }
 
+.scf-mkv { display: none; }
+
 /* 펼친 칸 안 기사, 소식 목록: 날짜 | 구분이나 매체 | 제목 */
 .scf-dkv { margin-bottom: var(--sp-4); }
 .scf-bnews { margin: 0; padding: 0; list-style: none; }
@@ -43,7 +45,7 @@
 
 /* 카드가 1000보다 좁으면 출처 칸은 펼친 행으로 */
 @container (max-width: 999px) {
-  .scf-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 12px; }
+  .scf-cols { grid-template-columns: minmax(0, 3.2fr) minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 12px; }
   .scf-c-src { display: none; }
   .scf-bcols { gap: 12px; }
 }
@@ -57,18 +59,28 @@
   .scf-c-tt { grid-column: 1 / 4; grid-row: 1; font-size: var(--fs-lg); }
   .scf-chev { grid-column: 4; grid-row: 1; }
   .scf-c-org, .scf-c-fund { grid-row: 2; font-size: var(--fs-md); line-height: 20px; }
-  .scf-cols .scf-c-org { grid-column: 1 / 2; }
-  .scf-cols .scf-c-fund { grid-column: 2 / -1; }
   .scf-bcols .scf-c-fund { grid-column: 1 / -1; }
   .scf-c { grid-row: 3; }
   .scf-k { display: block; font-size: var(--fs-md); line-height: 20px; color: var(--text3); }
   .scf-c { padding-top: var(--sp-1); }
+  /* 소식 한 건 = 제목 두 줄까지 / 구분, 금액, 날짜, 주체 한 줄. 펀드 이름은 펼친 칸 */
+  .scf-line.scf-cols { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding-top: var(--sp-3); padding-bottom: var(--sp-3); font-size: var(--fs-md); }
+  .ipo-row.open > .scf-line.scf-cols { padding: 12px 7px; }
+  .scf-line.scf-cols > .scf-c-tt { flex: 1 1 calc(100% - 28px); }
+  .scf-line.scf-cols .ipo-ttl { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .scf-line.scf-cols > .scf-chev { order: 1; flex: none; align-self: flex-start; }
+  .scf-line.scf-cols > :is(.scf-c, .scf-c-org) { order: 2; flex: none; padding-top: 0; }
+  .scf-line.scf-cols .scf-k, .scf-line.scf-cols .ipo-sub { display: none; }
+  .scf-line.scf-cols > .scf-c:not(.scf-n-kd):has(.scf-v > .muted), .scf-line.scf-cols > .scf-c-org:has(> .muted) { display: none; }
+  .scf-line.scf-cols > .scf-c-org { order: 3; flex: 1 1 0; min-width: 88px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .scf-mkv { display: block; }
   .scf-body > .empty { padding-left: 16px; padding-right: 16px; }
 }
 
 @media (max-width: 760px) {
-  .scf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0 16px var(--sp-3); }
-  .scf-tile { padding: var(--sp-3) var(--sp-4); }
-  .scf-tile strong { font-size: var(--fs-3xl); line-height: 30px; }
+  /* 숫자 칸은 한 줄로 두고 옆으로 민다 */
+  .scf-tiles { display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: 0 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .scf-tiles::-webkit-scrollbar { display: none; }
+  .scf-tile { flex: none; min-width: 144px; max-width: 220px; }
   .scf-card + .scf-card { margin-top: var(--sp-3); }
 }
